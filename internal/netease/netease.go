@@ -707,8 +707,10 @@ func streamFromSongURLData(code int, d songURLData, level string) (*Stream, erro
 		}
 	}
 	// WAV is the cloud drive's, of songs the listener uploaded (#54); so
-	// are M4A/AAC, which Windows plays through Media Foundation.
+	// are M4A/AAC, which Windows plays through Media Foundation, and Ogg
+	// Vorbis, which MyGo's pure-Go decoder plays everywhere.
 	supported := s.Type == "mp3" || s.Type == "flac" || s.Type == "wav" ||
+		s.Type == "ogg" || s.Type == "vorbis" ||
 		m4aStreams && (s.Type == "m4a" || s.Type == "aac")
 	if !supported {
 		return nil, fmt.Errorf("%w %s", errUnsupportedFormat, s.Type)

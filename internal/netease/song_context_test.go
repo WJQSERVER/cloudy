@@ -172,6 +172,19 @@ func TestCloudWAVStreams(t *testing.T) {
 	}
 }
 
+// An Ogg cloud stream reaches the player: Vorbis decodes on every platform.
+func TestCloudOGGStreams(t *testing.T) {
+	st, err := streamFromSongURLData(200, songURLData{
+		URL: "http://audio.test/song.ogg", Type: "OGG", Size: 1000, Level: "exhigh",
+	}, "exhigh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.Type != "ogg" {
+		t.Fatalf("type %q, want ogg", st.Type)
+	}
+}
+
 // A cloud M4A or AAC stream reaches the player where Media Foundation can
 // decode it, instead of being refused and retried as "loading".
 func TestCloudM4AStreamsOnWindows(t *testing.T) {

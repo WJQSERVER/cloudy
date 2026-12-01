@@ -870,6 +870,11 @@ func openStream(dl *download, durationMs int64) (stream, error) {
 			return s, nil
 		}
 		return nil, &UnsupportedError{Format: format}
+	} else if format == "OGG" {
+		if s, err := openVorbisStream(dl); err == nil {
+			return s, nil
+		}
+		return nil, &UnsupportedError{Format: format}
 	} else if format != "" {
 		if s, err := openOther(dl, durationMs, format); err == nil {
 			return s, nil

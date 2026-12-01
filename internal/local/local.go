@@ -130,6 +130,8 @@ func Read(path string) (*Song, error) {
 		readMP4(f, info.Size(), s)
 	case ".aac":
 		readADTS(f, info.Size(), s)
+	case ".ogg":
+		readOGG(f, info.Size(), s)
 	case ".dsf":
 		readDSF(f, info.Size(), s)
 	case ".dff":

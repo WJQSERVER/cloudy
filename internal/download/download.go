@@ -122,7 +122,7 @@ func Fetch(ctx context.Context, tr netease.Track, level, dir string, progress Pr
 	if ext == "" {
 		ext = extensionOf(st.URL)
 	}
-	if ext != "mp3" && ext != "flac" {
+	if ext != "mp3" && ext != "flac" && ext != "ogg" {
 		return Item{}, fmt.Errorf("不支持的下载格式：%s", ext)
 	}
 	u, err := url.Parse(st.URL)
@@ -274,7 +274,7 @@ func extensionOf(raw string) string {
 		return "mp3"
 	}
 	ext := strings.TrimPrefix(strings.ToLower(filepath.Ext(u.Path)), ".")
-	if ext != "mp3" && ext != "flac" {
+	if ext != "mp3" && ext != "flac" && ext != "ogg" {
 		return "mp3"
 	}
 	return ext
@@ -296,11 +296,13 @@ func uniquePath(dir, name, ext string) (string, error) {
 }
 
 // audioHead reports whether the first bytes are those of the format asked
-// for: an MP3 frame or its ID3 tag, or FLAC's mark.
+// for: an MP3 frame or its ID3 tag, FLAC's mark, or an Ogg page.
 func audioHead(head []byte, ext string) bool {
 	switch ext {
 	case "flac":
 		return bytes.HasPrefix(head, []byte("fLaC"))
+	case "ogg":
+		return bytes.HasPrefix(head, []byte("OggS"))
 	case "mp3":
 		if bytes.HasPrefix(head, []byte("ID3")) {
 			return true
