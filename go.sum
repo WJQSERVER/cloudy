@@ -1,5 +1,7 @@
 github.com/ProtonMail/go-crypto v1.4.1 h1:9RfcZHqEQUvP8RzecWEUafnZVtEvrBVL9BiF67IQOfM=
 github.com/ProtonMail/go-crypto v1.4.1/go.mod h1:e1OaTyu5SYVrO9gKOEhTc+5UcXtTUa+P3uLudwcgPqo=
+github.com/WJQSERVER/mygo v0.11.1-u6 h1:eYPCr5m4Jq4VBXv9ZU9pRfkkHi5NZFAyYgFTg61Xc7Q=
+github.com/WJQSERVER/mygo v0.11.1-u6/go.mod h1:iAc9i/Bl2Xfjb76Xia5pMHmUC/rbtmjrYuN666m7ueQ=
 github.com/XiaoMengXinX/NeteaseCloudMusic-Audio-Recognize-Reverse v0.0.0-20261102202333-5d7f00f8e902 h1:MtpVyKrCxqQIl0QGpp114eMCWJRQJuDymH4r8E47zFU=
 github.com/XiaoMengXinX/NeteaseCloudMusic-Audio-Recognize-Reverse v0.0.0-20261102202333-5d7f00f8e902/go.mod h1:WlZQZjAWCX4qdD6BZe7mOERK56+GaKg8+AqzxpOC0z0=
 github.com/cloudflare/circl v1.6.2 h1:hL7VBpHHKzrV5WTfHCaBsgx/HGbBYlgrwvNXEVDYYsQ=
