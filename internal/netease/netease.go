@@ -37,7 +37,17 @@ type Album struct {
 	ID     int64  `json:"id"`
 	Name   string `json:"name"`
 	PicURL string `json:"picUrl"`
+	// Mark is NetEase's flags of the album; markExplicit among them. The
+	// lists of an artist's albums carry it, an album's own page often 0.
+	Mark int64 `json:"mark,omitempty"`
 }
+
+// markExplicit is the flag of mark NetEase sets on a song, or an album, of
+// explicit content: the clean version of the same album has it not (#87).
+const markExplicit = 1 << 20
+
+// Explicit reports whether NetEase marks the album explicit.
+func (al *Album) Explicit() bool { return al.Mark&markExplicit != 0 }
 
 type Track struct {
 	ID       int64    `json:"id"`
@@ -46,6 +56,9 @@ type Track struct {
 	Album    Album    `json:"al"`
 	Duration int64    `json:"dt"` // milliseconds
 	Fee      int      `json:"fee"`
+	// Mark is NetEase's flags of the song, a 64-bit number; markExplicit
+	// among them.
+	Mark int64 `json:"mark,omitempty"`
 	// No and Cd are where the track sits in its album: its number, and
 	// the disc's; 0 where unknown.
 	No    Num      `json:"no,omitempty"`
@@ -88,6 +101,9 @@ func withPrivileges(tracks []Track, privileges []Privilege) {
 		}
 	}
 }
+
+// Explicit reports whether NetEase marks the song explicit (#87).
+func (t *Track) Explicit() bool { return t.Mark&markExplicit != 0 }
 
 // ArtistNames joins the track's artists as the credits read.
 func (t *Track) ArtistNames() string {
@@ -158,7 +174,11 @@ type Playlist struct {
 	SpecialType int     `json:"specialType"` // 5: the listener's liked songs
 	Privacy     int     `json:"privacy"`     // 10: only its creator sees it
 	Subscribed  bool    `json:"subscribed"`  // the listener saved it
-	Creator     struct {
+	// How many saved it, commented on it and shared it, on its page.
+	SubscribedCount int `json:"subscribedCount"`
+	CommentCount    int `json:"commentCount"`
+	ShareCount      int `json:"shareCount"`
+	Creator         struct {
 		UserID   int64  `json:"userId"`
 		Nickname string `json:"nickname"`
 	} `json:"creator"`
@@ -576,10 +596,32 @@ func SongURL(id int64, level string) (*Stream, error) {
 
 var errUnsupportedFormat = errors.New("unsupported format")
 
+// StreamTypes are the types of audio the player takes from NetEase: MP3,
+// FLAC and the cloud drive's WAV (#54) at any level, with Ogg Vorbis,
+// which MyGo's pure-Go decoder plays everywhere; AAC, in an M4A or bare,
+// and WMA, which listeners upload to the cloud drive (#88), only where
+// Media Foundation decodes them, and below lossless only, as a song of the
+// catalog asked for losslessly is better heard as the exhigh MP3 than as
+// the M4A it is sometimes answered with.
+var StreamTypes = []string{"mp3", "flac", "wav", "ogg", "vorbis", "m4a", "aac", "wma"}
+
+// losslessTypes are those of StreamTypes taken at a lossless level.
+var losslessTypes = []string{"mp3", "flac", "wav", "ogg", "vorbis"}
+
 // m4aStreams reports whether M4A/AAC streams may be handed to the player:
 // Windows decodes them with Media Foundation, other systems cannot. Tests
 // replace it.
 var m4aStreams = runtime.GOOS == "windows"
+
+// UnsupportedFormatError is a stream of a type the player does not take.
+type UnsupportedFormatError struct {
+	Type string
+}
+
+func (e *UnsupportedFormatError) Error() string { return "unsupported format " + e.Type }
+
+// Is makes it errUnsupportedFormat, which SongURLContext falls back on.
+func (e *UnsupportedFormatError) Is(target error) bool { return target == errUnsupportedFormat }
 
 // SongURLContext stops asking for a stream when the listener changes tracks.
 func SongURLContext(ctx context.Context, id int64, level string) (*Stream, error) {
@@ -706,14 +748,14 @@ func streamFromSongURLData(code int, d songURLData, level string) (*Stream, erro
 			s.Type = "flac"
 		}
 	}
-	// WAV is the cloud drive's, of songs the listener uploaded (#54); so
-	// are M4A/AAC, which Windows plays through Media Foundation, and Ogg
-	// Vorbis, which MyGo's pure-Go decoder plays everywhere.
-	supported := s.Type == "mp3" || s.Type == "flac" || s.Type == "wav" ||
-		s.Type == "ogg" || s.Type == "vorbis" ||
-		m4aStreams && (s.Type == "m4a" || s.Type == "aac")
-	if !supported {
-		return nil, fmt.Errorf("%w %s", errUnsupportedFormat, s.Type)
+	// WAV is the cloud drive's, of songs the listener uploaded (#54); Ogg
+	// Vorbis is MyGo's pure-Go decoder's, on every platform. AAC in an M4A
+	// or bare, and WMA, are Media Foundation's, Windows only, and never a
+	// lossless song of the catalog: its M4A answer is worse than the MP3.
+	taken := slices.Contains(StreamTypes, s.Type) ||
+		m4aStreams && (s.Type == "m4a" || s.Type == "aac" || s.Type == "wma")
+	if !taken || Lossless(level) && !slices.Contains(losslessTypes, s.Type) {
+		return nil, &UnsupportedFormatError{Type: s.Type}
 	}
 	if d.Peak != nil {
 		s.Peak = *d.Peak

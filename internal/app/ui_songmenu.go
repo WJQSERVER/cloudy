@@ -29,12 +29,12 @@ func (a *app) songActions(tr *netease.Track, pid int64) [][]menuAction {
 	song := *tr
 	next := menuAction{label: "下一首播放", icon: iconNext, do: func() { a.playNext([]netease.Track{song}) }}
 	if tr.ProgramID != 0 {
-		return a.withCoverAction(append([][]menuAction{{next}}, a.programActions(tr)...), tr)
+		return a.withCoverAction(append([][]menuAction{a.withComments([]menuAction{next}, song)}, a.programActions(tr)...), tr)
 	}
 	a.loadDownloads(false)
 	save := menuAction{label: "下载到本机", icon: iconDownload, do: func() { a.startDownload(song) }}
 	if tr.LocalPath != "" && a.inDownloads(tr.LocalPath) || tr.LocalPath == "" && a.downloaded(tr.ID) {
-		save = menuAction{label: "从本地删除", icon: iconTrash, do: func() { a.confirmDeleteDownload(song) }}
+		save = menuAction{label: "从本地删除", icon: iconTrash, danger: true, do: func() { a.confirmDeleteDownload(song) }}
 	} else if tr.LocalPath != "" {
 		// A file of the listener's own music, which NetEase knows.
 		save = menuAction{label: "下载到本机", icon: iconDownload, do: func() {
@@ -43,7 +43,7 @@ func (a *app) songActions(tr *netease.Track, pid int64) [][]menuAction {
 		}}
 	}
 	groups := [][]menuAction{
-		{next},
+		{a.togetherAction(song)},
 		{
 			{label: "复制歌名", icon: iconCopy, do: func() { copyText(tr.Name) }},
 			{label: "复制歌名和歌手", icon: iconCopy, do: func() { copyText(tr.Name + " - " + tr.ArtistNames()) }},
@@ -56,6 +56,8 @@ func (a *app) songActions(tr *netease.Track, pid int64) [][]menuAction {
 			}},
 		},
 	}
+	// 查看评论 beside the first (#245).
+	groups[0] = a.withComments(groups[0], song)
 	if tr.LocalPath != "" {
 		groups = append(groups, []menuAction{
 			{label: "在文件夹中显示", icon: iconFolder, do: func() { mygo.Shell.ShowItemInFolder(song.LocalPath) }},
@@ -89,7 +91,29 @@ func (a *app) songActions(tr *netease.Track, pid int64) [][]menuAction {
 	if label, do := a.dislikeKind(tr); do != nil {
 		groups = append(groups, []menuAction{{label: label, icon: iconTrash, do: do}})
 	}
+	// On the drive's page, a song of the drive can leave it (#75).
+	if a.route.page == pageCloud {
+		if id, _ := a.cloud.drive.File(song); id != 0 {
+			groups = append(groups, []menuAction{{label: "从云盘删除", icon: iconTrash, danger: true, do: func() {
+				a.confirmCloudDelete([]netease.Track{song})
+			}}})
+		}
+	}
 	return groups
+}
+
+// togetherAction is 一起听 in the menu of song, which took the place of
+// 下一首播放 (the user, 2026-12-01): it opens the panel, to listen to
+// song with a friend, or, in a room, to see it.
+func (a *app) togetherAction(song netease.Track) menuAction {
+	act := menuAction{label: "一起听…", icon: iconTogether, do: func() { a.openTogether(&song) }}
+	if t := &a.together; t.in {
+		act.label, act.note = "一起听", "等对方加入"
+		if t.room.Connected {
+			act.note = a.togetherPartnerName()
+		}
+	}
+	return act
 }
 
 // withCoverAction adds saving the cover, in a group of its own, to the

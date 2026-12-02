@@ -31,6 +31,8 @@ func TestDeleteOwnCommentKeepsTheApp(t *testing.T) {
 	own.User.ID, own.User.Nickname = 1, "我"
 	a.comments = commentState{track: 2, thread: "R_SO_4_2", loaded: true, total: 2,
 		hot: []netease.Comment{other}, latest: []netease.Comment{own, other}}
+	// Among the latest, chosen over the best (2026-12-01).
+	a.comments.newest = true
 	a.npComments = true
 	tt.Frame()
 	tt.Advance(time.Second)
@@ -96,7 +98,9 @@ func TestRestoredQueueAsksAgainWhatPlays(t *testing.T) {
 // moving or clearing it leaves nothing else of the folder.
 func TestCoversKeptOnDisk(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "covers")
-	d := newArtDisk(dir, 100<<10)
+	// Not newArtDisk, which measures the pool aside: a trim of its own between
+	// the writes left the one below nothing to do.
+	d := &artDisk{dir: dir, limit: 100 << 10, size: -1}
 	img := image.NewRGBA(image.Rect(0, 0, 8, 8))
 	var buf bytes.Buffer
 	png.Encode(&buf, img)

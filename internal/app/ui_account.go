@@ -47,9 +47,27 @@ func (a *app) boot() {
 	}()
 }
 
+// nextLogin ends the login so far: what was asked for it comes to nothing,
+// and what it still sends stops.
+func (a *app) nextLogin() {
+	a.accountGen++
+	if a.loginDone != nil {
+		close(a.loginDone)
+		a.loginDone = nil
+	}
+}
+
+// loginEnds is closed once another login takes the place of this one.
+func (a *app) loginEnds() <-chan struct{} {
+	if a.loginDone == nil {
+		a.loginDone = make(chan struct{})
+	}
+	return a.loginDone
+}
+
 // signedIn shows what is personal to prof, or to nobody.
 func (a *app) signedIn(prof *netease.Profile) {
-	a.accountGen++
+	a.nextLogin()
 	a.privKnown = nil
 	a.resetPrivateMessages()
 	for _, e := range a.likeEdits {
@@ -61,14 +79,16 @@ func (a *app) signedIn(prof *netease.Profile) {
 	a.trackLayout = trackRowLayout{}
 	a.cancelRadioStart()
 	a.profile = prof
+	a.togetherSignedIn(prof)
 	a.loadMemberships(prof)
 	// Playback picks up where it was left, once the session that lets
 	// the listener play their songs is back.
 	a.restoreSession()
 	a.restoreDownloadQueue()
 	a.uploadsFor(prof)
-	a.mine, a.saved, a.recPlaylists, a.liked = nil, nil, nil, nil
+	a.mine, a.saved, a.recPlaylists, a.daily, a.liked = nil, nil, nil, nil, nil
 	a.likeEdits, a.redCounts, a.playlistAt = nil, nil, nil
+	a.orderEdits = nil
 	a.likeRevision++
 	a.likeBatches = 0
 	a.librarySync = librarySync{}
@@ -181,8 +201,9 @@ func (a *app) closeLoginSoon(gen int) {
 
 func (a *app) signOut() {
 	a.login.gen++
+	// First, so that what signedIn(nil) loads is nobody's.
+	netease.Logout()
 	a.signedIn(nil)
-	go netease.Logout()
 }
 
 // askSignOut asks before signing out: next to the listener's own page in the
@@ -556,11 +577,11 @@ func (a *app) playlistRows(c *ui.Context, lists []netease.Playlist, mine bool) {
 		})
 		switch {
 		case mine && pl.SpecialType != 5:
-			a.contextMenu(b, false, func() [][]menuAction { return a.playlistMenu(pl) }, nil)
+			a.contextMenu(b, false, func() [][]menuAction { return a.playlistMenu(pl) }, a.playlistDetailsHead(pl))
 		case !mine:
 			a.contextMenu(b, false, func() [][]menuAction {
-				return [][]menuAction{{{label: "取消收藏", do: func() { a.toggleSaved(*pl) }}}}
-			}, nil)
+				return [][]menuAction{{{label: "取消收藏", icon: iconX, do: func() { a.toggleSaved(*pl) }}, a.shareAction(pl)}}
+			}, a.playlistDetailsHead(pl))
 		}
 		if b.Clicked() {
 			a.open(route{page: pagePlaylist, id: pl.ID})

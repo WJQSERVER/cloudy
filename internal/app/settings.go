@@ -52,6 +52,10 @@ type settings struct {
 	GlobalGlass  bool `json:"globalGlass,omitempty"`
 	SidebarGlass bool `json:"sidebarGlass"`
 	MainGlass    bool `json:"mainGlass"`
+	// TopVeil keeps a veil of the scroll edge over the top of a page with a
+	// cover at rest, for the window's own buttons to read over the cover's
+	// colors (#35, PR #40 by mengzi0771). Off, the top shows the cover clear.
+	TopVeil bool `json:"topVeil,omitempty"`
 	// NpLight gives the line sung, the progress bar and the volume a faint
 	// glow in Now Playing (ui_light.go). As for LiquidGlass, off is kept too.
 	NpLight bool `json:"npLight"`
@@ -121,6 +125,10 @@ type settings struct {
 	// then its mirrors, "github" for GitHub alone, or the prefix of one of
 	// updateMirrors for that mirror alone.
 	UpdateSource string `json:"updateSource,omitempty"`
+	// UpdateChannel is where updates come from, empty for the releases or
+	// channelPreview; ChannelAsked is set once the listener was asked.
+	UpdateChannel string `json:"updateChannel,omitempty"`
+	ChannelAsked  bool   `json:"channelAsked,omitempty"`
 	// LastVersion is the version that last ran, which tells the first
 	// launch after an update; UpdateNotes are the notes of the update the
 	// app installed, said at that launch. CoverNoticed is set once the
@@ -225,6 +233,11 @@ type settings struct {
 	// MiniDesk keeps the mini window down on the desktop, under the other
 	// windows, rather than over them.
 	MiniDesk bool `json:"miniDesk,omitempty"`
+	// MiniLocked holds the mini window where it is, at its size: no drag
+	// moves it, no edge resizes it (#196).
+	MiniLocked bool `json:"miniLocked,omitempty"`
+	// MiniStill keeps the mini window's record from turning (#204).
+	MiniStill bool `json:"miniStill,omitempty"`
 	// Smoke makes the progress bars comets trailing smoke as music plays,
 	// for a few percent of a core: the listener turns it on.
 	Smoke bool `json:"smoke"`
@@ -292,11 +305,18 @@ type settings struct {
 	SideOrder  []string `json:"sideOrder,omitempty"`
 	SideHidden []string `json:"sideHidden,omitempty"`
 	SideFolded []string `json:"sideFolded,omitempty"`
+	// HomeOrder is the order of the home page's sections, by homeSection
+	// id; HomeHidden those it does not show (#228).
+	HomeOrder  []string `json:"homeOrder,omitempty"`
+	HomeHidden []string `json:"homeHidden,omitempty"`
 	// LocalFolders are the folders of the listener's own music, which the
 	// 本地音乐 page lists and watches.
 	LocalFolders []string `json:"localFolders,omitempty"`
 	// SearchHistory keeps submitted keywords, most recent first.
 	SearchHistory []string `json:"searchHistory,omitempty"`
+	// RecognizeMic has songs recognized (听歌识曲) from the microphone rather
+	// than from what the computer plays.
+	RecognizeMic bool `json:"recognizeMic,omitempty"`
 	// LyricTrans shows the translation under each line of lyrics. Off is
 	// kept too.
 	LyricTrans bool `json:"lyricTrans"`
@@ -305,6 +325,17 @@ type settings struct {
 	LyricRoman bool `json:"lyricRoman,omitempty"`
 	// DownloadQuality is the level songs download at; empty for Quality.
 	DownloadQuality string `json:"downloadQuality,omitempty"`
+	// DownloadDirs and DownloadName lay downloads out in DownloadFolder:
+	// the folders a song goes in, and its file's name, templates of
+	// download.Layout (#83). Empty, in the folder itself, as
+	// "{artist} - {title}".
+	DownloadDirs string `json:"downloadDirs,omitempty"`
+	DownloadName string `json:"downloadName,omitempty"`
+	// PreferLocal plays a NetEase song from a file of the local music
+	// folders or the download folder of the same title and artist, as long
+	// within 2 s, rather than from the network (#84). Off by default: a
+	// file of the same name may be another take.
+	PreferLocal bool `json:"preferLocal,omitempty"`
 	// StartHidden opens the app to the tray, its window hidden, when it
 	// starts as the listener logs in.
 	StartHidden bool `json:"startHidden,omitempty"`
@@ -319,6 +350,9 @@ type settings struct {
 	// OutputDevice is the endpoint ID of the output music plays through;
 	// empty for the system's default, which it follows.
 	OutputDevice string `json:"outputDevice,omitempty"`
+	// Exclusive has music play through the output alone, at each track's
+	// rate (WASAPI's exclusive mode), on Windows.
+	Exclusive bool `json:"exclusive,omitempty"`
 	// SidebarWidth is how wide the listener dragged the sidebar, 0 for its
 	// own width; SidebarSize how large its rows are: "", large or huge.
 	SidebarWidth int    `json:"sidebarWidth,omitempty"`
