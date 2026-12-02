@@ -22,30 +22,16 @@ The app's state is read and changed on the main thread only, so it has no locks.
 
 ### The framework
 
-MyGo is our fork, github.com/nya-owo/mygo, pinned by the `replace` in `go.mod`; the Windows taskbar thumbnail, tray, Windows 10 frame and update mirrors live there. Upstream egoist/mygo has moved far ahead: take single fixes from it by cherry-pick, don't merge it.
+MyGo is our fork, github.com/WJQSERVER/mygo, pinned by the `replace` in `go.mod`; the Windows taskbar thumbnail, tray, taskbar progress, update mirrors, audio output choice, WASAPI exclusive mode and window automation live there. Its branch `cloudy-1.4.0-on-main` holds our patches on top of upstream egoist/mygo, merged in as upstream moves: tag it `v<upstream tag>-u<n>`, where n counts our tags since upstream's last one, and pin that in `go.mod`.
 
 ## How changes land
 
-Decided 2026-11-28: issue → a small branch → a pull request → CI → the check its level asks for → merge. A pull request is the habit, not enforced: GitHub only refuses a force push to main and its deletion. The thanks wall's supporters, a release's version commit, and small changes to docs or the README go straight to main, as does anything the owner says to push. Code goes through a pull request.
+The owner drives changes with an agent. Most changes go straight to main; larger or risky work (an upstream merge, a framework move, a big feature) goes on a branch, is checked (`go vet ./internal/...`, the tests of what changed, `scripts/testshard` for internal/app), and lands through a pull request.
 
-- **One change, one branch, one pull request**, off `fork/main` in a worktree of its own. Unrelated work is another pull request. A big feature lands in steps that each work, not as one commit of ninety files. Name the issue (`Fixes #93`), so that merging closes it.
-- What is to be done lives in GitHub issues, labeled (`bug`, `enhancement`), not in local notes. Security problems and anything about the owner's account stay out of them.
-- A pull request says what changed, its level, and how it was checked. Review the diff yourself before asking for anyone's eyes, and fix what you find.
-- A change to the framework is pushed to its own branch of nya-owo/mygo and pinned in `go.mod` first: CI builds with neither `go.work` nor local paths.
-- **Who checks it** goes by its level. In doubt, or when it fits two, take the higher:
-
-  | Level | What | Before it merges |
-  |---|---|---|
-  | A | Logic, crashes, data, tests, CI, docs: what a test or the code itself proves | CI passes; a test reproduces the bug, where one can |
-  | B | Ordinary interface that follows `docs/ui.md` | A, and pictures of before and after (both themes, and over Now Playing or with glass off where it shows there), from the isolated profile of `cloudy-dev`; the owner looks at the pictures |
-  | C | Motion, glass and liquid, sound, new features, a new look, anything that acts on the account or deletes | B, and a test build that the owner tries. Several C changes go in one test build |
-
-- A may be merged without asking once CI passes: watch the run, then `gh pr merge <number> --squash`. GitHub doesn't hold the merge back, so `--auto` would merge at once. B and C wait for the owner's yes. Releases, replies to people and changes to the repository's settings always do.
-- Merge with a squash, so that a change reverts as one commit. Pull requests of others keep their commits and authorship.
-- Others' pull requests: let CI run (a first-time contributor's waits for approval) and leave a review on GitHub before merging. Never merge one whose CI hasn't run.
-- Commits are by `nya-owo <351638786+nya-owo@users.noreply.github.com>`, never a real address.
-- Between releases, a preview (`preview.yml`, by hand when the owner says so; it no longer goes out by itself each night) gives what main holds to the listeners who chose 预览版, so that the owner isn't the only one who tries it. Its notes leave out the supporters added to the thanks wall (`scripts/preview-notes.sh` skips them, and they alone make no preview): don't put them in by hand either. What acts on the account, deletes, or touches the updates is still tried by the owner before it merges.
-- Release what has been in previews for three to five days (RELEASING.md, "The two channels"). Only a crash, lost data or a broken update goes out at once.
+- Framework changes are made on `WJQSERVER/mygo`, tagged `v<upstream tag>-u<n>`, pushed, and pinned in `go.mod` first: the app builds from the tag, not a local path.
+- App releases: bump `version` in `mygo.json`, add the version's section at the top of `CHANGELOG.md`, push main, then tag `v<version>` — the release workflows build and publish (RELEASING.md).
+- Upstream app (`nya-owo/cloudy`) merges are semantic: take what the fork keeps, and leave out what it does not — the thanks wall, supporters, sponsorship, the feedback card and the author links are removed by design; don't reintroduce them from upstream commits, and don't keep their data in the repository.
+- Merging upstream framework (`egoist/mygo`) is a deliberate version move, tested as a whole; single fixes can be cherry-picked onto the fork's branch between moves.
 
 ## The interface
 
@@ -70,12 +56,12 @@ The settings follow one design (decided 2026-11-28, revised the same day; mockup
 - Sliders (`settingSlider`) and the swatches of 主题色 stay: they are values that a menu can't hold. 主题色 is one row: our colours, then the desktop's, the cover's and the wheel (`accentSwatch`), the one chosen ringed.
 - A group has two rows or more: a lone row joins the group next to it.
 - Paths are a `k.menu` value of their last two names (`shortPath`); the whole path is in the row's tooltip.
-- Exceptions are the rich cards (`k.block`: account, about, support, feedback, backdrop and glass previews), which have their own layout.
+- Exceptions are the rich cards (`k.block`: account, about, backdrop and glass previews), which have their own layout.
 - Corners are 8, 14, 20 or 26 (`TestCornersKeepToFour`).
 
 ## AI control and the cloudy-dev MCP
 
-Cloudy can be operated by Claude Code and Codex through the `cloudy-dev` MCP server: `internal/app/automation.go` (requests, app commands, state), `automation_actions.go` (the commands offered) and `automation_server.go` (the socket `%TEMP%\cloudy-automation.sock`, isolated profiles), the framework's `Window.Automate` / `AutomationCapture`, and the server itself in `mcp/` (its own Go module). AI control has no setting: it is always on, as the owner asked. Don't add one.
+Cloudy can be operated by Claude Code and Codex through the `cloudy-dev` MCP server: `internal/app/automation.go` (requests, app commands, state), `automation_actions.go` (the commands offered) and `automation_server.go` (the socket `%TEMP%\cloudy-automation.sock`, isolated profiles), the framework's `Window.Automate` / `AutomationCapture`, and the server itself in `mcp/` (its own Go module). AI control has no setting: it is always on. Don't add one.
 
 **Keep the MCP in step with the app, which mostly takes nothing.** `ui_inspect`, `ui_input` and `ui_capture` reach every page, button and dialog by its label, so most changes need no MCP work at all. Only:
 

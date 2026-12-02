@@ -12,7 +12,7 @@ Cloudy is released from `WJQSERVER/cloudy`, the remote called `origin` in the lo
    The release holds what is on main (AGENTS.md, "How changes land"). Its Test run must have passed on the commit released; the suite isn't run again here:
 
    ```bash
-   gh run list --repo nya-owo/cloudy --workflow test.yml --branch main -L1
+   gh run list --repo WJQSERVER/cloudy --workflow test.yml --branch main -L1
    ```
 
 2. Bump `version` in `mygo.json`, and add a `## 1.2.7` section at the top of `CHANGELOG.md` saying, in Chinese, what changed for people using the app since the last release (`git log v1.2.6..HEAD`). Commit both in a commit titled just the version, e.g. `1.2.7`. MyGo's updater shows that section in the app's update window, and the release page takes it as its notes; the release fails without one.
@@ -68,15 +68,15 @@ Listeners choose 稳定版 or 预览版 in 设置 → 关于 → 更新 (Windows
 `preview.yml` publishes a preview of the newest commit of main whose tests passed, started by hand when the owner says so: it no longer goes out by itself each night (the owner stopped that at 1.4.5-preview.5). Its notes are the titles of the commits since the last one (supporters on the thanks wall don't count), after what `notes` asks to try; with `replace`, `notes` is the whole of them, in Markdown, for a preview whose notes the owner wants written out; `commit` builds one of main's commits whose tests passed in place of the newest, to leave out what was merged after it:
 
 ```bash
-gh workflow run preview.yml --repo nya-owo/cloudy -f notes="要大家试什么"
-gh workflow run preview.yml --repo nya-owo/cloudy -f replace=true -f notes="$(cat notes.md)"
-gh workflow run preview.yml --repo nya-owo/cloudy -f commit=4fea990c   # leave out what came after it on main
+gh workflow run preview.yml --repo WJQSERVER/cloudy -f notes="要大家试什么"
+gh workflow run preview.yml --repo WJQSERVER/cloudy -f replace=true -f notes="$(cat notes.md)"
+gh workflow run preview.yml --repo WJQSERVER/cloudy -f commit=4fea990c   # leave out what came after it on main
 ```
 
 A preview is the prerelease `preview-1.4.5-preview.N`, its notes the titles of the commits, without those that only add supporters to the thanks wall: they reach listeners with the next change of the app. Installed previews find it by the manifests in the prerelease tagged `preview`: never delete that one, nor the last few previews, which its manifests name and the next deltas are made from. A bad preview is replaced by the next, not withdrawn: revert on main, then start the workflow. Check what it offers:
 
 ```bash
-curl -sL https://github.com/nya-owo/cloudy/releases/download/preview/update-windows-amd64.json
+curl -sL https://github.com/WJQSERVER/cloudy/releases/download/preview/update-windows-amd64.json
 ```
 
 ## The speech recognition libraries

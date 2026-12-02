@@ -6,9 +6,9 @@
 
 **原生、轻量的第三方网易云音乐桌面客户端**
 
-[![最新版本](https://img.shields.io/github/v/release/nya-owo/cloudy?label=%E6%9C%80%E6%96%B0%E7%89%88%E6%9C%AC&color=e0606a)](https://github.com/nya-owo/cloudy/releases/latest)
-[![下载量](https://img.shields.io/github/downloads/nya-owo/cloudy/total?label=%E4%B8%8B%E8%BD%BD&color=e0606a)](https://github.com/nya-owo/cloudy/releases)
-[![Stars](https://img.shields.io/github/stars/nya-owo/cloudy?label=Stars&color=e0606a)](https://github.com/nya-owo/cloudy/stargazers)
+[![最新版本](https://img.shields.io/github/v/release/WJQSERVER/cloudy?label=%E6%9C%80%E6%96%B0%E7%89%88%E6%9C%AC&color=e0606a)](https://github.com/WJQSERVER/cloudy/releases/latest)
+[![下载量](https://img.shields.io/github/downloads/WJQSERVER/cloudy/total?label=%E4%B8%8B%E8%BD%BD&color=e0606a)](https://github.com/WJQSERVER/cloudy/releases)
+[![Stars](https://img.shields.io/github/stars/WJQSERVER/cloudy?label=Stars&color=e0606a)](https://github.com/WJQSERVER/cloudy/stargazers)
 ![平台](https://img.shields.io/badge/Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-555)
 [![许可证](https://img.shields.io/badge/license-AGPL--3.0-555)](LICENSE)
 
@@ -16,7 +16,7 @@
 
 <img src="docs/media/demo-nowplaying.webp" width="860" alt="正在播放页：丝绸背景随封面变色，歌词逐字点亮">
 
-<sub><a href="https://github.com/nya-owo/cloudy/raw/main/docs/media/demo.mp4">下载 24 秒演示视频</a>（无声，7.5 MB）</sub>
+<sub><a href="https://github.com/WJQSERVER/cloudy/raw/main/docs/media/demo.mp4">下载 24 秒演示视频</a>（无声，7.5 MB）</sub>
 
 </div>
 
@@ -151,7 +151,7 @@ curl -fsSL https://github.com/WJQSERVER/cloudy/releases/latest/download/install.
 
 ## 下载
 
-到 [Releases](https://github.com/nya-owo/cloudy/releases/latest) 下载，安装包排在文件列表最前面。amd64 是 x64 / Intel，arm64 是 ARM64 / Apple 芯片。
+到 [Releases](https://github.com/WJQSERVER/cloudy/releases/latest) 下载，安装包排在文件列表最前面。amd64 是 x64 / Intel，arm64 是 ARM64 / Apple 芯片。
 
 | 系统 | 文件 | 状态 |
 |---|---|---|
@@ -178,7 +178,7 @@ xattr -cr /Applications/Cloudy.app
 也可以用一行命令安装最新版，这样装的不会被拦：
 
 ```bash
-curl -fsSL https://github.com/nya-owo/cloudy/releases/latest/download/install.sh | sh
+curl -fsSL https://github.com/WJQSERVER/cloudy/releases/latest/download/install.sh | sh
 ```
 
 未签名的 macOS 构建会把登录态保存在用户数据目录的私有文件（`0600`）中，避免自动更新后反复弹出钥匙串密码或丢失登录。
@@ -202,7 +202,7 @@ curl -fsSL https://github.com/nya-owo/cloudy/releases/latest/download/install.sh
 
 </details>
 
-遇到问题欢迎到 [Issues](https://github.com/nya-owo/cloudy/issues) 反馈。
+遇到问题欢迎到 [Issues](https://github.com/WJQSERVER/cloudy/issues) 反馈。
 
 ## 构建
 
@@ -217,11 +217,11 @@ go run ./scripts/testshard       # 只跑 internal/app，分 8 个进程同时�
 
 ## 贡献者
 
-<a href="https://github.com/nya-owo/cloudy/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=nya-owo/cloudy" alt="贡献者">
+<a href="https://github.com/WJQSERVER/cloudy/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=WJQSERVER/cloudy" alt="贡献者">
 </a>
 
-Cloudy 由 **nya-owo** 开发并维护，同时借助 AI 编程助手 **Claude**（Anthropic）和 **OpenAI Codex** 协助完成开发工作。感谢每一位提 PR、提 Issue 的朋友。
+Cloudy 由 **WJQSERVER** 维护，基于 egoist 的原项目修改，借助 AI 编程助手协助开发。感谢每一位提 PR、提 Issue 的朋友。
 
 ## 致谢
 
