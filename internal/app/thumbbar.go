@@ -72,13 +72,16 @@ func (a *app) syncThumbs() {
 		// The new cover is in. Until it is, the one before stays: going
 		// back to the window in between, which shows nothing while it is
 		// minimized or in the tray, left the thumbnail blank.
-		if at != nil && !window && at.track != st.track {
-			// Windows 10 kept the last thumbnail's frame for a new cover
-			// and stretched it until the pointer came back over the
-			// taskbar (a viewer, 1.3.1). Off and on again in the same
-			// breath, DWM measures the new one afresh.
-			a.win.SetThumbnail(nil)
-		}
+		//
+		// The cover changes in place, never off and on again. The taskbar
+		// lays the thumbnail out with the bitmap DWM holds; without one it
+		// asks, and an answer not given at once came too late: it took the
+		// window's wide frame and stretched the cover into it the first
+		// time the pointer came after each song (#89, #223). The framework
+		// now gives DWM each cover as it comes, so it never has to ask.
+		// Turning the thumbnail off and on (1.3.1, widened by #92) only
+		// made DWM ask again.
+		//
 		// Match the player bar for animated WebP art: the system's
 		// image decoder needs a still frame rather than the animation.
 		a.win.SetThumbnail(stillCover(a.pl.Cover()))

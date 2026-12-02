@@ -95,6 +95,7 @@ type menuAction struct {
 	// locked, if set, says why it cannot be chosen: it shows dimmed, and a
 	// press says so, keeping the menu open.
 	locked string
+	danger bool // it deletes: red under the pointer
 	do     func()
 	sub    [][]menuAction
 }
@@ -380,12 +381,12 @@ func (a *app) menuOverlay(c *ui.Context) {
 					m.measure(page)
 					m.pageIn(page, "sub:"+sub.label)
 					page.Children(func() {
-						if a.menuRow(c.Key("back"), menuAction{label: "返回", title: sub.label, icon: iconBack}, false, ink).Clicked() {
+						if a.menuRow(c.Key("back"), menuAction{label: "返回", title: sub.label, icon: iconBack}, false, true, ink).Clicked() {
 							m.sub, m.query = nil, ""
 						}
 						menuLine(c.Key("back-line"), ink)
 						a.menuSearch(c, ink)
-						ui.Scroll(c.Key("menu-list")).MaxHeight(menuListHeight).Gap(1).Children(func() { a.menuGroups(c, matching(sub.sub, m.query), ink) })
+						ui.Scroll(c.Key("menu-list")).MaxHeight(menuListHeight).Gap(1).Children(func() { a.menuGroups(c, matching(sub.sub, m.query), true, ink) })
 					})
 					return
 				}
@@ -400,9 +401,9 @@ func (a *app) menuOverlay(c *ui.Context) {
 					a.menuSearch(c, ink)
 					groups := matching(m.groups, m.query)
 					if room := m.room(h); menuRows(m.groups) > room {
-						ui.Scroll(c.Key("menu-groups")).MaxHeight(room).Gap(1).Children(func() { a.menuGroups(c, groups, ink) })
+						ui.Scroll(c.Key("menu-groups")).MaxHeight(room).Gap(1).Children(func() { a.menuGroups(c, groups, menuHasIcons(m.groups), ink) })
 					} else {
-						a.menuGroups(c, groups, ink)
+						a.menuGroups(c, groups, menuHasIcons(m.groups), ink)
 					}
 				})
 			})
@@ -443,14 +444,15 @@ func (a *app) menuSearch(c *ui.Context, ink paneInk) {
 	}
 }
 
-// menuGroups lists groups in the menu, a line between them.
-func (a *app) menuGroups(c *ui.Context, groups [][]menuAction, ink paneInk) {
+// menuGroups lists groups in the menu, a line between them; icons says that
+// rows of its page have icons, as the one back from a list has.
+func (a *app) menuGroups(c *ui.Context, groups [][]menuAction, icons bool, ink paneInk) {
 	for i, group := range groups {
 		if i > 0 {
 			menuLine(c.Key(i), ink)
 		}
 		for _, act := range group {
-			if row := a.menuRow(c, act, act.sub != nil, ink); row.Clicked() {
+			if row := a.menuRow(c, act, act.sub != nil, icons, ink); row.Clicked() {
 				if act.locked != "" {
 					a.toast = act.locked
 					continue
@@ -467,9 +469,24 @@ func (a *app) menuGroups(c *ui.Context, groups [][]menuAction, ink paneInk) {
 	}
 }
 
+// menuHasIcons reports whether rows of groups have icons: those that have
+// none keep the room of one then, for all the words to start in one line.
+// Give every row of a menu an icon, or none (TestMenusHaveIconsOrNone).
+func menuHasIcons(groups [][]menuAction) bool {
+	for _, g := range groups {
+		for _, act := range g {
+			if act.icon != nil {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // menuRow is a row of a menu, its corners concentric with the pane's,
-// lighter under the pointer; opens says that it opens more.
-func (a *app) menuRow(c *ui.Context, act menuAction, opens bool, ink paneInk) ui.Element {
+// lighter under the pointer; opens says that it opens more, icons that rows
+// of the menu have icons.
+func (a *app) menuRow(c *ui.Context, act menuAction, opens, icons bool, ink paneInk) ui.Element {
 	b := ui.ButtonBase(c.Key(act.label)).Role(ui.RoleMenuItem).Label(act.label).Height(38).PaddingX(10).Gap(11).Radius(14).
 		AlignItems(ui.Center).Justify(ui.Start).FocusRing(false)
 	bg := ui.Transparent
@@ -487,11 +504,21 @@ func (a *app) menuRow(c *ui.Context, act menuAction, opens bool, ink paneInk) ui
 	if title == "" {
 		title = act.label
 	}
-	b.Children(func() {
-		if act.icon != nil {
-			ui.Icon(c, act.icon).Size(16, 16).Shrink(0).TextColor(ink.muted)
+	mark, words := ink.muted, ink.text
+	if act.danger {
+		if b.Hovered() || b.FocusVisible() {
+			mark, words = dangerColor, dangerColor
 		}
-		ui.Text(c, title).FontSize(13.5).FontWeight(500).SingleLine().Grow(1).Shrink(1).MinWidth(0)
+		mark, words = b.AnimateColor("mark", mark, motionHover), b.AnimateColor("words", words, motionHover)
+	}
+	b.Children(func() {
+		switch {
+		case act.icon != nil:
+			ui.Icon(c, act.icon).Size(16, 16).Shrink(0).TextColor(mark)
+		case icons:
+			ui.Box(c.Key("no-icon")).Size(16, 16).Shrink(0)
+		}
+		ui.Text(c, title).FontSize(13.5).FontWeight(500).SingleLine().Grow(1).Shrink(1).MinWidth(0).TextColor(words)
 		if act.tag != "" {
 			vipTag(c, act.tag, act.tag == "SVIP")
 		}
@@ -513,6 +540,14 @@ func menuLine(c *ui.Context, ink paneInk) {
 	ui.Box(c).Height(0.5).Margin(4, 10).Background(ink.line)
 }
 
+// valueSelect is paneSelect as the settings' rows have it: the value and
+// its ⌄, with no capsule round it.
+func (a *app) valueSelect(c *ui.Context, label string, selected *string, options []string, family ...func(option string) string) bool {
+	a.selectPlain = true
+	defer func() { a.selectPlain = false }()
+	return a.paneSelect(c, label, selected, options, family...)
+}
+
 // paneSelect is a select of options, its list a pane, reporting a change.
 // family, if given, is the font each option is shown in.
 func (a *app) paneSelect(c *ui.Context, label string, selected *string, options []string, family ...func(option string) string) bool {
@@ -524,16 +559,38 @@ func (a *app) paneSelect(c *ui.Context, label string, selected *string, options 
 	}
 	ink := a.inkOn(false)
 	sel := ui.SelectBase(c, selected)
-	bg := ink.hover
-	if sel.Trigger.Hovered() {
-		bg = ink.press
+	const rowH, rowGap, pad = 34, 1, 6
+	if a.selectPlain {
+		// Its ⌄ points where the list opens: up where there is no room
+		// for it below, as the popup is placed (ui's alongTarget).
+		turn := float32(0)
+		if selectOpensUp(c, sel.Trigger.Bounds(), len(options)*(rowH+rowGap)-rowGap+2*pad+6) {
+			turn = 180
+		}
+		// In the settings, a value and its ⌄, with no capsule round it:
+		// the rows there have three controls, not a capsule of each kind.
+		bg := ui.Transparent
+		if sel.Trigger.Hovered() {
+			bg = ink.hover
+		}
+		sel.Trigger.MinWidth(0).MaxWidth(320).Height(32).PaddingX(10).Gap(6).Radius(8).AlignItems(ui.Center).FocusRing(false).Label(label).Tooltip(*selected).
+			Background(sel.Trigger.AnimateColor("bg", bg, ui.Animation{Duration: 100 * time.Millisecond})).Children(func() {
+			font(ui.Text(c, *selected).FontSize(14).SingleLine().Shrink(1).MinWidth(0).TextColor(ink.muted), *selected)
+			needsTag(c, *selected)
+			ui.Icon(c, iconDown).Size(12, 12).Shrink(0).TextColor(ink.faint).Rotate(sel.Trigger.AnimateTo("turn", turn, motionHover))
+		})
+	} else {
+		bg := ink.hover
+		if sel.Trigger.Hovered() {
+			bg = ink.press
+		}
+		sel.Trigger.MinWidth(112).MaxWidth(220).Height(32).PaddingX(14).Gap(8).Radius(999).Border(0.5, ink.line).AlignItems(ui.Center).FocusRing(false).Label(label).
+			Background(sel.Trigger.AnimateColor("bg", bg, ui.Animation{Duration: 100 * time.Millisecond})).Children(func() {
+			font(ui.Text(c, *selected).FontSize(13).SingleLine().Grow(1).Shrink(1).MinWidth(0).TextColor(ink.text), *selected)
+			needsTag(c, *selected)
+			ui.Icon(c, iconUpDown).Size(13, 13).Shrink(0).TextColor(ink.faint)
+		})
 	}
-	sel.Trigger.MinWidth(112).MaxWidth(220).Height(32).PaddingX(14).Gap(8).Radius(999).Border(0.5, ink.line).AlignItems(ui.Center).FocusRing(false).Label(label).
-		Background(sel.Trigger.AnimateColor("bg", bg, ui.Animation{Duration: 100 * time.Millisecond})).Children(func() {
-		font(ui.Text(c, *selected).FontSize(13).SingleLine().Grow(1).Shrink(1).MinWidth(0).TextColor(ink.text), *selected)
-		needsTag(c, *selected)
-		ui.Icon(c, iconUpDown).Size(13, 13).Shrink(0).TextColor(ink.faint)
-	})
 	// The list grows out of the button, and goes back into it: the select
 	// builds it no more once it closes, so it goes as rows built where it
 	// was (growGhost).
@@ -541,7 +598,6 @@ func (a *app) paneSelect(c *ui.Context, label string, selected *string, options 
 	open := sel.Open()
 	grown := a.growK(c, key, open, growOpen)
 	from := sel.Trigger.Bounds()
-	const rowH, rowGap, pad = 34, 1, 6
 	list := func(item func(o string) ui.Element, after func()) func(body ui.Element) {
 		return func(body ui.Element) {
 			body.Padding(pad).Gap(rowGap)
@@ -664,4 +720,15 @@ func (m *paneMenu) measure(page ui.Element) {
 	if b := page.LayoutBounds(); b.H > 0 {
 		m.natural = b.H + 12
 	}
+}
+
+// selectOpensUp reports whether a select's list, h tall under trigger,
+// opens above it: as package ui places a popup, where it overflows the
+// window less than below.
+func selectOpensUp(c *ui.Context, trigger ui.Rect, h int) bool {
+	_, win := c.Size()
+	const margin = 4
+	over := func(y float32) float32 { return max(0, margin-y) + max(0, y+float32(h)-(win-margin)) }
+	below, above := over(trigger.Y+trigger.H), over(trigger.Y-float32(h))
+	return below > 0 && above < below
 }

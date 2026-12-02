@@ -1,10 +1,10 @@
 package app
 
 import (
+	"cmp"
 	"fmt"
 	"time"
 
-	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
 	"netease-music-mygo/internal/download"
@@ -15,22 +15,25 @@ import (
 // take a whole batch for one burst. Tests set it to zero.
 var batchLikePause = 100 * time.Millisecond
 
-// playlistDetailsMenu is what a playlist's three dots opens: its batch
-// actions, and the ways to share it.
+// playlistDetailsMenu is what a playlist's three dots opens: what to do with
+// its songs, then, for the listener's own, how it looks, the ways to share
+// it, and last what deletes it.
 func (a *app) playlistDetailsMenu(pl *netease.Playlist) [][]menuAction {
-	share := [][]menuAction{{
-		{label: "复制歌单链接", icon: iconCopy, do: func() { copyText(pl.URL()) }},
-		{label: "复制歌单名和链接", icon: iconCopy, do: func() { copyText(pl.Name + "\n" + pl.URL()) }},
-		{label: "在浏览器中打开", icon: iconLink, do: func() {
-			if err := mygo.Shell.OpenExternal(pl.URL()); err != nil {
-				a.toast = "无法打开浏览器"
-			}
-		}},
-	}}
-	return [][]menuAction{
-		{{label: "批量操作", icon: iconQueue, do: func() { a.startBatch(pl) }}},
-		{{label: "分享", icon: iconLink, sub: share}},
+	mine := a.editable(pl.ID)
+	var songs []menuAction
+	if (mine != nil || a.profile != nil && a.isLikedPlaylist(pl.ID) && a.orderedHere(pl.ID)) && len(pl.Tracks) > 1 {
+		songs = append(songs, menuAction{label: "调整顺序", icon: iconReorder, do: func() { a.startOrder(pl) }})
 	}
+	songs = append(songs, menuAction{label: "批量操作", icon: iconCheck, do: func() { a.startBatch(pl) }})
+	if mine != nil {
+		return append([][]menuAction{songs}, a.playlistMenu(mine)...)
+	}
+	return [][]menuAction{songs, {a.shareAction(pl)}}
+}
+
+// shareAction is the ways to share pl.
+func (a *app) shareAction(pl *netease.Playlist) menuAction {
+	return menuAction{label: "分享", icon: iconLink, sub: [][]menuAction{a.linkActions("歌单", pl.Name, pl.URL())}}
 }
 
 // playlistDetailsHead is the playlist the details menu acts on.
@@ -57,9 +60,14 @@ func (a *app) playlistDetailsHead(pl *netease.Playlist) func(c *ui.Context, ink 
 // not have yet, in their order.
 func (a *app) downloadAll(tracks []netease.Track) {
 	a.loadDownloads(false)
-	queued, skipped := 0, 0
+	queued, skipped, have := 0, 0, 0
 	for _, tr := range tracks {
-		if tr.LocalPath != "" || tr.ProgramID != 0 || !tr.Playable() || a.downloaded(tr.ID) || a.downloadPending(tr.ID) {
+		if tr.LocalPath != "" || a.downloaded(tr.ID) {
+			skipped++
+			have++
+			continue
+		}
+		if tr.ProgramID != 0 || !tr.Playable() || a.downloadPending(tr.ID) {
 			skipped++
 			continue
 		}
@@ -67,6 +75,8 @@ func (a *app) downloadAll(tracks []netease.Track) {
 		queued++
 	}
 	switch {
+	case queued == 0 && have > 0 && have == len(tracks):
+		a.toast = "这些歌都已经下载过了"
 	case queued == 0:
 		a.toast = "没有可下载的歌曲"
 	case skipped > 0:
@@ -133,12 +143,19 @@ func (a *app) setLikedAll(tracks []netease.Track, like bool) {
 		doing, done = "正在取消喜欢 %d 首…", "已取消喜欢 %d 首"
 	}
 	a.toast = fmt.Sprintf(doing, len(ids))
-	gen := a.accountGen
+	gen, ends := a.accountGen, a.loginEnds()
 	go func() {
-		failed := 0
+		failed, reason := 0, ""
 		for i, id := range ids {
+			// Another account's hearts are not to change.
+			select {
+			case <-ends:
+				return
+			default:
+			}
 			if err := likeSong(id, like); err != nil {
 				failed++
+				reason = cmp.Or(netease.Reason(err), reason)
 				a.post(func() {
 					if gen == a.accountGen {
 						if a.likeEdits[id] == nil && a.liked[id] == like {
@@ -146,9 +163,19 @@ func (a *app) setLikedAll(tracks []netease.Track, like bool) {
 						}
 					}
 				})
+			} else {
+				a.post(func() {
+					if gen == a.accountGen {
+						a.heartMade(id, like, time.Now())
+					}
+				})
 			}
 			if i+1 < len(ids) && batchLikePause > 0 {
-				time.Sleep(batchLikePause)
+				select {
+				case <-ends:
+					return
+				case <-time.After(batchLikePause):
+				}
 			}
 		}
 		a.post(func() {
@@ -158,6 +185,8 @@ func (a *app) setLikedAll(tracks []netease.Track, like bool) {
 			a.likeBatches--
 			if failed == 0 {
 				a.toast = fmt.Sprintf(done, len(ids))
+			} else if reason != "" {
+				a.toast = fmt.Sprintf("操作完成，%d 首失败：%s", failed, reason)
 			} else {
 				a.toast = fmt.Sprintf("操作完成，%d 首失败", failed)
 			}
@@ -196,6 +225,7 @@ type batchSelection struct {
 	songs     bool  // the songs a page other than a playlist lists
 	at        route // that page
 	downloads bool
+	order     bool // to change the playlist's order (ui_order_mode.go)
 	selected  map[int64]bool
 }
 
@@ -372,6 +402,10 @@ func (a *app) batchBar(c *ui.Context, foreground float32) {
 	if pl == nil {
 		return
 	}
+	if a.batch.order {
+		a.orderBar(c, pl, foreground)
+		return
+	}
 	a.songsBar(c, pl.Tracks, pl.SpecialType == 5, foreground)
 }
 
@@ -412,8 +446,16 @@ func (a *app) songsBar(c *ui.Context, tracks []netease.Track, liked bool, foregr
 		next := pillButton(c.Key("batch-next"), iconNext, "下一首播放", pal.hover.Over(pal.bg), pal.text)
 		queue := pillButton(c.Key("batch-queue"), iconQueue, "加入队列", pal.hover.Over(pal.bg), pal.text)
 		toList := pillButton(c.Key("batch-playlist"), iconPlus, "加入歌单", pal.hover.Over(pal.bg), pal.text)
+		buttons := []ui.Element{download, like, next, queue, toList}
+		// The drive's songs can leave it (#75), after a dialog that asks.
+		var cloudDel ui.Element
+		onCloud := a.route.page == pageCloud
+		if onCloud {
+			cloudDel = pillButton(c.Key("batch-cloud-delete"), iconTrash, "删除", pal.hover.Over(pal.bg), dangerColor)
+			buttons = append(buttons, cloudDel)
+		}
 		if chosenN == 0 {
-			for _, b := range []ui.Element{download, like, next, queue, toList} {
+			for _, b := range buttons {
 				b.Disabled(true).Opacity(0.5)
 			}
 		}
@@ -424,7 +466,9 @@ func (a *app) songsBar(c *ui.Context, tracks []netease.Track, liked bool, foregr
 		}
 		switch {
 		case download.Clicked():
-			a.downloadAll(take())
+			// The choice stays until the dialog says which of the songs
+			// are downloaded already and the listener confirms (#86).
+			a.confirmBatchDownload(a.chosenOf(tracks))
 		case like.Clicked():
 			if liked {
 				a.unlikeAll(take())
@@ -439,6 +483,9 @@ func (a *app) songsBar(c *ui.Context, tracks []netease.Track, liked bool, foregr
 			// The choice stays until a playlist is picked: the menu may
 			// be closed without one.
 			a.addAllMenu(toList, false, a.chosenOf(tracks))
+		case onCloud && cloudDel.Clicked():
+			// The choice stays until the songs are deleted.
+			a.confirmCloudDelete(a.chosenOf(tracks))
 		}
 		if pillButton(c.Key("batch-cancel"), nil, "取消", pal.hover.Over(pal.bg), pal.text).Clicked() {
 			a.cancelBatch()

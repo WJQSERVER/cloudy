@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -386,4 +387,168 @@ func TestDownloadRebufferWaitsAfterStarvation(t *testing.T) {
 		t.Fatal("rebuffer did not wake after cushion filled")
 	}
 	dl.Close()
+}
+
+// A connection that keeps trickling bytes, too few for the song, never lets
+// the idle timer go off: the song stuttered until the listener dragged it
+// (#79). The stream running dry again and again cuts it, and the rest comes
+// on a connection of its own, from where the first got.
+func TestDownloadReconnectsSlowConnection(t *testing.T) {
+	b, err := os.ReadFile("testdata/seek.mp3")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ref := decodeAll(t, b)
+	cut := len(b) / 3
+	var requests, ranges atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
+		rng := r.Header.Get("Range")
+		if rng == "" {
+			w.Header().Set("Content-Length", strconv.Itoa(len(b)))
+			w.WriteHeader(http.StatusOK)
+			w.Write(b[:cut])
+			w.(http.Flusher).Flush()
+			// Then a byte now and then, as a throttled CDN node sends.
+			for i := cut; i < len(b); i++ {
+				select {
+				case <-r.Context().Done():
+					return
+				case <-time.After(40 * time.Millisecond):
+				}
+				w.Write(b[i : i+1])
+				w.(http.Flusher).Flush()
+			}
+			return
+		}
+		ranges.Add(1)
+		fromStr, _, _ := strings.Cut(strings.TrimPrefix(rng, "bytes="), "-")
+		from, _ := strconv.Atoi(fromStr)
+		w.Header().Set("Content-Range", fmt.Sprintf("bytes %d-%d/%d", from, len(b)-1, len(b)))
+		w.Header().Set("Content-Length", strconv.Itoa(len(b)-from))
+		w.WriteHeader(http.StatusPartialContent)
+		w.Write(b[from:])
+	}))
+	defer srv.Close()
+
+	c := NewCache(t.TempDir(), 1<<30)
+	st := &netease.Stream{URL: srv.URL, Size: int64(len(b)), Level: "exhigh", Type: "mp3"}
+	dl := c.download(12, st)
+	s, err := openStream(dl, int64(len(ref)/2)*1000/44100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	done := make(chan []float32, 1)
+	go func() {
+		var got []float32
+		buf := make([]float32, 4096)
+		for {
+			n, err := s.Read(buf)
+			got = append(got, buf[:n]...)
+			if err != nil {
+				done <- got
+				return
+			}
+		}
+	}()
+	var got []float32
+	select {
+	case got = <-done:
+	case <-time.After(15 * time.Second):
+		t.Fatalf("the slow connection was never cut: %d requests", requests.Load())
+	}
+	if ranges.Load() == 0 {
+		t.Fatal("no Range request for the rest")
+	}
+	if len(got) != len(ref) || maxDiff(got, ref) != 0 {
+		t.Fatalf("decoded %d of %d samples, diff=%v", len(got), len(ref), maxDiff(got, ref))
+	}
+}
+
+// slowDownload is a download of a song of 100 KB/s, 10 s long, and a reader
+// of it that plays, which had its first bytes.
+func slowDownload(t *testing.T) (*download, *downloadReader) {
+	t.Helper()
+	dl := &download{size: 1000 << 10, durationMs: 10_000, cancel: func() {}, users: 1}
+	dl.cond.L = &dl.mu
+	dl.head = &fetcher{head: true}
+	t.Cleanup(dl.Close)
+	r := &downloadReader{d: dl, rebuffer: true}
+	_ = dl.write(make([]byte, 1<<10))
+	if n, err := r.Read(make([]byte, 1<<10)); n != 1<<10 || err != nil {
+		t.Fatalf("read %d, %v", n, err)
+	}
+	return dl, r
+}
+
+// A connection slower than the song has the stream wait for more of it the
+// next time it runs dry, rather than stutter on 64 KB at a time; one that
+// keeps up does not.
+func TestSlowConnectionGrowsCushion(t *testing.T) {
+	dl, _ := slowDownload(t)
+	start := time.Now()
+	dl.mu.Lock()
+	defer dl.mu.Unlock()
+	var waits []time.Duration
+	for i := range 5 {
+		// 20 KB/s.
+		dl.grow(dl.head, int64(i)*40<<10, start.Add(time.Duration(i)*2*time.Second))
+		waits = append(waits, dl.cushion)
+	}
+	want := []time.Duration{0, 2 * time.Second, 4 * time.Second, 8 * time.Second, 12 * time.Second}
+	if !slices.Equal(waits, want) {
+		t.Fatalf("cushions %v, want %v", waits, want)
+	}
+	// Running dry again at once says nothing of the connection.
+	dl.grow(dl.head, 160<<10+1, start.Add(8100*time.Millisecond))
+	if dl.cushion != cushionMax {
+		t.Fatalf("cushion %v after running dry at once", dl.cushion)
+	}
+	// 200 KB/s: it keeps up again.
+	dl.grow(dl.head, 560<<10, start.Add(10*time.Second))
+	if dl.cushion != 0 {
+		t.Fatalf("cushion %v on a connection that keeps up", dl.cushion)
+	}
+}
+
+// The stream waits for its cushion, and is reported dry meanwhile; a jump
+// elsewhere ends the wait.
+func TestCushionWaitEndsOnJump(t *testing.T) {
+	for _, jump := range []bool{false, true} {
+		dl, r := slowDownload(t)
+		dl.mu.Lock()
+		dl.cushion = 2 * time.Second // 200 KB
+		dl.mu.Unlock()
+		got := make(chan int, 1)
+		go func() {
+			n, _ := r.Read(make([]byte, 64<<10))
+			got <- n
+		}()
+		for !dl.dry(0) {
+			time.Sleep(time.Millisecond)
+		}
+		_ = dl.write(make([]byte, 100<<10))
+		select {
+		case n := <-got:
+			t.Fatalf("played on with %d bytes, short of the cushion", n)
+		case <-time.After(rebufferMaxWait + 200*time.Millisecond):
+		}
+		if jump {
+			dl.hurry()
+		} else {
+			_ = dl.write(make([]byte, 100<<10))
+		}
+		select {
+		case n := <-got:
+			if n != 64<<10 {
+				t.Fatalf("read %d bytes", n)
+			}
+		case <-time.After(time.Second):
+			t.Fatalf("still waiting, jump %v", jump)
+		}
+		if dl.dry(0) {
+			t.Fatal("dry while it plays")
+		}
+	}
 }
