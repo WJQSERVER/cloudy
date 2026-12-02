@@ -17,9 +17,10 @@ func TestStreamTypes(t *testing.T) {
 		ok         bool
 	}{
 		{"mp3", "exhigh", true}, {"flac", "lossless", true}, {"wav", "hires", true},
+		{"ogg", "standard", true}, {"ogg", "lossless", true},
 		{"m4a", "exhigh", true}, {"aac", "standard", true}, {"wma", "higher", true},
 		{"m4a", "lossless", false}, {"aac", "hires", false},
-		{"ape", "exhigh", false}, {"ogg", "standard", false},
+		{"ape", "exhigh", false},
 	} {
 		st, err := streamFromSongURLData(200, songURLData{URL: "https://audio.test/s", Type: tc.typ, Code: 200}, tc.level)
 		if tc.ok {

@@ -185,27 +185,29 @@ func TestCloudOGGStreams(t *testing.T) {
 	}
 }
 
-// A cloud M4A or AAC stream reaches the player where Media Foundation can
-// decode it, instead of being refused and retried as "loading".
-func TestCloudM4AStreamsOnWindows(t *testing.T) {
-	old := m4aStreams
-	m4aStreams = true
-	defer func() { m4aStreams = old }()
-	for _, tc := range []struct{ typ, want string }{
-		{"M4A", "m4a"}, {"aac", "aac"},
+// The cloud drive's M4A and AAC pass the gate below lossless on every
+// platform (the player skips one it cannot decode), and are turned down at
+// a lossless level, where their exhigh MP3 is better.
+func TestCloudM4AStreamsBelowLossless(t *testing.T) {
+	for _, tc := range []struct {
+		typ, level string
+		ok         bool
+	}{
+		{"m4a", "exhigh", true}, {"aac", "standard", true}, {"wma", "higher", true},
+		{"m4a", "lossless", false}, {"aac", "hires", false},
 	} {
 		st, err := streamFromSongURLData(200, songURLData{
-			URL: "http://audio.test/song." + tc.want, Type: tc.typ, Level: "exhigh",
-		}, "exhigh")
-		if err != nil {
-			t.Fatalf("%s: %v", tc.typ, err)
+			URL: "http://audio.test/song", Type: tc.typ, Code: 200,
+		}, tc.level)
+		if tc.ok {
+			if err != nil || st.Type != tc.typ {
+				t.Errorf("%s at %s: %v, %v", tc.typ, tc.level, st, err)
+			}
+			continue
 		}
-		if st.Type != tc.want {
-			t.Errorf("%s: type %q, want %q", tc.typ, st.Type, tc.want)
+		var format *UnsupportedFormatError
+		if !errors.As(err, &format) || format.Type != tc.typ {
+			t.Errorf("%s at %s: %v, want it unsupported", tc.typ, tc.level, err)
 		}
-	}
-	m4aStreams = false
-	if _, err := streamFromSongURLData(200, songURLData{URL: "http://audio.test/song.m4a", Type: "m4a"}, "exhigh"); !errors.Is(err, errUnsupportedFormat) {
-		t.Fatalf("m4a without a decoder: %v", err)
 	}
 }

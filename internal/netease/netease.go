@@ -597,21 +597,16 @@ func SongURL(id int64, level string) (*Stream, error) {
 var errUnsupportedFormat = errors.New("unsupported format")
 
 // StreamTypes are the types of audio the player takes from NetEase: MP3,
-// FLAC and the cloud drive's WAV (#54) at any level, with Ogg Vorbis,
-// which MyGo's pure-Go decoder plays everywhere; AAC, in an M4A or bare,
-// and WMA, which listeners upload to the cloud drive (#88), only where
-// Media Foundation decodes them, and below lossless only, as a song of the
-// catalog asked for losslessly is better heard as the exhigh MP3 than as
-// the M4A it is sometimes answered with.
+// FLAC, the cloud drive's WAV (#54) and Ogg Vorbis, which MyGo's decoders
+// play everywhere, at any level; AAC, in an M4A or bare, and WMA, which
+// listeners upload to the cloud drive (#88), below lossless only, as a
+// song of the catalog asked for losslessly is better heard as the exhigh
+// MP3 than as the M4A it is sometimes answered with. Where the player
+// cannot decode one of them (WMA off Windows), it says so and skips.
 var StreamTypes = []string{"mp3", "flac", "wav", "ogg", "vorbis", "m4a", "aac", "wma"}
 
 // losslessTypes are those of StreamTypes taken at a lossless level.
 var losslessTypes = []string{"mp3", "flac", "wav", "ogg", "vorbis"}
-
-// m4aStreams reports whether M4A/AAC streams may be handed to the player:
-// Windows decodes them with Media Foundation, other systems cannot. Tests
-// replace it.
-var m4aStreams = runtime.GOOS == "windows"
 
 // UnsupportedFormatError is a stream of a type the player does not take.
 type UnsupportedFormatError struct {
@@ -752,9 +747,7 @@ func streamFromSongURLData(code int, d songURLData, level string) (*Stream, erro
 	// Vorbis is MyGo's pure-Go decoder's, on every platform. AAC in an M4A
 	// or bare, and WMA, are Media Foundation's, Windows only, and never a
 	// lossless song of the catalog: its M4A answer is worse than the MP3.
-	taken := slices.Contains(StreamTypes, s.Type) ||
-		m4aStreams && (s.Type == "m4a" || s.Type == "aac" || s.Type == "wma")
-	if !taken || Lossless(level) && !slices.Contains(losslessTypes, s.Type) {
+	if !slices.Contains(StreamTypes, s.Type) || Lossless(level) && !slices.Contains(losslessTypes, s.Type) {
 		return nil, &UnsupportedFormatError{Type: s.Type}
 	}
 	if d.Peak != nil {
