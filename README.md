@@ -192,10 +192,9 @@ curl -fsSL https://github.com/WJQSERVER/cloudy/releases/latest/download/install.
 
 还没有在真机上充分测试，以下功能暂不可用或受限：
 
-- 桌面歌词锁定后鼠标不能穿透
+- 桌面歌词锁定后鼠标不能穿透（X11 可以；Wayland 需要、也已有输入区域支持，待真机验证）
 - Wayland 下窗口位置记不住，全局快捷键要经系统授权
 - 没有任务栏缩略图和缩略图按钮
-- 不能选择音频输出设备
 - 本地音乐文件夹不会自动刷新
 
 反馈时请写上发行版和桌面环境（GNOME / KDE…，X11 还是 Wayland）。
