@@ -1151,6 +1151,8 @@ func openStream(dl *download, durationMs int64) (stream, error) {
 	} else if format != "" {
 		if s, err := openOther(dl, durationMs, format); err == nil {
 			return s, nil
+		} else if s, err := openFFmpegStream(dl, format); err == nil {
+			return s, nil
 		}
 		return nil, &UnsupportedError{Format: format}
 	}
