@@ -228,6 +228,30 @@ func TestNowPlayingFrameBudget(t *testing.T) {
 	}
 }
 
+// With the desktop asking for less motion the stage holds its words where
+// they land, and asks for a frame only at a word's bounds: not through the
+// spring, the glow's fade or the sparks.
+func TestStageStillFrames(t *testing.T) {
+	a, tt, _ := playingApp()
+	a.settings.StageSparks = true
+	a.nowPlaying, a.npPane = true, paneStage
+	tt.Frame()
+	tt.SetPreferences(ui.Preferences{ReduceMotion: true})
+	tt.Frame()
+	// Through words being sung, 12 s in over the next five of the ten.
+	still := framesAt(a, tt, 12*time.Second)
+	tt.SetPreferences(ui.Preferences{})
+	tt.Frame()
+	full := framesAt(a, tt, 12*time.Second)
+	t.Logf("still %d frames a second, with motion %d", still, full)
+	if still > 6 {
+		t.Errorf("still: the stage asked for %d frames a second through the words", still)
+	}
+	if full <= still {
+		t.Errorf("with motion the stage asked for %d frames a second, not more than the still stage's %d", full, still)
+	}
+}
+
 // Another song's backdrop fades in over the last one's, which is then let
 // go, so that the backdrop stops asking for frames.
 func TestBackdropFadeEnds(t *testing.T) {

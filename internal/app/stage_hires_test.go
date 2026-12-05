@@ -42,7 +42,7 @@ func TestStageHiResKeepsWordLayout(t *testing.T) {
 	position := word.Start
 	tester := ui.NewTester(func(c *ui.Context) {
 		ui.Row(c).Padding(20).AlignItems(ui.Center).Children(func() {
-			stage.stageWord(c.Key("word"), word, wordShape{scale: 1.3, rotate: 5, drift: -8, margin: 24}, position, 64, white)
+			stage.stageWord(c.Key("word"), word, wordShape{scale: 1.3, rotate: 5, drift: -8, margin: 24}, position, 64, white, false)
 			ui.Text(c.Key("neighbor"), "回声").FontSize(64)
 		})
 	}, 500, 180)

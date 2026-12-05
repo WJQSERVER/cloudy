@@ -258,7 +258,7 @@ func partitaFit(c *ui.Context, l *lyrics.Line, rows []partitaRow, f float32, roo
 // middle, each sliding in from the side of its guide as its first word is
 // due, the words in it springing in as classic's do. The whole line is at
 // opacity fade, swelling a little as it goes.
-func (a *app) partitaLine(c *ui.Context, l *lyrics.Line, pos time.Duration, f, h float32, room ui.Rect, fade float32, accent ui.Color) {
+func (a *app) partitaLine(c *ui.Context, l *lyrics.Line, pos time.Duration, f, h float32, room ui.Rect, fade float32, accent ui.Color, still bool) {
 	const lookahead = 80 * time.Millisecond
 	rows := partitaRows(l, h)
 	if wordsLength(l.Words) > 40 {
@@ -280,11 +280,23 @@ func (a *app) partitaLine(c *ui.Context, l *lyrics.Line, pos time.Duration, f, h
 			x, scale, opacity := row.x+side, float32(0.85), float32(0)
 			if since > 0 {
 				e := springStep(since)
+				if still {
+					e = 1
+				}
 				x, scale, opacity = lerp(row.x+side, row.x, e), lerp(0.85, 1, e), clamp01(since/0.1)
+				if still {
+					opacity = 1
+				}
 			}
 			// The guide, a corner under the row's end, drawn in as it
 			// comes, lit while it is sung.
 			guide, color, alpha := easeOutCubic(since/0.4), white, float32(0.14)
+			if still {
+				guide = 0
+				if since > 0 {
+					guide = 1
+				}
+			}
 			switch {
 			case end > 0:
 				alpha = 0.22
@@ -314,7 +326,7 @@ func (a *app) partitaLine(c *ui.Context, l *lyrics.Line, pos time.Duration, f, h
 				}).
 				Children(func() {
 					for i, w := range words {
-						a.stageWord(c.Key(i), w, shapes[i], pos, f, accent)
+						a.stageWord(c.Key(i), w, shapes[i], pos, f, accent, still)
 					}
 				})
 		}
@@ -410,7 +422,7 @@ func splitParts(words []lyrics.Word, units [][2]int, n int) []tiltPart {
 // the accent, its characters up and down by turns. The whole line is at
 // opacity fade, rising a little as it goes; with sparks, each word throws
 // them as it is sung.
-func tiltLine(c *ui.Context, l *lyrics.Line, pos time.Duration, w, fade float32, accent ui.Color, sparks bool) {
+func tiltLine(c *ui.Context, l *lyrics.Line, pos time.Duration, w, fade float32, accent ui.Color, sparks, still bool) {
 	size := min(w*0.06875, 90)
 	avail := w * 0.85
 	style := func(p tiltPart) (weight int, spacing float32) {
@@ -444,27 +456,37 @@ func tiltLine(c *ui.Context, l *lyrics.Line, pos time.Duration, w, fade float32,
 	ui.Column(c.Key(l.At)).Absolute().Top(0).Left(0).Right(0).Bottom(0).Center().Gap(14).
 		Translate(0, -12*(1-fade)).Opacity(fade).PassThrough().Children(func() {
 		for pi, part := range parts {
-			tiltPartView(c.Key(pi), l.Words[part.from:part.to], part, pos, size, accent, sparks, pi == len(parts)-1)
+			tiltPartView(c.Key(pi), l.Words[part.from:part.to], part, pos, size, accent, sparks, pi == len(parts)-1, still)
 		}
 	})
 }
 
 // tiltPartView shows a part of a line on 倾诉, its words, as they are at
 // pos, last when the part ends the line.
-func tiltPartView(c *ui.Context, words []lyrics.Word, part tiltPart, pos time.Duration, size float32, accent ui.Color, sparks, last bool) {
+func tiltPartView(c *ui.Context, words []lyrics.Word, part tiltPart, pos time.Duration, size float32, accent ui.Color, sparks, last, still bool) {
 	ease := func(t float32) float32 { t = clamp01(t); return 1 - (1-t)*(1-t) }
+	// comeIn holds a part where it lands when the stage shows no motion.
+	comeIn := func(t float32, due bool) float32 {
+		if !due {
+			return 0
+		}
+		if still {
+			return 1
+		}
+		return ease(t)
+	}
 	since := float32((pos - (words[0].Start - tiltLead)).Seconds())
 	weight, spacing, gap, color, pulse := 400, float32(0.08), float32(0.25), white, float32(0.15)
-	in := ease(since / 0.55)
-	rise, scale, stagger := 20*(1-in), float32(1), float32(0.04)
+	inHere := comeIn(since/0.55, since > 0)
+	rise, scale, stagger := 20*(1-inHere), float32(1), float32(0.04)
 	if part.lean {
 		weight, spacing, gap, color, pulse = 300, 0.15, 0.35, accent, 0.18
-		in = ease(since / 0.6)
-		rise, scale, stagger = 24*(1-in), 0.92+0.08*in, 0.05
+		inHere = comeIn(since/0.6, since > 0)
+		rise, scale, stagger = 24*(1-inHere), 0.92+0.08*inHere, 0.05
 	} else if part.tail {
 		size *= 1.18
 	}
-	row := ui.Row(c).AlignItems(ui.Center).Translate(0, rise).Scale(scale, scale).Opacity(in)
+	row := ui.Row(c).AlignItems(ui.Center).Translate(0, rise).Scale(scale, scale).Opacity(inHere)
 	row.Children(func() {
 		k := 0 // characters so far, not counting spaces
 		for wi, word := range words {
@@ -491,8 +513,19 @@ func tiltPartView(c *ui.Context, words []lyrics.Word, part tiltPart, pos time.Du
 				default:
 					swell = 0.25 * clamp01((t-d)/(d*1.2))
 				}
+				if still && t >= 0 {
+					// Swollen as it settles, holding there.
+					swell = 0.25
+				}
 				s := 1 + swell*pulse
 				shown := ease((since - float32(k)*stagger) / 0.5)
+				if still {
+					// Each as it is due, no stagger between them.
+					shown = 0
+					if since-float32(k)*stagger >= 0 {
+						shown = 1
+					}
+				}
 				ch := ui.Text(c.Key([2]int{wi, i}), string(r)).FontSize(size).FontWeight(weight).NoWrap().
 					TextColor(color).MarginEnd(size*spacing).Opacity(shown).Scale(s, s)
 				if part.lean {

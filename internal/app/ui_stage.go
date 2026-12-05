@@ -124,6 +124,7 @@ func (a *app) stage(c *ui.Context, tr *netease.Track, accent ui.Color) {
 	}
 	pos := a.lyricPos()
 	cur := lyrics.Index(lines, pos)
+	still := stillStage(c, a)
 	// Under a hot comment there is nothing to move: the quiet asks for
 	// the frame where it ends.
 	if pl.Playing() && !(quiet && dim > 0.98) {
@@ -132,7 +133,7 @@ func (a *app) stage(c *ui.Context, tr *netease.Track, accent ui.Color) {
 		if a.settings.StageStyle == "tilt" {
 			lead = tiltLead
 		}
-		stageNextFrame(c, lines, cur, pos, lead)
+		stageNextFrame(c, lines, cur, pos, lead, still)
 	}
 
 	box.Children(func() {
@@ -158,17 +159,17 @@ func (a *app) stage(c *ui.Context, tr *netease.Track, accent ui.Color) {
 				if cur > 0 {
 					gone := float32((pos - lines[cur].At).Seconds()) / 0.4
 					if gone < 1 {
-						a.stageLine(c, &lines[cur-1], pos, f, w, h, room, 1-easeOutCubic(gone), accent)
+						a.stageLine(c, &lines[cur-1], pos, f, w, h, room, 1-easeOutCubic(gone), accent, still)
 					}
 				}
 				switch {
 				case cur < 0:
-					a.interlude(c, pos, 0, lines[0].At)
+					a.interlude(c, pos, 0, lines[0].At, still)
 				case cur+1 < len(lines) && pos > lines[cur].End+time.Second && lines[cur+1].At-lines[cur].End > 4*time.Second:
 					// A long break before the next line.
-					a.interlude(c, pos, lines[cur].End, lines[cur+1].At)
+					a.interlude(c, pos, lines[cur].End, lines[cur+1].At, still)
 				default:
-					a.stageLine(c, &lines[cur], pos, f, w, h, room, 1, accent)
+					a.stageLine(c, &lines[cur], pos, f, w, h, room, 1, accent, still)
 				}
 			})
 
@@ -202,7 +203,7 @@ func stageFootRoom(trans bool) float32 {
 // changes: at once while a word springs in or its glow changes, a few
 // times a second while words only drift, and else when the next word is
 // due, lead before it. Most of a song is the slow kind.
-func stageNextFrame(c *ui.Context, lines []lyrics.Line, cur int, pos, lead time.Duration) {
+func stageNextFrame(c *ui.Context, lines []lyrics.Line, cur int, pos, lead time.Duration, still bool) {
 	if cur < 0 {
 		if len(lines) > 0 {
 			c.After(min(100*time.Millisecond, lines[0].At-pos))
@@ -216,14 +217,36 @@ func stageNextFrame(c *ui.Context, lines []lyrics.Line, cur int, pos, lead time.
 			switch {
 			case pos >= start && pos < max(start+700*time.Millisecond, end+900*time.Millisecond):
 				// Springing in, filling, or its glow fading.
-				c.AnimationFrame()
-				return
+				if !still {
+					c.AnimationFrame()
+					return
+				}
+				// Nothing moves while the word holds (stillStage): the
+				// next change is the word going past.
+				if next < 0 || end-pos < next {
+					next = end - pos
+				}
 			case pos >= end && pos < end+5*time.Second:
 				drifting = true
 			case pos < start && (next < 0 || start-pos < next):
 				next = start - pos
 			}
 		}
+	}
+	if still {
+		// At rest between words, a frame comes only at a bound: a word
+		// going past or coming in, failing that the next line, else the
+		// slow pulse that keeps a break's dots filling.
+		if next > 0 {
+			c.After(min(next, 250*time.Millisecond))
+			return
+		}
+		if cur+1 < len(lines) {
+			c.After(max(time.Millisecond, lines[cur+1].At-pos))
+			return
+		}
+		c.After(100 * time.Millisecond)
+		return
 	}
 	wait := 100 * time.Millisecond // the drift, and the breathing of a break
 	if !drifting && next > 0 {
@@ -232,15 +255,25 @@ func stageNextFrame(c *ui.Context, lines []lyrics.Line, cur int, pos, lead time.
 	c.After(wait)
 }
 
+// stillStage reports whether the stage shows no motion: the desktop asks
+// for less motion, or the app's own setting says none. The words then
+// hold where they land, the glow on as they are sung, and the blur, the
+// sparks and the springs off, and the stage asks for a frame only at a
+// word's bounds (stageNextFrame).
+func stillStage(c *ui.Context, a *app) bool {
+	return c.Preferences().ReduceMotion || a.motion == motionOff
+}
+
 // stageLine shows the words of l as they are at pos, the whole line at
-// opacity fade; room is where the lines show, for 云阶 to fit in.
-func (a *app) stageLine(c *ui.Context, l *lyrics.Line, pos time.Duration, f, w, h float32, room ui.Rect, fade float32, accent ui.Color) {
+// opacity fade; room is where the lines show, for 云阶 to fit in. still is
+// the stage showing no motion (stillStage).
+func (a *app) stageLine(c *ui.Context, l *lyrics.Line, pos time.Duration, f, w, h float32, room ui.Rect, fade float32, accent ui.Color, still bool) {
 	switch a.settings.StageStyle {
 	case "partita":
-		a.partitaLine(c, l, pos, f, h, room, fade, accent)
+		a.partitaLine(c, l, pos, f, h, room, fade, accent, still)
 		return
 	case "tilt":
-		tiltLine(c, l, pos, w, fade, accent, a.settings.StageSparks)
+		tiltLine(c, l, pos, w, fade, accent, a.settings.StageSparks && !still, still)
 		return
 	}
 	seed := float64(l.At / time.Millisecond)
@@ -253,20 +286,32 @@ func (a *app) stageLine(c *ui.Context, l *lyrics.Line, pos time.Duration, f, w, 
 		Wrap().Justify(justify).AlignContent(ui.Center).AlignItems(ui.Center).Translate(0, lift).
 		Opacity(fade).PassThrough().Children(func() {
 		for i, word := range l.Words {
-			a.stageWord(c.Key(i), word, shapes[i], pos, f, accent)
+			a.stageWord(c.Key(i), word, shapes[i], pos, f, accent, still)
 		}
 	})
 }
 
 // stageWord shows a word as it is at pos: waiting to be sung, being sung,
 // or sung.
-func (a *app) stageWord(c *ui.Context, word lyrics.Word, s wordShape, pos time.Duration, f float32, accent ui.Color) {
+func (a *app) stageWord(c *ui.Context, word lyrics.Word, s wordShape, pos time.Duration, f float32, accent ui.Color, still bool) {
 	const lookahead = 80 * time.Millisecond
+	// stillHold is far past every window of the look below: held there, a
+	// word is at the end state of each, which is where it stays when the
+	// stage shows no motion.
+	const stillHold = float32(1 << 30)
 	start := word.Start - lookahead
 	end := max(word.End, word.Start+150*time.Millisecond)
 	since := float32((pos - start).Seconds())
 	after := float32((pos - end).Seconds())
 	singing := float32(max(0.08, (end - word.Start).Seconds()))
+	if still {
+		// Sung and lit, or past and at rest: no spring, no blur, no fade.
+		if after > 0 {
+			after = stillHold
+		} else if since > 0 {
+			since = stillHold
+		}
+	}
 
 	// Waiting: small, off to the side, turned and unseen.
 	x := s.x + float32(math.Sin(float64(s.y)))*100
@@ -295,15 +340,24 @@ func (a *app) stageWord(c *ui.Context, word lyrics.Word, s wordShape, pos time.D
 	}
 
 	box := ui.Box(c).MarginEnd(s.margin).Translate(x, y).Rotate(rotate).Scale(scale, scale).Opacity(opacity)
+	if glow > 0.01 {
+		// The glow: a wash of the accent about the word, one fill of a
+		// gradient, rather than the word itself rasterized and blurred a
+		// second time.
+		box.Draw(func(p *ui.Painter, r ui.Rect) {
+			reach := f * 0.85
+			p.FillRadialGradient(ui.Rect{X: r.X + r.W/2 - reach, Y: r.Y + r.H/2 - reach, W: 2 * reach, H: 2 * reach},
+				ui.RadialGradient{Stops: []ui.GradientStop{
+					{Color: accent.Alpha(0.7 * glow), At: 0},
+					{Color: accent.Alpha(0.24 * glow), At: 0.5},
+					{Color: ui.Transparent, At: 1},
+				}}, 0)
+		})
+	}
 	box.Children(func() {
 		a.stageWordBody(c.Key("body"), word.Text, f, s.scale, blur, color)
-		if glow > 0.01 {
-			// The glow: the word again, in light, blurred around it.
-			ui.Text(c.Key("glow"), word.Text).Absolute().Top(0).Left(0).FontSize(f).FontWeight(800).NoWrap().
-				TextColor(accent.Alpha(0.85 * glow)).Blur(f * 0.2).PassThrough()
-		}
 	})
-	if a.settings.StageSparks {
+	if a.settings.StageSparks && !still {
 		stageSparks(box, float32((pos - word.Start).Seconds()), float64(word.Start/time.Millisecond), s.last, accent)
 	}
 }
@@ -355,9 +409,12 @@ func stageWordRasterSize(size, wordScale float32) float32 {
 
 // interlude shows three dots breathing through a break, filling as the
 // next line nears.
-func (a *app) interlude(c *ui.Context, pos, from, to time.Duration) {
+func (a *app) interlude(c *ui.Context, pos, from, to time.Duration, still bool) {
 	progress := clamp01(float32((pos - from).Seconds() / max(0.1, (to-from).Seconds())))
-	breath := 1 + 0.12*float32(math.Sin(float64(c.Now().UnixMilli())/420))
+	breath := float32(1)
+	if !still {
+		breath = 1 + 0.12*float32(math.Sin(float64(c.Now().UnixMilli())/420))
+	}
 	ui.Row(c.Key("interlude")).Absolute().Top(0).Left(0).Right(0).Bottom(0).Center().Gap(18).PassThrough().Children(func() {
 		for i := range 3 {
 			lit := clamp01(progress*3 - float32(i))
