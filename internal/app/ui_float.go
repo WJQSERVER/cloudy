@@ -160,8 +160,10 @@ func (a *app) applyDeskLyrics() {
 			// its edge, their window's clear part past it (1.3.9).
 			a.placeDesk(a.deskSpot(s.DeskX, s.DeskY))
 		}
-		// Above all, which it isn't by itself once another app comes up.
-		a.deskWin.SetAlwaysOnTop(true)
+		// Above all, which it isn't by itself once another app comes up;
+		// or kept on the desktop, under all (#233).
+		a.deskWin.SetAlwaysOnTop(!s.DeskDown)
+		a.sinkDesk()
 	} else {
 		a.stopDeskWatch()
 		a.dropFloat(&a.deskWin)
@@ -176,13 +178,17 @@ func (a *app) deskSize() (int, int) {
 	return deskW, a.deskLieH()
 }
 
+// deskScaleMin and deskScaleMax are the smallest and largest sizes of the
+// lyrics (DeskScale): 50% for a corner of a screen at work, 150% (#292).
+const deskScaleMin, deskScaleMax = 0.5, 1.5
+
 // deskExtraH is how much taller than deskH the lying lyrics' window is: room
 // for the reading over the line (音译) at the largest size, whether it shows
 // or not. The window never changes size for it: a flyout made another size
 // goes back by its anchor, and the more panel with it (mygo places them
 // all again), which jumped as 音译 was turned on or off.
 func (a *app) deskExtraH() int {
-	return int(math.Ceil((deskReadingSize*1.4 + 3) * 1.3))
+	return int(math.Ceil((deskReadingSize*1.4 + 3) * deskScaleMax))
 }
 
 // fitDeskSize makes the lyrics' window as large as the settings now have it.
@@ -487,7 +493,13 @@ func (a *app) deskView(c *ui.Context) {
 	// and goes.
 	// Under the tools, or with them beside or under (desk_edge.go).
 	top := a.deskBodyTop()
-	root := ui.Column(c.Key("desk")).Fill().AlignItems(ui.Center).Padding(top, 24, 0, 24)
+	// Lying, the lines line up as the listener chose: by a screen's edge,
+	// a longer line grows away from it, not past it (#173).
+	align := ui.Center
+	if !s.DeskVertical {
+		align = a.deskAlign()
+	}
+	root := ui.Column(c.Key("desk")).Fill().AlignItems(align).Padding(top, 24, 0, 24)
 	// Letting the pointer through, the window may hear of it leaving late.
 	over := root.Hovered() && !a.desk.through
 	a.desk.over = over
@@ -500,38 +512,55 @@ func (a *app) deskView(c *ui.Context) {
 			a.deskControls(c, look, over)
 			return
 		}
-		body := a.deskDraggable(ui.Column(c.Key("body")).Gap(3).AlignItems(ui.Center))
+		body := a.deskDraggable(ui.Column(c.Key("body")).AlignItems(align))
 		a.desk.bodyAt = body.LayoutBounds()
 		if look.pill.A > 0 {
-			body.Padding(10, 28).Radius(26).Background(look.pill)
+			body.Padding(10, 28)
+			a.deskPill(body, look.pill, align)
 		}
+		if o := a.deskOpacity(); o < 1 {
+			body.Opacity(o)
+		}
+		// The line changing: the new one rising in as the one before goes
+		// up and out, over it (#173).
+		in, out := a.deskSwapping(c, main, next, a.deskFly.win != nil || shown < 1)
+		inAlpha, inY, outAlpha, outY := a.deskSwapPose(in, out)
 		body.Children(func() {
-			if main.reading != "" {
-				reading := a.deskLine(c, "reading", main.reading, nil, pos, a.deskNextSize(main.reading, deskReadingSize*scale), look, false, false)
-				if nextShown < 1 {
-					reading.Opacity(nextShown)
+			now := ui.Column(c.Key("now")).Gap(3).AlignItems(align)
+			if in < 1 {
+				now.Opacity(inAlpha).Translate(0, inY)
+			}
+			now.Children(func() {
+				if main.reading != "" {
+					reading := a.deskLine(c, "reading", main.reading, nil, pos, a.deskNextSize(main.reading, deskReadingSize*scale), look, false, false)
+					if nextShown < 1 {
+						reading.Opacity(nextShown)
+					}
 				}
-			}
-			var line ui.Element
-			if main.scroll {
-				line = a.deskScrollLine(c, main, pos, look)
-			} else {
-				line = a.deskLine(c, "main", main.text, main.words, pos, main.size, look, true, false)
-			}
-			// Where it lies, for the characters flying to it, or from it.
-			a.deskLineAt = line.LayoutBounds()
-			if a.deskFly.win != nil {
-				a.deskFly.at = a.deskLineAt
-			}
-			if shown < 1 {
-				line.Opacity(shown)
-			}
-			if next != "" {
-				under := a.deskLine(c, "next", next, nil, pos, nextSize, look, false, false)
-				if nextShown < 1 {
-					under.Opacity(nextShown)
-					c.AnimationFrame()
+				var line ui.Element
+				if main.scroll {
+					line = a.deskScrollLine(c, main, pos, look)
+				} else {
+					line = a.deskLine(c, "main", main.text, main.words, pos, main.size, look, true, false)
 				}
+				// Where it lies, for the characters flying to it, or from it.
+				a.deskLineAt = line.LayoutBounds()
+				if a.deskFly.win != nil {
+					a.deskFly.at = a.deskLineAt
+				}
+				if shown < 1 {
+					line.Opacity(shown)
+				}
+				if next != "" {
+					under := a.deskLine(c, "next", next, nil, pos, nextSize, look, false, false)
+					if nextShown < 1 {
+						under.Opacity(nextShown)
+						c.AnimationFrame()
+					}
+				}
+			})
+			if out < 1 {
+				a.deskSwapOld(c, look, scale, align, look.pill.A > 0, outAlpha, outY)
 			}
 		})
 		a.deskControls(c, look, over)
@@ -562,6 +591,9 @@ func (a *app) deskStanding(c *ui.Context, main deskMain, next string, pos time.D
 	if look.pill.A > 0 {
 		pad = 16
 		body.Padding(pad, 10).Radius(20).Background(look.pill)
+	}
+	if o := a.deskOpacity(); o < 1 {
+		body.Opacity(o)
 	}
 	room := a.deskStandRoom()
 	// Where each character of the line sung stands, for those flying to
@@ -733,7 +765,7 @@ func (a *app) deskColumn(c *ui.Context, key int, pieces []deskPiece, color func(
 				turn := float64(i) * math.Pi / 4
 				col(i, func(at int) ui.Color {
 					if fade != nil {
-						return look.edge.Alpha(float32(look.edge.A) / 255 * fade(at))
+						return deskEdgeFaded(look.edge, fade(at))
 					}
 					return look.edge
 				}).Absolute().
@@ -866,7 +898,7 @@ func (a *app) deskTools(c *ui.Context, look deskLook, shown bool) {
 		if s.DeskScale == 0 {
 			s.DeskScale = 1
 		}
-		s.DeskScale = math.Max(0.7, math.Min(s.DeskScale+by, 1.3))
+		s.DeskScale = math.Max(deskScaleMin, math.Min(math.Round((s.DeskScale+by)*10)/10, deskScaleMax))
 		a.changed()
 		a.fitDeskSize()
 	}

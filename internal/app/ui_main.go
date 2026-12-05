@@ -81,12 +81,21 @@ func (a *app) view(c *ui.Context) {
 			}
 			sideGlass, mainGlass := a.settings.sidebarGlass(), a.settings.mainGlass()
 			sharedGlass := sideGlass && mainGlass
-			if mainGlass || sideGlass {
+			// The listener's own picture takes the place of the cover's
+			// colors behind both (#222).
+			image := a.pageImageOn()
+			switch {
+			case image:
+				a.imagePageBackdrop(page)
+			case mainGlass || sideGlass:
 				a.glassPageBackdrop(page)
 			}
 			winW, _ := c.Size()
 			side := ui.Column(c).Width(a.sideWidth(winW))
 			switch {
+			case image:
+				// A heavier veil than the page's, which tells it apart.
+				side.Background(p.bg.Alpha(0.34))
 			case sideGlass:
 				if !sharedGlass {
 					side.Background(p.bg.Alpha(0.16))
@@ -109,9 +118,11 @@ func (a *app) view(c *ui.Context) {
 			// Keyed, so that a popover of the sidebar opening or closing
 			// keeps what the page and its bars hold, their edges' fades.
 			main := ui.Box(c.Key("main")).Grow(1)
-			if mainGlass && !sharedGlass {
+			switch {
+			case image:
+			case mainGlass && !sharedGlass:
 				main.Background(p.bg.Alpha(0.16))
-			} else if !mainGlass {
+			case !mainGlass:
 				main.Background(p.bg)
 			}
 			a.pageDrawerStep(main)
@@ -186,6 +197,7 @@ func (a *app) view(c *ui.Context) {
 		}
 		a.toast, a.toastAs = "", ""
 	}
+	a.settleQueueTakeOut()
 	a.syncWindows()
 }
 
@@ -494,6 +506,7 @@ func (a *app) sidebar(c *ui.Context, foreground float32) {
 	// the title bar it reaches up into would.
 	ui.Column(c).Fill().Padding(top, 14, 14, 14).Gap(4).DragWindow().Opacity(foreground).Children(func() {
 		if foreground == 0 {
+			a.mineSidebar.drag = 0
 			// Keep the sidebar's box and window drag region, but not its
 			// fully transparent controls. Scroll and collapsed groups live
 			// in app state, as when Now Playing covers the entire page.
