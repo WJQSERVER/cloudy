@@ -139,9 +139,16 @@ type app struct {
 	librarySync    librarySync
 	playlistAt     map[int64]time.Time
 	redCounts      map[int64]*redCountState
-	toast          string   // a message to show once
-	toastAs        string   // what the toast says the state of, to take the place of the last
-	picked         pickedUp // the song a login picked up, waiting to play
+	leaves         map[string][]*rowLeave // rows on their way out of lists (list_leave.go)
+	queueTakeOut   []netease.Track        // songs to take out of the queue as it is built next
+	queueRowsBuilt bool                   // a queue's rows were built this frame, to take them out with
+	trackSeen      trackSeen              // what the list of songs showed last (track_leave.go)
+	tracksLeaving  bool                   // songs are leaving the list of songs
+	seen           map[string]*keyedSeen  // what keyed lists showed last (list_leave.go)
+	chorus         chorusState            // where songs' choruses are (chorus.go)
+	toast          string                 // a message to show once
+	toastAs        string                 // what the toast says the state of, to take the place of the last
+	picked         pickedUp               // the song a login picked up, waiting to play
 
 	// The episodes the listener likes, and doesn't, as far as NetEase has
 	// answered, and those asked about: see ui_like.go.
@@ -191,6 +198,7 @@ type app struct {
 	scrolled   route // the page trackList and pageScroll are of
 
 	mineCollapsed, savedCollapsed bool
+	mineSidebar                   mineSidebar
 	albumsCollapsed               bool
 	mineView                      mineView // the search on the listener's page, and the kinds opened on it
 
@@ -290,6 +298,9 @@ type app struct {
 	deskLineAt            ui.Rect            // where the desktop lyrics laid out their line last
 	deskStood             []deskStood        // where the standing lyrics laid out each character last
 	deskSlider            deskSlideState     // how far the desktop lyrics' long line has slid (desk_scroll.go)
+	pageImg               pageImageState     // the main window's own background picture, as loaded
+	pageImgOut            pageImageState     // the picture that was the background, fading out as none is chosen
+	pageGallery           pageGallery        // the pictures kept for it, in a gallery (page_gallery.go)
 	desk                  deskState          // the desktop lyrics' unlock button, and what they keep out of the way of
 	sleep                 sleepState         // the timer that pauses the music
 	keys                  shortcutState      // the global keys and the menu keys
@@ -548,6 +559,8 @@ func Run() error {
 		a.volume = a.settings.Volume
 		a.pl.SetVolume(a.volume)
 		a.windowMaterial = a.settings.mainWindowMaterial()
+		startHidden := a.startsHidden()
+		a.art.setHidden(startHidden)
 		a.win = mygo.NewWindow(mygo.WindowOptions{
 			Title:         mygo.App.Name(),
 			Width:         1180,
@@ -565,7 +578,7 @@ func Run() error {
 			BackgroundColor:      "light-dark(#ffffff, #141416)",
 			Content:              ui.View(a.view),
 			// Started at login, as the listener asked: to the tray.
-			Hidden: a.startsHidden(),
+			Hidden: startHidden,
 		})
 		a.setMenu()
 		if isolatedProfile {
@@ -586,7 +599,10 @@ func Run() error {
 		// From the menu bar alone, the Dock icon shows while the window
 		// does.
 		a.syncDock()
-		a.win.OnShow(a.syncDock)
+		a.win.OnShow(func() {
+			a.art.setHidden(false)
+			a.syncDock()
+		})
 		a.win.OnHide(func() {
 			a.syncDock()
 			a.privateWindowPaused()

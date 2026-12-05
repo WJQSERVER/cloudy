@@ -284,6 +284,7 @@ type rowOpens struct {
 	toggle    func()
 	hovered   bool     // whether the pointer is over it
 	lit       ui.Color // its light under the pointer
+	at        ui.Rect  // where it is in the window, for what it opens to grow out of
 }
 
 func (k *settingsKit) match(texts ...string) bool {
@@ -925,6 +926,9 @@ func (a *app) settingsPlaybackPage(k *settingsKit) {
 		}
 		a.sleepRow(c, sleepRow)
 		a.podcastSpeedRow(c, k.row)
+		k.row("标出副歌", "在进度条上用浅色标出副歌，鼠标停在上面显示时间。网易云没有标的歌，按歌词里重复的段落推测", func() {
+			k.toggle("chorus-marks", "在进度条上标出副歌", &s.ChorusMarks, false, nil)
+		})
 	})
 	if a.captionsShown() {
 		k.group("播客字幕", func() { a.captionSettings(k) })
