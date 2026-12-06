@@ -872,11 +872,33 @@ func (a *app) settingsPlaybackPage(k *settingsKit) {
 		k.row("音量均衡", "按网易云测得的响度调整音量，让每首歌听起来一样响", func() {
 			k.toggle("normalize", "音量均衡", &s.Normalize, false, func() { a.pl.SetVolume(a.volume) })
 		})
-		k.row("淡入淡出", "每首歌快结束时渐渐变轻，下一首渐渐响起，两首歌衔接在一起", func() {
-			k.toggle("crossfade", "淡入淡出", &s.Crossfade, false, nil)
+		// Smart, how far it goes is the row's value; otherwise what it is,
+		// its tooltip.
+		transitionRow, desc := k.row, "一首歌放完、接上下一首的方式，只对歌曲生效；开启后手动切歌也会短暂淡入淡出"
+		if s.transition() == transitionSmart && a.smartLevel() != "" {
+			transitionRow, desc = k.stateRow, a.smartLevel()
+		}
+		transitionRow("歌曲过渡", desc, func() {
+			i := s.transition()
+			if k.pickTips("transition", &i, []string{
+				"一首放完再放下一首",
+				"每首歌快结束时渐渐变轻，下一首渐渐响起",
+				"像 DJ 一样接歌：先听两首歌的节奏和结尾，再自动决定是在鼓点上直接切过去，还是慢慢叠过去；两首速度接近时会对齐鼓点。不会盖住最后一句歌词，专辑里连着的歌照原样播放",
+			}, "关闭", "淡入淡出", "智能混音") {
+				s.setTransition(i)
+				a.changed()
+				a.useAutomix()
+			}
 		})
-		if s.Crossfade {
-			k.row("淡入淡出时长", "两首歌重叠的时间", func() {
+		a.automixRow(k, s.transition() == transitionSmart)
+		k.sub("使用完全体", "打开后，换歌前后约两分钟，后台会额外占用 400 MB～1 GB 内存", s.transition() == transitionSmart && a.automixReady(), func() {
+			k.toggle("automix-use", "使用完全体", &s.AutomixUse, false, a.useAutomix)
+		})
+		k.sub("鼓点加花", "换歌前，上一首的鼓越敲越密、越来越快，在下一首进来的那一刻落下", a.automixInUse(), func() {
+			k.toggle("build-up", "鼓点加花", &s.BuildUp, false, nil)
+		})
+		if s.transition() == transitionFade {
+			k.sub("淡入淡出时长", "两首歌最多重叠的时间；歌很短时会缩短，不超过一首的四分之一", true, func() {
 				labels := make([]string, len(crossfadeChoices))
 				chosen := ""
 				for i, n := range crossfadeChoices {
@@ -1342,6 +1364,21 @@ func (a *app) settingsSystemPage(k *settingsKit) {
 			}
 		})
 	})
+	// Only on macOS, the one with a notch player (#375): its greeting turns
+	// it on, and here it is turned off.
+	if a.notch != nil {
+		k.group("刘海播放器", func() {
+			k.row("显示刘海播放器", "像灵动岛一样，指针在屏幕顶部的刘海处停一下，展开迷你播放器", func() {
+				k.toggle("notch", "显示刘海播放器", &s.Notch, false, nil)
+			})
+			k.sub("播放时显示封面和波形", "显示在刘海两侧，可能遮挡刘海旁的菜单栏图标", s.Notch, func() {
+				k.toggle("notch-activity", "播放时显示封面和波形", &s.NotchActivity, false, nil)
+			})
+			k.sub("在没有刘海的屏幕上常驻", "关闭时，把指针推到屏幕顶部中央才会出现，不遮挡菜单栏", s.Notch, func() {
+				k.toggle("notch-virtual", "在没有刘海的屏幕上常驻", &s.NotchVirtual, false, nil)
+			})
+		})
+	}
 	k.group("任务栏与系统媒体", func() {
 		k.row("任务栏播放进度", "在任务栏图标上显示当前歌曲播放到哪里，暂停时显示为黄色", func() {
 			k.toggle("taskbar-progress", "任务栏播放进度", &s.TaskbarProgress, false, a.syncProgress)
@@ -1413,7 +1450,7 @@ func (a *app) settingsAboutPage(k *settingsKit) {
 		})
 	}
 	k.group("诊断", func() {
-		k.row("诊断日志", "记录与网易云之间的请求和登录过程，不含 Cookie 原文", func() {
+		k.row("诊断日志", "netease.log 记录与网易云之间的请求和登录过程，不含 Cookie 原文；crash.log 记录闪退时的错误。遇到登录失效或闪退时，把这两个文件发给作者", func() {
 			if k.button("diag-log", "在文件夹中显示", iconFolder, false, false).Clicked() {
 				if path := netease.DiagLogPath(); path != "" {
 					mygo.Shell.ShowItemInFolder(path)
