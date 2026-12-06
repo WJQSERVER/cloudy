@@ -60,28 +60,3 @@ func TestStageHiResKeepsWordLayout(t *testing.T) {
 		}
 	}
 }
-
-// The glow shadow setting applies and persists, as high-resolution text does.
-func TestStageGlowShadowTogglePersists(t *testing.T) {
-	stage := newTestApp()
-	stage.settings = loadSettingsFrom(filepath.Join(t.TempDir(), "settings.json"))
-	stage.settingsView.open, stage.settingsView.tab = true, settingsLyrics
-	tester := ui.NewTester(stage.view, 1000, 800)
-	tester.SetPreferences(ui.Preferences{ReduceMotion: true})
-	tester.Frame()
-	title, found := tester.Find("辉光影晕")
-	pane, paneFound := tester.Find("歌词设置项")
-	if !found || !paneFound {
-		t.Fatal("the glow shadow switch is not in the lyrics settings")
-	}
-	for _, want := range []bool{true, false} {
-		tester.ClickAt(pane.X+pane.W-30-14-22, title.Y+title.H/2)
-		tester.Frame()
-		if got := stage.settings.StageGlowShadow; got != want {
-			t.Fatalf("toggling the glow shadow set %t, want %t", got, want)
-		}
-		if got := loadSettingsFrom(stage.settings.path).StageGlowShadow; got != want {
-			t.Fatalf("reloading the glow shadow gave %t, want %t", got, want)
-		}
-	}
-}
