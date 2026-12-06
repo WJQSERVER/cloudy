@@ -60,7 +60,7 @@ The `website/` directory is the original project's site and is not deployed.
 
 ## The two channels
 
-Listeners choose 稳定版 or 预览版 in 设置 → 关于 → 更新 (Windows; `internal/app/channel.go`). 稳定版 updates to the latest release, 预览版 to the newer of it and the newest preview. Going back to the release is offered only when a listener on a preview chose 稳定版 and asked for a check.
+Listeners choose 稳定版 or 预览版 in 设置 → 关于 → 更新 (Windows, macOS and Linux; `internal/app/channel.go`). 稳定版 updates to the latest release, 预览版 to the newer of it and the newest preview. Going back to the release is offered only when a listener on a preview chose 稳定版 and asked for a check.
 
 - **Versions**: `NEXT_VERSION` holds the release that previews lead to, such as 1.4.5 after 1.4.2: previews are `1.4.5-preview.N`, N from 1 and one above the last tag of them, and the versions between (1.4.3, 1.4.4) are for fixes, made on a branch off the release's tag with the fix cherry-picked from main, so that previews stay newer than it. The fix must be on main too: previews get it from there. Raise `NEXT_VERSION` in the same commit that bumps `version` to it (1.4.5, then 1.4.10): `preview.yml` refuses one that is not above the release.
 - **Release** what has been in previews, unchanged, for three to five days with no report of a crash or lost data, at the owner's yes.
