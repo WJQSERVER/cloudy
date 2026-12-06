@@ -340,22 +340,13 @@ func (a *app) stageWord(c *ui.Context, word lyrics.Word, s wordShape, pos time.D
 	}
 
 	box := ui.Box(c).MarginEnd(s.margin).Translate(x, y).Rotate(rotate).Scale(scale, scale).Opacity(opacity)
-	if glow > 0.01 {
-		// The glow: a wash of the accent about the word, one fill of a
-		// gradient, rather than the word itself rasterized and blurred a
-		// second time.
-		box.Draw(func(p *ui.Painter, r ui.Rect) {
-			reach := f * 0.85
-			p.FillRadialGradient(ui.Rect{X: r.X + r.W/2 - reach, Y: r.Y + r.H/2 - reach, W: 2 * reach, H: 2 * reach},
-				ui.RadialGradient{Stops: []ui.GradientStop{
-					{Color: accent.Alpha(0.7 * glow), At: 0},
-					{Color: accent.Alpha(0.24 * glow), At: 0.5},
-					{Color: ui.Transparent, At: 1},
-				}}, 0)
-		})
-	}
 	box.Children(func() {
 		a.stageWordBody(c.Key("body"), word.Text, f, s.scale, blur, color)
+		if glow > 0.01 {
+			// The glow: the word again, in light, blurred around it.
+			ui.Text(c.Key("glow"), word.Text).Absolute().Top(0).Left(0).FontSize(f).FontWeight(800).NoWrap().
+				TextColor(accent.Alpha(0.85 * glow)).Blur(f * 0.2).PassThrough()
+		}
 	})
 	if a.settings.StageSparks && !still {
 		stageSparks(box, float32((pos - word.Start).Seconds()), float64(word.Start/time.Millisecond), s.last, accent)
