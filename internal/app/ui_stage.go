@@ -343,9 +343,16 @@ func (a *app) stageWord(c *ui.Context, word lyrics.Word, s wordShape, pos time.D
 	box.Children(func() {
 		a.stageWordBody(c.Key("body"), word.Text, f, s.scale, blur, color)
 		if glow > 0.01 {
-			// The glow: the word again, in light, blurred around it.
-			ui.Text(c.Key("glow"), word.Text).Absolute().Top(0).Left(0).FontSize(f).FontWeight(800).NoWrap().
-				TextColor(accent.Alpha(0.85 * glow)).Blur(f * 0.2).PassThrough()
+			if a.settings.StageGlowShadow {
+				// The glow as a shadow of the word: one paint, no layer to
+				// render and blur again (experimental).
+				ui.Text(c.Key("glow"), word.Text).Absolute().Top(0).Left(0).FontSize(f).FontWeight(800).NoWrap().
+					TextColor(ui.Transparent).Shadow(0, 0, f*0.25, 0, accent.Alpha(0.85*glow)).PassThrough()
+			} else {
+				// The glow: the word again, in light, blurred around it.
+				ui.Text(c.Key("glow"), word.Text).Absolute().Top(0).Left(0).FontSize(f).FontWeight(800).NoWrap().
+					TextColor(accent.Alpha(0.85 * glow)).Blur(f * 0.2).PassThrough()
+			}
 		}
 	})
 	if a.settings.StageSparks && !still {

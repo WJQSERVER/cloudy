@@ -315,6 +315,9 @@ func (a *app) settingsLyricsPage(k *settingsKit) {
 		k.row("高清动态文字", "提升流光、云阶歌词放大和旋转时的清晰度，可能略微增加资源占用", func() {
 			k.toggle("stage-hires", "高清动态文字", &s.StageHiRes, false, nil)
 		})
+		k.row("辉光影晕", "唱到的字周围的光晕改用一次投影完成，不再把字再画一遍做模糊，更省资源；光晕的形状与默认略有差别", func() {
+			k.toggle("stage-glow-shadow", "辉光影晕", &s.StageGlowShadow, false, nil)
+		})
 	})
 	k.group("桌面歌词", func() {
 		k.row("桌面歌词", "在其他窗口之上显示当前歌词", func() {

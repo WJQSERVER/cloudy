@@ -284,6 +284,10 @@ type settings struct {
 	// whatever its style.
 	StageSparks bool `json:"stageSparks,omitempty"`
 	StageHiRes  bool `json:"stageHiRes,omitempty"`
+	// StageGlowShadow draws the glow of a sung word on the stage as a shadow
+	// of it, one paint, rather than the word painted again and blurred
+	// (experimental: the two do not look quite the same).
+	StageGlowShadow bool `json:"stageGlowShadow,omitempty"`
 	// Volume is where the volume was left, from 0 to 1.
 	Volume float64 `json:"volume"`
 	// Normalize evens out the loudness of tracks, by what NetEase
