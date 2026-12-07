@@ -159,7 +159,7 @@ func TestHotCommentsSettings(t *testing.T) {
 		if !ok1 || !ok3 {
 			t.Fatalf("no %s control: %v %v", label, ok1, ok3)
 		}
-		tt.ClickAt(ui.Point{X: pane.X+pane.W-30-14-22, Y: title.Y+title.H/2})
+		tt.ClickAt(ui.Point{X: pane.X + pane.W - 30 - 14 - 22, Y: title.Y + title.H/2})
 		tt.Advance(time.Second)
 	}
 	if !tt.HasText("热评模式") || tt.HasText("仅在间奏时显示热评") {
@@ -251,7 +251,7 @@ func TestHomeCalendar(t *testing.T) {
 	if !ok {
 		t.Fatal("no strip to flip")
 	}
-	tt.MoveTo(ui.Point{X: r.X+r.W/2, Y: r.Y+r.H/2})
+	tt.MoveTo(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
 	tt.Advance(400 * time.Millisecond)
 	shot("deck-lift")
 	if err := tt.Click("翻到风格推荐"); err != nil {
@@ -286,10 +286,10 @@ func TestHomeCalendar(t *testing.T) {
 	tt.Advance(time.Second)
 	r, _ = tt.Find("R&B · 欧美流行")
 	x, y := r.X+400, r.Y+140
-	tt.PressButton(ui.Point{X: x, Y: y}, 0, 1))
+	tt.PressButton(ui.Point{X: x, Y: y}, 0, 1)
 	last := float32(0)
 	for i := 1; i <= 22; i++ {
-		tt.MoveTo(ui.Point{X: x, Y: y-float32(i)*14})
+		tt.MoveTo(ui.Point{X: x, Y: y - float32(i)*14})
 		tt.Advance(16 * time.Millisecond)
 		if i == 8 {
 			shot("deck-pull")
@@ -302,7 +302,7 @@ func TestHomeCalendar(t *testing.T) {
 	if last < 0.99 {
 		t.Fatalf("pulled to %v", last)
 	}
-	tt.ReleaseButton(ui.Point{X: x, Y: y-22*14}, 0))
+	tt.ReleaseButton(ui.Point{X: x, Y: y - 22*14}, 0)
 	tt.Advance(1500 * time.Millisecond)
 	if a.deck.front != deckDaily || a.deck.flipping || a.route.page == pageStyle {
 		t.Fatalf("let go: front %v, flipping %v, page %v", a.deck.front, a.deck.flipping, a.route.page)
@@ -394,7 +394,7 @@ func TestCardPicksToggle(t *testing.T) {
 	toggle("", "Location", 101)
 	if dir := os.Getenv("NM_FRAMES"); dir != "" {
 		r, _ := tt.Find("R&B")
-		tt.MoveTo(ui.Point{X: r.X+40, Y: r.Y+60})
+		tt.MoveTo(ui.Point{X: r.X + 40, Y: r.Y + 60})
 		tt.Advance(300 * time.Millisecond)
 		f, _ := os.Create(filepath.Join(dir, "picks.png"))
 		png.Encode(f, tt.Image())
@@ -496,13 +496,13 @@ func TestCalendarBookmarks(t *testing.T) {
 		t.Fatal("no row to drag")
 	}
 	x, y := r.X+16, r.Y+r.H/2
-	tt.PressButton(ui.Point{X: x, Y: y}, 0, 1))
+	tt.PressButton(ui.Point{X: x, Y: y}, 0, 1)
 	for i := 1; i <= 8; i++ {
-		tt.MoveTo(ui.Point{X: x, Y: y+float32(i)*7})
+		tt.MoveTo(ui.Point{X: x, Y: y + float32(i)*7})
 		tt.Advance(16 * time.Millisecond)
 	}
 	shot("deck-drag")
-	tt.ReleaseButton(ui.Point{X: x, Y: y+56}, 0))
+	tt.ReleaseButton(ui.Point{X: x, Y: y + 56}, 0)
 	tt.Advance(time.Second)
 	if got := a.deckKept(); !slices.Equal(got, []deckPage{deckStyle, deckDaily, deckRadar, deckWeek}) {
 		t.Fatalf("kept %v", got)

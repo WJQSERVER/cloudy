@@ -163,7 +163,7 @@ func TestPageGallery(t *testing.T) {
 	if !ok {
 		t.Fatal("no card")
 	}
-	tt.MoveTo(ui.Point{X: r.X+r.W/2, Y: r.Y+r.H/2})
+	tt.MoveTo(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
 	tt.Frame()
 	if err := tt.Click("删除 two.png"); err != nil {
 		t.Fatal(err)
@@ -342,10 +342,10 @@ func TestPageGalleryRowToggles(t *testing.T) {
 	}
 	x, y := r.X+r.W/2, r.Y+r.H/2
 	click := func() {
-		tt.PressButton(ui.Point{X: x, Y: y}, 0, 1))
+		tt.PressButton(ui.Point{X: x, Y: y}, 0, 1)
 		tt.Frame()
 		tt.Advance(60 * time.Millisecond)
-		tt.ReleaseButton(ui.Point{X: x, Y: y}, 0))
+		tt.ReleaseButton(ui.Point{X: x, Y: y}, 0)
 		for range 4 {
 			tt.Frame()
 			tt.Advance(100 * time.Millisecond)

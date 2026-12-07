@@ -66,10 +66,10 @@ func TestSidebarPlaylistDragKeepsOrder(t *testing.T) {
 	}
 	before := a.route
 	x, startY, endY := from.X+from.W/2, from.Y+from.H/2, liked.Y+liked.H/2
-	tt.PressButton(ui.Point{X: x, Y: startY}, 0, 1))
+	tt.PressButton(ui.Point{X: x, Y: startY}, 0, 1)
 	tt.MoveTo(ui.Point{X: x, Y: endY})
 	tt.Frame()
-	tt.ReleaseButton(ui.Point{X: x, Y: endY}, 0))
+	tt.ReleaseButton(ui.Point{X: x, Y: endY}, 0)
 	tt.Frame()
 	want := []int64{100, 109, 101, 102, 103, 104, 105, 106, 107, 108, 110, 111}
 	if got := playlistIDs(a.orderedMine(a.mine)); !slices.Equal(got, want) || a.route != before {
@@ -111,7 +111,7 @@ func TestSidebarPlaylistDragScrolls(t *testing.T) {
 		t.Fatalf("first movable playlist is outside %v: %v", viewport, handle)
 	}
 	x, start, edge := handle.X+handle.W/2, handle.Y+handle.H/2, viewport.Y+viewport.H-5
-	tt.PressButton(ui.Point{X: x, Y: start}, 0, 1))
+	tt.PressButton(ui.Point{X: x, Y: start}, 0, 1)
 	tt.MoveTo(ui.Point{X: x, Y: edge})
 	tt.Frame()
 	for range 100 {
@@ -121,7 +121,7 @@ func TestSidebarPlaylistDragScrolls(t *testing.T) {
 			break
 		}
 	}
-	tt.ReleaseButton(ui.Point{X: x, Y: edge}, 0))
+	tt.ReleaseButton(ui.Point{X: x, Y: edge}, 0)
 	tt.Frame()
 	if got := playlistIDs(a.orderedMine(a.mine)); got[0] != 100 || got[len(got)-1] != 101 {
 		t.Fatalf("drag did not reach the end of the list, order %v, scroll %v", got, a.navScroll.Y)
@@ -298,14 +298,14 @@ func TestSidebarPlaylistDragFrames(t *testing.T) {
 	}
 	x, y := from.X+from.W/2, from.Y+from.H/2
 	step := a.side().row + sidePlaylistGap
-	tt.PressButton(ui.Point{X: x, Y: y}, 0, 1))
+	tt.PressButton(ui.Point{X: x, Y: y}, 0, 1)
 	for i := 1; i <= 6; i++ {
-		tt.MoveTo(ui.Point{X: x, Y: y+float32(i)*step/2})
+		tt.MoveTo(ui.Point{X: x, Y: y + float32(i)*step/2})
 		tt.Advance(40 * time.Millisecond)
 		tt.Frame()
 		save()
 	}
-	tt.ReleaseButton(ui.Point{X: x, Y: y+3*step}, 0))
+	tt.ReleaseButton(ui.Point{X: x, Y: y + 3*step}, 0)
 	for range 6 {
 		tt.Advance(50 * time.Millisecond)
 		tt.Frame()

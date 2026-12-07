@@ -26,38 +26,56 @@ type mineSidebar struct {
 	moved   float32
 	scroll0 float32
 	to      int
+	shown   int // how many rows the sidebar showed as the drag began
+	// The drag itself: where Draggable holds the row, whether it drags it,
+	// where the pointer is, and what each row was laid out as last.
+	off      *ui.Signal[ui.Point]
+	dragging *ui.Signal[bool]
+	pointer  ui.Point
+	places   map[int64]*sideRowPlace
 }
 
 // sideRowPlace is where a row of the listener's playlists was laid out
 // last, and in which order of them, for it to glide from there as the
-// order changes rather than jump (as songs do in a playlist, trackRowShift).
+// order changes rather than jump (as songs do in a playlist, trackRowShift):
+// how far it is moved off its place, and how far it is lifted.
 type sideRowPlace struct {
 	top   float32
 	order uint64
+	shift *ui.Animated
+	lift  *ui.Animated
 }
 
-// sideRowShift is how far row, laid out at top in the order order, is moved
+// sideRowShift is how far row id, laid out at top in the order order, is moved
 // off its place: part of a row's step, to make room for one dragged past
 // it, gliding there; after the order changed, from where it showed to its
-// new place. One in the hand (follow) is where the pointer has it.
-func (a *app) sideRowShift(row ui.Element, top, part float32, order uint64, follow bool) float32 {
-	// TODO(mygo 1.0): ui.Local is gone: make the state in the component with ui.NewSignal, and clean up with ui.OnCleanup
-	place := ui.Local(row, "side-place", func() sideRowPlace { return sideRowPlace{top, order} })
-	defer func() { *place = sideRowPlace{top, order} }()
-	if follow || a.motion != motionFull {
-		row.Jump("side-shift", part)
-		return part
+// new place. One in the hand (follow) is where the pointer has it. What it
+// returns is followed by the row's style.
+func (a *app) sideRowShift(id int64, top, part float32, order uint64, follow bool) *ui.Animated {
+	d := &a.mineSidebar
+	if d.places == nil {
+		d.places = map[int64]*sideRowPlace{}
 	}
+	place := d.places[id]
 	anim := ui.Animation{Duration: 280 * time.Millisecond, Ease: ui.CubicBezier(0.22, 0.8, 0.25, 1)}
 	if a.mineSidebar.drag != 0 {
 		anim = motionLand
 	}
-	shift := ui.NewAnimated(part, anim)
-	if place.order != order && place.top != top {
-		row.Jump("side-shift", shift+place.top-top)
-		shift = ui.NewAnimated(part, motionLand)
+	if place == nil {
+		place = &sideRowPlace{top: top, order: order, shift: ui.NewAnimated(part, anim), lift: ui.NewAnimated(0, motionFast)}
+		d.places[id] = place
 	}
-	return shift.Get()
+	switch {
+	case follow || a.motion != motionFull:
+		place.shift.Jump(part)
+	case place.order != order && place.top != top:
+		place.shift.Jump(place.shift.Get() + place.top - top)
+		place.shift.Animate(part, motionLand)
+	default:
+		place.shift.Animate(part, anim)
+	}
+	place.top, place.order = top, order
+	return place.shift
 }
 
 // sideOrderPrint tells one order of playlists from another.
@@ -123,6 +141,7 @@ func (a *app) minePlaylistRows(rows ui.Element, lists []netease.Playlist) {
 	// settles into that room (ui_song_drag.go).
 	d := &a.mineSidebar
 	step := a.side().row + sidePlaylistGap
+	d.shown = shown
 	from, dy := -1, float32(0)
 	d.to = -1
 	if d.drag != 0 && a.profile != nil && shown-first > 1 {
@@ -138,7 +157,6 @@ func (a *app) minePlaylistRows(rows ui.Element, lists []netease.Playlist) {
 		sortable := a.profile != nil && shown-first > 1 && lists[i].SpecialType != 5 && !a.settings.SidebarRecent
 		if i == from {
 			// Its room, where it lifted off.
-			// TODO(mygo 1.0): .Height(a.side().row) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Box().Key("lifted-room").Style(s.Height(a.side().row))
 			continue
 		}
@@ -169,7 +187,7 @@ func (a *app) minePlaylistRows(rows ui.Element, lists []netease.Playlist) {
 func (a *app) mineDragAt(from, first, shown int, step float32) float32 {
 	d := &a.mineSidebar
 	// The sidebar scrolling under the pointer moves it along the list too.
-	y := float32(from)*step + d.moved + a.navScroll.Y - d.scroll0
+	y := float32(from)*step + d.moved + a.navScroll.Y() - d.scroll0
 	top := min(max(y, float32(first)*step), float32(shown-1)*step)
 	d.to = min(max(int(math.Round(float64(top/step))), first), shown-1)
 	return top - float32(from)*step
@@ -179,42 +197,40 @@ func (a *app) mineDragAt(from, first, shown int, step float32) float32 {
 // laid out at top, moved part off it; lifted, out of the list's flow and
 // in the pointer's hand, on a pane over the rows it passes.
 func (a *app) minePlaylistRow(pl *netease.Playlist, sortable bool, top, part float32, order uint64, lifted bool) {
-	// TODO(mygo 1.0): .Height(a.side().row) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	row := ui.Box().Key(pl.ID).Style(s.Height(a.side().row))
 	if lifted {
-		// TODO(mygo 1.0): .Top is an attribute now: put s.Top(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Right is an attribute now: put s.Right(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Left is an attribute now: put s.Left(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Absolute is an attribute now: put s.Position(s.Absolute) in the element's Style, given a signal or a function of the state
-		row.Style(s.Position(s.Absolute)).Style(s.Left(0)).Style(s.Right(0)).Style(s.Top(top))
+		row.Style(s.Position(s.Absolute), s.Left(0), s.Right(0), s.Top(top))
 	}
-	shift := a.sideRowShift(row, top, part, order, lifted)
-	lift := b2f(lifted)
-	if a.motion != motionOff {
-		// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-		lift = clamp01(row.AnimateTo("lift", lift, motionFast))
-	}
+	shift := a.sideRowShift(pl.ID, top, part, order, lifted)
+	place := a.mineSidebar.places[pl.ID]
+	place.lift.Set(b2f(lifted))
+	row.Style(s.Y(func() float32 { return shift.Get() }))
 	// A solid sheet under it, not glass, which is laid over what is in it,
 	// painted under its row as positioned elements paint over it: in the
 	// hand it hides the rows it passes; it fades only as it settles, where
 	// none is under it.
-	if lift > 0.01 {
-		p := a.pal
+	p := a.pal
+	fill, edge := p.hover.Over(p.bg), p.hairline
+	row.Draw(func(pt *ui.Painter, r ui.Rect) {
+		lift := clamp01(place.lift.Get())
+		if lift <= 0.01 {
+			return
+		}
 		sheet := float32(1)
 		if !lifted {
 			sheet = lift
 		}
-		fill, edge := p.hover.Over(p.bg), p.hairline
-		row.Draw(func(pt *ui.Painter, r ui.Rect) {
-			reach := lift * 4
-			k := ui.Rect{X: r.X - reach, Y: r.Y - lift, W: r.W + 2*reach, H: r.H + 2*lift}
-			pt.Shadow(k, 10, 0, 8*lift, 22*lift, -8, s.RGBA(0, 0, 0, 0.3*lift*sheet))
-			pt.Fill(k, fill.Alpha(float32(fill.A)/255*sheet), 10)
-			pt.Border(k, edge.Alpha(float32(edge.A)/255*sheet), 0.5, 10)
-		})
-	}
-	// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-	row.Style(s.Translate(0, shift)).Children(func() {
+		reach := lift * 4
+		k := ui.Rect{X: r.X - reach, Y: r.Y - lift, W: r.W + 2*reach, H: r.H + 2*lift}
+		pt.Shadow(k, 10, 0, 8*lift, 22*lift, -8, s.RGBA(0, 0, 0, 0.3*lift*sheet))
+		pt.Fill(k, fill.Alpha(float32(fill.A)/255*sheet), 10)
+		pt.Border(k, edge.Alpha(float32(edge.A)/255*sheet), 0.5, 10)
+	})
+	ui.Effect(func() {
+		place.lift.Get()
+		row.Repaint()
+	})
+	row.Children(func() {
 		b := a.playlistButton(pl, true, sortable)
 		if sortable {
 			a.minePlaylistGrip(pl, b)
@@ -224,7 +240,6 @@ func (a *app) minePlaylistRow(pl *netease.Playlist, sortable bool, top, part flo
 
 func (a *app) minePlaylistFooter(total int, expanded bool) {
 	c := ui.Current()
-	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
 	sz := c.Size().Get()
 	width, _ := sz.Width, sz.Height
 	sideWidth := a.sideWidth(width)
@@ -243,8 +258,7 @@ func (a *app) minePlaylistFooter(total int, expanded bool) {
 	}
 	actions := ui.Row().Key("mine-actions")
 	if a.mineSidebar.revealMore {
-		// TODO(mygo 1.0): .ScrollIntoView takes ui.ScrollIntoViewOptions{Align: …} in 1.0 (zero: as little as shows it) and returns nothing
-		actions.ScrollIntoView()
+		actions.ScrollIntoView(ui.ScrollIntoViewOptions{})
 		a.mineSidebar.revealMore = false
 	}
 	actions.Children(func() {
@@ -259,72 +273,113 @@ func (a *app) minePlaylistFooter(total int, expanded bool) {
 			a.mineSidebar.revealMore = expanded
 			a.mineSidebar.drag = 0
 		})
-		// TODO(mygo 1.0): .Background(a.pal.hairline) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Box().Key("divider").Style(s.Position(s.Absolute), s.Left(s.Percent(50)), s.Top(8), s.Bottom(8), s.Width(1), s.Background(a.pal.hairline)).PassThrough(true)
 	})
 }
 
 func (a *app) minePlaylistGrip(pl *netease.Playlist, button ui.Element) {
-	drag := &a.mineSidebar
-	grip := ui.Box().Key("grip").Style(s.Position(s.Absolute), s.Right(2), s.Top(0), s.Bottom(0), s.Width(24), s.Cursor(s.CursorGrab)).Label("拖动排序 " + pl.Name)
-	// TODO(mygo 1.0): Dragged is gone: .OnPointer gets the moves of a press on the element (Kind ui.PointerMove, X and Y in its box) wherever the pointer goes; .Draggable(offset, ui.DraggableOptions{…}) moves it with a *ui.Signal[ui.Point]
-	dx, dy, pressed := grip.Dragged()
-	if pressed && (dx != 0 || dy != 0) {
-		if drag.drag != pl.ID {
-			drag.moved, drag.scroll0 = 0, a.navScroll.Y
-		}
-		drag.drag = pl.ID
-		drag.moved += dy
+	d := &a.mineSidebar
+	if d.off == nil {
+		d.off = ui.NewSignal(ui.Point{})
+		d.dragging = ui.NewSignal(false)
 	}
-	active := drag.drag == pl.ID
-	if active {
-		// TODO(mygo 1.0): DragEnded() is gone: use .OnDragging(func(bool) { … })
-		_, _, drag.released = grip.DragEnded()
-		if !pressed && !drag.released {
-			drag.drag = 0
+	grip := ui.Box().Key("grip").Style(
+		s.Position(s.Absolute), s.Right(2), s.Top(0), s.Bottom(0), s.Width(24),
+		s.Cursor(func() s.CursorShape {
+			if d.dragging.Get() {
+				return s.CursorGrabbing
+			}
+			return s.CursorGrab
+		}),
+		s.Dynamic(func() s.Attr {
+			if d.dragging.Get() {
+				return s.Opacity(1)
+			}
+			return s.Opacity(0)
+		}),
+		s.Hover(s.Opacity(1)), s.GroupHover(s.Opacity(1)),
+	).Label("拖动排序 " + pl.Name)
+	grip.Draggable(d.off, ui.DraggableOptions{
+		Axis:     s.Vertical,
+		Dragging: d.dragging,
+		OnDragEnd: func(ui.Point) {
+			id := d.drag
+			d.off.Set(ui.Point{})
+			if id == 0 {
+				return
+			}
+			d.drag = 0
+			if place := d.places[id]; place != nil {
+				place.lift.Set(0)
+			}
+			lists := a.orderedMine(a.mine)
+			if d.shown > 0 && d.shown < len(lists) {
+				lists = lists[:d.shown]
+			}
+			i := slices.IndexFunc(lists, func(pl netease.Playlist) bool { return pl.ID == id })
+			if i < 0 {
+				return
+			}
+			step := a.side().row + sidePlaylistGap
+			to := min(max(i+int(math.Round(float64(d.moved/step))), 0), len(lists)-1)
+			if to != i {
+				a.keepMinePlaylistOrder(lists, i, to)
+				a.redraw()
+			}
+			d.moved = 0
+		},
+	})
+	// Where the pointer is, for the edge it scrolls at while dragging.
+	grip.OnPointer(func(ev ui.PointerEvent) {
+		if ev.Kind == ui.PointerPress || ev.Kind == ui.PointerMove {
+			d.pointer = ev.Window
+		}
+	})
+	ui.Watch(d.off.Get, func(p ui.Point, _ ui.Point) {
+		if p.Y == 0 {
 			return
 		}
-		// TODO(mygo 1.0): .Cursor is an attribute now: put s.Cursor(…) in the element's Style, given a signal or a function of the state
-		grip.Cursor(s.CursorGrabbing)
-	}
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	if active || button.Hovered() || grip.Hovered() {
-		grip.Draw(func(p *ui.Painter, r ui.Rect) {
-			for x := range 2 {
-				for y := range 3 {
-					p.Fill(ui.Rect{X: r.X + r.W/2 - 4 + float32(x)*5, Y: r.Y + r.H/2 - 6 + float32(y)*5, W: 2.5, H: 2.5}, a.pal.muted, 1.25)
-				}
+		if d.drag != pl.ID {
+			d.moved, d.scroll0 = 0, a.navScroll.Y()
+			if place := d.places[pl.ID]; place != nil {
+				place.lift.Set(1)
 			}
-		})
-	}
+		}
+		d.drag, d.moved = pl.ID, p.Y
+	})
+	grip.Draw(func(p *ui.Painter, r ui.Rect) {
+		for x := range 2 {
+			for y := range 3 {
+				p.Fill(ui.Rect{X: r.X + r.W/2 - 4 + float32(x)*5, Y: r.Y + r.H/2 - 6 + float32(y)*5, W: 2.5, H: 2.5}, a.pal.muted, 1.25)
+			}
+		}
+	})
 }
 
 func (a *app) finishMinePlaylistDrag(rows ui.Element, lists []netease.Playlist, first, shown int) {
 	c := ui.Current()
-	drag := &a.mineSidebar
-	if drag.drag == 0 {
+	d := &a.mineSidebar
+	if d.drag == 0 {
 		return
 	}
-	from := slices.IndexFunc(lists[:shown], func(pl netease.Playlist) bool { return pl.ID == drag.drag })
+	from := slices.IndexFunc(lists[:shown], func(pl netease.Playlist) bool { return pl.ID == d.drag })
 	if a.profile == nil || from < first || shown-first < 2 {
-		drag.drag, drag.released = 0, false
+		d.drag, d.released = 0, false
 		return
 	}
-	x, y, _ := rows.PointerPosition()
-	box, view := rows.Bounds(), a.navScroll.Bounds()
+	box := rows.Bounds()
+	sz := c.Size().Get()
+	sideW := a.sideWidth(sz.Width)
 	step := a.side().row + sidePlaylistGap
-	if drag.to < 0 {
+	if d.to < 0 {
 		// Taken hold of in this frame: where it would go, at once.
 		a.mineDragAt(from, first, shown, step)
 	}
-	to := drag.to
-	pointerY := box.Y + y
-	inside := box.X+x >= view.X && box.X+x < view.X+view.W && pointerY >= view.Y && pointerY < view.Y+view.H
-	// Being dragged, it is drawn again as the pointer moves.
-	// TODO(mygo 1.0): c.AnimationFrame is gone: an animated value (ui.NewAnimated, ui.Spring) or ui.OnFrame asks for frames while it moves; in a Draw, p.RepaintNext()
-	c.AnimationFrame()
-	if drag.released {
-		drag.drag, drag.released = 0, false
+	to := d.to
+	pointer := d.pointer
+	inside := pointer.X >= 0 && pointer.X < sideW && pointer.Y >= 0 && pointer.Y < sz.Height
+	if d.released {
+		d.drag, d.released = 0, false
 		if inside && from != to {
 			a.keepMinePlaylistOrder(lists, from, to)
 		}
@@ -333,21 +388,20 @@ func (a *app) finishMinePlaylistDrag(rows ui.Element, lists []netease.Playlist, 
 	// Continue scrolling while the pointer stays against an edge, stopping
 	// once the start or end of this playlist group can be reached.
 	const edge = 32
-	if view.H <= 2*edge || box.X+x < view.X || box.X+x >= view.X+view.W {
+	if sz.Height <= 2*edge || pointer.X < 0 || pointer.X >= sideW {
 		return
 	}
-	yScroll := a.navScroll.Y
-	lo := min(yScroll, max(0, yScroll+box.Y-view.Y-edge))
-	hi := max(yScroll, min(a.navScroll.MaxY, yScroll+box.Y+float32(shown)*step-view.Y-view.H+edge))
+	yScroll := a.navScroll.Y()
+	lo := min(yScroll, max(0, yScroll+box.Y-edge))
+	hi := max(yScroll, min(a.navScroll.MaxY(), yScroll+box.Y+float32(shown)*step-sz.Height+edge))
 	switch {
-	case pointerY < view.Y+edge:
-		a.navScroll.Y = max(lo, yScroll-min(16, (view.Y+edge-pointerY)/2))
-	case pointerY > view.Y+view.H-edge:
-		a.navScroll.Y = min(hi, yScroll+min(16, (pointerY-(view.Y+view.H-edge))/2))
+	case pointer.Y < edge:
+		a.navScroll.ScrollTo(0, max(lo, yScroll-min(16, (edge-pointer.Y)/2)))
+	case pointer.Y > sz.Height-edge:
+		a.navScroll.ScrollTo(0, min(hi, yScroll+min(16, (pointer.Y-(sz.Height-edge))/2)))
 	}
-	if a.navScroll.Y != yScroll {
-		// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-		c.After(16 * time.Millisecond)
+	if a.navScroll.Y() != yScroll {
+		c.After(16*time.Millisecond, func() { a.redraw() })
 	}
 }
 

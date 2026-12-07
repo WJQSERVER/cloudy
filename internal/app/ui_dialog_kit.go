@@ -17,12 +17,10 @@ func dialogHeader(ink paneInk, title, sub string, close func()) {
 		ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinWidth(0), s.Gap(4)).Children(func() {
 			ui.Text(title).Style(s.FontSize(20), s.FontWeight(700))
 			if sub != "" {
-				// TODO(mygo 1.0): .TextColor(ink.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(sub).Style(s.FontSize(12.5), s.TextColor(ink.muted), s.LineHeight(1.4))
 			}
 		})
 		if close != nil {
-			// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
 			iconButton(iconX, 16, ink.muted, "关闭").OnClick(func() {
 				close()
 			})
@@ -49,30 +47,18 @@ func dangerButton(label string, icon *ui.SVG, disabled bool) ui.Element {
 
 // fillButton is a capsule of 32 filled with bg.
 func fillButton(label string, icon *ui.SVG, fill, fg s.Color, disabled bool) ui.Element {
-	b := ui.ButtonBase().Style(s.Height(32), s.Padding(0, 18, 0, 18), s.Gap(6), s.Radius(999), s.Align(s.Center), s.NoShrink(true)).
-		FocusRing(false).Label(label).Disabled(disabled)
-	bg := fill
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	if b.Hovered() && !disabled {
-		bg = bg.Mix(white, 0.12)
-	}
-	// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-	b.Style(s.Background(b.AnimateColor("bg", bg, motionHover))).Style(s.TextColor(fg))
+	look := s.Of(
+		s.Height(32), s.Padding(0, 18, 0, 18), s.Gap(6), s.Radius(999), s.Align(s.Center), s.NoShrink(true),
+		s.Background(fill), s.TextColor(fg),
+		s.Hover(s.Background(fill.Mix(white, 0.12))),
+		s.Pressed(s.Pose(s.Transform{Scale: 0.96})),
+		ui.Animate(&ui.Transition{Colors: true, Pose: true, Animation: motionHover}),
+	)
 	if disabled {
-		// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
-		b.Style(ui.LiveOpacity(0.45))
+		look = s.Of(look, s.Opacity(0.45))
 	}
-	pose := s.Transform{}
-	// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
-	if b.Pressed() && !disabled {
-		pose.Scale = 0.96
-	}
-	// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-	b.AnimatePose(pose, ui.Snappy)
+	b := ui.ButtonBase().Style(look).FocusRing(false).Label(label).Disabled(disabled)
 	b.Children(func() {
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if icon != nil {
 			ui.Icon(icon).Style(s.Width(14), s.Height(14))
 		}

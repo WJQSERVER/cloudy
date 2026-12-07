@@ -4,7 +4,6 @@ import (
 	"math"
 	"strings"
 	"time"
-	"unicode/utf16"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/style"
@@ -96,27 +95,28 @@ func (a *app) deskLyingSprites(m deskMain, line ui.Rect, win mygo.Rectangle, off
 	pos := a.lyricPos()
 	_, colors := a.deskChars(m, look, pos)
 	ink := ui.ShapeText(m.shaped(), style.Of(style.Font(a.deskFamily()), style.FontSize(m.size), style.FontWeight(800)), 0)
-	units := utf16.Encode([]rune(m.shaped()))
+	runes := []rune(m.shaped())
 	var out []deskSprite
-	r := 0 // the rune at units[at]
-	for at := 0; at < len(units); {
+	r := 0 // the rune at runes[at]
+	for at := 0; at < len(runes); {
 		next := ink.NextBoundary(at)
 		if next <= at {
 			break
 		}
-		text := string(utf16.Decode(units[at:next]))
-		c0, c1 := ink.Caret(at), ink.Caret(next)
-		x1 := c1.X
-		if c1.Y != c0.Y || x1 <= c0.X {
-			x1 = c0.X + m.size*0.6 // the last of a line wrapped
+		text := string(runes[at:next])
+		c0x, c0y, c0h := ink.Caret(at)
+		c1x, c1y, _ := ink.Caret(next)
+		x1 := c1x
+		if c1y != c0y || x1 <= c0x {
+			x1 = c0x + m.size*0.6 // the last of a line wrapped
 		}
-		if strings.TrimSpace(text) != "" && (off > 0 || c0.X < deskRoom) {
+		if strings.TrimSpace(text) != "" && (off > 0 || c0x < deskRoom) {
 			color := style.Color{}
 			if r < len(colors) {
 				color = colors[r]
 			}
 			out = append(out, deskSprite{text: text, at: r, size: m.size, color: color,
-				x: float32(win.X) + line.X - off + (c0.X+x1)/2, y: float32(win.Y) + line.Y + c0.Y + c0.H/2})
+				x: float32(win.X) + line.X - off + (c0x+x1)/2, y: float32(win.Y) + line.Y + c0y + c0h/2})
 		}
 		r += len([]rune(text))
 		at = next
@@ -152,16 +152,17 @@ func (a *app) deskStandingSprites(m deskMain, win mygo.Rectangle) []deskSprite {
 		// A run lying on its side: each character of it down the column,
 		// turned a quarter right, as the run is turned about its middle.
 		ink := ui.ShapeText(p.text, style.Of(style.Font(a.deskFamily()), style.FontSize(st.size), style.FontWeight(800)), 0)
-		w, _ := ink.Size()
-		units := utf16.Encode([]rune(p.text))
+		w := ink.Width
+		runes := []rune(p.text)
 		r := 0
-		for at := 0; at < len(units); {
+		for at := 0; at < len(runes); {
 			next := ink.NextBoundary(at)
 			if next <= at {
 				break
 			}
-			text := string(utf16.Decode(units[at:next]))
-			x0, x1 := ink.Caret(at).X, ink.Caret(next).X
+			text := string(runes[at:next])
+			x0, _, _ := ink.Caret(at)
+			x1, _, _ := ink.Caret(next)
 			if x1 <= x0 {
 				x1 = x0 + st.size*0.5
 			}
@@ -183,7 +184,7 @@ func (a *app) paintDeskSprite(p *ui.Painter, sp deskSprite, x, y, scale, turn fl
 		return
 	}
 	ink := ui.ShapeText(sp.text, style.Of(style.Font(a.deskFamily()), style.FontSize(sp.size), style.FontWeight(800), style.LineHeight(sp.lh)), 0)
-	w, h := ink.Size()
+	w, h := ink.Width, ink.Height
 	lx, ly := x-w/2, y-h/2
 	p.Transform(ui.Scaling(scale, scale).Then(ui.Rotation(turn)).Around(x, y), func() {
 		if look.edge.A > 0 {
@@ -191,10 +192,10 @@ func (a *app) paintDeskSprite(p *ui.Painter, sp deskSprite, x, y, scale, turn fl
 			edge := look.edge.Alpha(float32(color.A) / 255 * float32(look.edge.A) / 255)
 			for i := range 8 {
 				t := float64(i) * math.Pi / 4
-				p.TextLayout(ink, lx+width*float32(math.Cos(t)), ly+width*float32(math.Sin(t)), edge)
+				p.Text(ink, lx+width*float32(math.Cos(t)), ly+width*float32(math.Sin(t)), edge)
 			}
 		}
-		p.TextLayout(ink, lx, ly, color)
+		p.Text(ink, lx, ly, color)
 	})
 }
 

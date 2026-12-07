@@ -4,7 +4,6 @@ import (
 	"math"
 	"strings"
 	"time"
-	"unicode/utf16"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/style"
@@ -144,10 +143,9 @@ const deskReadingSize = 16
 // large as it is, sliding along as it is sung if it does not fit. On two
 // lines, a long line was hard to follow; cut short, only its start showed.
 func (a *app) deskFit(m deskMain) (float32, bool) {
-	w, _ := a.deskShape(m, deskLook{}, 0, false).Size()
 	// Too long, it slides at its own size: made smaller first, it read
 	// as a smaller line, where the listener wanted it to scroll (1.3.10).
-	return m.size, w > deskRoom
+	return m.size, a.deskShape(m, deskLook{}, 0, false).w > deskRoom
 }
 
 // deskNextSize returns the size the line under the one sung shows at: as
@@ -157,7 +155,7 @@ func (a *app) deskNextSize(text string, size float32) float32 {
 	if text == "" {
 		return size
 	}
-	w, _ := ui.ShapeText(text, style.Of(style.Font(a.deskFamily()), style.FontSize(size), style.FontWeight(700)), 0).Size()
+	w := ui.ShapeText(text, style.Of(style.Font(a.deskFamily()), style.FontSize(size), style.FontWeight(700)), 0).Width
 	if w <= deskRoom {
 		return size
 	}
@@ -217,8 +215,11 @@ func (a *app) startDeskFly(opening bool, desk mygo.Rectangle) bool {
 	// back; coming out, reckoned as it will, until it does.
 	at := a.deskLineAt
 	if opening || at.W == 0 {
-		ink := a.deskShape(main, a.deskLookOf(a.settings.DeskStyle), 0, false)
-		w, h := ink.Size()
+		ink := ui.ShapeText(main.text, a.deskTextStyle(main.size), 0)
+		if len(main.words) > 0 {
+			ink = ui.ShapeRichText(a.deskWordSpans(main.words, false, deskLook{}, 0), a.deskTextStyle(main.size), 0)
+		}
+		w, h := ink.Width, ink.Height
 		w = min(w, deskRoom)
 		pad := float32(0)
 		if a.deskLookOf(a.settings.DeskStyle).pill.A > 0 {
@@ -247,7 +248,9 @@ func (a *app) startDeskFly(opening bool, desk mygo.Rectangle) bool {
 }
 
 // deskFlyView draws the characters on their way, handing over to the
-// lyrics' window as they land, or taking over from it as they leave.
+// lyrics' window as they land, or taking over from it as they leave. The
+// drawing is advanced a frame at a time by a frame loop, which stops once
+// they are down.
 func (a *app) deskFlyView() {
 	c := ui.Current()
 	a.floatTheme()
@@ -256,89 +259,92 @@ func (a *app) deskFlyView() {
 	if f.win == nil {
 		return
 	}
-	// Time goes on as frames come, a slow one moving them on no more than
-	// a frame's worth: the first frames of a new window come late, and
-	// counting all of that would skip the start of the way.
-	now := c.Now()
-	if !f.last.IsZero() {
-		f.gone += min(now.Sub(f.last), deskFlyStep)
-	}
-	f.last = now
-	f.frames++
-	if f.turnPending && f.frames >= 2 {
-		// The characters show now, over the window: it can be made again.
-		f.turnPending = false
-		a.post(a.finishDeskTurn)
-	}
-	if f.frames == 2 && !f.opening && a.deskWin != nil {
-		// The flight shows the line now: its window can leave it to it.
-		// TODO(mygo 1.0): w.Invalidate() only repaints in 1.0, and runs no view again: keep what the view shows in signals, and set them (from a goroutine, in c.Post or w.Update)
-		a.deskWin.Invalidate()
-	}
-	var total time.Duration
-	if f.sprites {
-		from, to, ok := a.deskFlySprites(f)
-		if !ok && f.waited < 45 {
-			// The lyrics' window has yet to lay them out: time waits.
-			f.waited++
-			f.gone = 0
+	fly := ui.Box().Key("fly").Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0)).PassThrough(true).
+		Draw(func(p *ui.Painter, _ ui.Rect) { a.paintDeskFly(p, f, f.gone) })
+	// step moves them on a frame and reports whether they still fly.
+	step := func() bool {
+		// Time goes on as frames come, a slow one moving them on no more than
+		// a frame's worth: the first frames of a new window come late, and
+		// counting all of that would skip the start of the way.
+		now := ui.Current().Now()
+		if !f.last.IsZero() {
+			f.gone += min(now.Sub(f.last), deskFlyStep)
 		}
-		_, _, total = deskSpriteTiming(f, max(len(from), len(to)))
-		if !ok && f.waited >= 45 {
-			f.gone = total
+		f.last = now
+		f.frames++
+		if f.turnPending && f.frames >= 2 {
+			// The characters show now, over the window: it can be made again.
+			f.turnPending = false
+			a.post(a.finishDeskTurn)
 		}
-	} else {
-		n := len(deskGlyphs(a.deskShape(f.line, a.deskLookOf(a.settings.DeskStyle), 0, false), f.line))
-		_, total = deskFlyLags(n)
-	}
-	k := float32(f.gone) / float32(total)
-	// The lyrics' window, its capsule if it has one, comes in as the
-	// characters near it, or goes as they leave.
-	if a.deskWin != nil && !f.turnPending {
-		if f.opening {
-			a.deskWin.SetOpacity(float64(easeRange(k, 0.5, 0.92)))
-		} else if !a.settings.DeskLyrics {
-			a.deskWin.SetOpacity(float64(1 - easeRange(k, 0.05, 0.4)))
-		}
-	}
-	gone := f.gone
-	ui.Box().Key("fly").Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0)).PassThrough(true).Draw(func(p *ui.Painter, _ ui.Rect) {
-		a.paintDeskFly(p, f, gone)
-	})
-	// TODO(mygo 1.0): c.AnimationFrame is gone: an animated value (ui.NewAnimated, ui.Spring) or ui.OnFrame asks for frames while it moves; in a Draw, p.RepaintNext()
-	c.AnimationFrame()
-	if f.gone < total {
-		return
-	}
-	if f.opening && f.landed.IsZero() {
-		// Down: the lyrics' window shows the line where they are.
-		f.landed = now
-		if a.deskWin != nil {
-			a.deskWin.SetOpacity(1)
+		if f.frames == 2 && !f.opening && a.deskWin != nil {
+			// The flight shows the line now: its window can leave it to it.
 			a.deskWin.Invalidate()
 		}
-	}
-	// A few frames more, for the lyrics' window to show its own line
-	// before these leave it.
-	if f.ending++; f.ending < 4 {
-		return
-	}
-	win, opening := f.win, f.opening
-	f.win = nil
-	// Not from within its own frame.
-	a.post(func() {
-		win.Hide()
-		win.Destroy()
-		switch {
-		case a.deskWin == nil:
-		case a.settings.DeskLyrics:
-			a.deskWin.SetOpacity(1)
-			a.placeDeskMore()
-		case !opening:
-			a.dropFloat(&a.deskWin)
+		var total time.Duration
+		if f.sprites {
+			from, to, ok := a.deskFlySprites(f)
+			if !ok && f.waited < 45 {
+				// The lyrics' window has yet to lay them out: time waits.
+				f.waited++
+				f.gone = 0
+			}
+			_, _, total = deskSpriteTiming(f, max(len(from), len(to)))
+			if !ok && f.waited >= 45 {
+				f.gone = total
+			}
+		} else {
+			n := len(deskGlyphs(a.deskShape(f.line, a.deskLookOf(a.settings.DeskStyle), 0, false), f.line))
+			_, total = deskFlyLags(n)
 		}
-		a.redraw()
-	})
+		k := float32(f.gone) / float32(total)
+		// The lyrics' window, its capsule if it has one, comes in as the
+		// characters near it, or goes as they leave.
+		if a.deskWin != nil && !f.turnPending {
+			if f.opening {
+				a.deskWin.SetOpacity(float64(easeRange(k, 0.5, 0.92)))
+			} else if !a.settings.DeskLyrics {
+				a.deskWin.SetOpacity(float64(1 - easeRange(k, 0.05, 0.4)))
+			}
+		}
+		fly.Repaint()
+		if f.gone < total {
+			return true
+		}
+		if f.opening && f.landed.IsZero() {
+			// Down: the lyrics' window shows the line where they are.
+			f.landed = now
+			if a.deskWin != nil {
+				a.deskWin.SetOpacity(1)
+				a.deskWin.Invalidate()
+			}
+		}
+		// A few frames more, for the lyrics' window to show its own line
+		// before these leave it.
+		if f.ending++; f.ending < 4 {
+			return true
+		}
+		win, opening := f.win, f.opening
+		f.win = nil
+		// Not from within its own frame.
+		a.post(func() {
+			win.Hide()
+			win.Destroy()
+			switch {
+			case a.deskWin == nil:
+			case a.settings.DeskLyrics:
+				a.deskWin.SetOpacity(1)
+				a.placeDeskMore()
+			case !opening:
+				a.dropFloat(&a.deskWin)
+			}
+			a.redraw()
+		})
+		return false
+	}
+	if step() {
+		ui.OnFrame(func(ui.Frame) bool { return step() })
+	}
 }
 
 // paintDeskFly paints the characters gone into their way, from the button
@@ -358,8 +364,11 @@ func (a *app) paintDeskFly(p *ui.Painter, f *deskFlight, gone time.Duration) {
 	}
 	look := a.deskLookOf(a.settings.DeskStyle)
 	pos := a.lyricPos()
-	ink := a.deskShape(f.line, look, pos, true)
-	glyphs := deskGlyphs(ink, f.line)
+	ink := ui.ShapeText(f.line.text, a.deskTextStyle(f.line.size), 0)
+	if len(f.line.words) > 0 {
+		ink = ui.ShapeRichText(a.deskWordSpans(f.line.words, true, look, pos), a.deskTextStyle(f.line.size), 0)
+	}
+	glyphs := deskGlyphs(inkOf(ink, ink.Width, ink.Height), f.line)
 	lag, total := deskFlyLags(len(glyphs))
 	ox, oy := f.desk.X+f.at.X, f.desk.Y+f.at.Y
 	a.paintDeskGlyphs(p, f.line, look, pos, ox, oy, func(i int, g ui.Rect) (k float32, turn float32) {
@@ -404,26 +413,35 @@ func (a *app) paintDeskRipple(p *ui.Painter, f *deskFlight, gone, total time.Dur
 	}
 }
 
-// TODO(mygo 1.0): ui.TextLayout is gone: lay text out with ui.ShapeText(s, style, width) (p.ShapeText in a Draw) and paint it with p.Text(l, x, y, color)
+// deskTextStyle is how the desktop lyrics shape their text.
+func (a *app) deskTextStyle(size float32) style.Attr {
+	return style.Of(style.Font(a.deskFamily()), style.FontSize(size), style.FontWeight(800))
+}
+
 // deskShape lays out the line as the lyrics' window does (deskLine): word
 // by word if it is sung so, in the colors of where it is at pos if colored,
 // else to be painted in one color.
-func (a *app) deskShape(m deskMain, look deskLook, pos time.Duration, colored bool) *ui.TextLayout {
-	font := ui.Font{Family: a.deskFamily(), Size: m.size, Weight: 800}
-	width := float32(0)
-	if len(m.words) == 0 {
-		// TODO(mygo 1.0): ui.ShapeText takes style attributes in place of a ui.Font in 1.0: s.Of(s.Font(family), s.FontSize(size), s.FontWeight(weight), s.Italic(…), s.FontFeatures(…), s.LineHeight(…))
-		return ui.ShapeText(m.text, font, width)
+func (a *app) deskShape(m deskMain, look deskLook, pos time.Duration, colored bool) deskInk {
+	st := a.deskTextStyle(m.size)
+	l := ui.ShapeText(m.text, st, 0)
+	if len(m.words) > 0 {
+		l = ui.ShapeRichText(a.deskWordSpans(m.words, colored, look, pos), st, 0)
 	}
-	spans := make([]ui.Span, len(m.words))
-	for i, wd := range m.words {
+	return inkOf(l, l.Width, l.Height)
+}
+
+// deskWordSpans are the words of a line as runs, colored as where it is at
+// pos if colored.
+func (a *app) deskWordSpans(words []lyrics.Word, colored bool, look deskLook, pos time.Duration) []ui.Span {
+	spans := make([]ui.Span, len(words))
+	for i := range words {
+		wd := &words[i]
 		spans[i] = ui.Span{Text: wd.Text}
 		if colored {
-			spans[i].Color = a.deskInk(look, &wd, pos)
+			spans[i].Style = style.TextColor(a.deskInk(look, wd, pos))
 		}
 	}
-	// TODO(mygo 1.0): ui.ShapeRichText takes style attributes in place of a ui.Font in 1.0: s.Of(s.Font(family), s.FontSize(size), s.FontWeight(weight), s.Italic(…), s.FontFeatures(…), s.LineHeight(…))
-	return ui.ShapeRichText(spans, font, width)
+	return spans
 }
 
 // deskFamily is the font of the desktop lyrics.
@@ -446,27 +464,43 @@ func (a *app) deskInk(look deskLook, wd *lyrics.Word, pos time.Duration) style.C
 	return look.sung
 }
 
-// TODO(mygo 1.0): ui.TextLayout is gone: lay text out with ui.ShapeText(s, style, width) (p.ShapeText in a Draw) and paint it with p.Text(l, x, y, color)
+// deskInk is a shaped line the desktop lyrics read: its size and where its
+// characters are, in a value that does not name the layout's type, which is
+// mygo's own.
+type deskInk struct {
+	w, h  float32
+	next  func(int) int
+	caret func(int) (x, y, h float32)
+}
+
+// inkOf reads a shaped line as deskInk.
+func inkOf[L interface {
+	NextBoundary(int) int
+	Caret(int) (x, y, h float32)
+}](l L, w, h float32) deskInk {
+	return deskInk{w: w, h: h, next: l.NextBoundary, caret: l.Caret}
+}
+
 // deskGlyphs returns where each character of the line m, as laid out in
 // ink, lies in it: from its left to the next one's, over and under the line
 // for the edge. Spaces go with the character before them, and what the
 // lyrics' window cuts off is left out.
-func deskGlyphs(ink *ui.TextLayout, m deskMain) []ui.Rect {
-	w, h := ink.Size()
-	limit := min(w, deskRoom)
-	units := utf16.Encode([]rune(m.shaped()))
+func deskGlyphs(ink deskInk, m deskMain) []ui.Rect {
+	limit := min(ink.w, deskRoom)
+	runes := []rune(m.shaped())
 	var out []ui.Rect
-	for at := 0; at < len(units); {
-		next := ink.NextBoundary(at)
+	for at := 0; at < len(runes); {
+		next := ink.next(at)
 		if next <= at {
 			break
 		}
-		x0, x1 := ink.Caret(at).X, ink.Caret(next).X
+		x0, _, _ := ink.caret(at)
+		x1, _, _ := ink.caret(next)
 		if x0 > x1 {
 			x0, x1 = x1, x0
 		}
-		if x0 < limit && strings.TrimSpace(string(utf16.Decode(units[at:next]))) != "" {
-			out = append(out, ui.Rect{X: x0, Y: -h * 0.6, W: min(x1, limit) - x0, H: h * 2.2})
+		if x0 < limit && strings.TrimSpace(string(runes[at:next])) != "" {
+			out = append(out, ui.Rect{X: x0, Y: -ink.h * 0.6, W: min(x1, limit) - x0, H: ink.h * 2.2})
 		}
 		at = next
 	}
@@ -497,34 +531,42 @@ func (m deskMain) shaped() string {
 // to its place, turned by turn degrees out of the way. All at their place,
 // it is the line as the lyrics' window shows it.
 func (a *app) paintDeskGlyphs(p *ui.Painter, m deskMain, look deskLook, pos time.Duration, ox, oy float32, way func(i int, g ui.Rect) (k, turn float32), bx, by float32) {
-	ink := a.deskShape(m, look, pos, true)
-	// TODO(mygo 1.0): ui.TextLayout is gone: lay text out with ui.ShapeText(s, style, width) (p.ShapeText in a Draw) and paint it with p.Text(l, x, y, color)
-	var edge *ui.TextLayout
-	if look.edge.A > 0 {
-		edge = a.deskShape(m, look, pos, false)
+	st := a.deskTextStyle(m.size)
+	ink := ui.ShapeText(m.text, st, 0)
+	if len(m.words) > 0 {
+		ink = ui.ShapeRichText(a.deskWordSpans(m.words, true, look, pos), st, 0)
+	}
+	h := ink.Height
+	edge := ink
+	hasEdge := look.edge.A > 0
+	if hasEdge {
+		edge = ui.ShapeText(m.text, st, 0)
+		if len(m.words) > 0 {
+			edge = ui.ShapeRichText(a.deskWordSpans(m.words, false, look, pos), st, 0)
+		}
 	}
 	width := max(1.1, m.size*0.055)
 	color := a.deskInk(look, nil, pos)
-	_, h := ink.Size()
 	edged := func() {
-		if edge != nil {
+		if hasEdge {
 			for i := range 8 {
 				turn := float64(i) * math.Pi / 4
-				p.TextLayout(edge, ox+width*float32(math.Cos(turn)), oy+width*float32(math.Sin(turn)), look.edge)
+				p.Text(edge, ox+width*float32(math.Cos(turn)), oy+width*float32(math.Sin(turn)), look.edge)
 			}
 		}
 	}
-	paintIn := func(ink *ui.TextLayout, color style.Color) { p.TextLayout(ink, ox, oy, color) }
-	paint := func() { edged(); paintIn(ink, color) }
+	paintInk := func(c style.Color) { p.Text(ink, ox, oy, c) }
+	paint := func() { edged(); paintInk(color) }
 	if len(m.words) > 0 && a.settings.DeskWords {
 		// Lit as far as it is sung, as the lyrics' window cuts it
 		// (deskSwept): not lit, and over it lit up to the singing, its
 		// edge in steps.
-		plain := a.deskShape(m, look, pos, false)
+		plain := ui.ShapeRichText(a.deskWordSpans(m.words, false, look, pos), st, 0)
+		paintPlain := func(c style.Color) { p.Text(plain, ox, oy, c) }
 		at, feather := a.deskSweepX(m.words, ui.Font{Family: a.deskFamily(), Size: m.size, Weight: 800}, pos)
 		paint = func() {
 			edged()
-			paintIn(plain, look.unsung)
+			paintPlain(look.unsung)
 			if at < 0 {
 				return
 			}
@@ -533,7 +575,7 @@ func (a *app) paintDeskGlyphs(p *ui.Painter, m deskMain, look deskLook, pos time
 					return
 				}
 				p.Clip(ui.Rect{X: ox + x0, Y: oy - m.size, W: x1 - x0, H: h + 2*m.size}, 0, func() {
-					paintIn(plain, look.unsung.Mix(look.sung, lit))
+					paintPlain(look.unsung.Mix(look.sung, lit))
 				})
 			}
 			from := at - feather/2
@@ -545,7 +587,7 @@ func (a *app) paintDeskGlyphs(p *ui.Painter, m deskMain, look deskLook, pos time
 			}
 		}
 	}
-	glyphs := deskGlyphs(ink, m)
+	glyphs := deskGlyphs(inkOf(ink, ink.Width, h), m)
 	for i, g := range glyphs {
 		k, turn := way(i, g)
 		cx, cy := ox+g.X+g.W/2, oy+h/2

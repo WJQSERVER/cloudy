@@ -34,7 +34,7 @@ var downloadLayoutSample = netease.Track{
 // folder: in folders of their artist or album, and what they are called,
 // a preset or a template of the listener's own (#83).
 func (a *app) downloadLayoutRows(k *settingsKit) {
-	c, ink, s, v := k.c, k.ink, &a.settings, &a.dlLayout
+	ink, s, v := k.ink, &a.settings, &a.dlLayout
 	chosen := func(value string, presets, labels []string, custom bool) string {
 		if i := slices.Index(presets, value); i >= 0 && !custom {
 			return labels[i]
@@ -67,15 +67,15 @@ func (a *app) downloadLayoutRows(k *settingsKit) {
 		})
 	})
 	field := func(key, label, placeholder string, value *string) {
-		// TODO(mygo 1.0): .Background(ink.hover) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		box := ui.Row().Key(key).Style(style.Width(260), style.Height(32), style.Padding(0, 10, 0, 10), style.Radius(8), style.Align(style.Center), style.Background(ink.hover))
 		box.Children(func() {
-			in := ui.TextInputBase(value).Key("input").
-				Placeholder(placeholder).Style(style.Grow(1), style.MinWidth(0), style.FontSize(12.5), style.Font("Cascadia Mono, Consolas, monospace")).Label(label)
-			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-			if in.Changed() {
+			draft := ui.NewSignal(*value)
+			in := ui.TextInputBase(draft).
+				Placeholder(placeholder).Style(style.Grow(1), style.MinWidth(0), style.FontSize(12.5), style.Font("Cascadia Mono, Consolas, monospace")).Key("input").Label(label)
+			in.OnChange(func() {
+				*value = draft.Get()
 				a.changed()
-			}
+			})
 		})
 	}
 	k.sub("文件夹模板", "用 / 分出下一层文件夹", v.customFolder, func() {

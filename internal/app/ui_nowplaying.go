@@ -58,8 +58,7 @@ func (a *app) npState() (open, settled bool) {
 	if remaining > 0 {
 		// Each build must ask again. Another redraw during the transition
 		// can replace the previous timer before the backdrop is released.
-		// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-		c.After(remaining)
+		c.After(remaining, a.redraw)
 	}
 	return open, remaining <= 0
 }
@@ -74,7 +73,9 @@ func (a *app) npProgress(root ui.Element, open bool) float32 {
 	if a.motion == motionOff || a.pl.Current() == nil {
 		return to
 	}
-	return clamp01(root.AnimateTo("now-playing", to, move))
+	// Read once, as the view runs once: the elements of the layer take the
+	// animation as their transitions.
+	return clamp01(ui.AnimateTo(func() float32 { return to }, move).Get())
 }
 
 // nowPlayingLayer holds Now Playing over the whole window, growing out of
@@ -83,7 +84,6 @@ func (a *app) npProgress(root ui.Element, open bool) float32 {
 // staying put where it is at full size, so that nothing in it stretches.
 func (a *app) nowPlayingLayer(open, settled bool) {
 	c := ui.Current()
-	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
 	sz := c.Size().Get()
 	w, h := sz.Width, sz.Height
 	// The player measures the analysis only while its pane shows.
@@ -99,7 +99,6 @@ func (a *app) nowPlayingLayer(open, settled bool) {
 	}
 	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if dim > 0.001 {
-		// TODO(mygo 1.0): .Opacity(dim) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Opacity(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Box().Key("now-playing-dim").Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0), style.Background(style.RGB(0, 0, 0)), style.Opacity(dim)).PassThrough(true)
 
 	}
@@ -110,11 +109,6 @@ func (a *app) nowPlayingLayer(open, settled bool) {
 			a.releaseSoon()
 		}
 		a.backdropCache = backdropCache{}
-		// TODO(mygo 1.0): .Invisible is an attribute now: put s.Invisible(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Bottom is an attribute now: put s.Bottom(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Right is an attribute now: put s.Right(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Left is an attribute now: put s.Left(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Top is an attribute now: put s.Top(…) in the element's Style, given a signal or a function of the state
 		layer.Style(style.Top(0)).Style(style.Left(0)).Style(style.Right(0)).Style(style.Bottom(0)).Hidden(true)
 		a.queueAt, a.wallState.track, a.wallState.find = -1, 0, wallFind{}
 		a.npK = 0
@@ -129,19 +123,11 @@ func (a *app) nowPlayingLayer(open, settled bool) {
 		from = ui.Rect{Y: h - playerBarHeight, W: w, H: playerBarHeight}
 	}
 	r := lerpRect(from, ui.Rect{W: w, H: h}, k)
-	// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): .Top is an attribute now: put s.Top(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): .Left is an attribute now: put s.Left(…) in the element's Style, given a signal or a function of the state
 	layer.Style(style.Left(r.X)).Style(style.Top(r.Y)).Style(style.Width(r.W)).Style(style.Height(r.H))
 	if k < 1 {
-		// TODO(mygo 1.0): .Clip is an attribute now: put s.Overflow(s.Clip) in the element's Style, given a signal or a function of the state
-		layer.Clip()
+		layer.Style(style.Overflow(style.Clip))
 	}
 	layer.Children(func() {
-		// TODO(mygo 1.0): .Left(-r.X) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Top(-r.Y) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Size(w) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(…), s.Height(…), or the style s.Dynamic(func() s.Attr {…})
 		full := ui.Box().Key("now-playing-full").Style(style.Position(style.Absolute), style.Left(-r.X), style.Top(-r.Y), style.Width(w), style.Height(h))
 		if k < 1 {
 			full.Effect(nowPlayingReveal{rect: r, radius: from.H / 2 * (1 - k)})
@@ -177,7 +163,6 @@ func (a *app) nowPlayingView() {
 	c := ui.Current()
 	pl := a.pl
 	tr := pl.Current()
-	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
 	sz := c.Size().Get()
 	w, h := sz.Width, sz.Height
 	art := a.art.get(netease.Sized(tr.Album.PicURL, 600), true)
@@ -192,15 +177,14 @@ func (a *app) nowPlayingView() {
 
 	root := ui.Box().Key("now-playing").Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0), style.Background(style.Hex("#0b0b0d")), style.TextColor(white))
 	artOpacity := float32(1)
-	// TODO(mygo 1.0): c.Vibrancy().Get() returns a ui.Reader[bool] in 1.0: read it with Get in a binding to follow it
 	if a.settings.GlobalGlass && c.Vibrancy().Get() {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		root.Style(style.Background(style.Transparent))
 		artOpacity = 0.53
 	}
 	// The pointer is over the view whenever it is in the window.
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	pointerIn := root.Hovered()
+	hover := ui.NewSignal(true)
+	root.OnHover(hover.Set)
+	pointerIn := hover.Get()
 	a.npPointer = pointerIn
 	calm := a.npCalmness(root, pointerIn)
 	// The tabs and the buttons over the view show with the pointer in it,
@@ -213,14 +197,14 @@ func (a *app) nowPlayingView() {
 	if k < 1 {
 		// The view comes in through the bar's glass, and what is on it later,
 		// once there is room for it.
-		// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
 		root.Style(ui.LiveOpacity(easeRange(k, 0, 0.3)))
 	}
 	if !commentable(tr) {
 		a.npComments = false
 	}
 	// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-	a.npDrawer = ui.NewAnimated(b2f(a.npCommentsOut()), npDrawerMove)
+	drawer := ui.NewAnimated(b2f(a.npCommentsOut()), npDrawerMove)
+	a.npDrawer = drawer.Get()
 	root.Children(func() {
 		a.backdrop(shown, tint, artOpacity)
 
@@ -228,7 +212,6 @@ func (a *app) nowPlayingView() {
 		// paint over those in the flow.
 		body := ui.Column().Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0)).Children(func() { a.nowPlayingBody(tr, art, accent, w, h, controls, calm) })
 		if k < 1 {
-			// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
 			body.Style(ui.LiveOpacity(easeRange(k, npTextStart, 0.95)))
 		}
 		a.commentDrawer(tr, w)
@@ -237,7 +220,6 @@ func (a *app) nowPlayingView() {
 }
 
 func (a *app) nowPlayingBody(tr *netease.Track, art *artwork, accent style.Color, w, h float32, pointerIn bool, calm float32) {
-	c := ui.Current()
 	a.commentsFor(tr)
 	a.npSpot = flightSpot{radius: 14, track: white.Alpha(0.18), fill: white.Alpha(0.9), smoke: accent.Mix(white, 0.35)}
 	// An episode has what it is about and its captions in place of lyrics;
@@ -277,7 +259,6 @@ func (a *app) nowPlayingBody(tr *netease.Track, art *artwork, accent style.Color
 		strip.Children(func() {
 			reveal(ui.Box().Key("close-reveal"), pointerIn).Children(func() {
 				// TODO(mygo 1.0): this handler changes a.nowPlaying, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
-				// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
 				iconButton(iconDown, 22, white.Alpha(0.7), "关闭").OnClick(func() {
 					a.nowPlaying = false
 				})
@@ -328,203 +309,208 @@ func (a *app) nowPlayingBody(tr *netease.Track, art *artwork, accent style.Color
 		// npCardCover), it goes beside it, small, as the mini window's card
 		// has it, and from there grows over it as the view calms.
 		cs := &a.more.npCalm
-		infoH, under := cs.infoH, cs.under
-		if infoH <= 0 {
-			infoH = 52
-		}
-		if under <= 0 {
-			under = npRestGuess - 80
-		}
-		bar := topBar()
-		big := func(room, under float32) float32 {
-			return min(npSideMax(w), room-npTitleGap-infoH-under)
-		}
-		coverA := big(h-bar-npRowFoot-2*(npTabsHeight+npTabsGap), under)
-		coverC := coverA
-		if a.settings.NpCalm {
-			coverC = max(coverA, big(h-bar-npCalmFoot, under-cs.foldedTotal()))
-		}
-		// With some slack, for a window resized about the threshold not to
-		// go between the two at every step.
-		card := func(cover float32, was bool) bool {
-			if was {
-				return cover < npCardCover+npCardSlack
+		// The row is made again as what it holds is measured, until it
+		// settles: its bounds feed the cover's size and the pane's top.
+		layout := ui.NewSignal(0)
+		bump := func() { layout.Update(func(n int) int { return n + 1 }) }
+		toolsAt := ui.NewSignal(ui.Rect{})
+		ui.Dynamic(func() {
+			layout.Get()
+			infoH, under := cs.infoH, cs.under
+			if infoH <= 0 {
+				infoH = 52
 			}
-			return cover < npCardCover
-		}
-		cardA, cardC := card(coverA, cs.cardA), card(coverC, cs.cardC)
-		cs.cardA, cs.cardC = cardA, cardC
-		cardS := max(72, min(112, (h-bar)*0.2))
-		side := float32(npSideLeast)
-		if !cardA {
-			side = max(side, coverA)
-		}
-		if !cardC {
-			side = max(side, coverC)
-		}
-		lay := npCalmLay(calm)
-		// What is in the column is as wide as the cover as it is now, for the
-		// progress and the controls to line up with it; the room the column
-		// keeps past it, for the calm cover, stays empty.
-		inner := float32(npSideLeast)
-		switch {
-		case cardA && !cardC:
-			inner = max(inner, lerp(cardS, coverC, lay))
-		case !cardA:
-			inner = max(inner, lerp(coverA, coverC, lay))
-		}
-		// Narrow, the heart, comments and menu go under the artist: beside
-		// the title they left it a few letters.
-		// By the column awake, which calming does not change.
-		stacked := cardA || max(npSideLeast, coverA) < npStackWidth
-		// Calming, the controls first fade (npCalmFade), then the column
-		// closes up and the cover grows, on one curve (npCalmLay).
-		// Calm, the room under the column for the lyrics' tools is gone.
-		foot := lerp(npRowFoot, npCalmFoot, lay)
-		padX := npSideX(w)
-		// The comments, out, take their room from the pane's right, where
-		// the window has it to spare.
-		padR := padX + a.npDrawer*npDrawerRoom(w)
-		a.more.npPaneW = w - padX - padR - side - npGapX(w)
-		tabs := npTabsRow(w)
-		npFade(reveal(tabs, pointerIn), npCalmFade(calm)).Children(func() { a.paneTabs(tabs) })
-		// TODO(mygo 1.0): .Padding(padR) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Gap(npGapX(w)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		row := ui.Row().Key("np-row").Style(style.Grow(1), style.Padding(0, padR, foot, padX), style.Gap(npGapX(w)), style.Align(style.Stretch))
-		row.Children(func() {
-			var coverTop float32
-			var volume ui.Element
-			col := ui.Column().Key("np-side").Style(style.Width(inner), style.Justify(style.Center), style.Gap(0))
-			col.Children(func() {
-				coverTop = ui.Box().Key("cover-top").Style(style.Height(0)).LayoutBounds().Y
-				// A card going over to a cover over the title: how far.
-				k := float32(0)
-				if cardA && !cardC {
-					k = lay
+			if under <= 0 {
+				under = npRestGuess - 80
+			}
+			bar := topBar()
+			big := func(room, under float32) float32 {
+				return min(npSideMax(w), room-npTitleGap-infoH-under)
+			}
+			coverA := big(h-bar-npRowFoot-2*(npTabsHeight+npTabsGap), under)
+			coverC := coverA
+			if a.settings.NpCalm {
+				coverC = max(coverA, big(h-bar-npCalmFoot, under-cs.foldedTotal()))
+			}
+			// With some slack, for a window resized about the threshold not to
+			// go between the two at every step.
+			card := func(cover float32, was bool) bool {
+				if was {
+					return cover < npCardCover+npCardSlack
 				}
-				titleSize := float32(22)
-				if cardA {
-					titleSize = lerp(19, 22, k)
-				}
-				var infoEl ui.Element
-				info := func() { a.npInfo(tr, titleSize) }
-				actions := func(size float32) { a.npActions(tr, size) }
-				// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-				switch {
-				case cardA:
-					// The card, and on the way to a cover over the title: the
-					// cover and what plays placed by hand, each between where
-					// the card has it and where the cover over the title would.
-					cover := lerp(cardS, coverC, k)
-					if cardC {
-						cover = cardS
+				return cover < npCardCover
+			}
+			cardA, cardC := card(coverA, cs.cardA), card(coverC, cs.cardC)
+			cs.cardA, cs.cardC = cardA, cardC
+			cardS := max(72, min(112, (h-bar)*0.2))
+			side := float32(npSideLeast)
+			if !cardA {
+				side = max(side, coverA)
+			}
+			if !cardC {
+				side = max(side, coverC)
+			}
+			lay := npCalmLay(calm)
+			// What is in the column is as wide as the cover as it is now, for the
+			// progress and the controls to line up with it; the room the column
+			// keeps past it, for the calm cover, stays empty.
+			inner := float32(npSideLeast)
+			switch {
+			case cardA && !cardC:
+				inner = max(inner, lerp(cardS, coverC, lay))
+			case !cardA:
+				inner = max(inner, lerp(coverA, coverC, lay))
+			}
+			// Narrow, the heart, comments and menu go under the artist: beside
+			// the title they left it a few letters.
+			// By the column awake, which calming does not change.
+			stacked := cardA || max(npSideLeast, coverA) < npStackWidth
+			// Calming, the controls first fade (npCalmFade), then the column
+			// closes up and the cover grows, on one curve (npCalmLay).
+			// Calm, the room under the column for the lyrics' tools is gone.
+			foot := lerp(npRowFoot, npCalmFoot, lay)
+			padX := npSideX(w)
+			// The comments, out, take their room from the pane's right, where
+			// the window has it to spare.
+			padR := padX + a.npDrawer*npDrawerRoom(w)
+			a.more.npPaneW = w - padX - padR - side - npGapX(w)
+			tabs := npTabsRow(w)
+			npFade(reveal(tabs, pointerIn), npCalmFade(calm)).Children(func() { a.paneTabs(tabs) })
+			row := ui.Row().Key("np-row").Style(style.Grow(1), style.Padding(0, padR, foot, padX), style.Gap(npGapX(w)), style.Align(style.Stretch))
+			row.Children(func() {
+				var coverTop float32
+				var volume ui.Element
+				col := ui.Column().Key("np-side").Style(style.Width(inner), style.Justify(style.Center), style.Gap(0))
+				col.Children(func() {
+					coverTop = ui.Box().Key("cover-top").Style(style.Height(0)).LayoutBounds().Y
+					// A card going over to a cover over the title: how far.
+					k := float32(0)
+					if cardA && !cardC {
+						k = lay
 					}
-					cardH := max(cardS, infoH)
-					// Room for what plays under the cover is made by the time it
-					// fades in there, halfway.
-					blockH := max(cardH, cover+(npTitleGap+infoH)*clamp01(k*2))
-					// TODO(mygo 1.0): .Height(blockH) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					ui.Box().Key("np-card").Style(style.Width(inner), style.Height(blockH)).Children(func() {
-						// TODO(mygo 1.0): .Top(lerp((cardH-cardS)/2, 0, k)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-						ui.Box().Key("np-card-cover").Style(style.Position(style.Absolute), style.Left(0), style.Top(lerp((cardH-cardS)/2, 0, k))).Children(func() {
-							a.npCover(tr, art, cover)
-						})
-						// What plays cannot slide across the cover growing under
-						// it: it fades out beside the cover, and in under it.
-						infoEl = ui.Column().Key("np-info").Style(style.Position(style.Absolute), style.Gap(4))
-						if k < 0.5 {
-							infoEl.Style(style.Left(cover + 16)).Style(style.Top((max(cover, infoH) - infoH) / 2)).Style(style.Width(max(40, inner-cover-16))).Style(ui.LiveOpacity(1 - k*2))
-						} else {
-							infoEl.Style(style.Left(0)).Style(style.Top(cover + npTitleGap)).Style(style.Width(inner)).Style(ui.LiveOpacity(k*2 - 1))
-						}
-						infoEl.Children(info)
-					})
-				default:
-					a.npCover(tr, art, lerp(coverA, coverC, lay))
-					if stacked {
-						infoEl = ui.Column().Key("np-info").Style(style.Margin(npTitleGap, 0, 0, 0), style.Gap(4)).Children(info)
-					}
-				}
-				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-				if stacked {
-					gap := float32(6)
+					titleSize := float32(22)
 					if cardA {
-						gap = lerp(14, 6, k)
+						titleSize = lerp(19, 22, k)
 					}
-					// The heart and the comments at the left, the menu at the
-					// right, as under a song in a list. Calm, they fold up.
-					a.npFold("np-actions", calm, func() {
-						ui.Row().Key("np-actions").Style(style.Padding(gap, 0, 10, 0), style.Margin(0, -6, 0, -6), style.Gap(14), style.Align(style.Center)).Children(func() {
-							actions(20)
-							ui.Spacer()
-							// TODO(mygo 1.0): songMenu no longer takes a context: give the key to the element it makes with .Key
-							a.songMenu(tr, 20, white.Alpha(0.7))
+					var infoEl ui.Element
+					info := func() { a.npInfo(tr, titleSize) }
+					actions := func(size float32) { a.npActions(tr, size) }
+					switch {
+					case cardA:
+						// The card, and on the way to a cover over the title: the
+						// cover and what plays placed by hand, each between where
+						// the card has it and where the cover over the title would.
+						cover := lerp(cardS, coverC, k)
+						if cardC {
+							cover = cardS
+						}
+						cardH := max(cardS, infoH)
+						// Room for what plays under the cover is made by the time it
+						// fades in there, halfway.
+						blockH := max(cardH, cover+(npTitleGap+infoH)*clamp01(k*2))
+						ui.Box().Key("np-card").Style(style.Width(inner), style.Height(blockH)).Children(func() {
+							ui.Box().Key("np-card-cover").Style(style.Position(style.Absolute), style.Left(0), style.Top(lerp((cardH-cardS)/2, 0, k))).Children(func() {
+								a.npCover(tr, art, cover)
+							})
+							// What plays cannot slide across the cover growing under
+							// it: it fades out beside the cover, and in under it.
+							infoEl = ui.Column().Key("np-info").Style(style.Position(style.Absolute), style.Gap(4))
+							if k < 0.5 {
+								infoEl.Style(style.Left(cover + 16)).Style(style.Top((max(cover, infoH) - infoH) / 2)).Style(style.Width(max(40, inner-cover-16))).Style(ui.LiveOpacity(1 - k*2))
+							} else {
+								infoEl.Style(style.Left(0)).Style(style.Top(cover + npTitleGap)).Style(style.Width(inner)).Style(ui.LiveOpacity(k*2 - 1))
+							}
+							infoEl.Children(info)
 						})
-					})
-					// Folded, what plays keeps some room under it.
-					ui.Box().Style(style.Height(10 * lay))
-				} else {
-					ui.Row().Style(style.Gap(8), style.Align(style.Center), style.Margin(npTitleGap+8, 0, 18, 0)).Children(func() {
-						infoEl = ui.Column().Key("np-info").Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(4)).Children(info)
-						npFade(ui.Row().Key("np-actions").Style(style.Gap(8), style.Align(style.Center)), npCalmFade(calm)).Children(func() {
-							actions(22)
-							// TODO(mygo 1.0): songMenu no longer takes a context: give the key to the element it makes with .Key
-							a.songMenu(tr, 22, white.Alpha(0.7)).Style(style.Margin(0, -8, 0, 0))
-						})
-					})
-				}
-				volume = a.npControls(tr, accent, calm)
-				// How tall what is under the cover came out, for the cover's
-				// size in the next frame.
-				// How tall what plays and what goes under it came out awake,
-				// for the cover's sizes in the next frame.
-				end := ui.Box().Key("np-end").Style(style.Height(0)).LayoutBounds().Y
-				if ib, cv := infoEl.LayoutBounds(), a.npSpot.cover; calm == 0 && ib.H > 0 && cv.H > 0 && end > 0 {
-					got := end - max(ib.Y+ib.H, cv.Y+cv.H)
-					if math.Abs(float64(ib.H-cs.infoH)) > 0.5 || math.Abs(float64(got-cs.under)) > 0.5 {
-						cs.infoH, cs.under = ib.H, got
-						// TODO(mygo 1.0): c.AnimationFrame is gone: an animated value (ui.NewAnimated, ui.Spring) or ui.OnFrame asks for frames while it moves; in a Draw, p.RepaintNext()
-						c.AnimationFrame()
+					default:
+						a.npCover(tr, art, lerp(coverA, coverC, lay))
+						if stacked {
+							infoEl = ui.Column().Key("np-info").Style(style.Margin(npTitleGap, 0, 0, 0), style.Gap(4)).Children(info)
+						}
 					}
-				}
-			})
-			// The rest of the column's room, for the lyrics to stay put.
-			// TODO(mygo 1.0): .Margin(-npGapX(w)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Margin(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Box().Key("np-side-room").Style(style.Width(side-inner), style.Margin(0, -npGapX(w), 0, 0))
-			tools := lyricToolsNone
+					if stacked {
+						gap := float32(6)
+						if cardA {
+							gap = lerp(14, 6, k)
+						}
+						// The heart and the comments at the left, the menu at the
+						// right, as under a song in a list. Calm, they fold up.
+						a.npFold("np-actions", calm, func() {
+							ui.Row().Key("np-actions").Style(style.Padding(gap, 0, 10, 0), style.Margin(0, -6, 0, -6), style.Gap(14), style.Align(style.Center)).Children(func() {
+								actions(20)
+								ui.Spacer()
+								a.songMenu(tr, 20, white.Alpha(0.7))
+							})
+						})
+						// Folded, what plays keeps some room under it.
+						ui.Box().Style(style.Height(10 * lay))
+					} else {
+						ui.Row().Style(style.Gap(8), style.Align(style.Center), style.Margin(npTitleGap+8, 0, 18, 0)).Children(func() {
+							infoEl = ui.Column().Key("np-info").Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(4)).Children(info)
+							npFade(ui.Row().Key("np-actions").Style(style.Gap(8), style.Align(style.Center)), npCalmFade(calm)).Children(func() {
+								actions(22)
+								a.songMenu(tr, 22, white.Alpha(0.7)).Style(style.Margin(0, -8, 0, 0))
+							})
+						})
+					}
+					volume = a.npControls(tr, accent, calm)
+					// How tall what is under the cover came out, for the cover's
+					// size in the next frame.
+					// How tall what plays and what goes under it came out awake,
+					// for the cover's sizes in the next frame.
+					endEl := ui.Box().Key("np-end").Style(style.Height(0))
+					ui.Watch(func() ui.Size { return infoEl.Size().Get() }, func(ui.Size, ui.Size) {
+						ib, cv, end := infoEl.Bounds(), a.npSpot.cover, endEl.Bounds()
+						if calm != 0 || ib.H <= 0 || cv.H <= 0 || end.Y <= 0 {
+							return
+						}
+						got := end.Y - max(ib.Y+ib.H, cv.Y+cv.H)
+						if math.Abs(float64(ib.H-cs.infoH)) > 0.5 || math.Abs(float64(got-cs.under)) > 0.5 {
+							cs.infoH, cs.under = ib.H, got
+							bump()
+						}
+					})
+				})
+				// The rest of the column's room, for the lyrics to stay put.
+				ui.Box().Key("np-side-room").Style(style.Width(side-inner), style.Margin(0, -npGapX(w), 0, 0))
+				tools := lyricToolsNone
 
-			pane := ui.Column().Key("pane").Style(style.Grow(1), style.Basis(0), style.MinWidth(0))
-			pane.Children(func() {
-				// The pane starts level with the cover beside it, but below the
-				// tabs, which start level with the pane's top: they come and go
-				// with the pointer, so they sit out of the flow, never over it.
-				b := pane.LayoutBounds()
-				// It stays put as the view calms: the lyrics would slide.
-				if b.H > 0 && coverTop > 0 && calm == 0 {
-					if top := max(coverTop-b.Y, npTabsHeight+8); top != a.npPaneTop {
-						a.npPaneTop = top
-						c.AnimationFrame()
+				pane := ui.Column().Key("pane").Style(style.Grow(1), style.Basis(0), style.MinWidth(0))
+				pane.Children(func() {
+					// The pane starts level with the cover beside it, but below the
+					// tabs, which start level with the pane's top: they come and go
+					// with the pointer, so they sit out of the flow, never over it.
+					// It stays put as the view calms: the lyrics would slide.
+					ui.Watch(func() ui.Size { return pane.Size().Get() }, func(sz ui.Size, _ ui.Size) {
+						if b := pane.Bounds(); sz.Height > 0 && coverTop > 0 && calm == 0 {
+							if top := max(coverTop-b.Y, npTabsHeight+8); top != a.npPaneTop {
+								a.npPaneTop = top
+								bump()
+							}
+						}
+					})
+					// Eased: going over to the card or back moves the cover's top,
+					// which the lyrics would follow in one jump.
+					// Eased from where it was to where the pane now starts.
+					paneTop := animAt("np-pane-top", a.npPaneTop, ui.Animation{Duration: 300 * time.Millisecond, Ease: motionEase})
+					ui.Box().Style(style.Height(func() float32 { return paneTop.Get() }))
+					tools = a.npPaneBody(tr, h)
+				})
+				// The lyrics' tools go under the volume, in the room the column
+				// leaves at its foot: out of its flow, which moves nothing in it.
+				if tools != lyricToolsNone && calm < 0.5 {
+					ui.Watch(func() ui.Size { return volume.Size().Get() }, func(sz ui.Size, _ ui.Size) {
+						if sz.Height == 0 {
+							return // not laid out yet: the next layout places them
+						}
+						r, cl, v := row.Bounds(), col.Bounds(), volume.Bounds()
+						toolsAt.Set(ui.Rect{X: cl.X - r.X, Y: v.Y + v.H - r.Y + 12, W: cl.W})
+					})
+					if at := toolsAt.Get(); at.W > 0 {
+						a.lyricTools(tr.ID, at, tools)
 					}
-				} else {
-					c.AnimationFrame() // not laid out yet: the next frame places it
 				}
-				// Eased: going over to the card or back moves the cover's top,
-				// which the lyrics would follow in one jump.
-				// TODO(mygo 1.0): .Height(pane.AnimateTo("pane-top", a.npPaneTop, ui.Animation{Duration: 300 * time.Millisecond, Ease: motionEase})) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-				ui.Box().Style(style.Height(pane.AnimateTo("pane-top", a.npPaneTop, ui.Animation{Duration: 300 * time.Millisecond, Ease: motionEase})))
-				tools = a.npPaneBody(tr, h)
 			})
-			// The lyrics' tools go under the volume, in the room the column
-			// leaves at its foot: out of its flow, which moves nothing in it.
-			if tools != lyricToolsNone && calm < 0.5 {
-				r, s, v := row.LayoutBounds(), col.LayoutBounds(), volume.LayoutBounds()
-				if v.H == 0 {
-					c.AnimationFrame() // not laid out yet: the next frame places them
-					return
-				}
-				a.lyricTools(tr.ID, ui.Rect{X: s.X - r.X, Y: v.Y + v.H - r.Y + 12, W: s.W}, tools)
-			}
 		})
 	}
 }
@@ -638,14 +624,11 @@ func (a *app) npInfo(tr *netease.Track, titleSize float32) {
 // npActions are the heart, the comments and, in a room, the two listening,
 // by what plays.
 func (a *app) npActions(tr *netease.Track, size float32) {
-	// TODO(mygo 1.0): likeCountButton no longer takes a context: give the key to the element it makes with .Key
 	a.likeCountButton(tr, size, white.Alpha(0.7))
-	// TODO(mygo 1.0): commentCountButton no longer takes a context: give the key to the element it makes with .Key
 	a.commentCountButton(tr, size, white.Alpha(0.7))
 	if a.inTogether() {
 		// In a room, the two: what opens it (the song menu's row
 		// does too).
-		// TODO(mygo 1.0): togetherAvatars no longer takes a context: give the key to the element it makes with .Key
 		a.togetherAvatars(size, white, style.RGB(40, 36, 46))
 	}
 	a.dislikeButton(tr, size, white.Alpha(0.7))
@@ -657,7 +640,6 @@ func (a *app) npActions(tr *netease.Track, size float32) {
 func (a *app) npControls(tr *netease.Track, accent style.Color, calm float32) ui.Element {
 	pl := a.pl
 	var volume ui.Element
-	// TODO(mygo 1.0): scrubber no longer takes a context: give the key to the element it makes with .Key
 	scrub := a.scrubber(&a.npScrub, white.Alpha(0.18), white.Alpha(0.9), 16, accent.Mix(white, 0.35))
 	a.npSpot.scrub = scrub.LayoutBounds()
 	a.flown(scrub)
@@ -665,7 +647,6 @@ func (a *app) npControls(tr *netease.Track, accent style.Color, calm float32) ui
 	// while the next song loads, and the column would move with it.
 	a.npFold("np-times", calm, func() {
 		ui.Row().Style(style.Height(16), style.Align(style.Center)).Children(func() {
-			// TODO(mygo 1.0): .TextColor(white.Alpha(0.5)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(clock(pl.Position())).Style(style.FontSize(11), style.FontFeatures("tnum"), style.TextColor(white.Alpha(0.5)))
 			ui.Spacer()
 			if tr.ProgramID != 0 {
@@ -679,7 +660,6 @@ func (a *app) npControls(tr *netease.Track, accent style.Color, calm float32) ui
 			if pl.Loading() {
 				status = "正在缓冲…"
 			}
-			// TODO(mygo 1.0): .TextColor(white.Alpha(0.5)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(status).Style(style.FontSize(11), style.FontFeatures("tnum"), style.TextColor(white.Alpha(0.5)))
 		})
 	})
@@ -706,19 +686,17 @@ func (a *app) npControls(tr *netease.Track, accent style.Color, calm float32) ui
 // with the cover's left. They start from the left, so that only the last,
 // the comments, moves as its count changes.
 func npTabsRow(w float32) ui.Element {
-	// TODO(mygo 1.0): .Left(npSideX(w)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	return ui.Row().Key("tabs").Style(style.Position(style.Absolute), style.Top(topBar()), style.Left(npSideX(w)), style.Height(npTabsHeight), style.Gap(6), style.Align(style.Center))
 }
 
 // reveal fades e in while the pointer is in the window, and out when it
 // leaves.
 func reveal(e ui.Element, shown bool) ui.Element {
-	// TODO(mygo 1.0): style.Transform has no Fade: fade with s.Opacity(1 - fade) (Fade 1 was left out)
-	pose := style.Transform{}
+	k := float32(0)
 	if shown {
-		pose = style.Transform{}
+		k = 1
 	}
-	return e.AnimatePose(pose, ui.Animation{Duration: 200 * time.Millisecond})
+	return e.Style(style.Opacity(k), ui.Animate(&ui.Transition{Opacity: true, Animation: ui.Animation{Duration: 200 * time.Millisecond}}))
 }
 
 // lyricsPaneChosen is the pane of lyrics the listener chose last: what
@@ -772,17 +750,8 @@ func (a *app) npTabs() []npTab {
 // paneTabs fills row with the tabs of Now Playing, a pill sliding under them
 // to the one chosen, which it finds laid out in the frame before.
 func (a *app) paneTabs(row ui.Element) {
-	c := ui.Current()
 	move := ui.Animation{Spring: ui.SpringOptions{Duration: 340 * time.Millisecond, Bounce: 0.12}}
-	x, w, h := row.AnimateTo("pill-x", a.npPill.X, move), row.AnimateTo("pill-w", a.npPill.W, move), a.npPill.H
-	// Drawn on the row, under the tabs: over them, it would bend their words.
-	row.Draw(func(p *ui.Painter, r ui.Rect) {
-		if w <= 0 {
-			return
-		}
-		pill := ui.Rect{X: r.X + x, Y: r.Y + (r.H-h)/2, W: w, H: h}
-		p.Fill(pill, white.Alpha(0.14), h/2)
-	})
+	var active ui.Element
 	for _, t := range a.npTabs() {
 		label := t.label
 		if t.pane == paneComments {
@@ -790,14 +759,28 @@ func (a *app) paneTabs(row ui.Element) {
 		}
 		tab := a.paneTab(t.pane, label)
 		if t.pane == a.npPane {
-			b, r := tab.LayoutBounds(), row.LayoutBounds()
-			if at := (ui.Rect{X: b.X - r.X, W: b.W, H: b.H}); at != a.npPill && b.W > 0 {
-				a.npPill = at
-				// TODO(mygo 1.0): c.AnimationFrame is gone: an animated value (ui.NewAnimated, ui.Spring) or ui.OnFrame asks for frames while it moves; in a Draw, p.RepaintNext()
-				c.AnimationFrame()
-			}
+			active = tab
 		}
 	}
+	if active.Valid() {
+		b, r := active.LayoutBounds(), row.LayoutBounds()
+		if at := (ui.Rect{X: b.X - r.X, W: b.W, H: b.H}); at != a.npPill && b.W > 0 {
+			a.npPill = at
+		}
+	}
+	x, w, h := animAt("np-pill-x", a.npPill.X, move), animAt("np-pill-w", a.npPill.W, move), a.npPill.H
+	// Drawn on the row, under the tabs: over them, it would bend their words.
+	row.Draw(func(p *ui.Painter, r ui.Rect) {
+		if !x.Settled() || !w.Settled() {
+			p.RepaintNext()
+		}
+		xx, ww := x.Get(), w.Get()
+		if ww <= 0 {
+			return
+		}
+		pill := ui.Rect{X: r.X + xx, Y: r.Y + (r.H-h)/2, W: ww, H: h}
+		p.Fill(pill, white.Alpha(0.14), h/2)
+	})
 }
 
 // choosePane shows pane i in Now Playing, remembering lyrics or the stage,
@@ -821,13 +804,11 @@ func (a *app) radioChip(name string) {
 		exit = "退出风格漫游"
 	}
 	chip := ui.ButtonBase().Key("radio-chip").Style(style.Gap(5), style.Padding(3, 6, 3, 8), style.Margin(0, 0, 4, -8), style.Radius(999), style.Align(style.Center), style.AlignSelf(style.Start)).FocusRing(false).Label(exit).Tooltip(exit)
-	bg, fg, cross := style.Transparent, white.Alpha(0.6), float32(0.5)
+	fg, cross := white.Alpha(0.6), float32(0.5)
 	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 
 	chip.Style(style.Hover(style.Background(white.Alpha(0.12)), style.TextColor(white.Alpha(0.85)), style.Opacity(1)))
 	chip.Style(ui.Animate(&ui.Transition{Colors: true, Animation: motionHover}))
-	// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
 	chip.Style(style.Background(style.Transparent)).Style(style.TextColor(fg))
 	chip.Children(func() {
@@ -874,10 +855,8 @@ func (a *app) qualityBadge() {
 	if label == "" {
 		return
 	}
-	// TODO(mygo 1.0): .Border(ink.Alpha(0.55)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderWidth(…), s.BorderColor(…), or the style s.Dynamic(func() s.Attr {…})
 	ui.Box().Key("quality-badge").Style(style.Height(16), style.Padding(0, 6), style.Radius(4), style.Align(style.Center), style.Justify(style.Center), style.BorderWidth(1), style.BorderColor(ink.Alpha(0.55))).
 		Label("音质：" + label).Children(func() {
-		// TODO(mygo 1.0): .TextColor(ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(label).Style(style.FontSize(9.5), style.FontWeight(800), style.LetterSpacing(0.6), style.TextColor(ink), style.SingleLine(true))
 	})
 }
@@ -888,7 +867,6 @@ func (a *app) stageBar(tr *netease.Track, art *artwork, accent style.Color, calm
 	a.tickTimes()
 	pl := a.pl
 	ui.Column().Style(style.Padding(0, 48, 28, 48), style.Gap(10)).Children(func() {
-		// TODO(mygo 1.0): scrubber no longer takes a context: give the key to the element it makes with .Key
 		a.scrubber(&a.npScrub, white.Alpha(0.18), white.Alpha(0.9), 14, accent.Mix(white, 0.35))
 		// Calm, what plays and the controls fade, the progress stays.
 		npFade(ui.Row().Key("stage-controls"), npCalmFade(calm)).Style(style.Gap(14), style.Align(style.Center)).Children(func() {
@@ -897,24 +875,25 @@ func (a *app) stageBar(tr *netease.Track, art *artwork, accent style.Color, calm
 				if bmp := bitmap(art); bmp != nil {
 					cov := ui.Box().Key(tr.ID).Style(style.Width(44), style.Height(44)).Label("律动封面")
 					a.coverContext(cov, tr)
-					in := artIn(cov, bmp)
-					cov.Children(func() { artImage(bmp, 8, in) })
+					in := artIn(bmp)
+					cov.Children(func() {
+						if !in {
+							return
+						}
+						artImage(bmp, 8)
+					})
 				}
 				ui.Column().Style(style.Shrink(1), style.MinWidth(0), style.Gap(2)).Children(func() {
 					ui.Text(tr.Name).Style(style.FontSize(14), style.FontWeight(700), style.SingleLine(true))
 					a.artistLinks(tr, white.Alpha(0.55), white).Style(style.FontSize(12), style.SingleLine(true))
 				})
-				// TODO(mygo 1.0): likeCountButton no longer takes a context: give the key to the element it makes with .Key
 				a.likeCountButton(tr, 17, white.Alpha(0.6))
-				// TODO(mygo 1.0): commentCountButton no longer takes a context: give the key to the element it makes with .Key
 				a.commentCountButton(tr, 17, white.Alpha(0.6))
 				a.dislikeButton(tr, 17, white.Alpha(0.6))
-				// TODO(mygo 1.0): songMenu no longer takes a context: give the key to the element it makes with .Key
 				a.songMenu(tr, 17, white.Alpha(0.6)).Style(style.Margin(0, 0, 0, -10))
 			})
 			a.transport(white, white.Alpha(0.45), white, 22)
 			ui.Row().Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.Justify(style.End)).Children(func() {
-				// TODO(mygo 1.0): .TextColor(white.Alpha(0.5)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(clock(pl.Position())+" / "+clock(pl.Duration())).Style(style.FontSize(11.5), style.FontFeatures("tnum"), style.TextColor(white.Alpha(0.5)))
 			})
 		})
@@ -922,20 +901,18 @@ func (a *app) stageBar(tr *netease.Track, art *artwork, accent style.Color, calm
 }
 
 func (a *app) paneTab(i int, label string) ui.Element {
-	b := ui.ButtonBase().Key(i).Style(style.Padding(6, 14), style.Radius(999)).FocusRing(false).Label(label)
-	bg, fg := style.Transparent, white.Alpha(0.55)
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
+	b := ui.ButtonBase().Key(i).Style(
+		style.Padding(6, 14), style.Radius(999),
+		style.When(func() bool { return a.npPane != i }, style.Hover(style.Background(white.Alpha(0.06)))),
+		ui.Animate(&ui.Transition{Colors: true, Animation: motionHover}),
+	).FocusRing(false).Label(label)
+	fg := white.Alpha(0.55)
 	if a.npPane == i {
 		fg = white
-	} else if b.Hovered() {
-		bg = white.Alpha(0.06)
 	}
-	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-	b.Style(style.Background(b.AnimateColor("bg", bg, motionHover)))
+	b.Style(style.TextColor(fg))
 	b.Children(func() {
 		if i != paneComments {
-			// TODO(mygo 1.0): .TextColor(fg) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(label).Style(style.FontSize(13), style.FontWeight(600), style.TextColor(fg))
 			return
 		}
@@ -944,7 +921,6 @@ func (a *app) paneTab(i int, label string) ui.Element {
 		if n > 0 {
 			text = " " + count(n)
 		}
-		// TODO(mygo 1.0): .TextColor(fg) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text("评论").Style(style.FontSize(13), style.FontWeight(600), style.TextColor(fg))
 		rollCount(&a.tabCount, n, text, fg)
 	})
@@ -964,8 +940,7 @@ func (a *app) lyricsPane(tr *netease.Track, h float32) lyricToolSet {
 	if len(lines) == 0 {
 		col := ui.Column().Style(style.Grow(1))
 		if loaded {
-			// TODO(mygo 1.0): .Center is an attribute now: put s.Align(s.Center), s.Justify(s.Center) in the element's Style, given a signal or a function of the state
-			col.Center()
+			col.Style(style.Align(style.Center), style.Justify(style.Center))
 		}
 		dim, _ := a.quietShown(col, tr, lines, loaded)
 		quietUnder(col, dim)
@@ -974,7 +949,6 @@ func (a *app) lyricsPane(tr *netease.Track, h float32) lyricToolSet {
 				lyricsSkeleton(npShimmer())
 				return
 			}
-			// TODO(mygo 1.0): .TextColor(white.Alpha(0.4)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text("纯音乐，请欣赏").Style(style.FontSize(24), style.FontWeight(700), style.TextColor(white.Alpha(0.4)))
 		})
 		a.quietCard(dim, h*0.18)
@@ -991,18 +965,17 @@ func (a *app) lyricsPane(tr *netease.Track, h float32) lyricToolSet {
 	cur := lyrics.Index(lines, pos)
 	// Redraw as the next line begins.
 	if pl.Playing() && cur+1 < len(lines) {
-		// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-		c.After(lines[cur+1].At - pos + 20*time.Millisecond)
+		c.After(lines[cur+1].At-pos+20*time.Millisecond, a.redraw)
 	}
 	if a.lyricTrack != tr.ID {
 		a.lyricTrack, a.lyricAt = tr.ID, -2
-		// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
-		a.lyricScroll, a.lyricGlide = ui.ScrollState{}, lyricGlide{}
+		a.lyricScroll, a.lyricGlide = ui.NewScrollState(), lyricGlide{}
 	}
-	beforeY := a.lyricScroll.Y
-	lag := a.lyricGlide.step(&a.lyricScroll)
+	beforeY := a.lyricScroll.Y()
+	lag := a.lyricGlide.step(a.lyricScroll)
 
-	scroll := ui.ScrollView().Key("lyrics").Style(style.Grow(1), style.Padding(0, 8, h*0.5, 0)).TrackScroll(&a.lyricScroll)
+	scroll := ui.ScrollView().Key("lyrics").Style(style.Grow(1), style.Padding(0, 8, h*0.5, 0)).TrackScroll(a.lyricScroll)
+	scroll.OnHover(func(in bool) { a.lyricGlide.hovered = in })
 	a.lyricFace(scroll)
 	// The lines dissolve at the pane's edges rather than being cut there:
 	// a blurred line cut in half showed as a hard seam. The perspective
@@ -1016,10 +989,10 @@ func (a *app) lyricsPane(tr *netease.Track, h float32) lyricToolSet {
 	// from the window's top, and those before the one sung crowded onto it.
 	drum := a.settings.LyricPerspective && a.more.npPortrait
 	if a.settings.LyricPerspective && !drum {
-		scroll.Effect(scrollEdgeFade{depth: 72, top: easeRange(a.lyricScroll.Y, 0, 16), bottom: 1})
+		scroll.Effect(scrollEdgeFade{depth: 72, top: easeRange(a.lyricScroll.Y(), 0, 16), bottom: 1})
 	}
 	st := linesStyle{size: 30 * a.lyricScale() * npLyricGrow(a.more.npPaneW), weight: 800, lineHeight: 1.25, shift: shift,
-		edges: !a.settings.LyricPerspective || drum, scrolled: a.lyricScroll.Y - beforeY,
+		edges: !a.settings.LyricPerspective || drum, scrolled: a.lyricScroll.Y() - beforeY,
 		// Tall, the flat lyrics have the width of the view under the cover:
 		// set from the left, they left its right half empty. The perspective
 		// ones keep to their arc, which turns about their left ends.
@@ -1040,22 +1013,17 @@ func (a *app) lyricsPane(tr *netease.Track, h float32) lyricToolSet {
 		// By the room the pane shows, under the head and over its foot: the
 		// scroll's own box runs past it.
 		st.focusY = max(1, min(box.H, h-npPortraitFoot-box.Y)*npDrumFocus)
-		st.arcY = box.Y + st.focusY + lag + a.lyricScroll.Y - beforeY
+		st.arcY = box.Y + st.focusY + lag + a.lyricScroll.Y() - beforeY
 		st.drumR = npDrumRadius(st.size, st.tilt, st.focusY)
 		st.center = true
-		// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
 		scroll.Style(style.Padding(st.focusY, 8, max(h*0.5, box.H-st.focusY), 0))
 	} else if box := scroll.LayoutBounds(); st.tilt > 0 && box.H > 0 {
 		// The sung line passes through the rightmost point of the arc.
 		st.focusY = max(1, min(box.H, h*0.53-box.Y))
-		st.arcY = box.Y + st.focusY + lag + a.lyricScroll.Y - beforeY
+		st.arcY = box.Y + st.focusY + lag + a.lyricScroll.Y() - beforeY
 		st.arcInset, st.arcRadius = min(125, box.W*0.17), box.H*0.82
-		// TODO(mygo 1.0): 3D transforms are attributes in 1.0 (s.Perspective)
-		// TODO(mygo 1.0): 3D transforms are attributes in 1.0 (s.RotateY), with s.Perspective
-		// TODO(mygo 1.0): a transform's origin is an attribute in 1.0 (s.Origin(x, y), fractions of the box, its center when not set)
-		// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
-		scroll.Style(style.Padding(st.focusY, 8+st.arcInset*st.tilt, max(h*0.5, box.H-st.focusY), 0)).
-			TransformOrigin(0, st.focusY/box.H).RotateY(-19 * st.tilt).Perspective(max(700, box.W*2.7))
+		scroll.Style(style.Padding(st.focusY, 8+st.arcInset*st.tilt, max(h*0.5, box.H-st.focusY), 0),
+			style.Origin(0, st.focusY/box.H), style.RotateY(-19*st.tilt), style.Perspective(max(700, box.W*2.7)))
 	}
 	// The perspective lyrics blur as they always did; the regular view
 	// as the listener chose. Never to save power.
@@ -1064,7 +1032,6 @@ func (a *app) lyricsPane(tr *netease.Track, h float32) lyricToolSet {
 	dim, quiet := a.quietShown(scroll, tr, lines, loaded)
 	if dim > 0.98 {
 		// Under the hot comment, gone, not drawn faint.
-		// TODO(mygo 1.0): .Invisible is an attribute now: put s.Invisible(…) in the element's Style, given a signal or a function of the state
 		scroll.Hidden(true)
 	}
 	defer a.quietCard(dim, h*0.18)
@@ -1116,13 +1083,11 @@ func lineEdge(b, view ui.Rect, scrolled, lag float32) float32 {
 // to it. The lines are held back by lag, how far the glide to the line
 // lit has still to go (lyricGlide). foot, if set, follows the lines.
 func (a *app) timedLines(scroll ui.Element, lines []lyrics.Line, pos time.Duration, cur int, lag float32, st linesStyle, foot func()) {
-	c := ui.Current()
 	pl := a.pl
 	var active ui.Element
 	view := scroll.LayoutBounds()
 	scroll.Children(func() {
-		// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-		ui.Column().Style(style.Gap(6)).Style(style.Translate(0, -lag)).Children(func() {
+		ui.Column().Style(style.Gap(6), style.Y(func() float32 { return -a.lyricGlide.lagNow() })).Children(func() {
 			for i, l := range lines {
 				l = a.npLine(l)
 				align := style.Start
@@ -1131,8 +1096,8 @@ func (a *app) timedLines(scroll ui.Element, lines []lyrics.Line, pos time.Durati
 				}
 				line := ui.ButtonBase().Key(i).Style(style.Direction(style.Vertical), style.Align(align), style.Padding(10, 12), style.Radius(14), style.Gap(6)).FocusRing(false).Label(l.Text)
 				on := i == cur
-				// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-				hovered := line.Hovered()
+				line.Style(style.Hover(style.Background(white.Alpha(0.06))))
+				hovered := false
 				alpha := float32(0.28)
 				if on {
 					alpha = 1
@@ -1153,14 +1118,10 @@ func (a *app) timedLines(scroll ui.Element, lines []lyrics.Line, pos time.Durati
 				edge := float32(1)
 				if b := line.LayoutBounds(); st.edges && view.H > 0 && b.H > 0 {
 					if edge = lineEdge(b, view, st.scrolled, lag); edge < 1 && st.drumR == 0 {
-						// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
 						line.Style(ui.LiveOpacity(edge))
 					}
 				}
-				if hovered {
-					// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-					line.Style(style.Background(white.Alpha(0.06)))
-				}
+
 				// The line sung stands up out of the rest (#354): they are
 				// drawn smaller, it at its size, 1.25 times theirs,
 				// so that it wraps where it is laid out. On the drum the
@@ -1173,10 +1134,9 @@ func (a *app) timedLines(scroll ui.Element, lines []lyrics.Line, pos time.Durati
 					scale = 1
 				}
 				if st.center {
-					// TODO(mygo 1.0): a transform's origin is an attribute in 1.0 (s.Origin(x, y), fractions of the box, its center when not set)
-					line.TransformOrigin(0.5, 0.5)
+					line.Style(style.Origin(0.5, 0.5))
 				} else {
-					line.TransformOrigin(0, 0.5)
+					line.Style(style.Origin(0, 0.5))
 				}
 				if bounds := line.LayoutBounds(); st.arcRadius > 0 && bounds.H > 0 {
 					// The left end follows a circle; the line turns gently
@@ -1192,20 +1152,17 @@ func (a *app) timedLines(scroll ui.Element, lines []lyrics.Line, pos time.Durati
 					d := npDrumAt(bounds.Y+bounds.H/2-st.arcY, st.drumR)
 					// Its light follows the drum frame by frame, not on the
 					// fade's curve, which would lag behind it turning.
-					// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
 					line.Style(style.Translate(0, d.shift)).Style(style.ScaleX(d.scale), style.ScaleY(d.scale*d.squash)).Style(ui.LiveOpacity(d.light * edge))
 				}
-				line.AnimatePose(style.Transform{Scale: scale}, a.npLineMotion())
+				line.Style(style.Pose(style.Transform{Scale: scale}), ui.Animate(&ui.Transition{Pose: true, Animation: a.npLineMotion()}))
 				glows := on && a.settings.NpLight && !st.quiet
 				line.Children(func() {
 					// The line fades as a pose, in frames that only paint, rather
 					// than building the view at the display's rate as it does.
 					text := ui.Column().Style(style.Align(align), style.Gap(6))
-					// TODO(mygo 1.0): style.Transform has no Fade: fade with s.Opacity(1 - fade) (Fade 1 - alpha was left out)
-					text.AnimatePose(style.Transform{}, ui.Animation{Duration: 380 * time.Millisecond})
+
 					if st.blur {
-						// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-						text.Blur(text.AnimateTo("depth", blur, ui.Animation{Duration: 300 * time.Millisecond}))
+						text.Blur(blur)
 					}
 					var sungAt ui.Element
 					hasSung := false
@@ -1221,12 +1178,8 @@ func (a *app) timedLines(scroll ui.Element, lines []lyrics.Line, pos time.Durati
 								// The line sung keeps it for its room, unseen,
 								// and is painted over it lit as far as it is
 								// sung, through and across its words (跟唱高亮).
-								// TODO(mygo 1.0): .FontSize(st.size) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-								// TODO(mygo 1.0): .FontWeight(st.weight) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontWeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-								// TODO(mygo 1.0): .LineHeight(st.lineHeight) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.LineHeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 								words := ui.RichText(func() {}).Key("words").Style(style.FontSize(st.size), style.FontWeight(style.Weight(st.weight)), style.LineHeight(st.lineHeight), style.LetterSpacing(npLyricSpacing))
 								if st.center {
-									// TODO(mygo 1.0): .TextAlign is an attribute now: put s.TextAlign(…) in the element's Style, given a signal or a function of the state
 									words.Style(style.TextAlign(style.Center))
 								}
 								words.Children(func() {
@@ -1235,35 +1188,26 @@ func (a *app) timedLines(scroll ui.Element, lines []lyrics.Line, pos time.Durati
 									}
 								})
 								if on {
-									// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
 									words.Style(ui.LiveOpacity(float32(0)))
 									sung.Draw(func(p *ui.Painter, r ui.Rect) { a.paintLineSung(p, r, l, st) })
 								}
 							} else {
-								// TODO(mygo 1.0): .FontSize(st.size) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-								// TODO(mygo 1.0): .FontWeight(st.weight) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontWeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-								// TODO(mygo 1.0): .LineHeight(st.lineHeight) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.LineHeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 								t := ui.Text(l.Text).Style(style.FontSize(st.size), style.FontWeight(style.Weight(st.weight)), style.LineHeight(st.lineHeight), style.LetterSpacing(npLyricSpacing), style.TextColor(white))
 								if st.center {
-									// TODO(mygo 1.0): .TextAlign is an attribute now: put s.TextAlign(…) in the element's Style, given a signal or a function of the state
 									t.Style(style.TextAlign(style.Center))
 								}
 							}
 						})
 						// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 						if l.Translation != "" && a.settings.LyricTrans {
-							// TODO(mygo 1.0): .TextColor(white.Alpha(0.7)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 							t := ui.Text(l.Translation).Style(style.FontSize(17), style.FontWeight(600), style.TextColor(white.Alpha(0.7)))
 							if st.center {
-								// TODO(mygo 1.0): .TextAlign is an attribute now: put s.TextAlign(…) in the element's Style, given a signal or a function of the state
 								t.Style(style.TextAlign(style.Center))
 							}
 						} else if l.Roman != "" && a.settings.LyricRoman {
 							// How it reads, where the translation goes (1.4.0).
-							// TODO(mygo 1.0): .TextColor(white.Alpha(0.7)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 							t := ui.Text(l.Roman).Key("roman").Style(style.FontSize(17), style.FontWeight(600), style.TextColor(white.Alpha(0.7)))
 							if st.center {
-								// TODO(mygo 1.0): .TextAlign is an attribute now: put s.TextAlign(…) in the element's Style, given a signal or a function of the state
 								t.Style(style.TextAlign(style.Center))
 							}
 						}
@@ -1275,9 +1219,6 @@ func (a *app) timedLines(scroll ui.Element, lines []lyrics.Line, pos time.Durati
 					// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 					if glows && hasSung {
 						if sb, lb := sungAt.LayoutBounds(), line.LayoutBounds(); sb.W > 0 && sb.H > 0 {
-							// TODO(mygo 1.0): .Left(sb.X - lb.X) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-							// TODO(mygo 1.0): .Top(sb.Y - lb.Y) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-							// TODO(mygo 1.0): .Size(sb.W) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(…), s.Height(…), or the style s.Dynamic(func() s.Attr {…})
 							ui.Box().Key("glow-at").Style(style.Position(style.Absolute), style.Left(sb.X-lb.X), style.Top(sb.Y-lb.Y), style.Width(sb.W), style.Height(sb.H)).PassThrough(true).Children(func() {
 								a.lineGlow(l, st)
 							})
@@ -1308,13 +1249,13 @@ func (a *app) timedLines(scroll ui.Element, lines []lyrics.Line, pos time.Durati
 		// listener scrolling.
 		a.lyricGlide.reflowed = true
 		a.lyricAt = -2
-		// TODO(mygo 1.0): c.AnimationFrame is gone: an animated value (ui.NewAnimated, ui.Spring) or ui.OnFrame asks for frames while it moves; in a Draw, p.RepaintNext()
-		c.AnimationFrame()
+		// One frame more, to measure the new layout.
+		ui.OnFrame(func(ui.Frame) bool { return false })
 		return
 	}
 	// Bring the line sung to the center of the arc, or a third of the way down.
 	// Not while the listener looks through the lines.
-	if cur != a.lyricAt && !a.lyricGlide.holding(scroll) {
+	if cur != a.lyricAt && !a.holding() {
 		if st.focusY == 0 {
 			box = scroll.Bounds()
 		}
@@ -1322,16 +1263,16 @@ func (a *app) timedLines(scroll ui.Element, lines []lyrics.Line, pos time.Durati
 		if active.Valid() {
 			// Where the glide is going, without where it still is.
 			if lb := active.LayoutBounds(); lb.H > 0 && box.H > 0 {
-				target = lb.Y - box.Y + a.lyricScroll.Y - box.H*0.3
+				target = lb.Y - box.Y + a.lyricScroll.Y() - box.H*0.3
 				if st.focusY > 0 {
-					target = lb.Y + lb.H/2 - box.Y + a.lyricScroll.Y - st.focusY
+					target = lb.Y + lb.H/2 - box.Y + a.lyricScroll.Y() - st.focusY
 				}
 			} else {
 				return // not laid out yet: the next frame scrolls
 			}
 		}
 		a.lyricAt = cur
-		a.lyricGlide.to(&a.lyricScroll, min(max(0, target), a.lyricScroll.MaxY), st.bounce)
+		a.lyricGlide.to(a.lyricScroll, min(max(0, target), a.lyricScroll.MaxY()), st.bounce)
 		if a.npK < 0.5 {
 			// Opening: they are there, rather than scrolling as the view grows.
 			a.lyricGlide.on = false
@@ -1366,8 +1307,10 @@ type lyricGlide struct {
 	set     float32 // the offset it set
 	// When the listener last scrolled the lines: they stay where they
 	// were taken for a while (lyricHold), to pick a line from.
-	took  time.Time
-	focus lyricFocus
+	took    time.Time
+	hovered bool                // the pointer over the lines
+	lag     *ui.Signal[float32] // how far the lines are held back, as frames move it
+	focus   lyricFocus
 	// The layout changed last frame: an offset moved with it is no
 	// scroll of the listener.
 	reflowed bool
@@ -1383,18 +1326,18 @@ const (
 
 // holding reports whether the lines stay where the listener scrolled
 // them, rather than following the song.
-func (g *lyricGlide) holding(scroll ui.Element) bool {
+func (a *app) holding() bool {
+	g := &a.lyricGlide
 	c := ui.Current()
 	if g.took.IsZero() {
 		return false
 	}
 	hold := lyricHold
-	if scroll.Hovered() {
+	if g.hovered {
 		hold = lyricHoldOver
 	}
 	if left := hold - c.Now().Sub(g.took); left > 0 {
-		// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-		c.After(left + 20*time.Millisecond)
+		c.After(left+20*time.Millisecond, a.redraw)
 		return true
 	}
 	g.took = time.Time{}
@@ -1428,7 +1371,7 @@ func (g *lyricGlide) to(s *ui.ScrollState, target, bounce float32) {
 	c := ui.Current()
 	now := c.Now()
 	lag, v := g.at(now)
-	shown := float64(s.Y) + lag
+	shown := float64(s.Y()) + lag
 	g.target, g.pending = target, true
 	g.on = !c.Preferences().ReduceMotion
 	g.start, g.a = now, shown-float64(target)
@@ -1442,30 +1385,66 @@ func (g *lyricGlide) to(s *ui.ScrollState, target, bounce float32) {
 	if g.frequency > 0 {
 		g.b /= g.frequency
 	}
-	// TODO(mygo 1.0): c.AnimationFrame is gone: an animated value (ui.NewAnimated, ui.Spring) or ui.OnFrame asks for frames while it moves; in a Draw, p.RepaintNext()
-	c.AnimationFrame()
+	g.follow()
 }
 
-// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
-// step returns the lag of the lines in this frame, and asks for the next
-// while there is one. The listener scrolling stops the glide where it
-// shows, and holds the lines there a while.
+// follow moves the lag the lines are held back by as frames come, until
+// the glide settles: an animated value of the app's, read by a binding.
+func (g *lyricGlide) follow() {
+	if g.lag == nil {
+		g.lag = ui.NewSignal(float32(0))
+	}
+	g.lag.Set(float32(g.atNow()))
+	ui.OnFrame(func(f ui.Frame) bool {
+		lag, v := g.at(f.Now)
+		g.lag.Set(float32(lag))
+		if !g.on || math.Abs(lag) < 0.5 && math.Abs(v) < 20 {
+			g.on = false
+			g.lag.Set(0)
+			return false
+		}
+		return true
+	})
+}
+
+// atNow is the lag now, in the window's time.
+func (g *lyricGlide) atNow() float64 {
+	lag, _ := g.at(ui.Current().Now())
+	return lag
+}
+
+// lagNow is the lag shown, as the frame last set it.
+func (g *lyricGlide) lagNow() float32 {
+	if g.lag == nil {
+		return 0
+	}
+	return g.lag.Get()
+}
+
+// step returns the lag of the lines in this frame, and starts the frames
+// that move it while there is one. The listener scrolling stops the glide
+// where it shows, and holds the lines there a while.
 func (g *lyricGlide) step(s *ui.ScrollState) float32 {
 	c := ui.Current()
+	y := s.Y()
 	if g.pending {
-		s.Y, g.set, g.pending = g.target, g.target, false
+		g.set, g.pending = g.target, false
+		s.ScrollTo(s.X(), g.target)
+		y = g.target
 	}
 	reflowed := g.reflowed
 	g.reflowed = false
 	lag, v := g.at(c.Now())
-	if s.Y != g.set && reflowed {
-		g.set = s.Y
-	} else if s.Y != g.set {
+	if y != g.set && reflowed {
+		g.set = y
+	} else if y != g.set {
 		// The listener took over: the offset takes what showed.
 		if g.on {
-			s.Y, g.on = max(0, min(s.Y+float32(lag), s.MaxY)), false
+			y = max(0, min(y+float32(lag), s.MaxY()))
+			s.ScrollTo(s.X(), y)
+			g.on = false
 		}
-		g.set, g.took = s.Y, c.Now()
+		g.set, g.took = y, c.Now()
 		return 0
 	}
 	if !g.on {
@@ -1475,8 +1454,7 @@ func (g *lyricGlide) step(s *ui.ScrollState) float32 {
 		g.on = false
 		return 0
 	}
-	// TODO(mygo 1.0): c.AnimationFrame is gone: an animated value (ui.NewAnimated, ui.Spring) or ui.OnFrame asks for frames while it moves; in a Draw, p.RepaintNext()
-	c.AnimationFrame()
+	g.follow()
 	return float32(lag)
 }
 

@@ -75,8 +75,8 @@ func TestMiniDrags(t *testing.T) {
 			}
 			a.settings.MiniLocked = true
 			tt.Frame()
-			tt.PressButton(ui.Point{X: x, Y: y}, 0, 1))
-			tt.ReleaseButton(ui.Point{X: x, Y: y}, 0))
+			tt.PressButton(ui.Point{X: x, Y: y}, 0, 1)
+			tt.ReleaseButton(ui.Point{X: x, Y: y}, 0)
 			if tt.WindowDrags() != drags {
 				t.Error("locked, a press still moved it")
 			}
@@ -90,8 +90,8 @@ func miniDragSpot(tt *ui.Tester, w, h int) (float32, float32, bool) {
 	for y := float32(4); y < float32(h); y += 8 {
 		for x := float32(4); x < float32(w); x += 8 {
 			n := tt.WindowDrags()
-			tt.PressButton(ui.Point{X: x, Y: y}, 0, 1))
-			tt.ReleaseButton(ui.Point{X: x, Y: y}, 0))
+			tt.PressButton(ui.Point{X: x, Y: y}, 0, 1)
+			tt.ReleaseButton(ui.Point{X: x, Y: y}, 0)
 			if tt.WindowDrags() > n {
 				return x, y, true
 			}
@@ -208,7 +208,7 @@ func TestMiniMoreFrames(t *testing.T) {
 		for _, locked := range []bool{false, true} {
 			a.settings.MiniLocked = locked
 			tt := ui.NewTester(a.miniView, l.w, l.h)
-			tt.MoveTo(ui.Point{X: float32(l.w)-20, Y: 20})
+			tt.MoveTo(ui.Point{X: float32(l.w) - 20, Y: 20})
 			name := "mini-" + l.name
 			if locked {
 				name += "-locked"

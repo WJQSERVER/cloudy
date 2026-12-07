@@ -156,7 +156,6 @@ func (a *app) homeSummary() string {
 // homeSettings is the sections' row in the settings, whose button opens
 // the list of them under it, as the sidebar's does.
 func (a *app) homeSettings(k *settingsKit) {
-	c := k.c
 	open := a.homeDrawer
 	label := "管理"
 	if open {
@@ -166,7 +165,7 @@ func (a *app) homeSettings(k *settingsKit) {
 	if k.probe {
 		return
 	}
-	drawer(c, "home-drawer", open, func() {
+	drawer("home-drawer", open, func() {
 		ui.Box().Style(style.Padding(0, 20, 16, 20)).Children(func() { a.homeManager(k.ink) })
 	})
 }
@@ -187,33 +186,43 @@ func (a *app) homeManager(ink paneInk) {
 		}
 	}
 	caption := func(words string) ui.Element {
-		// TODO(mygo 1.0): .TextColor(ink.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		return ui.Text(words).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(ink.muted), style.Margin(10, 0, 4, 4))
 	}
 	words := func(sec homeSection) {
-		// TODO(mygo 1.0): .TextColor(ink.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Icon(sec.icon).Style(style.Width(16), style.Height(16), style.TextColor(ink.muted), style.NoShrink(true))
-		// TODO(mygo 1.0): .TextColor(ink.text) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(sec.label).Style(style.FontSize(13.5), style.FontWeight(600), style.TextColor(ink.text), style.SingleLine(true), style.Grow(1), style.Shrink(1), style.MinWidth(0))
 	}
 	const rowH, rowGap = float32(44), float32(6)
 	const step = rowH + rowGap
 	d := &a.homeSort
-	if d.dragging && !slices.Contains(shown, d.id) {
-		d.dragging = false
+	if d.dragging == nil {
+		d.dragging, d.dy = ui.NewSignal(false), ui.NewSignal(float32(0))
 	}
-	from, to := -1, -1
-	if d.dragging {
-		from = slices.Index(shown, d.id)
-		to = max(0, min(len(shown)-1, from+int(math.Round(float64(d.dy/step)))))
+	// The drag is kept in signals: the row dragged and how far, which every
+	// row's place follows as it makes room.
+	drag, dragging := d.dy, d.dragging
+	dragID := ui.NewSignal("")
+	from := func() int {
+		if !dragging.Get() {
+			return -1
+		}
+		return slices.Index(shown, dragID.Get())
+	}
+	to := func() int {
+		f := from()
+		if f < 0 {
+			return -1
+		}
+		return max(0, min(len(shown)-1, f+int(math.Round(float64(drag.Get()/step)))))
 	}
 	slot := func(i int) int {
+		f, t := from(), to()
 		switch {
-		case from < 0 || i == from:
+		case f < 0 || i == f:
 			return i
-		case from < i && i <= to:
+		case f < i && i <= t:
 			return i - 1
-		case to <= i && i < from:
+		case t <= i && i < f:
 			return i + 1
 		}
 		return i
@@ -222,43 +231,68 @@ func (a *app) homeManager(ink paneInk) {
 	last := len(shown) <= 1
 	row := func(i int, id string) {
 		sec, _ := homeSectionOf(id)
-		// TODO(mygo 1.0): .Background(ink.hover) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		r := ui.Row().Key(id).Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Height(rowH), style.Gap(10), style.Padding(6, 8, 6, 8), style.Radius(14), style.Background(ink.hover), style.Align(style.Center), style.Cursor(style.CursorGrab)).Label("拖动排序 " + sec.label)
-		dragged := d.dragging && d.id == id
-		// TODO(mygo 1.0): Dragged is gone: .OnPointer gets the moves of a press on the element (Kind ui.PointerMove, X and Y in its box) wherever the pointer goes; .Draggable(offset, ui.DraggableOptions{…}) moves it with a *ui.Signal[ui.Point]
-		if _, dy, ok := r.Dragged(); ok {
-			if !d.dragging || d.id != id {
-				*d = sideSort{id: id, dragging: true}
+		var pressY float32
+		pressed := false
+		r := ui.Row().Key(id).Style(
+			style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Height(rowH),
+			style.Gap(10), style.Padding(6, 8, 6, 8), style.Radius(14), style.Background(ink.hover),
+			style.Align(style.Center), style.Cursor(style.CursorGrab),
+			ui.Animate(&ui.Transition{Pose: true, Colors: true, Shadow: true, Animation: glide}),
+		).Label("拖动排序 " + sec.label)
+		r.Style(style.Dynamic(func() style.Attr {
+			if dragging.Get() && dragID.Get() == id {
+				lo, hi := -float32(i)*step-6, float32(len(shown)-1-i)*step+6
+				lifted := style.Hex("#ffffff")
+				if a.pal.dark {
+					lifted = style.Hex("#323238")
+				}
+				y := float32(i)*step + max(lo, min(hi, drag.Get()))
+				return style.Of(
+					style.Pose(style.Transform{Y: y, Scale: 1.02}), style.ZIndex(1),
+					style.Cursor(style.CursorGrabbing), style.Background(lifted),
+					style.Shadow(style.BoxShadow{X: 0, Y: 10, Blur: 24, Spread: -8, Color: style.RGBA(0, 0, 0, 0.35)}),
+				)
 			}
-			d.dy += dy
-			dragged = true
-		}
-		// TODO(mygo 1.0): DragEnded() is gone: use .OnDragging(func(bool) { … })
-		if _, _, ok := r.DragEnded(); ok && d.dragging && d.id == id {
-			if from >= 0 && to != from {
-				moved := slices.Delete(slices.Clone(shown), from, from+1)
-				moved = slices.Insert(moved, to, id)
-				a.homeReorder(moved)
+			return style.Pose(style.Transform{Y: float32(slot(i)) * step})
+		}))
+		r.OnPointer(func(ev ui.PointerEvent) {
+			switch ev.Kind {
+			case ui.PointerPress:
+				if ev.Button != 0 {
+					return
+				}
+				pressed, pressY = true, ev.Window.Y
+			case ui.PointerMove:
+				if !pressed {
+					return
+				}
+				dy := ev.Window.Y - pressY
+				if !dragging.Get() {
+					if abs32(dy) < 4 || dragID.Get() != "" && dragID.Get() != id {
+						return
+					}
+					dragging.Set(true)
+					dragID.Set(id)
+					d.id = id
+				}
+				if dragID.Get() == id {
+					drag.Set(dy)
+				}
+			case ui.PointerRelease, ui.PointerCancel:
+				pressed = false
+				if !dragging.Get() || dragID.Get() != id {
+					return
+				}
+				f, t := from(), to()
+				dragging.Set(false)
+				drag.Set(0)
+				if f >= 0 && t != f {
+					moved := slices.Delete(slices.Clone(shown), f, f+1)
+					moved = slices.Insert(moved, t, id)
+					a.homeReorder(moved)
+				}
 			}
-			d.dragging, dragged = false, false
-		}
-		pose := style.Transform{Y: float32(slot(i)) * step}
-		if dragged {
-			lo, hi := -float32(i)*step-6, float32(len(shown)-1-i)*step+6
-			pose = style.Transform{Y: float32(i)*step + max(lo, min(hi, d.dy)), Scale: 1.02}
-			lifted := style.Hex("#ffffff")
-			if a.pal.dark {
-				lifted = style.Hex("#323238")
-			}
-			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(…) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): .Cursor is an attribute now: put s.Cursor(…) in the element's Style, given a signal or a function of the state
-			r.Cursor(style.CursorGrabbing).Shadow(0, 10, 24, -8, style.RGBA(0, 0, 0, 0.35)).Background(lifted)
-			// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-			r.AnimatePose(pose, ui.Animation{Spring: ui.SpringOptions{Duration: 70 * time.Millisecond}})
-		} else {
-			r.AnimatePose(pose, glide)
-		}
+		})
 		r.Children(func() {
 			ui.Box().Style(style.Width(14), style.Height(20), style.NoShrink(true)).Draw(func(p *ui.Painter, b ui.Rect) {
 				for x := range 2 {
@@ -268,10 +302,8 @@ func (a *app) homeManager(ink paneInk) {
 				}
 			})
 			words(sec)
-			// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
 			hide := iconButton(iconEyeOff, 16, ink.muted, "隐藏 "+sec.label).Disabled(last)
 			if last {
-				// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
 				hide.Tooltip("至少保留一个模块").Style(ui.LiveOpacity(0.35))
 			}
 			hide.OnClick(func() {
@@ -281,52 +313,40 @@ func (a *app) homeManager(ink paneInk) {
 	}
 	ui.Column().Style(style.Gap(6)).Children(func() {
 		ui.Row().Style(style.Align(style.Center)).Children(func() {
-			caption("显示中 · 拖动调整顺序，从上到下就是首页的顺序").Grow(1).Shrink(1).MinWidth(0)
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if !s.homeDefault() {
+			caption("显示中 · 拖动调整顺序，从上到下就是首页的顺序").Style(style.Grow(1), style.Shrink(1), style.MinWidth(0))
+			ui.Show(func() bool { return !a.settings.homeDefault() }, func() {
 				reset := ui.ButtonBase().Key("home-reset").Style(style.Padding(4, 8), style.Radius(8)).FocusRing(false).Label("恢复默认")
 				// A text action, in the accent as the settings' are (k.button).
 				fg := a.pal.accent
-				// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-
-				reset.Style(s.Hover(s.TextColor(fg.Mix(ink.text, 0.25))))
-				reset.Style(ui.Animate(&ui.Transition{Colors: true, Animation: motionHover}))
-				// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
-				reset.Style(s.Margin(10, 0, 4, 0)).Children(func() {
-					// TODO(mygo 1.0): .TextColor(a.pal.accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
+				reset.Style(
+					style.Hover(style.TextColor(fg.Mix(ink.text, 0.25))),
+					ui.Animate(&ui.Transition{Colors: true, Animation: motionHover}),
+					style.Margin(10, 0, 4, 0),
+				).Children(func() {
 					ui.Text("恢复默认").Style(style.FontSize(12), style.FontWeight(600), style.TextColor(a.pal.accent))
 				})
 				reset.OnClick(func() {
 					a.resetHome()
 				})
-			}
+			})
 		})
-		// TODO(mygo 1.0): .Height(float32(len(shown))*step - rowGap) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Box().Key("shown").Style(style.Height(float32(len(shown))*step - rowGap)).Children(func() {
 			for i, id := range shown {
-				if !(d.dragging && d.id == id) {
-					row(i, id)
-				}
-			}
-			if from >= 0 {
-				row(from, d.id)
+				row(i, id)
 			}
 		})
-		if len(hidden) > 0 {
+		ui.Show(func() bool { return len(hidden) > 0 }, func() {
 			caption("已隐藏")
 			for _, id := range hidden {
 				sec, _ := homeSectionOf(id)
-				// TODO(mygo 1.0): .Background(ink.hover) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Row().Key(id).Style(style.Height(rowH), style.Gap(10), style.Padding(6, 8, 6, 8), style.Radius(14), style.Background(ink.hover), style.Align(style.Center)).Children(func() {
 					ui.Box().Style(style.Width(14), style.Height(20), style.NoShrink(true))
 					words(sec)
-					// TODO(mygo 1.0): settingButton no longer takes a context: give the key to the element it makes with .Key
 					settingButton(ink, "显示", iconPlus, false, false).Label("显示 " + sec.label).OnClick(func() {
 						a.setHomeShown(id, true)
 					})
 				})
 			}
-		}
+		})
 	})
 }

@@ -179,8 +179,8 @@ func TestPrivateStickerPickerClosesWithMotion(t *testing.T) {
 	clickAnchor()
 	assertClosing(r)
 	r = openPicker()
-	tt.PressButton(ui.Point{X: r.X+r.W+30, Y: r.Y+62}, 0, 1))
-	tt.ReleaseButton(ui.Point{X: r.X+r.W+30, Y: r.Y+62}, 0))
+	tt.PressButton(ui.Point{X: r.X+r.W+30, Y: r.Y+62}, 0, 1)
+	tt.ReleaseButton(ui.Point{X: r.X+r.W+30, Y: r.Y+62}, 0)
 	assertClosing(r)
 }
 
@@ -319,8 +319,8 @@ func TestPrivateStickerPickerAndHistory(t *testing.T) {
 	if got := tt.Image().RGBAAt(int(old.X+old.W/2), int(old.Y+old.H/2)); got != ink {
 		t.Fatalf("the old thumbnail was not painted at %+v: got %v, want %v", old, got, ink)
 	}
-	tt.PressButton(ui.Point{X: old.X+old.W/2, Y: old.Y+old.H/2}, 0, 1))
-	tt.ReleaseButton(ui.Point{X: old.X+old.W/2, Y: old.Y+old.H/2}, 0))
+	tt.PressButton(ui.Point{X: old.X+old.W/2, Y: old.Y+old.H/2}, 0, 1)
+	tt.ReleaseButton(ui.Point{X: old.X+old.W/2, Y: old.Y+old.H/2}, 0)
 	if chat.sending || !a.dm.stickers.open || len(backend.sends) != 0 {
 		t.Fatal("the retained grid allowed a send during the switch")
 	}

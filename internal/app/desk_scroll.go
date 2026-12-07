@@ -4,7 +4,6 @@ import (
 	"math"
 	"sync"
 	"time"
-	"unicode/utf16"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/style"
@@ -27,16 +26,28 @@ const (
 
 // deskScrollLine is the line m sliding past the room as it is sung at pos.
 func (a *app) deskScrollLine(m deskMain, pos time.Duration, look deskLook) ui.Element {
-	c := ui.Current()
 	l := a.deskScrollLay(m, look, pos)
-	off, moving := a.deskSlide(m.text, l.sung-deskRoom*deskScrollLead, l.run, deskRoom)
-	box := a.deskScrollDraw(m, l, off, look)
+	want := l.sung - deskRoom*deskScrollLead
+	off, moving := a.deskSlide(m.text, want, l.run, deskRoom)
+	slide := ui.NewSignal(off)
 	if moving {
-		// TODO(mygo 1.0): c.AnimationFrame is gone: an animated value (ui.NewAnimated, ui.Spring) or ui.OnFrame asks for frames while it moves; in a Draw, p.RepaintNext()
-		c.AnimationFrame()
+		// The slide eases on toward the singing, a frame at a time, and
+		// stops asking for frames once it rests.
+		ui.OnFrame(func(ui.Frame) bool {
+			o, moving := a.deskSlide(m.text, want, l.run, deskRoom)
+			slide.Set(o)
+			return moving
+		})
 	}
-	a.deskSlider.room, a.deskSlider.run = box.LayoutBounds(), l.run
-	return box
+	// The room the line shows in is the one it is given, as tall as it is.
+	a.deskSlider.room, a.deskSlider.run = ui.Rect{W: deskRoom, H: l.h}, l.run
+	holder := ui.Box().Key("line")
+	holder.Children(func() {
+		ui.DynamicOn(func() float32 { return slide.Get() }, func(off float32) {
+			a.deskScrollDraw(m, l, off, look)
+		})
+	})
+	return holder
 }
 
 // deskScrollStill is the line m, too long for the room, lit whole and held
@@ -68,21 +79,21 @@ type deskScrollLaid struct {
 // deskScrollLay lays out the line m, sung at pos, for sliding.
 func (a *app) deskScrollLay(m deskMain, look deskLook, pos time.Duration) deskScrollLaid {
 	ink := a.deskShape(m, look, 0, false)
-	w, h := ink.Size()
+	w, h := ink.w, ink.h
 	l := deskScrollLaid{w: w, h: h, run: max(0, w-deskRoom)}
 	var chars []rune
 	chars, l.colors = a.deskChars(m, look, pos)
 
 	// Where each character lies along the line, from its left.
-	units := utf16.Encode(chars)
 	r := 0
-	for at := 0; at < len(units); {
-		next := ink.NextBoundary(at)
+	for at := 0; at < len(chars); {
+		next := ink.next(at)
 		if next <= at {
 			break
 		}
-		text := string(utf16.Decode(units[at:next]))
-		x0, x1 := ink.Caret(at).X, ink.Caret(next).X
+		text := string(chars[at:next])
+		x0, _, _ := ink.caret(at)
+		x1, _, _ := ink.caret(next)
 		if x1 < x0 {
 			x1 = x0
 		}
@@ -120,10 +131,8 @@ func (a *app) deskScrollLay(m deskMain, look deskLook, pos time.Duration) deskSc
 // deskScrollDraw draws the line laid out as l, slid off along the room.
 func (a *app) deskScrollDraw(m deskMain, l deskScrollLaid, off float32, look deskLook) ui.Element {
 	lay := func(key any, color func(g deskGlyph) style.Color) ui.Element {
-		// TODO(mygo 1.0): .FontSize(m.size) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		return ui.RichText(func() {
 			for i, g := range l.glyphs {
-				// TODO(mygo 1.0): .TextColor(color(g)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(g.text).Key(i).Style(style.TextColor(color(g)))
 			}
 		}).Key(key).Style(style.FontSize(m.size), style.FontWeight(800), style.SingleLine(true))
@@ -138,24 +147,20 @@ func (a *app) deskScrollDraw(m deskMain, l deskScrollLaid, off float32, look des
 		return deskScrollShows((g.x0+g.x1)/2-off, deskRoom, off, l.run)
 	}
 	width := max(1.1, m.size*0.055)
-	// TODO(mygo 1.0): .Height(l.h) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	box := ui.Box().Key("main").Style(style.Width(deskRoom), style.Height(l.h), style.NoShrink(true)).PassThrough(true)
 	a.deskNoteGPU(box)
 	box.Children(func() {
-		// TODO(mygo 1.0): .Height(l.h) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		room := ui.Box().Key("room").Style(style.Position(style.Absolute), style.Left(0), style.Top(0), style.Width(deskRoom), style.Height(l.h), style.Overflow(style.ClipX)).PassThrough(true)
 		if asOne {
 			room.Effect(deskScrollEffect(off, l.run, false, ui.Point{Y: width + 2}))
 		}
 		room.Children(func() {
-			// TODO(mygo 1.0): .Width(l.w) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Height(l.h) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Box().Key("slide").Style(style.Position(style.Absolute), style.Left(-off), style.Top(0), style.Width(l.w), style.Height(l.h)).PassThrough(true).Children(func() {
 				if look.edge.A > 0 {
 					for i := range 8 {
 						turn := float64(i) * math.Pi / 4
 						lay(i, func(g deskGlyph) style.Color { return deskEdgeFaded(look.edge, fade(g)) }).
-							Absolute().Left(width * float32(math.Cos(turn))).Top(width * float32(math.Sin(turn)))
+							Style(style.Position(style.Absolute), style.Left(width*float32(math.Cos(turn))), style.Top(width*float32(math.Sin(turn))))
 					}
 				}
 				if len(m.words) > 0 && a.settings.DeskWords {
@@ -184,13 +189,12 @@ func (a *app) deskScrollDraw(m deskMain, l deskScrollLaid, off float32, look des
 // runs pixel by pixel on the CPU, far too slow for every frame, and each
 // character fades on its own.
 func (a *app) deskFadeAsOne() bool {
-	c := ui.Current()
 	if deskEffectAlways {
 		return true
 	}
 	if !a.desk.gpuKnown {
-		// TODO(mygo 1.0): c.AnimationFrame is gone: an animated value (ui.NewAnimated, ui.Spring) or ui.OnFrame asks for frames while it moves; in a Draw, p.RepaintNext()
-		c.AnimationFrame() // to be drawn again once it is known
+		// Asks for frames until the first paint tells how it draws.
+		ui.OnFrame(func(ui.Frame) bool { return !a.desk.gpuKnown })
 	}
 	return a.desk.gpu
 }
@@ -330,7 +334,6 @@ func (a *app) deskStandRoom() float32 {
 // was made smaller and set in more columns (1.3.10 test.2), where the
 // listener wanted it to scroll.
 func (a *app) deskScrollColumn(m deskMain, chars []rune, colors []style.Color, pos time.Duration, room float32, look deskLook) ui.Element {
-	c := ui.Current()
 	pieces := deskPieces(chars, m.size, 800, a.deskFamily())
 	// Where each piece stands, down the column.
 	tops := make([]float32, len(pieces))
@@ -372,60 +375,66 @@ func (a *app) deskScrollColumn(m deskMain, chars []rune, colors []style.Color, p
 		sung = tall * clamp01(float32(pos-m.at)/float32(m.end-m.at))
 	}
 	off, moving := a.deskSlide(m.text, sung-room*deskScrollLead, run, room)
+	slideOff := ui.NewSignal(off)
 	if moving {
-		// TODO(mygo 1.0): c.AnimationFrame is gone: an animated value (ui.NewAnimated, ui.Spring) or ui.OnFrame asks for frames while it moves; in a Draw, p.RepaintNext()
-		c.AnimationFrame()
-	}
-	// On the GPU the line fades as one (deskScrollEffect); else each
-	// character fades on its own.
-	asOne := a.deskFadeAsOne()
-	var fade func(at int) float32
-	if !asOne {
-		fade = func(at int) float32 {
-			for i, p := range pieces {
-				if p.at == at {
-					return deskScrollShows(tops[i]+p.h/2-off, room, off, run)
-				}
-			}
-			return 1
-		}
-	}
-	color := func(i int) style.Color {
-		col := look.sung
-		if i < len(colors) {
-			col = colors[i]
-		}
-		if fade != nil {
-			col = deskFaded(col, fade(i))
-		}
-		return col
+		// The slide eases on toward the singing, a frame at a time, and
+		// stops asking for frames once it rests.
+		ui.OnFrame(func(ui.Frame) bool {
+			o, moving := a.deskSlide(m.text, sung-room*deskScrollLead, run, room)
+			slideOff.Set(o)
+			return moving
+		})
 	}
 	wide := m.size * deskStep
-	// Slid by whole pixels: each character stands on its own, and slid by
-	// a fraction, each came to the next pixel at a moment of its own, the
-	// characters jittering against one another as the line slid slowly.
-	shift := deskSnap(off, a.deskPixel())
-	// TODO(mygo 1.0): .Width(wide) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	box := ui.Box().Key("main").Style(style.Width(wide), style.Height(room), style.NoShrink(true), style.Overflow(style.ClipY)).PassThrough(true)
-	a.deskNoteGPU(box)
-	box.Children(func() {
-		// TODO(mygo 1.0): .Width(wide) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		col := ui.Box().Key("room").Style(style.Position(style.Absolute), style.Left(0), style.Top(0), style.Width(wide), style.Height(room)).PassThrough(true)
-		if asOne {
-			col.Effect(deskScrollEffect(off, run, true, ui.Point{X: max(1.1, m.size*0.055) + 2}))
-		}
-		col.Children(func() {
-			// TODO(mygo 1.0): .Top(-shift) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Width(wide) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Height(tall) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Box().Key("slide").Style(style.Position(style.Absolute), style.Left(0), style.Top(-shift), style.Width(wide), style.Height(tall)).PassThrough(true).Children(func() {
-				// Where each piece stands, slid, for those flying (deskStood).
-				a.deskColumn(0, pieces, color, m.size, 800, look, true, fade)
+	a.deskSlider.room, a.deskSlider.run = ui.Rect{W: wide, H: room}, run
+	holder := ui.Box().Key("column")
+	holder.Children(func() {
+		ui.DynamicOn(func() float32 { return slideOff.Get() }, func(off float32) {
+			// On the GPU the line fades as one (deskScrollEffect); else each
+			// character fades on its own.
+			asOne := a.deskFadeAsOne()
+			var fade func(at int) float32
+			if !asOne {
+				fade = func(at int) float32 {
+					for i, p := range pieces {
+						if p.at == at {
+							return deskScrollShows(tops[i]+p.h/2-off, room, off, run)
+						}
+					}
+					return 1
+				}
+			}
+			color := func(i int) style.Color {
+				col := look.sung
+				if i < len(colors) {
+					col = colors[i]
+				}
+				if fade != nil {
+					col = deskFaded(col, fade(i))
+				}
+				return col
+			}
+			// Slid by whole pixels: each character stands on its own, and slid by
+			// a fraction, each came to the next pixel at a moment of its own, the
+			// characters jittering against one another as the line slid slowly.
+			shift := deskSnap(off, a.deskPixel())
+			box := ui.Box().Key("main").Style(style.Width(wide), style.Height(room), style.NoShrink(true), style.Overflow(style.ClipY)).PassThrough(true)
+			a.deskNoteGPU(box)
+			box.Children(func() {
+				col := ui.Box().Key("room").Style(style.Position(style.Absolute), style.Left(0), style.Top(0), style.Width(wide), style.Height(room)).PassThrough(true)
+				if asOne {
+					col.Effect(deskScrollEffect(off, run, true, ui.Point{X: max(1.1, m.size*0.055) + 2}))
+				}
+				col.Children(func() {
+					ui.Box().Key("slide").Style(style.Position(style.Absolute), style.Left(0), style.Top(-shift), style.Width(wide), style.Height(tall)).PassThrough(true).Children(func() {
+						// Where each piece stands, slid, for those flying (deskStood).
+						a.deskColumn(0, pieces, color, m.size, 800, look, true, fade)
+					})
+				})
 			})
 		})
 	})
-	a.deskSlider.room, a.deskSlider.run = box.LayoutBounds(), run
-	return box
+	return holder
 }
 
 // deskSlideState is how far the line sliding has slid, as last drawn.

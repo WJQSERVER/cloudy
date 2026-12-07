@@ -3,7 +3,6 @@ package app
 import (
 	"regexp"
 	"strings"
-	"unicode/utf8"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -54,44 +53,32 @@ func (a *app) privateSmallEmojiBitmap(marker string) *ui.Bitmap {
 }
 
 func (a *app) privateMessageText(text string) {
-	var spans []ui.Span
-	var images map[int]*ui.Bitmap
-	end, offset := 0, 0
-	for _, at := range privateSmallEmojiPattern.FindAllStringIndex(text, -1) {
-		marker := text[at[0]:at[1]]
-		if privateSmallEmojiURLs[marker] == "" {
-			continue // [多多…] names a picture only when it is one of the set
+	ui.RichText(func() {
+		end := 0
+		for _, at := range privateSmallEmojiPattern.FindAllStringIndex(text, -1) {
+			marker := text[at[0]:at[1]]
+			if privateSmallEmojiURLs[marker] == "" {
+				continue // [多多…] names a picture only when it is one of the set
+			}
+			bmp := a.privateSmallEmojiBitmap(marker)
+			if bmp == nil {
+				continue // Keep the marker readable while its image loads.
+			}
+			if plain := text[end:at[0]]; plain != "" {
+				ui.Text(plain)
+			}
+			w, h := float32(20), float32(16)
+			if privateClassicEmoji[marker] {
+				// Square, and only 21 pixels as NetEase serves them.
+				w, h = 18, 18
+			}
+			ui.Box().Style(s.Width(w), s.Height(h)).Draw(func(p *ui.Painter, r ui.Rect) {
+				p.Image(bmp, r, ui.Contain)
+			})
+			end = at[1]
 		}
-		bmp := a.privateSmallEmojiBitmap(marker)
-		if bmp == nil {
-			continue // Keep the marker readable while its image loads.
+		if end < len(text) {
+			ui.Text(text[end:])
 		}
-		if images == nil {
-			images = make(map[int]*ui.Bitmap)
-		}
-		if plain := text[end:at[0]]; plain != "" {
-			spans = append(spans, ui.Span{Text: plain})
-			offset += utf8.RuneCountInString(plain)
-		}
-		images[offset] = bmp
-		object := ui.Span{Text: "￼", ObjectWidth: 20, ObjectHeight: 16, ObjectDescent: 4}
-		if privateClassicEmoji[marker] {
-			// Square, and only 21 pixels as NetEase serves them.
-			object.ObjectWidth, object.ObjectHeight = 18, 18
-		}
-		spans = append(spans, object)
-		end, offset = at[1], offset+1
-	}
-	if len(spans) == 0 {
-		ui.Text(text).Style(s.FontSize(13), s.LineHeight(1.5))
-		return
-	}
-	if end < len(text) {
-		spans = append(spans, ui.Span{Text: text[end:]})
-	}
-	// TODO(mygo 1.0): DrawObjects is gone: make the object an element inside the RichText, where it stands among the words, as ui.Box().Style(s.Width(w), s.Height(h)).Draw(fn)
-	ui.Spans(spans).Style(s.FontSize(13), s.LineHeight(1.5)).Label(text).
-		DrawObjects(func(p *ui.Painter, at int, bounds ui.Rect) {
-			p.Image(images[at], bounds, ui.Contain)
-		})
+	}).Style(s.FontSize(13), s.LineHeight(1.5)).Label(text)
 }

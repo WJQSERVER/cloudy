@@ -111,16 +111,15 @@ func (a *app) cloudDeleteDialog() {
 				}
 			})
 			dialogFooter(func() {
-				// TODO(mygo 1.0): settingButton no longer takes a context: give the key to the element it makes with .Key
-				// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-				if settingButton(ink, "取消", nil, d.busy, false).Clicked() && !d.busy {
-					d.open = false
-				}
+				settingButton(ink, "取消", nil, d.busy, false).OnClick(func() {
+					if !d.busy {
+						d.open = false
+					}
+				})
 				label := "删除"
 				if d.busy {
 					label = "正在删除…"
 				}
-				// TODO(mygo 1.0): dangerButton no longer takes a context: give the key to the element it makes with .Key
 				dangerButton(label, iconTrash, d.busy).OnClick(func() {
 					a.cloudDeleteConfirmed()
 				})

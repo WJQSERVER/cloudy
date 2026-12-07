@@ -22,11 +22,11 @@ func TestMiniSeeksAndSetsVolume(t *testing.T) {
 
 	const y = miniH - 12
 	left, width := float32(18), float32(miniW-36)
-	tt.PressButton(ui.Point{X: left+width/4, Y: y}, 0, 1))
+	tt.PressButton(ui.Point{X: left + width/4, Y: y}, 0, 1)
 	tt.Frame()
-	tt.MoveTo(ui.Point{X: left+width*3/4, Y: y})
+	tt.MoveTo(ui.Point{X: left + width*3/4, Y: y})
 	tt.Frame()
-	tt.ReleaseButton(ui.Point{X: left+width*3/4, Y: y}, 0))
+	tt.ReleaseButton(ui.Point{X: left + width*3/4, Y: y}, 0)
 	tt.Frame()
 	if got := a.pl.Position(); got < 140*time.Second || got > 160*time.Second {
 		t.Errorf("dragged to three quarters of 200s, at %v", got)
@@ -36,7 +36,7 @@ func TestMiniSeeksAndSetsVolume(t *testing.T) {
 	if !ok {
 		t.Fatal("no volume slider")
 	}
-	tt.ClickAt(ui.Point{X: r.X+r.W/4, Y: r.Y+r.H/2})
+	tt.ClickAt(ui.Point{X: r.X + r.W/4, Y: r.Y + r.H/2})
 	tt.Frame()
 	if a.volume < 0.15 || a.volume > 0.35 {
 		t.Errorf("clicked a quarter along, volume %v", a.volume)
@@ -80,7 +80,7 @@ func TestMiniCoverHoverAndRestore(t *testing.T) {
 			sy := int((cover.Y + cover.H*0.5) * scale)
 			before := color.RGBAModel.Convert(img.At(sx, sy)).(color.RGBA)
 
-			tt.MoveTo(ui.Point{X: cover.X+cover.W/2, Y: cover.Y+cover.H/2})
+			tt.MoveTo(ui.Point{X: cover.X + cover.W/2, Y: cover.Y + cover.H/2})
 			tt.Frame()
 			after := color.RGBAModel.Convert(tt.Image().At(sx, sy)).(color.RGBA)
 			if after.R >= before.R || after.G >= before.G || after.B >= before.B {
@@ -113,7 +113,7 @@ func TestTopBarMiniButton(t *testing.T) {
 		if mini.W == 0 || mini.Y > 60 || mini.X+mini.W > settings.X {
 			t.Fatalf("%d: no mini button left of settings in the top bar: mini=%+v settings=%+v", width, mini, settings)
 		}
-		tt.ClickAt(ui.Point{X: mini.X+mini.W/2, Y: mini.Y+mini.H/2})
+		tt.ClickAt(ui.Point{X: mini.X + mini.W/2, Y: mini.Y + mini.H/2})
 		if opened != 1 {
 			t.Fatalf("%d: clicking it opened the mini window %d times", width, opened)
 		}
