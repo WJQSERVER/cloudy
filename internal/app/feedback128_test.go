@@ -204,7 +204,7 @@ func TestRadarSection(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
-	if !a.radar.open || !tt.HasText("韩系私人雷达") {
+	if !a.radar.open.Get() || !tt.HasText("韩系私人雷达") {
 		t.Fatal("did not unfold")
 	}
 	if err := tt.Click("时光雷达"); err != nil {

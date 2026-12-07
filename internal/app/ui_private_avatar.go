@@ -39,9 +39,8 @@ func (a *app) privateAvatar(user netease.MessageUser, size float32, empty s.Colo
 	} else {
 		a.heldArt[key] = held
 	}
-	in := artIn(box, bmp)
-	if in < 1 {
+	if !artIn(bmp) {
 		box.Style(s.Background(empty))
 	}
-	box.Children(func() { artImage(bmp, size/2, in) })
+	box.Children(func() { artImage(bmp, size/2) })
 }

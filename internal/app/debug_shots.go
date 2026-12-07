@@ -509,7 +509,7 @@ func init() {
 			time.Sleep(5 * time.Second)
 			shot("4-playing", a.win)
 			shot("4-notch-compact", a.notch.win)
-			step(0, func() { a.notch.open = true; a.notch.lastInside = time.Now().Add(time.Hour) })
+			step(0, func() { a.notch.open.Set(true); a.notch.lastInside = time.Now().Add(time.Hour) })
 			time.Sleep(2 * time.Second)
 			shot("5-notch-open", a.notch.win)
 			step(0, func() { a.nowPlaying = true })

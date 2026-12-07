@@ -47,9 +47,6 @@ type route struct {
 	kind  netease.SearchType
 }
 
-// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
-// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
-// TODO(mygo 1.0): ui.Element is gone: an ui.Element lasts as long as the element; keep it with .Ref(&el)
 // app is the state both windows show. Everything in it is read and changed
 // on the main thread: by the views, and by goroutines through post.
 type app struct {
@@ -164,6 +161,7 @@ type app struct {
 	pickBars          barState  // the bars by the song playing on it, or on the style card
 	featured          []netease.Playlist
 	playlistFilter    int
+	playlistFilterUI  *ui.Signal[int] // the filter as the menu showing it follows it
 	playlistPill      ui.Rect
 	filteredPlaylists [len(playlistFilters)]*playlistBrowseData
 	charts            []netease.Playlist
@@ -181,7 +179,7 @@ type app struct {
 	users       map[int64]*userData
 	podcasts    map[int64]*podcastData
 	podcastTab  *podcastTab // the podcasts tab's lists
-	trackList   ui.ListState
+	trackList   *ui.ListElement[int, any]
 	heldArt     map[any]*artwork // the last cover shown for each row key, kept alive
 	trackLayout trackRowLayout
 	trackRow    []int // the row of trackList each song shown is at
@@ -189,17 +187,17 @@ type app struct {
 	batch       batchSelection
 	// Where the page and the sidebar are scrolled, kept while Now Playing
 	// covers them, unbuilt.
-	pageScroll ui.ScrollState
+	pageScroll *ui.ScrollState
 	// listScroll is where the list of songs is scrolled, which its floating
 	// buttons glide (listFloats); listBox is where it shows, and listLocate
 	// the row it glides to, to be set right where the glide fell short, or
 	// -1.
-	listScroll ui.ScrollState
+	listScroll *ui.ScrollState
 	listBox    ui.Rect
 	listLocate int
 	listAim    int // the row a glide is to head for, once it knows where it starts, or 0
 	listWait   int // frames until then
-	navScroll  ui.ScrollState
+	navScroll  *ui.ScrollState
 	scrolled   route // the page trackList and pageScroll are of
 
 	mineCollapsed, savedCollapsed bool
@@ -237,7 +235,7 @@ type app struct {
 	an           anView
 	anScrub      scrubState
 	npPaneTop    float32 // how far the cover beside the pane starts below its top
-	lyricScroll  ui.ScrollState
+	lyricScroll  *ui.ScrollState
 	lyricGlide   lyricGlide
 	lyricWheel   float32   // the wheel over a lyric value, short of a step
 	lyricWheelAt time.Time // when it last turned, its value not kept yet
@@ -256,7 +254,7 @@ type app struct {
 	deskLit float32
 	// sweepPosFixed is where the music is, for lyricNow, in tests without a player.
 	sweepPosFixed time.Duration
-	queueList     ui.ListState
+	queueList     ui.ListElement[int, any]
 	queueAt       int             // the row of the queue pane last scrolled to, -1 while it is hidden
 	more          moreState       // what 1.2.13's additions keep (more_state.go)
 	loginKnown    *bool           // whether the app starts at login, once asked
@@ -276,10 +274,11 @@ type app struct {
 	playlistPlay  *playlistPlay // the playlist to play once it has loaded, if one is
 
 	volume      float64
-	volumeOpen  bool        // the volume popover of the player bar shows
-	volumeHover hoverOpen   // how the pointer opened it, and when it last was over it
-	effects     effectsView // the pane of the sound effects
-	auto        autoState   // the effects chosen for the song playing
+	volumeUI    *ui.Signal[float64] // the volume as the controls showing it follow it
+	volumeOpen  bool                // the volume popover of the player bar shows
+	volumeHover hoverOpen           // how the pointer opened it, and when it last was over it
+	effects     effectsView         // the pane of the sound effects
+	auto        autoState           // the effects chosen for the song playing
 	mutedFrom   float64
 	volumeSave  *time.Timer // keeps the volume a moment after it last moved
 
@@ -477,19 +476,24 @@ func Run() error {
 		return err
 	}
 	a := &app{
-		playlists:  map[int64]*netease.Playlist{},
-		loadingPl:  map[int64]bool{},
-		plErr:      map[int64]string{},
-		artists:    map[int64]*artistData{},
-		albums:     map[int64]*albumData{},
-		users:      map[int64]*userData{},
-		podcasts:   map[int64]*podcastData{},
-		podcastTab: &podcastTab{},
-		searches:   map[route]*searchData{},
-		lyricAt:    -1,
-		queueAt:    -1,
-		cacheUsed:  -1,
-		otherUsed:  -1,
+		playlists:   map[int64]*netease.Playlist{},
+		loadingPl:   map[int64]bool{},
+		plErr:       map[int64]string{},
+		artists:     map[int64]*artistData{},
+		albums:      map[int64]*albumData{},
+		users:       map[int64]*userData{},
+		podcasts:    map[int64]*podcastData{},
+		podcastTab:  &podcastTab{},
+		searches:    map[route]*searchData{},
+		lyricAt:     -1,
+		queueAt:     -1,
+		cacheUsed:   -1,
+		otherUsed:   -1,
+		pageScroll:  ui.NewScrollState(),
+		listScroll:  ui.NewScrollState(),
+		navScroll:   ui.NewScrollState(),
+		lyricScroll: ui.NewScrollState(),
+		radar:       radarState{open: ui.NewSignal(false)},
 	}
 	// One Cloudy at a time: launched again, it shows the window of the one
 	// running, from the tray too, and goes. An update starts the new
