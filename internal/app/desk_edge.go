@@ -298,13 +298,12 @@ type deskDrag struct {
 // is left to them.
 func (a *app) deskDraggable(e ui.Element) ui.Element {
 	at := e.LayoutBounds()
-	return e.HandleInput(func(ev ui.InputEvent) bool {
+	return e.OnPointer(func(ev ui.PointerEvent) {
 		d := &a.desk.drag
-		// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
 		switch ev.Kind {
-		case ui.InputPointerDown:
+		case ui.PointerPress:
 			if ev.Button != 0 || a.settings.DeskLock || a.deskOnTools(at.X+ev.X, at.Y+ev.Y) {
-				return false
+				return
 			}
 			// Taken, the window there to move or not, as it is: none in
 			// tests.
@@ -313,24 +312,20 @@ func (a *app) deskDraggable(e ui.Element) ui.Element {
 				b := a.deskWin.Bounds()
 				d.from, d.win = mygo.Screen.CursorScreenPoint(), mygo.Point{X: b.X, Y: b.Y}
 			}
-			return true
-		case ui.InputPointerMove:
+		case ui.PointerMove:
 			if !d.on || a.deskWin == nil {
-				return false
+				return
 			}
 			p := mygo.Screen.CursorScreenPoint()
 			a.deskWin.SetPosition(d.win.X+p.X-d.from.X, d.win.Y+p.Y-d.from.Y)
-			return true
-		case ui.InputPointerUp:
+		case ui.PointerRelease:
 			if !d.on {
-				return false
+				return
 			}
 			d.on = false
 			// Kept on the desktop, back under the others once let go.
 			a.sinkDesk()
-			return true
 		}
-		return false
 	})
 }
 

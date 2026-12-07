@@ -57,9 +57,12 @@ func (a *app) npCalmness(root ui.Element, pointerIn bool) float32 {
 	// long enough, not each time it moves, which would build all of Now
 	// Playing at the pointer's rate. Calm, it is built as the pointer
 	// moves over it, for the first move to wake it.
-	if st.calm {
-		root.PointerPosition()
-	}
+	// Calm, a move of the pointer over it wakes it: followed while it may.
+	root.OnPointer(func(ev ui.PointerEvent) {
+		if ev.Kind == ui.PointerMove {
+			st.moved = time.Now()
+		}
+	})
 	p := npCursor()
 	// Out of the window the pointer moves over other apps, which is no
 	// sign of anyone wanting the controls: only going in or out counts.
@@ -83,8 +86,10 @@ func (a *app) npCalmness(root ui.Element, pointerIn bool) float32 {
 	if calm {
 		if left := wait - now.Sub(st.moved); left > 0 {
 			calm = false
-			// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-			c.After(left)
+			c.After(left, func() {
+				st.calm = false
+				a.redraw()
+			})
 		}
 	}
 	st.calm = calm
@@ -101,7 +106,9 @@ func (a *app) npCalmness(root ui.Element, pointerIn bool) float32 {
 	if a.motion == motionOff {
 		anim = ui.Animation{}
 	}
-	return root.AnimateTo("calm", target, anim)
+	// Read once, as the view runs once: the fade itself is the styles' to
+	// animate.
+	return ui.AnimateTo(func() float32 { return target }, anim).Get()
 }
 
 // npCalmEase starts and ends gently; npWakeEase starts sooner, for the
@@ -135,16 +142,21 @@ func (a *app) npCalmCover() {
 		return
 	}
 	cover := ui.Box().Key("np-calm-cover").Style(s.Position(s.Absolute), s.Top(topBar()), s.Left(0), s.Right(0), s.Bottom(0), s.Cursor(s.CursorNone))
-	// TODO(mygo 1.0): HandleInput is gone: use OnPointer, OnPointerMove, OnKey, OnScroll and OnTouch
-	cover.HandleInput(func(ev ui.InputEvent) bool {
-		// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
-		if ev.Kind == ui.InputPointerMove {
-			return false
-		}
+	wake := func() {
 		st.woke = true
 		a.redraw()
+	}
+	cover.OnPointer(func(ev ui.PointerEvent) {
+		if ev.Kind != ui.PointerMove {
+			wake()
+		}
+	}).OnKey(func(ui.KeyEvent) bool {
+		wake()
 		return true
-	})
+	}).OnScroll(func(ui.ScrollEvent) bool {
+		wake()
+		return true
+	}).OnTouch(func(ui.Touch) { wake() })
 }
 
 // npBusy reports whether something in Now Playing is in use: a menu, a
@@ -178,10 +190,10 @@ func (a *app) npFold(key string, calm float32, body func()) {
 		// whole, as the volume's percent over its slider and the
 		// quality's badge, taller than its row.
 		// TODO(mygo 1.0): .ClipY is an attribute now: put s.Overflow(s.ClipY) in the element's Style, given a signal or a function of the state
-		outer.ClipY()
+		outer.Style(s.Overflow(s.ClipY))
 	}
 	if h := st.folded[key]; calm > 0 && h > 0 {
-		// TODO(mygo 1.0): .MaxHeight is an attribute now: put s.MaxHeight(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .MaxHeight is an attribute now: put s.Style(s.MaxHeight(…)) in the element's Style, given a signal or a function of the state
 		outer.MaxHeight(h * (1 - npCalmLay(calm)))
 	}
 	outer.Children(func() {
