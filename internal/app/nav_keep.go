@@ -26,7 +26,7 @@ func (a *app) keepPage() {
 		k.query, k.sort, k.album = v.query, v.sort, v.album
 		k.indexOpen, k.indexQuery = v.indexOpen, v.indexQuery
 	}
-	if a.scrolled == r {
+	if a.scrolled == r && a.trackList != nil {
 		k.row, _ = a.trackList.Visible()
 	}
 	a.keeps = slices.DeleteFunc(a.keeps, func(o pageKeep) bool { return o.route == r })

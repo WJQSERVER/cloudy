@@ -68,7 +68,7 @@ func TestPrivateMessagesMenuAndEscape(t *testing.T) {
 	if err := chooseItem(tt, "演示账号", "私信"); err != nil {
 		t.Fatal(err)
 	}
-	if !a.dm.open || a.accountOpen || a.settingsView.open {
+	if !a.dm.open || a.accountOpen.Get() || a.settingsView.open {
 		t.Fatal("menu did not open an independent DM pane")
 	}
 	tt.Key(0, ui.KeyEscape)

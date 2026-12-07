@@ -17,6 +17,10 @@ func newTestApp() *app {
 		artists: map[int64]*artistData{}, albums: map[int64]*albumData{}, users: map[int64]*userData{},
 		podcasts: map[int64]*podcastData{}, podcastTab: &podcastTab{}, searches: map[route]*searchData{},
 		lyricAt: -1, queueAt: -1, splashed: true,
+		// The scroll states Run makes: a zero one has no place to read.
+		pageScroll: ui.NewScrollState(), listScroll: ui.NewScrollState(),
+		navScroll: ui.NewScrollState(), lyricScroll: ui.NewScrollState(),
+		accountOpen: ui.NewSignal(false),
 		// The F11 bubble showed long ago, not to count in what tests see.
 		fullHintAt: time.Unix(1, 0),
 	}

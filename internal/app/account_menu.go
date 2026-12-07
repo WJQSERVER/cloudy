@@ -26,17 +26,13 @@ var (
 	accountOpening = growOpen
 	accountClosing = growClose
 	accountLite    = motionFade
-	// accountOpen is whether the account menu shows: the state the menu
-	// and its row share. app.accountOpen still holds it for the code not
-	// yet ported; the two are kept in step at each change here.
-	accountOpen = ui.NewSignal(false)
 )
 
 // accountMenuK is how far the account menu has grown out of row: 0 put
 // away, 1 open, a little over on the way.
 func (a *app) accountMenuK(row ui.Element) *ui.Animated {
 	to := float32(0)
-	if accountOpen.Peek() {
+	if a.accountOpen.Peek() {
 		to = 1
 	}
 	anim := accountClosing
@@ -51,7 +47,7 @@ func (a *app) accountMenuK(row ui.Element) *ui.Animated {
 		k.Jump(to)
 		return k
 	}
-	ui.Watch(accountOpen.Get, func(open, _ bool) {
+	ui.Watch(a.accountOpen.Get, func(open, _ bool) {
 		target, anim := float32(0), accountClosing
 		if open {
 			target, anim = 1, accountOpening
@@ -98,24 +94,25 @@ func (a *app) accountMenu(row ui.Element, k *ui.Animated) {
 	// not open it again.
 	row.OnClick(func() {
 		switch {
-		case a.accountOpen:
-			a.accountOpen = false
+		case a.accountOpen.Get():
+			a.accountOpen.Set(false)
 		case time.Since(a.accountShut) > 300*time.Millisecond:
-			a.accountOpen = true // again, as it goes
+			a.accountOpen.Set(true) // again, as it goes
 		}
-		accountOpen.Set(a.accountOpen)
 	})
-	row.Expanded(accountOpen)
-	ui.Show(func() bool { return accountOpen.Get() || k.Get() > accountGone }, func() {
+	row.Expanded(a.accountOpen)
+	ui.Show(func() bool { return a.accountOpen.Get() || k.Get() > accountGone }, func() {
 		ui.AttachTo(row, ui.Placement{Side: ui.SideTop, Align: s.Start, Offset: accountPad}, func(panel ui.Element) {
 			a.pane(panel, lerp(14, 20, clamp01(k.Get())), false)
+			// Going away, its rows still show but take no clicks.
+			panel.IgnoreInput(func() bool { return !a.accountOpen.Get() })
 			panel.Style(
 				s.Padding(accountPad), s.Gap(1), s.MinWidth(180),
 				s.TextColor(p.text),
 				s.Opacity(func() float32 { return smoothstep(0, 0.18, k.Get()) }),
 				s.Y(func() float32 { return (1 - k.Get()) * 10 }),
 			).Role(ui.RoleMenu).FocusGroup(ui.Vertical).Label("账户")
-			shown := func() float32 { return accountShown(k.Get(), accountOpen.Get()) }
+			shown := func() float32 { return accountShown(k.Get(), a.accountOpen.Get()) }
 			panel.Blur(func() float64 {
 				if a.motion != motionFull {
 					return 0
@@ -125,7 +122,7 @@ func (a *app) accountMenu(row ui.Element, k *ui.Animated) {
 			panel.Children(func() {
 				menu := ui.Column().Style(s.Opacity(shown), s.Gap(1))
 				menu.Children(func() {
-					a.accountItems(accountOpen.Peek())
+					a.accountItems(a.accountOpen.Peek())
 				})
 				// Room for the row, which shows under it.
 				ui.Box().Key("account-room").Style(s.Height(func() float32 {
@@ -137,17 +134,20 @@ func (a *app) accountMenu(row ui.Element, k *ui.Animated) {
 			})
 			// A press outside the pane puts it away, the row's too.
 			panel.OnPressOutside(func() {
-				a.accountOpen, a.accountShut = false, ui.Current().Now()
-				accountOpen.Set(false)
+				a.accountShut = ui.Current().Now()
+				a.accountOpen.Set(false)
 			})
 			panel.OverlayShortcut(0, ui.KeyEscape, func() {
-				a.accountOpen, a.accountShut = false, ui.Current().Now()
-				accountOpen.Set(false)
+				a.accountShut = ui.Current().Now()
+				a.accountOpen.Set(false)
 			})
-			// The menu's height, for motion.
-			if b := panel.LayoutBounds(); b.H > 0 {
-				a.accountMenuH = b.H
-			}
+			// The menu's height, for motion, read once it is laid out.
+			menuSize := panel.Size()
+			ui.Effect(func() {
+				if sz := menuSize.Get(); sz.Height > 0 {
+					a.accountMenuH = sz.Height
+				}
+			})
 		})
 	})
 }

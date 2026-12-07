@@ -444,7 +444,7 @@ func (a *app) accountRow() {
 	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if a.profile == nil {
 		b.Style(mygostyle.Hover(mygostyle.Background(p.hover)))
-		a.accountOpen = false
+		a.accountOpen.Set(false)
 		b.Label("登录").Children(func() {
 			// TODO(mygo 1.0): .Background(p.press) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Box().Style(mygostyle.Width(26), mygostyle.Height(26), mygostyle.Radius(13), mygostyle.Background(p.press), mygostyle.Align(mygostyle.Center), mygostyle.Justify(mygostyle.Center)).Children(func() {
@@ -469,10 +469,9 @@ func (a *app) accountRow() {
 		}
 		return mygostyle.Hover(mygostyle.Background(p.hover))
 	}))
-	b.Label(prof.Nickname).Expanded(a.accountOpen).Children(func() { a.accountRowContent(prof) })
-	// TODO(mygo 1.0): this handler changes a.accountOpen, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+	b.Label(prof.Nickname).Expanded(a.accountOpen.Get()).Children(func() { a.accountRowContent(prof) })
 	b.OnClick(func() {
-		a.accountOpen = !a.accountOpen
+		a.accountOpen.Set(!a.accountOpen.Get())
 	})
 	a.accountMenu(b, k)
 }
@@ -504,7 +503,7 @@ func (a *app) accountItems(open bool) {
 		if !open {
 			return
 		}
-		a.accountOpen = false
+		a.accountOpen.Set(false)
 		a.open(route{page: pageUser, id: a.profile.UserID})
 	})
 	row := a.menuItem(iconComment, "私信", "")
@@ -521,7 +520,7 @@ func (a *app) accountItems(open bool) {
 			return
 		}
 		a.growFrom("settings", set, 14)
-		a.accountOpen = false
+		a.accountOpen.Set(false)
 		a.openSettings()
 	})
 	ui.Box().Key("account-line").Style(mygostyle.Height(0.5), mygostyle.Margin(4, 8), mygostyle.Background(pop.edge))
@@ -531,7 +530,7 @@ func (a *app) accountItems(open bool) {
 			return
 		}
 		a.growFrom("sign-out", out, 14)
-		a.accountOpen = false
+		a.accountOpen.Set(false)
 		a.askSignOut()
 	})
 }

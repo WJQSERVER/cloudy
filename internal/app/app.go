@@ -120,9 +120,9 @@ type app struct {
 	myAlbumsErr    string
 	myAlbumsBusy   bool
 	login          loginState
-	accountOpen    bool      // the dropdown of the account row shows
-	accountMenuH   float32   // the account menu's full height, as last laid out
-	accountShut    time.Time // when a press outside put the account menu away
+	accountOpen    *ui.Signal[bool] // the dropdown of the account row shows
+	accountMenuH   float32          // the account menu's full height, as last laid out
+	accountShut    time.Time        // when a press outside put the account menu away
 	dm             privateMessagesState
 	naming         nameDialog     // the name of a playlist asked for
 	deleting       deleteDialog   // whether to delete a playlist, asked
@@ -494,6 +494,7 @@ func Run() error {
 		navScroll:   ui.NewScrollState(),
 		lyricScroll: ui.NewScrollState(),
 		radar:       radarState{open: ui.NewSignal(false)},
+		accountOpen: ui.NewSignal(false),
 	}
 	// One Cloudy at a time: launched again, it shows the window of the one
 	// running, from the tray too, and goes. An update starts the new

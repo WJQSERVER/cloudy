@@ -27,8 +27,8 @@ func TestAccountMenu(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if !a.accountOpen || !tt.HasText("退出登录") {
-		t.Fatalf("menu not open: %v", a.accountOpen)
+	if !a.accountOpen.Get() || !tt.HasText("退出登录") {
+		t.Fatalf("menu not open: %v", a.accountOpen.Get())
 	}
 	if !tt.Focused("我的主页") {
 		t.Fatal("the first item has no focus")
@@ -42,7 +42,7 @@ func TestAccountMenu(t *testing.T) {
 	}
 	tt.Key(0, ui.KeyEscape)
 	tt.Frame()
-	if a.accountOpen {
+	if a.accountOpen.Get() {
 		t.Fatal("Escape left the menu open")
 	}
 
@@ -50,7 +50,7 @@ func TestAccountMenu(t *testing.T) {
 	tt.Frame()
 	tt.Click("小明")
 	tt.Frame()
-	if a.accountOpen {
+	if a.accountOpen.Get() {
 		t.Fatal("a second click left the menu open")
 	}
 }
@@ -78,7 +78,7 @@ func TestAccountMenuOpensOwnPage(t *testing.T) {
 	if a.route.page != pageUser || a.route.id != 42 {
 		t.Fatalf("route = %+v, want the page of user 42", a.route)
 	}
-	if a.accountOpen {
+	if a.accountOpen.Get() {
 		t.Fatal("the menu stayed open")
 	}
 }
