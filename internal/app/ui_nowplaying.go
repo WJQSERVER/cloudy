@@ -83,6 +83,12 @@ func (a *app) npProgress(root ui.Element, open bool) float32 {
 // bar's shape opens up to the window, showing the view through it, the view
 // staying put where it is at full size, so that nothing in it stretches.
 func (a *app) nowPlayingLayer(open, settled bool) {
+	// The song changes what it shows: made again as another plays.
+	ui.DynamicOn(a.trackRev.Get, func(int) { a.nowPlayingLayerNow(open, settled) })
+}
+
+// nowPlayingLayerNow shows Now Playing, as the song is now.
+func (a *app) nowPlayingLayerNow(open, settled bool) {
 	c := ui.Current()
 	sz := c.Size().Get()
 	w, h := sz.Width, sz.Height

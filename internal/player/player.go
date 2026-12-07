@@ -1067,6 +1067,8 @@ func (p *Player) loadAttempt(at, skipped int, play bool, from time.Duration, dir
 	p.at = at
 	t := p.queue[p.order[at]]
 	p.track = &t
+	// The app shows the song that is on now.
+	p.post(func() {})
 	p.loading, p.playing, p.err = true, play, ""
 	p.awaiting = false
 	p.lyrics, p.lyricsLoaded = nil, false
