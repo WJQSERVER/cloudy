@@ -167,29 +167,23 @@ func (a *app) sceneThumbnail(id string, still bool) {
 		if th.canvas == nil {
 			th.canvas = ui.NewCanvas(w, h)
 		}
-		if th.done && th.tint == tint {
-			return
+		if !th.done || th.tint != tint {
+			th.canvas.Draw(p, func(cp *ui.Painter) {
+				b := ui.Rect{W: w, H: h}
+				if still {
+					drawBackdrop(cp, b, nil, tint)
+					return
+				}
+				// A moment of it with the music loud enough to show.
+				drawScene(cp, b, id, tint, 6.4, 0.4)
+				drawSceneOver(cp, b, id, tint, 6.4, 0.4, 1, nil, nil)
+			})
+			th.done, th.tint = true, tint
 		}
-		th.canvas.Draw(p, func(cp *ui.Painter) {
-			b := ui.Rect{W: w, H: h}
-			if still {
-				drawBackdrop(cp, b, nil, tint)
-				return
-			}
-			// A moment of it with the music loud enough to show.
-			drawScene(cp, b, id, tint, 6.4, 0.4)
-			drawSceneOver(cp, b, id, tint, 6.4, 0.4, 1, nil, nil)
+		p.Clip(r, 8, func() {
+			p.Image(th.canvas.Bitmap(), r, ui.Cover)
 		})
-		th.done, th.tint = true, tint
-		// The canvas shows from the next frame on.
-		p.AnimationFrame()
 	})
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-	if th.done {
-		box.Children(func() {
-			ui.Image(th.canvas.Bitmap()).Fit(ui.Cover).Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Top(0), mygostyle.Left(0), mygostyle.Right(0), mygostyle.Bottom(0), mygostyle.Radius(8))
-		})
-	}
 }
 
 // backdropCards choose Now Playing's backdrop: the still one, or a
@@ -801,19 +795,9 @@ func previewDrops(drift float32) []float32 {
 // nowPlayingPreview shows Now Playing in small: what the settings under
 // it change, as they change it.
 func (a *app) nowPlayingPreview() {
-	c := ui.Current()
 	s := &a.settings
 	pv := &a.settingsView.preview
-	still := c.Preferences().ReduceMotion
 	cover := a.thumbTint()
-	style := s.FogStyle
-	scene := backdropSceneOf(style)
-	tint := cover
-	if s.Fog {
-		tint = s.tintOf(scene.id, cover)
-	}
-	fog := s.Fog
-	backdrop := previewBackdrop{style: style, tint: tint, fog: fog, moving: fog && !still}
 	box := ui.Box().Key("np-preview").Style(mygostyle.Height(196), mygostyle.Radius(20), mygostyle.Margin(18, 0, 0, 0), mygostyle.Background(white.Alpha(0.06))).Label("播放页预览")
 	box.Draw(func(p *ui.Painter, r ui.Rect) {
 		w, h := int(r.W), int(r.H)
@@ -824,6 +808,18 @@ func (a *app) nowPlayingPreview() {
 			pv.canvas, pv.w, pv.h = ui.NewCanvas(w, h), w, h
 			pv.at = time.Time{}
 		}
+		// The scene is read as it paints, not as the view is made: the
+		// settings under it change without the pane being made anew.
+		still := p.Preferences().ReduceMotion
+		cover := a.thumbTint()
+		style := s.FogStyle
+		scene := backdropSceneOf(style)
+		tint := cover
+		if s.Fog {
+			tint = s.tintOf(scene.id, cover)
+		}
+		fog := s.Fog
+		backdrop := previewBackdrop{style: style, tint: tint, fog: fog, moving: fog && !still}
 		now := p.Now()
 		if pv.start.IsZero() {
 			pv.start = now
@@ -851,6 +847,8 @@ func (a *app) nowPlayingPreview() {
 				drawSceneOver(cp, b, style, tint, drift, 0.3, 1, drops, leaves)
 			})
 		}
+		// The canvas shows from this frame on, as it is drawn.
+		p.ImageRegion(pv.canvas.Bitmap(), ui.Rect{}, r, ui.ImageOptions{})
 		if backdrop.moving {
 			p.RepaintAfter(backdropFrame)
 		}
@@ -864,10 +862,6 @@ func (a *app) nowPlayingPreview() {
 		scale = 1
 	}
 	box.Children(func() {
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if pv.canvas != nil {
-			ui.Image(pv.canvas.Bitmap()).Fit(ui.Cover).Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Top(0), mygostyle.Left(0), mygostyle.Right(0), mygostyle.Bottom(0), mygostyle.Radius(20))
-		}
 		ui.Row().Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Top(0), mygostyle.Left(0), mygostyle.Right(0), mygostyle.Bottom(0), mygostyle.Padding(0, 36), mygostyle.Gap(32), mygostyle.Align(mygostyle.Center)).Children(func() {
 			ui.Column().Style(mygostyle.Width(132), mygostyle.NoShrink(true), mygostyle.Gap(10)).Children(func() {
 				// TODO(mygo 1.0): .Background(cover.Mix(white, 0.3)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})

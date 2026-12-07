@@ -34,6 +34,13 @@ type playlistBrowseData struct {
 	err     string
 }
 
+// playlistFilterRevision counts the changes to the category playlists
+// shown: a category picked, its playlists loading or arrived.
+var playlistFilterRevision = ui.NewSignal(0)
+
+// playlistFilterMoved has what shows of the categories made again.
+func playlistFilterMoved() { playlistFilterRevision.Set(playlistFilterRevision.Peek() + 1) }
+
 // playlistFilterSignal is the filter chosen as the menu showing it follows
 // it: the app's, kept in a signal as it changes under the view.
 func (a *app) playlistFilterSignal() *ui.Signal[int] {
@@ -124,6 +131,7 @@ func (a *app) loadPlaylistFilter(filter int) {
 	}
 	data := &playlistBrowseData{loading: true}
 	a.filteredPlaylists[filter] = data
+	playlistFilterMoved()
 	gen := a.accountGen
 	pick := playlistFilters[filter]
 	go func() {
@@ -146,44 +154,50 @@ func (a *app) playlistFilterAnswered(gen, filter int, data *playlistBrowseData, 
 	if err != nil {
 		data.err = "歌单加载失败，请重试"
 	}
+	playlistFilterMoved()
 }
 
 // recommendedPlaylists changes only the grid below the category menu.
 func (a *app) recommendedPlaylists() {
 	a.section("推荐歌单")
 	a.playlistFilterMenu()
-	filter := a.playlistFilter
-	lists := a.featured
-	if filter == 0 && len(lists) == 0 && a.homeLoading {
-		a.playlistCardsSkeleton(a.pageShimmer(), a.columns(168)*2, 168, false)
-		return
-	}
-	if filter != 0 {
-		a.loadPlaylistFilter(filter)
-		data := a.filteredPlaylists[filter]
-		if data.loading {
+	// The grid follows the category picked and what it loads.
+	ui.DynamicOn(func() [2]int {
+		return [2]int{a.playlistFilterSignal().Get(), playlistFilterRevision.Get()}
+	}, func(key [2]int) {
+		filter := key[0]
+		lists := a.featured
+		if filter == 0 && len(lists) == 0 && a.homeLoading {
 			a.playlistCardsSkeleton(a.pageShimmer(), a.columns(168)*2, 168, false)
 			return
 		}
-		if data.err != "" || len(data.lists) == 0 {
-			text := data.err
-			if text == "" {
-				text = "这个分类暂时没有歌单"
+		if filter != 0 {
+			a.loadPlaylistFilter(filter)
+			data := a.filteredPlaylists[filter]
+			if data.loading {
+				a.playlistCardsSkeleton(a.pageShimmer(), a.columns(168)*2, 168, false)
+				return
 			}
-			ui.Row().Key("category-status").Style(s.Gap(14), s.Padding(18, 0), s.Align(s.Center)).Children(func() {
-				ui.Text(text).Style(s.FontSize(13), s.TextColor(a.pal.muted))
-				ui.Button("重新加载").Key("retry").OnClick(func() {
-					a.filteredPlaylists[filter] = nil
-					a.loadPlaylistFilter(filter)
+			if data.err != "" || len(data.lists) == 0 {
+				text := data.err
+				if text == "" {
+					text = "这个分类暂时没有歌单"
+				}
+				ui.Row().Key("category-status").Style(s.Gap(14), s.Padding(18, 0), s.Align(s.Center)).Children(func() {
+					ui.Text(text).Style(s.FontSize(13), s.TextColor(a.pal.muted))
+					ui.Button("重新加载").Key("retry").OnClick(func() {
+						a.filteredPlaylists[filter] = nil
+						a.loadPlaylistFilter(filter)
+					})
 				})
-			})
-			return
+				return
+			}
+			lists = data.lists
 		}
-		lists = data.lists
-	}
-	ui.Box().Key(filter).Style(s.Columns(s.Repeat(a.columns(168), s.Fr(1))), s.GapX(20), s.GapY(28)).Children(func() {
-		for i := range lists {
-			a.playlistCard(&lists[i])
-		}
+		ui.Box().Key(filter).Style(s.Columns(s.Repeat(a.columns(168), s.Fr(1))), s.GapX(20), s.GapY(28)).Children(func() {
+			for i := range lists {
+				a.playlistCard(&lists[i])
+			}
+		})
 	})
 }

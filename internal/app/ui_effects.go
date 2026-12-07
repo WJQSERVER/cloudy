@@ -20,10 +20,39 @@ import (
 // effectsView is the pane: open or not, and whether what was changed has
 // yet to be heard at once and kept.
 type effectsView struct {
-	open    bool
-	dirty   bool
-	held    bool // a slider is being dragged, this frame
-	compare bool // the effects are off while 按住听原声 is held
+	open      bool
+	openUI    *ui.Signal[bool]
+	presetUI  *ui.Signal[string]
+	compareUI *ui.Signal[bool]
+	dirty     bool
+	held      bool // a slider is being dragged, this frame
+	compare   bool // the effects are off while 按住听原声 is held
+}
+
+// openSignal is whether the pane shows, as the dialog following it reads it:
+// open is kept in step for the code reading it as a value.
+func (v *effectsView) openSignal() *ui.Signal[bool] {
+	if v.openUI == nil {
+		v.openUI = ui.NewSignal(v.open)
+	}
+	return v.openUI
+}
+
+// presetSignal is the preset the effects are at, as the pane's elements
+// follow it.
+func (a *app) presetSignal() *ui.Signal[string] {
+	if a.effects.presetUI == nil {
+		a.effects.presetUI = ui.NewSignal(a.settings.EffectsPreset)
+	}
+	return a.effects.presetUI
+}
+
+// compareSignal is whether 按住听原声 is held, as the pane's words follow it.
+func (a *app) compareSignal() *ui.Signal[bool] {
+	if a.effects.compareUI == nil {
+		a.effects.compareUI = ui.NewSignal(a.effects.compare)
+	}
+	return a.effects.compareUI
 }
 
 // effectPreset is a starting point: the bands, and how much of the bass,
@@ -57,6 +86,8 @@ var iconHeadphones = strokeIcon(`<path d="M4 15v-3a8 8 0 0 1 16 0v3"/><path d="M
 
 func (a *app) openEffects() {
 	a.effects.open = true
+	a.effects.openSignal().Set(true)
+	a.presetSignal().Set(a.settings.EffectsPreset)
 	a.redraw()
 }
 
@@ -83,7 +114,9 @@ func (a *app) usePreset(p effectPreset) {
 	e := &a.settings.Effects
 	e.On, e.Bands, e.Bass, e.Width, e.Vocal, e.Loudness = true, p.bands, p.bass, p.width, p.vocal, p.loud
 	a.settings.EffectsPreset = p.id
+	a.presetSignal().Set(p.id)
 	a.effectsChanged()
+	a.effectsSettle()
 }
 
 // shaped marks the effects the listener's own, turned on, as the curve or
@@ -91,6 +124,7 @@ func (a *app) usePreset(p effectPreset) {
 func (a *app) shaped() {
 	a.settings.Effects.On = true
 	a.settings.EffectsPreset = customPreset
+	a.presetSignal().Set(customPreset)
 	a.effectsChanged()
 }
 
@@ -156,32 +190,48 @@ func (a *app) effectsFollowAuto() {
 // effectsDialog is the pane of the effects: the presets down the left, and
 // on the right the curve, the finer controls, the space and the room.
 func (a *app) effectsDialog() {
-	c := ui.Current()
 	v := &a.effects
-	ink := a.inkOn(false)
-	e := &a.settings.Effects
-	sz := c.Size().Peek()
-	w, h := sz.Width, sz.Height
-	pw := min(760, w-80)
-	v.held = false
-	if v.open {
+	open := v.openSignal()
+	ui.Effect(func() { v.open = open.Get() })
+	ui.Watch(open.Get, func(o, _ bool) {
+		if !o && v.compare {
+			a.effectsCompare(false)
+		}
+	})
+	ui.DialogBase(open, func(backdrop, panel ui.Element) {
+		ink := a.inkOn(false)
+		e := &a.settings.Effects
+		c := ui.Current()
+		sz := c.Size().Peek()
+		w, h := sz.Width, sz.Height
+		pw := min(760, w-80)
+		v.held = false
 		a.effectsFollowAuto()
-	}
-	a.dialog("effects", 0.35, &v.open, func(panel ui.Element) {
-		panel.Style(style.Width(pw)).Style(style.MaxHeight(h - 56)).Style(style.TextColor(ink.text))
+		backdrop.Style(style.Background(style.RGBA(0, 0, 0, 0.35)))
+		panel.Style(style.Width(pw), style.MaxHeight(h-56), style.TextColor(ink.text),
+			style.Enter(style.Opacity(0), style.Scale(0.97)), style.Exit(style.Opacity(0)),
+			ui.Animate(&ui.Transition{Opacity: true, Pose: true, Animation: motionPane}))
 		a.dialogPane(panel, 26, false)
 		panel.Children(func() {
 			ui.Row().Style(style.Padding(20, 20, 12, 28), style.Gap(14), style.Align(style.Center)).Children(func() {
 				ui.Text("音效").Style(style.FontSize(20), style.FontWeight(700), style.Grow(1))
 				effectsOn := ui.NewSignal(e.On)
-				ui.Watch(effectsOn.Get, func(v bool, _ bool) {
-					e.On = v
+				ui.Watch(effectsOn.Get, func(on bool, _ bool) {
+					if e.On == on {
+						return
+					}
+					e.On = on
 					a.effectsChanged()
+					a.effectsSettle()
+				})
+				ui.Watch(a.presetSignal().Get, func(string, string) {
+					if effectsOn.Peek() != e.On {
+						effectsOn.Set(e.On)
+					}
 				})
 				settingSwitch(effectsOn).Label("开启音效")
-				// TODO(mygo 1.0): this handler changes v.open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				iconButton(iconX, 16, ink.muted, "关闭").OnClick(func() {
-					v.open = false
+					open.Set(false)
 				})
 			})
 			ui.ScrollView().Key("effects-scroll").Style(style.Shrink(1), style.MinHeight(0), style.Padding(4, 28, 26, 28)).Children(func() {
@@ -199,10 +249,6 @@ func (a *app) effectsDialog() {
 			})
 		})
 	})
-	if v.compare && !v.open {
-		a.effectsCompare(false)
-	}
-	a.effectsSettle()
 }
 
 // effectsCompare turns the effects off while 按住听原声 is held, and back
@@ -212,6 +258,7 @@ func (a *app) effectsCompare(held bool) {
 		return
 	}
 	a.effects.compare = held
+	a.compareSignal().Set(held)
 	fx := a.currentEffects()
 	if held {
 		fx.On = false
@@ -228,43 +275,41 @@ func railHeading(ink paneInk, title string, top float32) {
 // effectsRail is the presets down the left: those that choose themselves,
 // those of a kind of music, each drawn as its curve, and the listener's own.
 func (a *app) effectsRail(ink paneInk) {
-	id := a.settings.EffectsPreset
 	ui.Column().Key("fx-rail").Style(style.Width(176), style.NoShrink(true), style.Gap(2)).Children(func() {
-		railHeading(ink, "自动", 2)
-		// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		for _, m := range []struct {
-			id, label string
-			icon      *ui.SVG
-		}{{smartPreset, "智能音效", iconWand}, {moodPreset, "情绪调音", iconHeart}} {
-			icon := m.icon
-			a.railItem("auto-"+m.id, m.label, id == m.id, func(col style.Color) {
-				ui.Box().Style(style.Width(30), style.Height(16), style.NoShrink(true), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
-					ui.Icon(icon).Style(style.Width(15), style.Height(15), style.TextColor(col))
+		ui.DynamicOn(a.presetSignal().Get, func(id string) {
+			railHeading(ink, "自动", 2)
+			for _, m := range []struct {
+				id, label string
+				icon      *ui.SVG
+			}{{smartPreset, "智能音效", iconWand}, {moodPreset, "情绪调音", iconHeart}} {
+				icon := m.icon
+				a.railItem("auto-"+m.id, m.label, id == m.id, func(col style.Color) {
+					ui.Box().Style(style.Width(30), style.Height(16), style.NoShrink(true), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
+						ui.Icon(icon).Style(style.Width(15), style.Height(15), style.TextColor(col))
+					})
+				}, func() {
+					a.useAuto(m.id)
 				})
-			}, func() {
-				a.useAuto(m.id)
-			})
-		}
-		railHeading(ink, "风格", 14)
-		// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		for i := range effectPresets {
-			p := &effectPresets[i]
-			a.railItem("preset-"+p.id, p.label, id == p.id, func(col style.Color) {
-				bands := p.bands
-				ui.Box().Style(style.Width(30), style.Height(16), style.NoShrink(true)).Draw(func(pt *ui.Painter, r ui.Rect) { drawShape(pt, r, bands, col) })
-			}, func() {
-				a.usePreset(*p)
-			})
-		}
-		ui.Box().Style(style.Height(1), style.Background(ink.line), style.Margin(8, 10, 8, 10))
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		a.railItem("preset-custom", "自定义", id == customPreset, func(col style.Color) {
-			ui.Box().Style(style.Width(30), style.Height(16), style.NoShrink(true)).Draw(func(p *ui.Painter, r ui.Rect) { drawFaders(p, r, col) })
-		}, func() {
-			if id != customPreset {
-				// From where the sound is now.
-				a.shaped()
 			}
+			railHeading(ink, "风格", 14)
+			for i := range effectPresets {
+				p := &effectPresets[i]
+				a.railItem("preset-"+p.id, p.label, id == p.id, func(col style.Color) {
+					bands := p.bands
+					ui.Box().Style(style.Width(30), style.Height(16), style.NoShrink(true)).Draw(func(pt *ui.Painter, r ui.Rect) { drawShape(pt, r, bands, col) })
+				}, func() {
+					a.usePreset(*p)
+				})
+			}
+			ui.Box().Style(style.Height(1), style.Background(ink.line), style.Margin(8, 10, 8, 10))
+			a.railItem("preset-custom", "自定义", id == customPreset, func(col style.Color) {
+				ui.Box().Style(style.Width(30), style.Height(16), style.NoShrink(true)).Draw(func(p *ui.Painter, r ui.Rect) { drawFaders(p, r, col) })
+			}, func() {
+				if id != customPreset {
+					// From where the sound is now.
+					a.shaped()
+				}
+			})
 		})
 	})
 }
@@ -299,24 +344,43 @@ func (a *app) railItem(key, label string, chosen bool, glyph func(col style.Colo
 // effectsNow is what the effects are at: the preset's name, what it does,
 // and 按住听原声.
 func (a *app) effectsNow(ink paneInk) {
-	e := a.settings.Effects
+	e := &a.settings.Effects
+	preset := a.presetSignal()
+	compare := a.compareSignal()
+	label := ui.NewMemo(func() string {
+		preset.Get()
+		return a.presetLabel()
+	})
+	desc := ui.NewMemo(func() string {
+		preset.Get()
+		compare.Get()
+		return a.presetDesc()
+	})
+	on := ui.NewMemo(func() bool {
+		preset.Get()
+		return e.On
+	})
 	ui.Row().Style(style.Align(style.Start), style.Gap(12)).Children(func() {
 		ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(4)).Children(func() {
-			title := ink.text
-			if !e.On {
-				title = ink.muted
-			}
-			ui.Text(a.presetLabel()).Style(style.FontSize(19), style.FontWeight(600), style.TextColor(title), style.SingleLine(true))
-			ui.Text(a.presetDesc()).Style(style.FontSize(12.5), style.TextColor(ink.muted), style.MaxLines(2), style.LineHeight(1.4))
+			ui.Text(label).Style(style.FontSize(19), style.FontWeight(600), style.TextColor(func() style.Color {
+				if !on.Get() {
+					return ink.muted
+				}
+				return ink.text
+			}), style.SingleLine(true))
+			ui.Text(desc).Style(style.FontSize(12.5), style.TextColor(ink.muted), style.MaxLines(2), style.LineHeight(1.4))
 		})
 		b := ui.ButtonBase().Key("fx-compare").Style(style.Direction(style.Horizontal), style.Align(style.Center), style.Height(28), style.Padding(0, 12, 0, 12), style.Gap(6), style.Radius(999), style.NoShrink(true)).
-			FocusRing(false).Label("按住听原声").Disabled(!e.On)
+			FocusRing(false).Label("按住听原声").Disabled(func() bool { return !on.Get() })
 		b.Style(style.Background(style.Transparent), style.Hover(style.Background(ink.hover)), style.Pressed(style.Background(ink.press)),
 			style.BorderWidth(0.5), style.BorderColor(ink.line), style.TextColor(ink.muted),
 			ui.Animate(&ui.Transition{Colors: true, Animation: motionHover}))
-		if !e.On {
-			b.Style(style.Opacity(0.5))
-		}
+		b.Style(style.Opacity(func() float32 {
+			if !on.Get() {
+				return 0.5
+			}
+			return 1
+		}))
 		b.Children(func() {
 			ui.Icon(iconHeadphones).Style(style.Width(14), style.Height(14))
 			ui.Text("按住听原声").Style(style.FontSize(12.5), style.SingleLine(true))
@@ -350,12 +414,23 @@ func (a *app) equalizer(ink paneInk) {
 			i := i
 			bands[i] = ui.NewSignal(e.Bands[i])
 			ui.Watch(bands[i].Get, func(g float64, _ float64) {
+				if e.Bands[i] == g {
+					// A preset put it here.
+					return
+				}
 				e.Bands[i] = g
 				a.shaped()
 			})
 		}
-		flat := a.effects.compare
+		ui.Watch(a.presetSignal().Get, func(string, string) {
+			for i := range bands {
+				if g := e.Bands[i]; g != bands[i].Peek() {
+					bands[i].Set(g)
+				}
+			}
+		})
 		row.Draw(func(p *ui.Painter, r ui.Rect) {
+			flat := a.effects.compare
 			top := r.Y + knobEQ/2
 			span := float32(eqHeight - knobEQ)
 			yOf := func(g float32) float32 { return top + span*(1-(g+player.EffectRange)/(2*player.EffectRange)) }
@@ -441,8 +516,9 @@ func (a *app) bandSlider(i int, val *ui.Signal[float64], color style.Color, ink 
 		sl.OnHover(hot.Set)
 		sl.OnPress(func(down bool) {
 			hot.Set(down)
-			if down {
-				a.effects.held = true
+			a.effects.held = down
+			if !down {
+				a.effectsSettle()
 			}
 		})
 		sl.OnPointer(func(ev ui.PointerEvent) {
@@ -523,39 +599,66 @@ func fineValue(e *player.Effects, key string) *float64 {
 // moved.
 func (a *app) effectsFine(ink paneInk) {
 	e := &a.settings.Effects
-	moved := false
-	for _, f := range fineControls {
-		moved = moved || *fineValue(e, f.key) != 0
+	sigs := make([]*ui.Signal[float64], len(fineControls))
+	for i := range fineControls {
+		sigs[i] = ui.NewSignal(*fineValue(e, fineControls[i].key))
 	}
+	moved := ui.NewSignal(fineMoved(e))
+	ui.Watch(a.presetSignal().Get, func(string, string) {
+		for i := range fineControls {
+			if v := *fineValue(e, fineControls[i].key); v != sigs[i].Peek() {
+				sigs[i].Set(v)
+			}
+		}
+		moved.Set(fineMoved(e))
+	})
 	ui.Row().Style(style.Align(style.Center), style.Height(22), style.Margin(18, 0, 4, 0)).Children(func() {
 		ui.Text("细调").Style(style.FontSize(11.5), style.FontWeight(600), style.TextColor(ink.faint), style.Grow(1))
-		if moved {
+		ui.Show(moved.Get, func() {
 			b := ui.ButtonBase().Key("enhance-reset").Style(style.Direction(style.Horizontal), style.Align(style.Center), style.Gap(4), style.Height(22), style.Padding(0, 6, 0, 6), style.Radius(8)).
 				FocusRing(false).Label("重置细调")
-			text := ink.faint
-			// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-
 			b.Style(style.Hover(style.TextColor(ink.text)))
-			b.Style(style.TextColor(text)).Children(func() {
+			b.Style(style.TextColor(ink.faint)).Children(func() {
 				ui.Icon(iconReload).Style(style.Width(12), style.Height(12))
 				ui.Text("重置").Style(style.FontSize(12))
 			})
-			// TODO(mygo 1.0): this handler changes e.Bass, e.Treble, e.Vocal, e.Loudness, e.Depth, e.Width, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			b.OnClick(func() {
-				e.Bass, e.Treble, e.Vocal, e.Loudness, e.Depth, e.Width = 0, 0, 0, 0, 0, 0
+				for _, f := range fineControls {
+					*fineValue(e, f.key) = 0
+				}
+				for i := range sigs {
+					sigs[i].Set(0)
+				}
 				a.shaped()
+				moved.Set(false)
 			})
-		}
+		})
 	})
 	ui.Box().Style(style.Columns(style.Repeat(2, style.Fr(1))), style.GapX(28), style.GapY(2)).Children(func() {
-		// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		for _, f := range fineControls {
+		for i := range fineControls {
+			f := &fineControls[i]
 			ui.Row().Key(f.key).Style(style.Align(style.Center), style.Gap(12), style.Height(32), style.MinWidth(0)).Children(func() {
 				ui.Text(f.label).Style(style.FontSize(13), style.Width(30), style.NoShrink(true), style.SingleLine(true)).Tooltip(f.tip)
-				a.effectSlider(f.tip, fineValue(e, f.key), f.lo, 0, "", a.shaped)
+				a.effectSlider(f.tip, sigs[i], f.lo, 0, nil, func(x float64) {
+					if p := fineValue(e, f.key); *p != x {
+						*p = x
+						a.shaped()
+						moved.Set(fineMoved(e))
+					}
+				})
 			})
 		}
 	})
+}
+
+// fineMoved reports whether any of the finer controls is away from 0.
+func fineMoved(e *player.Effects) bool {
+	for _, f := range fineControls {
+		if *fineValue(e, f.key) != 0 {
+			return true
+		}
+	}
+	return false
 }
 
 // effectsSpace is the sound placed round the head, how fast it goes round
@@ -572,9 +675,10 @@ func (a *app) effectsSpace(ink paneInk) {
 			at = i
 		}
 	}
+	space := ui.NewSignal(at)
 	ui.Row().Style(style.Align(style.Center), style.Gap(12), style.Height(38)).Children(func() {
 		label("空间")
-		a.segmentedControl(&at, []string{"关", "8D 环绕", "360° 环绕"}, true, func(i int) {
+		a.segmentedSig(space, []string{"关", "8D 环绕", "360° 环绕"}, func(i int) {
 			if e.Spatial == spatial[i] {
 				return
 			}
@@ -587,14 +691,20 @@ func (a *app) effectsSpace(ink paneInk) {
 		ui.Spacer()
 		ui.Text("戴耳机效果最好").Style(style.FontSize(12), style.TextColor(ink.faint), style.SingleLine(true))
 	})
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-	if e.Spatial == player.Spatial8D {
+	ui.Show(func() bool { return space.Get() == 1 }, func() {
+		orbit := ui.NewSignal(e.Orbit)
+		period := ui.NewMemo(func() string { return fmt.Sprintf("约 %.0f 秒一圈", 16-12*orbit.Get()) })
 		ui.Row().Style(style.Align(style.Center), style.Gap(12), style.Height(34)).Children(func() {
 			ui.Text("转速").Style(style.FontSize(13), style.Width(30), style.NoShrink(true), style.TextColor(ink.muted), style.SingleLine(true))
-			period := 16 - 12*e.Orbit
-			a.effectSlider("转速", &e.Orbit, 0, 200, fmt.Sprintf("约 %.0f 秒一圈", period), a.effectsChanged)
+			a.effectSlider("转速", orbit, 0, 200, period.Get, func(x float64) {
+				if e.Orbit == x {
+					return
+				}
+				e.Orbit = x
+				a.effectsChanged()
+			})
 		})
-	}
+	})
 	room := 0
 	labels := make([]string, len(player.Rooms))
 	for i, r := range player.Rooms {
@@ -603,9 +713,10 @@ func (a *app) effectsSpace(ink paneInk) {
 			room = i
 		}
 	}
+	place := ui.NewSignal(room)
 	ui.Row().Style(style.Align(style.Center), style.Gap(12), style.Height(38), style.Margin(6, 0, 0, 0)).Children(func() {
 		label("环境")
-		a.segmentedControl(&room, labels, true, func(i int) {
+		a.segmentedSig(place, labels, func(i int) {
 			if e.Room == player.Rooms[i].ID {
 				return
 			}
@@ -623,6 +734,7 @@ func (a *app) effectsSpace(ink paneInk) {
 func (a *app) useAuto(id string) {
 	a.settings.Effects.On = true
 	a.settings.EffectsPreset = id
+	a.presetSignal().Set(id)
 	a.auto.song, a.auto.fx, a.auto.note = 0, nil, ""
 	a.autoFollow()
 	a.effectsChanged()
@@ -632,18 +744,14 @@ func (a *app) useAuto(id string) {
 // much beside it, or note if one is given: one that goes down and up fills
 // from its middle, and a double click puts it back to 0. It is width wide,
 // or as wide as there is room for at 0; changed is called as it moves.
-func (a *app) effectSlider(label string, v *float64, lo float64, width float32, note string, changed func()) {
+func (a *app) effectSlider(label string, val *ui.Signal[float64], lo float64, width float32, note func() string, changed func(float64)) {
 	ink := a.inkOn(false)
 	row := ui.Row().Key(label).Style(style.Gap(10), style.Align(style.Center))
 	if width == 0 {
 		row.Style(style.Grow(1), style.Shrink(1), style.MinWidth(0))
 	}
 	row.Children(func() {
-		val := ui.NewSignal(*v)
-		ui.Watch(val.Get, func(x float64, _ float64) {
-			*v = x
-			changed()
-		})
+		ui.Watch(val.Get, func(x float64, _ float64) { changed(x) })
 		hot := ui.NewSignal(false)
 		sl := ui.SliderBase(val, lo, 1, ui.SliderOptions{Step: 0.01}).Key("slider").Style(style.Height(22), style.Cursor(style.CursorPointer)).FocusRing(false).Label(label)
 		if width == 0 {
@@ -654,8 +762,9 @@ func (a *app) effectSlider(label string, v *float64, lo float64, width float32, 
 		sl.OnHover(hot.Set)
 		sl.OnPress(func(down bool) {
 			hot.Set(down)
-			if down {
-				a.effects.held = true
+			a.effects.held = down
+			if !down {
+				a.effectsSettle()
 			}
 		})
 		sl.OnPointer(func(ev ui.PointerEvent) {
@@ -697,7 +806,7 @@ func (a *app) effectSlider(label string, v *float64, lo float64, width float32, 
 			val.Get()
 			sl.Repaint()
 		})
-		if note != "" {
+		if note != nil {
 			ui.Text(note).Style(style.FontSize(12), style.FontFeatures("tnum"), style.TextColor(ink.faint), style.SingleLine(true))
 			return
 		}

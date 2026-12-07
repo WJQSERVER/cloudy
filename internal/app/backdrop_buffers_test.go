@@ -46,6 +46,9 @@ func TestStaticBackdropPreviewRefreshesOnSelection(t *testing.T) {
 	}
 	a.settings.Fog = true
 	a.settings.FogStyle = "bokeh"
+	// The app repaints what a changed setting shows (changed → redraw);
+	// a Tester has no window to invalidate, so mark the frame dirty as one.
+	tt.SetScale(1)
 	tt.Frame()
 	if p.at == original || p.shown.style != "bokeh" || p.shown.moving {
 		t.Error("the preview did not paint the new scene as a still image")
