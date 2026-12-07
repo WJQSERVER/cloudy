@@ -115,7 +115,6 @@ func (a *app) radarSection() {
 	}
 	p := a.pal
 	cols := a.columns(168)
-	open := a.radar.open.Get()
 	ui.Row().Key("radar-head").Style(s.Align(s.Center), s.Gap(10), s.Margin(34, 0, 14, 0)).Children(func() {
 		ui.Text("私人雷达").Style(s.FontSize(19), s.FontWeight(700), s.LetterSpacing(-0.3))
 		// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
@@ -130,11 +129,13 @@ func (a *app) radarSection() {
 		// TODO(mygo 1.0): .Columns(cols) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Columns(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		return ui.Box().Style(s.Columns(s.Repeat(cols, s.Fr(1))), s.GapX(20), s.GapY(28))
 	}
-	a.foldGrid("radars", open, len(radars), cols, 28, grid, func(i int) {
-		r := radars[i]
-		pl := a.radar.lists[r.id]
-		// TODO(mygo 1.0): coverCard no longer takes a context: give the key to the element it makes with .Key
-		a.coverCard(r.name, pl.Cover(), 0, radarTitle(r, pl),
-			func() { a.loadPlaylist(r.id, true) }, func() { a.open(route{page: pagePlaylist, id: r.id}) })
+	// Unfolded or not, the grid is made again.
+	ui.DynamicOn(a.radar.open.Get, func(open bool) {
+		a.foldGrid("radars", open, len(radars), cols, 28, grid, func(i int) {
+			r := radars[i]
+			pl := a.radar.lists[r.id]
+			a.coverCard(r.name, pl.Cover(), 0, radarTitle(r, pl),
+				func() { a.loadPlaylist(r.id, true) }, func() { a.open(route{page: pagePlaylist, id: r.id}) })
+		})
 	})
 }
