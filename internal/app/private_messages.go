@@ -23,7 +23,6 @@ type privateMessageBackend interface {
 
 var newPrivateMessageBackend = func(id int64) privateMessageBackend { return netease.NewPrivateMessageClient(id) }
 
-// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
 type privateChat struct {
 	user                           netease.MessageUser
 	messages                       []netease.PrivateMessage
@@ -33,7 +32,7 @@ type privateChat struct {
 	admittingHistory               bool
 	before                         int64
 	gen                            int
-	history                        ui.ListState
+	history                        ui.ListElement[privateHistoryEntry, privateHistoryKey]
 	historyRows                    []privateHistoryEntry
 	historyCount                   int
 	bottom                         bool
@@ -51,8 +50,6 @@ type privateChat struct {
 	read                           privateReadState
 }
 
-// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
-// TODO(mygo 1.0): ui.Element is gone: an ui.Element lasts as long as the element; keep it with .Ref(&el)
 // privateMessagesState is memory-only and is discarded at every account change.
 type privateMessagesState struct {
 	open, loaded, loading, more bool
@@ -65,7 +62,7 @@ type privateMessagesState struct {
 	media                       *privateMediaCache
 	play                        *privatePlayRequest
 	contactsIn, messagesIn      privateRowEntrance
-	listScroll                  ui.ScrollState
+	listScroll                  *ui.ScrollState
 	searchBox, composer         ui.Element
 	stickers                    privateStickerPicker
 	client                      privateMessageBackend
@@ -86,7 +83,7 @@ type privateMessagesState struct {
 
 func (a *app) resetPrivateMessages() {
 	a.closePrivateMessages()
-	a.dm = privateMessagesState{}
+	a.dm = privateMessagesState{listScroll: ui.NewScrollState()}
 }
 
 func (a *app) closePrivateMessages() {
@@ -133,6 +130,9 @@ func (a *app) openPrivateMessages(user *netease.MessageUser) {
 	if opening {
 		d.open = true
 		d.epoch++
+		if d.listScroll == nil {
+			d.listScroll = ui.NewScrollState()
+		}
 		d.ctx, d.cancel = context.WithCancel(context.Background())
 		d.loaded = false
 		if !d.presentation.contents {
@@ -394,7 +394,7 @@ func (a *app) applyPrivateHistory(id, before int64, page netease.PrivateHistoryP
 			}
 		}
 	}
-	reading := a.privateReading(id) && chat.history.AtEnd() && nextGapUntil == 0
+	reading := a.privateReading(id) && chat.historyAtEnd() && nextGapUntil == 0
 	if after >= 0 {
 		after = max(after, chat.serverUnreadAt)
 	}
@@ -487,6 +487,12 @@ func (a *app) applyPrivateHistory(id, before int64, page netease.PrivateHistoryP
 	return changed
 }
 
+// historyAtEnd reports whether the chat's list shows its end, before the
+// list is made too: nothing to be away from, then.
+func (chat *privateChat) historyAtEnd() bool {
+	return !chat.history.Valid() || chat.history.AtEnd()
+}
+
 func (chat *privateChat) mergePrivateMessages(page netease.PrivateHistoryPage, authoritative bool) (removed, tailRemoved bool) {
 	old := chat.messages
 	var result []netease.PrivateMessage
@@ -573,7 +579,7 @@ func (a *app) sendPrivateMessage(at time.Time) {
 	d.messagesIn = privateRowEntrance{}
 	account, epoch, id, text, client, ctx := a.accountGen, d.epoch, d.selected, chat.draft, d.client, d.ctx
 	out := chat.addOutgoing(text, at, a.profile.UserID)
-	if !chat.bottom && !chat.history.AtEnd() {
+	if !chat.bottom && !chat.historyAtEnd() {
 		out.entrance.done = true
 	}
 	chat.activeOutgoing = out

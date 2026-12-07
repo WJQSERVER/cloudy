@@ -14,12 +14,11 @@ import (
 // with each queue's own words: what runs, what waits, what failed, and which
 // of those the listener chose.
 
-// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
 // queueWindow is the state of one queue's window.
 type queueWindow struct {
 	open     bool
 	selected map[string]bool // by the queue's key
-	list     ui.ListState
+	list     *ui.ListElement[int, any]
 }
 
 // queueEntry is one row of a queue's window.
@@ -337,8 +336,13 @@ func (a *app) queueDialog(q *queueWindow, entries []queueEntry, waiting, failed 
 					l.draw = func() { a.queueRow(q, &spec, e, -1) }
 				}
 				now := c.Now()
-				// TODO(mygo 1.0): ui.List takes the items and a key in 1.0, not a *ListState: ui.List(items, func(it T) K { … }, func(it T, r ui.ListRow) { … }); what ListState held are the list's methods (.Select, .SelectMany, .FollowEnd, .RowHeight…)
-				ui.List(&q.list, len(entries)+len(leaving), func(n int) {
+				rows := make([]int, len(entries)+len(leaving))
+				for i := range rows {
+					rows[i] = i
+				}
+				built := ui.List(rows, func(n int) any {
+					return leaveKeyOf(leaving, n, func(i int) any { return entries[i].key })
+				}, func(n int, _ ui.ListRow) {
 					i, gone := leaveRow(leaving, n)
 					if gone != nil {
 						a.leaveGhost(leaving, gone, 0)
@@ -346,42 +350,35 @@ func (a *app) queueDialog(q *queueWindow, entries []queueEntry, waiting, failed 
 					}
 					row := ui.Column().Key(entries[i].key)
 					if y := a.leaveShift(leaving, i, 0, now); y > 0 {
-						// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
 						row.Style(s.Translate(0, y))
 					}
 					row.Children(func() { a.queueRow(q, &spec, entries[i], i) })
 					a.keyedRowLaid(list, entries[i].key, row.LayoutBounds().H)
-				}).Key(spec.id+"-list").
-					Style(s.Grow(1), s.Padding(6))
+				})
+				q.list = built
+				built.Key(spec.id+"-list").Style(s.Grow(1), s.Padding(6))
 			})
 			chosen := q.chosen(entries)
 			dialogFooter(func() {
 				// TODO(mygo 1.0): .TextColor(ink.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Textf("共 %d 项，已选 %d 项", len(entries), chosen).Style(s.FontSize(12), s.TextColor(ink.muted), s.Grow(1))
-				// TODO(mygo 1.0): settingButton no longer takes a context: give the key to the element it makes with .Key
-				// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-				if spec.add != nil && settingButton(ink, "添加音乐", spec.icon, false, false).Clicked() {
-					spec.add()
+				if spec.add != nil {
+					settingButton(ink, "添加音乐", spec.icon, false, false).OnClick(func() { spec.add() })
 				}
-				// TODO(mygo 1.0): settingButton no longer takes a context: give the key to the element it makes with .Key
-				// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-				if failed > 0 && settingButton(ink, "全部重试", iconReload, false, false).Clicked() {
-					spec.retryAll()
+				if failed > 0 {
+					settingButton(ink, "全部重试", iconReload, false, false).OnClick(func() { spec.retryAll() })
 				}
 				label := "全选"
 				if q.all(entries) {
 					label = "取消全选"
 				}
-				// TODO(mygo 1.0): settingButton no longer takes a context: give the key to the element it makes with .Key
 				settingButton(ink, label, nil, len(entries) == 0, false).OnClick(func() {
 					q.selectAll(entries)
 					a.redraw()
 				})
-				// TODO(mygo 1.0): settingButton no longer takes a context: give the key to the element it makes with .Key
 				settingButton(ink, spec.cancelChosen, nil, chosen == 0, true).OnClick(func() {
 					spec.cancel()
 				})
-				// TODO(mygo 1.0): settingButton no longer takes a context: give the key to the element it makes with .Key
 				settingButton(ink, "全部取消", nil, len(entries) == 0, true).OnClick(func() {
 					spec.clear()
 				})
@@ -392,21 +389,16 @@ func (a *app) queueDialog(q *queueWindow, entries []queueEntry, waiting, failed 
 
 func (a *app) queueRow(q *queueWindow, spec *queueSpec, e queueEntry, i int) {
 	pal, ink := a.pal, a.inkOn(false)
-	selected := q.selected[e.key]
-	// TODO(mygo 1.0): ui.CheckboxBase takes a signal in 1.0, not a pointer: keep selected in a *ui.Signal and pass it
-	row := ui.CheckboxBase(&selected).Key(i).Style(s.Height(62), s.Padding(0, 12, 0, 12), s.Gap(12), s.Radius(14), s.Align(s.Center)).FocusRing(false).Label(e.title)
-	bg := s.Transparent
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	if selected {
-		bg = pal.accent.Alpha(0.12)
-	} else if row.Hovered() {
-		bg = pal.hover
-	}
-	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-	row.Style(s.Background(row.AnimateColor("bg", bg, motionHover)))
+	chosen := ui.NewSignal(q.selected[e.key])
+	row := ui.CheckboxBase(chosen).Key(i).Style(s.Height(62), s.Padding(0, 12, 0, 12), s.Gap(12), s.Radius(14), s.Align(s.Center),
+		s.Hover(s.Background(pal.hover)), ui.Animate(&ui.Transition{Colors: true, Animation: motionHover})).FocusRing(false).Label(e.title)
+	row.Style(s.When(chosen.Get, s.Background(pal.accent.Alpha(0.12))))
+	row.OnChange(func() {
+		q.selected[e.key] = chosen.Get()
+		a.redraw()
+	})
 	row.Children(func() {
-		a.batchCheck(selected)
+		ui.Show(chosen.Get, func() { a.batchCheck(true) }, func() { a.batchCheck(false) })
 		if e.cover != "" {
 			a.cover(e.cover, 96, 36, 8).Style(s.NoShrink(true))
 		} else {
@@ -450,10 +442,10 @@ func (a *app) queueRow(q *queueWindow, spec *queueSpec, e queueEntry, i int) {
 				})
 			}
 		})
-		// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
-		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-		if e.failed != "" && iconButton(iconReload, 13, ink.muted, "重新"+spec.verb).Clicked() {
-			spec.retry(e.key)
+		if e.failed != "" {
+			iconButton(iconReload, 13, ink.muted, "重新"+spec.verb).OnClick(func() {
+				spec.retry(e.key)
+			})
 		}
 		label := "移出" + spec.noun
 		switch {
@@ -467,9 +459,4 @@ func (a *app) queueRow(q *queueWindow, spec *queueSpec, e queueEntry, i int) {
 			spec.remove(e.key)
 		})
 	})
-	// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-	if row.Changed() {
-		q.toggle(e.key)
-		a.redraw()
-	}
 }

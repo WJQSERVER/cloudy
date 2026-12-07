@@ -480,19 +480,33 @@ func (a *app) deskView() {
 	c.Root().Style(mygostyle.Font(a.deskFamily()))
 	a.followCover()
 	s, pl := &a.settings, a.pl
-	lines, _ := a.shownLyrics()
-	// Followed smoothly, for the line sung to light smoothly (lyricClock).
-	pos := a.lyricNowOn(&a.deskClock, c.Now(), pl)
 	scale := float32(1)
 	if s.DeskScale > 0 {
 		scale = float32(s.DeskScale)
 	}
 	look := a.deskLookOf(s.DeskStyle)
-	main, next := a.deskLines()
-	nextSize := a.deskNextSize(next, 19*scale)
-	// While the line flies out of its button, or back, the flight shows
-	// it; and the line under it comes in once it is down.
-	shown, nextShown := a.deskFlyShown(c.Now())
+	// The lyrics follow the song: a timer at each change sets tick, which
+	// the lines read as they light.
+	tick := ui.NewSignal(uint64(0))
+	var stop func()
+	var at func()
+	at = func() {
+		if !pl.Playing() {
+			return
+		}
+		lines, _ := a.shownLyrics()
+		pos := a.lyricNowOn(&a.deskClock, c.Now(), pl)
+		stop = c.After(a.deskNextChange(lines, pos), func() {
+			tick.Set(tick.Peek() + 1)
+			at()
+		})
+	}
+	at()
+	ui.OnCleanup(func() {
+		if stop != nil {
+			stop()
+		}
+	})
 	// The lyrics hang from a line under the room for their tools, rather
 	// than in the middle: the tools stay just over them however many lines
 	// or how large, and the line sung stays put as the one under it comes
@@ -506,87 +520,91 @@ func (a *app) deskView() {
 		align = a.deskAlign()
 	}
 	// TODO(mygo 1.0): .Padding(top) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	root := ui.Column().Key("desk").Style(mygostyle.Width(mygostyle.Fill), mygostyle.Height(mygostyle.Fill), mygostyle.Align(align), mygostyle.Padding(top, 24, 0, 24))
-	// Letting the pointer through, the window may hear of it leaving late.
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	over := root.Hovered() && !a.desk.through
-	a.desk.over = over
-	if over && !s.DeskLock {
-		// TODO(mygo 1.0): .Cursor is an attribute now: put s.Cursor(…) in the element's Style, given a signal or a function of the state
-		root.Cursor(mygostyle.CursorGrab)
-	}
-	a.deskDraggable(root).Children(func() {
-		if s.DeskVertical {
-			a.desk.bodyAt = a.deskStanding(main, next, pos, look, 19*scale, shown, nextShown)
-			a.deskControls(look, over)
-			return
-		}
-		body := a.deskDraggable(ui.Column().Key("body").Style(mygostyle.Align(align)))
-		a.desk.bodyAt = body.LayoutBounds()
-		if look.pill.A > 0 {
-			// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
-			body.Style(mygostyle.Padding(10, 28))
-			a.deskPill(body, look.pill, align)
-		}
-		if o := a.deskOpacity(); o < 1 {
-			// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
-			body.Style(ui.LiveOpacity(o))
-		}
-		// The line changing: the new one rising in as the one before goes
-		// up and out, over it (#173).
-		in, out := a.deskSwapping(main, next, a.deskFly.win != nil || shown < 1)
-		inAlpha, inY, outAlpha, outY := a.deskSwapPose(in, out)
-		body.Children(func() {
-			now := ui.Column().Key("now").Style(mygostyle.Gap(3), mygostyle.Align(align))
-			if in < 1 {
-				// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-				// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
-				now.Style(ui.LiveOpacity(inAlpha)).Style(mygostyle.Translate(0, inY))
+	over := ui.NewSignal(false)
+	root := ui.Column().Key("desk").Style(mygostyle.Width(mygostyle.Fill), mygostyle.Height(mygostyle.Fill), mygostyle.Align(align), mygostyle.Padding(top, 24, 0, 24),
+		mygostyle.Cursor(func() mygostyle.CursorShape {
+			// Letting the pointer through, the window may hear of it leaving late.
+			if over.Get() && !a.desk.through && !s.DeskLock {
+				return mygostyle.CursorGrab
 			}
-			now.Children(func() {
-				if main.reading != "" {
-					reading := a.deskLine("reading", main.reading, nil, pos, a.deskNextSize(main.reading, deskReadingSize*scale), look, false, false)
-					if nextShown < 1 {
-						// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
-						reading.Style(ui.LiveOpacity(nextShown))
+			return mygostyle.CursorDefault
+		}))
+	root.OnHover(over.Set)
+	a.desk.over = over.Peek()
+	a.deskDraggable(root).Children(func() {
+		ui.Dynamic(func() {
+			tick.Get()
+			// Followed smoothly, for the line sung to light smoothly (lyricClock).
+			pos := a.lyricNowOn(&a.deskClock, c.Now(), pl)
+			main, next := a.deskLines()
+			nextSize := a.deskNextSize(next, 19*scale)
+			// While the line flies out of its button, or back, the flight shows
+			// it; and the line under it comes in once it is down.
+			shown, nextShown := a.deskFlyShown(c.Now())
+			if s.DeskVertical {
+				a.desk.bodyAt = a.deskStanding(main, next, pos, look, 19*scale, shown, nextShown)
+				a.deskControls(look, over.Peek())
+				return
+			}
+			body := a.deskDraggable(ui.Column().Key("body").Style(mygostyle.Align(align)))
+			a.desk.bodyAt = body.LayoutBounds()
+			if look.pill.A > 0 {
+				// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
+				body.Style(mygostyle.Padding(10, 28))
+				a.deskPill(body, look.pill, align)
+			}
+			if o := a.deskOpacity(); o < 1 {
+				// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
+				body.Style(ui.LiveOpacity(o))
+			}
+			// The line changing: the new one rising in as the one before goes
+			// up and out, over it (#173).
+			in, out := a.deskSwapping(main, next, a.deskFly.win != nil || shown < 1)
+			inAlpha, inY, outAlpha, outY := a.deskSwapPose(in, out)
+			body.Children(func() {
+				now := ui.Column().Key("now").Style(mygostyle.Gap(3), mygostyle.Align(align))
+				if in < 1 {
+					// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
+					// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
+					now.Style(ui.LiveOpacity(inAlpha)).Style(mygostyle.Translate(0, inY))
+				}
+				now.Children(func() {
+					if main.reading != "" {
+						reading := a.deskLine("reading", main.reading, nil, pos, a.deskNextSize(main.reading, deskReadingSize*scale), look, false, false)
+						if nextShown < 1 {
+							// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
+							reading.Style(ui.LiveOpacity(nextShown))
+						}
 					}
-				}
-				var line ui.Element
-				if main.scroll {
-					line = a.deskScrollLine(main, pos, look)
-				} else {
-					line = a.deskLine("main", main.text, main.words, pos, main.size, look, true, false)
-				}
-				// Where it lies, for the characters flying to it, or from it.
-				a.deskLineAt = line.LayoutBounds()
-				if a.deskFly.win != nil {
-					a.deskFly.at = a.deskLineAt
-				}
-				if shown < 1 {
-					line.Style(ui.LiveOpacity(shown))
-				}
-				if next != "" {
-					under := a.deskLine("next", next, nil, pos, nextSize, look, false, false)
-					if nextShown < 1 {
-						// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
-						under.Style(ui.LiveOpacity(nextShown))
-						// TODO(mygo 1.0): c.AnimationFrame is gone: an animated value (ui.NewAnimated, ui.Spring) or ui.OnFrame asks for frames while it moves; in a Draw, p.RepaintNext()
-						c.AnimationFrame()
+					var line ui.Element
+					if main.scroll {
+						line = a.deskScrollLine(main, pos, look)
+					} else {
+						line = a.deskLine("main", main.text, main.words, pos, main.size, look, true, false)
 					}
+					// Where it lies, for the characters flying to it, or from it.
+					a.deskLineAt = line.LayoutBounds()
+					if a.deskFly.win != nil {
+						a.deskFly.at = a.deskLineAt
+					}
+					if shown < 1 {
+						line.Style(ui.LiveOpacity(shown))
+					}
+					if next != "" {
+						under := a.deskLine("next", next, nil, pos, nextSize, look, false, false)
+						if nextShown < 1 {
+							// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
+							under.Style(ui.LiveOpacity(nextShown))
+						}
+					}
+				})
+				if out < 1 {
+					a.deskSwapOld(look, scale, align, look.pill.A > 0, outAlpha, outY)
 				}
 			})
-			if out < 1 {
-				a.deskSwapOld(look, scale, align, look.pill.A > 0, outAlpha, outY)
-			}
+			a.deskControls(look, over.Peek())
 		})
-		a.deskControls(look, over)
 	})
-	// Drawn again when what it shows changes, not on a clock: a window
-	// over a game that draws all the time takes frames from it.
-	if pl.Playing() && len(lines) > 0 {
-		// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-		c.After(a.deskNextChange(lines, pos))
-	}
 }
 
 // deskControls are the tools over unlocked lyrics. Over locked ones, the
@@ -603,7 +621,6 @@ func (a *app) deskControls(look deskLook, over bool) {
 func (a *app) deskStanding(main deskMain, next string, pos time.Duration, look deskLook, nextSize, shown, nextShown float32) ui.Rect {
 	// Room between the columns: a line's words lying on their side reach
 	// past their column a little, and touched its translation's (1.3.10).
-	c := ui.Current()
 	body := a.deskDraggable(ui.Row().Key("body").Style(mygostyle.Gap(14), mygostyle.Align(mygostyle.Start)))
 	pad := float32(0)
 	if look.pill.A > 0 {
@@ -625,8 +642,6 @@ func (a *app) deskStanding(main deskMain, next string, pos time.Duration, look d
 		under := func(e ui.Element) {
 			if nextShown < 1 {
 				e.Style(ui.LiveOpacity(nextShown))
-				// TODO(mygo 1.0): c.AnimationFrame is gone: an animated value (ui.NewAnimated, ui.Spring) or ui.OnFrame asks for frames while it moves; in a Draw, p.RepaintNext()
-				c.AnimationFrame()
 			}
 		}
 		if next != "" {
@@ -727,7 +742,7 @@ func deskPieces(chars []rune, size float32, weight int, family string) []deskPie
 		// Measured in the font it shows in: in the app's, a serif lyric
 		// font's words came out longer than their room, and were cut to
 		// an ellipsis (1.3.10 test.2).
-		w, _ := ui.ShapeText(string(chars[i:j]), mygostyle.Of(mygostyle.Font(family), mygostyle.FontSize(size), mygostyle.FontWeight(weight)), 0).Size()
+		w := ui.ShapeText(string(chars[i:j]), mygostyle.Of(mygostyle.Font(family), mygostyle.FontSize(size), mygostyle.FontWeight(weight)), 0).Width
 		out = append(out, deskPiece{text: string(chars[i:j]), at: i, sideways: true, h: w + size*0.3})
 		i = j
 	}
@@ -805,8 +820,8 @@ func (a *app) deskColumn(key int, pieces []deskPiece, color func(int) mygostyle.
 					// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
 					// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
 					// TODO(mygo 1.0): .Absolute is an attribute now: put s.Position(s.Absolute) in the element's Style, given a signal or a function of the state
-					t.Style(mygostyle.Position(mygostyle.Absolute)).Style(mygostyle.Width(w)).Style(mygostyle.Height(wide)).Style(mygostyle.LineHeight(deskStep)).Style(mygostyle.TextAlign(mygostyle.Center)).
-						Left((wide - w) / 2).Top((p.h - wide) / 2).Rotate(90)
+					t.Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Width(w), mygostyle.Height(wide), mygostyle.LineHeight(deskStep), mygostyle.TextAlign(mygostyle.Center),
+						mygostyle.Left((wide-w)/2), mygostyle.Top((p.h-wide)/2), mygostyle.Rotate(90))
 				}
 				// The character being sung, of the line sung, is lit down
 				// to where the singing is in it (deskLit).
@@ -865,8 +880,7 @@ func (a *app) deskColumn(key int, pieces []deskPiece, color func(int) mygostyle.
 						return deskEdgeFaded(look.edge, fade(at))
 					}
 					return look.edge
-				}).Style(mygostyle.Position(mygostyle.Absolute)).
-					Left(width * float32(math.Cos(turn))).Top(width * float32(math.Sin(turn)))
+				}).Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Left(width*float32(math.Cos(turn))), mygostyle.Top(width*float32(math.Sin(turn))))
 			}
 		}
 		col("ink", color).Style(mygostyle.Position(mygostyle.Absolute)).Style(mygostyle.Left(0)).Style(mygostyle.Top(0))
@@ -906,31 +920,16 @@ func (a *app) deskNextChange(lines []lyrics.Line, pos time.Duration) time.Durati
 // deskUnlockView is the button that unlocks locked lyrics, in its window
 // over them while the pointer is over them (showDeskUnlock): it comes in.
 func (a *app) deskUnlockView() {
-	c := ui.Current()
 	a.floatTheme()
-	k := float32(1)
-	if since := a.desk.unlockSince; !since.IsZero() && a.motion != motionOff {
-		if k = easeRange(clamp01(float32(c.Now().Sub(since))/float32(160*time.Millisecond)), 0, 1); k < 1 {
-			// TODO(mygo 1.0): c.AnimationFrame is gone: an animated value (ui.NewAnimated, ui.Spring) or ui.OnFrame asks for frames while it moves; in a Draw, p.RepaintNext()
-			c.AnimationFrame()
-		}
-	}
-	// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-	ui.Row().Key("unlock-row").Style(mygostyle.Width(mygostyle.Fill), mygostyle.Height(mygostyle.Fill), mygostyle.Justify(mygostyle.Center), mygostyle.Align(mygostyle.Center), mygostyle.Opacity(k)).Style(mygostyle.ScaleX(0.85+0.15*k), mygostyle.ScaleY(0.85+0.15*k)).Children(func() {
-		b := ui.ButtonBase().Key("unlock").Style(mygostyle.Width(30), mygostyle.Height(30), mygostyle.Radius(999), mygostyle.Align(mygostyle.Center), mygostyle.Justify(mygostyle.Center)).FocusRing(false).Label("解锁桌面歌词")
-		fade := ui.Animation{Duration: 120 * time.Millisecond}
-		bg, fg := a.miniSurface().Alpha(0.78), white.Alpha(0.8)
-		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-
-		b.Style(mygostyle.Hover(mygostyle.Background(a.miniSurface().Alpha(0.96)), mygostyle.TextColor(white)))
-		b.Style(ui.Animate(&ui.Transition{Colors: true, Animation: fade}))
-		// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-		b.Style(mygostyle.Background(a.miniSurface().Alpha(0.78))).Style(mygostyle.TextColor(white.Alpha(0.8))).
-			Border(1, white.Alpha(0.14)).Shadow(0, 6, 16, -6, mygostyle.RGBA(0, 0, 0, 0.5))
+	ui.Row().Key("unlock-row").Style(mygostyle.Width(mygostyle.Fill), mygostyle.Height(mygostyle.Fill), mygostyle.Justify(mygostyle.Center), mygostyle.Align(mygostyle.Center),
+		mygostyle.Enter(mygostyle.Opacity(0), mygostyle.Scale(0.85)),
+		ui.Animate(&ui.Transition{Opacity: true, Pose: true, Animation: ui.Animation{Duration: 160 * time.Millisecond}})).Children(func() {
+		b := ui.ButtonBase().Key("unlock").Style(mygostyle.Width(30), mygostyle.Height(30), mygostyle.Radius(999), mygostyle.Align(mygostyle.Center), mygostyle.Justify(mygostyle.Center),
+			mygostyle.Background(a.miniSurface().Alpha(0.78)), mygostyle.TextColor(white.Alpha(0.8)),
+			mygostyle.Hover(mygostyle.Background(a.miniSurface().Alpha(0.96)), mygostyle.TextColor(white)),
+			mygostyle.BorderWidth(1), mygostyle.BorderColor(white.Alpha(0.14)),
+			mygostyle.Shadow(mygostyle.BoxShadow{X: 0, Y: 6, Blur: 16, Spread: -6, Color: mygostyle.RGBA(0, 0, 0, 0.5)}),
+			ui.Animate(&ui.Transition{Colors: true, Animation: ui.Animation{Duration: 120 * time.Millisecond}})).FocusRing(false).Label("解锁桌面歌词")
 		b.Children(func() { ui.Icon(iconUnlock).Style(mygostyle.Width(14), mygostyle.Height(14)) })
 		b.OnClick(func() {
 			a.toggleDeskLock()
@@ -951,17 +950,17 @@ func (a *app) deskLine(key, text string, words []lyrics.Word, pos time.Duration,
 		if main {
 			weight = 800
 		}
-		e = e.Style(mygostyle.FontSize(size)).Style(mygostyle.FontWeight(weight)).Style(mygostyle.MaxWidth(deskRoom))
+		e = e.Style(mygostyle.FontSize(size), mygostyle.FontWeight(weight), mygostyle.MaxWidth(deskRoom))
 		if wrap {
-			return e.MaxLines(2).TextAlign(mygostyle.Center)
+			return e.Style(mygostyle.MaxLines(2), mygostyle.TextAlign(mygostyle.Center))
 		}
-		return e.SingleLine()
+		return e.Style(mygostyle.SingleLine(true))
 	}
 	byWord := main && len(words) > 0
 	// lay is the line in color, or each word in a color of its own.
 	lay := func(key any, color func(wd lyrics.Word) mygostyle.Color) ui.Element {
 		if !byWord {
-			return style(ui.Text(text).Key(key)).Style(mygostyle.TextColor(color(lyricmygostyle.Word{})))
+			return style(ui.Text(text).Key(key)).Style(mygostyle.TextColor(color(lyrics.Word{})))
 		}
 		return style(ui.RichText(func() {}).Key(key)).Children(func() {
 			for i, wd := range words {
@@ -981,8 +980,7 @@ func (a *app) deskLine(key, text string, words []lyrics.Word, pos time.Duration,
 			width := max(1.1, size*0.055)
 			for i := range 8 {
 				turn := float64(i) * math.Pi / 4
-				lay(i, flat(look.edge)).Style(mygostyle.Position(mygostyle.Absolute)).
-					Left(width * float32(math.Cos(turn))).Top(width * float32(math.Sin(turn)))
+				lay(i, flat(look.edge)).Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Left(width*float32(math.Cos(turn))), mygostyle.Top(width*float32(math.Sin(turn))))
 			}
 		}
 		var line ui.Element
@@ -1072,23 +1070,24 @@ var deskToolsOutEase = ui.CubicBezier(0.4, 0, 1, 1)
 // quicker, all at once with motion off.
 func (a *app) deskToolsIn(e ui.Element, on bool) float32 {
 	if a.motion == motionOff {
-		return e.Jump("in", b2f(on))
+		return b2f(on)
 	}
 	if on {
-		return e.AnimateTo("in", 1, ui.Animation{Spring: ui.SpringOptions{Duration: 320 * time.Millisecond, Bounce: 0.12}})
+		e.Style(mygostyle.Enter(mygostyle.Opacity(0), mygostyle.Scale(0.9)),
+			ui.Animate(&ui.Transition{Opacity: true, Pose: true, Animation: ui.Animation{Spring: ui.SpringOptions{Duration: 320 * time.Millisecond, Bounce: 0.12}}}))
+		return 1
 	}
-	return e.AnimateTo("in", 0, ui.Animation{Duration: 140 * time.Millisecond, Ease: deskToolsOutEase})
+	return 0
 }
 
 // deskToolsFollow is where the capsule of e, in k, goes to be at r: it glides
 // after the lyrics as they grow or shrink, a line coming or a reading over
 // it, and slides along their side; away, it is there at once.
 func (a *app) deskToolsFollow(e ui.Element, r ui.Rect, k float32) (float32, float32) {
-	if k < 0.02 || a.motion == motionOff {
-		return e.Jump("x", r.X), e.Jump("y", r.Y)
+	if k >= 0.02 && a.motion != motionOff {
+		e.Style(ui.Animate(&ui.Transition{Position: true, Animation: ui.Animation{Spring: ui.SpringOptions{Duration: 380 * time.Millisecond}}}))
 	}
-	glide := ui.Animation{Spring: ui.SpringOptions{Duration: 380 * time.Millisecond}}
-	return e.AnimateTo("x", r.X, glide), e.AnimateTo("y", r.Y, glide)
+	return r.X, r.Y
 }
 
 // deskToolsBar is the capsule of tools on side of the lyrics, come in as far
@@ -1103,25 +1102,26 @@ func (a *app) deskToolsBar(look deskLook, side deskSide, on bool, k float32, sty
 	} else {
 		bar = ui.Row().Key("tools").Style(mygostyle.Height(deskToolsThick))
 	}
-	bar.Style(mygostyle.Padding(2)).Style(mygostyle.Gap(1)).Style(mygostyle.Radius(999)).AlignItems(mygostyle.Center).
-		Background(a.miniSurface().Alpha(0.94)).Border(1, white.Alpha(0.14)).Shadow(0, 6, 16, -6, mygostyle.RGBA(0, 0, 0, 0.5))
+	bar.Style(mygostyle.Padding(2), mygostyle.Gap(1), mygostyle.Radius(999), mygostyle.Align(mygostyle.Center),
+		mygostyle.Background(a.miniSurface().Alpha(0.94)), mygostyle.BorderWidth(1), mygostyle.BorderColor(white.Alpha(0.14)),
+		mygostyle.Shadow(mygostyle.BoxShadow{X: 0, Y: 6, Blur: 16, Spread: -6, Color: mygostyle.RGBA(0, 0, 0, 0.5)}))
 	if on {
 		a.desk.toolsAt = bar.LayoutBounds()
 	}
-	bar.Style(ui.LiveOpacity(min(k, 1)))
+	bar.Style(mygostyle.Opacity(min(k, 1)))
 	if a.motion == motionFull {
 		// Out of the lyrics' edge: from it, toward where it goes.
 		away := (1 - k) * 10
 		scale := 0.9 + 0.1*k
 		switch side {
 		case deskToolsOver:
-			bar.TransformOrigin(0.5, 1).Translate(0, away)
+			bar.Style(mygostyle.Origin(0.5, 1), mygostyle.Translate(0, away))
 		case deskToolsUnder:
-			bar.TransformOrigin(0.5, 0).Translate(0, -away)
+			bar.Style(mygostyle.Origin(0.5, 0), mygostyle.Translate(0, -away))
 		case deskToolsLeft:
-			bar.TransformOrigin(1, 0.5).Translate(away, 0)
+			bar.Style(mygostyle.Origin(1, 0.5), mygostyle.Translate(away, 0))
 		case deskToolsRight:
-			bar.TransformOrigin(0, 0.5).Translate(-away, 0)
+			bar.Style(mygostyle.Origin(0, 0.5), mygostyle.Translate(-away, 0))
 		}
 		bar.Style(mygostyle.ScaleX(scale), mygostyle.ScaleY(scale))
 	}
@@ -1130,23 +1130,12 @@ func (a *app) deskToolsBar(look deskLook, side deskSide, on bool, k float32, sty
 		// would move those beside it from under the pointer, between two
 		// clicks.
 		chip := func(key, says string, wide float32, hot mygostyle.Color, do func(), inside func()) ui.Element {
-			b := ui.ButtonBase().Key(key).Style(mygostyle.Width(wide), mygostyle.Height(26), mygostyle.Radius(13), mygostyle.Gap(6), mygostyle.Align(mygostyle.Center), mygostyle.Justify(mygostyle.Center)).FocusRing(false).Label(says)
-			bg, fg := mygostyle.Transparent, white.Alpha(0.8)
-			// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-
-			b.Style(mygostyle.Hover(mygostyle.Background(hot), mygostyle.TextColor(white)))
-			b.Style(ui.Animate(&ui.Transition{Colors: true, Animation: fade}))
-			// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-			b.Style(mygostyle.Background(mygostyle.Transparent)).Style(mygostyle.TextColor(white.Alpha(0.8)))
-			press := mygostyle.Transform{}
-			// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
-			if b.Pressed() {
-				press.Scale = 0.9
-			}
-			// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-			b.AnimatePose(press, ui.Snappy).Children(inside)
+			b := ui.ButtonBase().Key(key).Style(mygostyle.Width(wide), mygostyle.Height(26), mygostyle.Radius(13), mygostyle.Gap(6), mygostyle.Align(mygostyle.Center), mygostyle.Justify(mygostyle.Center),
+				mygostyle.Hover(mygostyle.Background(hot), mygostyle.TextColor(white)),
+				mygostyle.Background(mygostyle.Transparent), mygostyle.TextColor(white.Alpha(0.8)),
+				mygostyle.Pressed(mygostyle.Scale(0.9)),
+				ui.Animate(&ui.Transition{Colors: true, Pose: true, Animation: fade})).FocusRing(false).Label(says)
+			b.Children(inside)
 			b.OnClick(func() {
 				do()
 			})
@@ -1327,132 +1316,141 @@ func (a *app) morphView() {
 	if m.at.IsZero() {
 		m.at = now
 	}
-	t := clamp01(float32(now.Sub(m.at)) / float32(morphTime))
-	// The window comes in over the capsule as that arrives, or goes off it
-	// before that leaves: what is on it doesn't pop in, or out.
-	const handOver = 0.62
-	var move float32
-	if m.toMini {
-		move = t
-		a.win.SetOpacity(float64(1 - easeRange(t, 0, 0.75)))
-		// The window is made at the start, but shown only as the capsule
-		// arrives, as before: made as it should show, its making is a
-		// stall the capsule waits on; shown unseen, it draws nothing until
-		// it is seen, and pops in whole at the end of its fade.
-		if !m.placed {
-			m.placed = true
-			a.makeMini()
+	// The way runs on frames of its own, the view made again as they pass.
+	progress := ui.NewSignal(uint64(0))
+	ui.OnFrame(func(f ui.Frame) bool {
+		if m.win == nil || f.Now.Sub(m.at) >= morphTime {
+			return false
 		}
-		if t >= handOver {
-			if !m.handed {
-				m.handed = true
-				a.placeMini()
+		progress.Set(progress.Peek() + 1)
+		return true
+	})
+	ui.Dynamic(func() {
+		progress.Get()
+		t := clamp01(float32(c.Now().Sub(m.at)) / float32(morphTime))
+		// The window comes in over the capsule as that arrives, or goes off it
+		// before that leaves: what is on it doesn't pop in, or out.
+		const handOver = 0.62
+		var move float32
+		if m.toMini {
+			move = t
+			a.win.SetOpacity(float64(1 - easeRange(t, 0, 0.75)))
+			// The window is made at the start, but shown only as the capsule
+			// arrives, as before: made as it should show, its making is a
+			// stall the capsule waits on; shown unseen, it draws nothing until
+			// it is seen, and pops in whole at the end of its fade.
+			if !m.placed {
+				m.placed = true
+				a.makeMini()
 			}
-			a.miniWin.SetOpacity(float64(easeRange(t, handOver, 1)))
-		}
-	} else {
-		move = clamp01((t - 0.14) / 0.86)
-		// The window is all there before the capsule lands, for the bar's
-		// glass to be there to melt into.
-		a.win.SetOpacity(float64(easeRange(t, 0.2, 0.72)))
-		if !m.handed {
-			a.miniWin.SetOpacity(float64(1 - easeRange(t, 0, 0.2)))
-			if t >= 0.2 {
-				m.handed = true
-				a.miniWin.Hide()
-				a.miniWin.SetOpacity(1)
-			}
-		}
-	}
-	k := 1 - (1-move)*(1-move)*(1-move)
-	box, disc := lerpRect(m.box[0], m.box[1], k), lerpRect(m.disc[0], m.disc[1], k)
-	if m.square {
-		// The cover is to fill the capsule, clipped to it: going out it
-		// grows a little ahead of it, and coming back stays filling it a
-		// little longer, so the two meet gently rather than at the last
-		// frame.
-		kc := 1 - (1-move)*(1-move)*(1-move)*(1-move)*(1-move)
-		if !m.toMini {
-			kc = k * k
-		}
-		disc = lerpRect(m.disc[0], m.disc[1], kc)
-	}
-	// Back on the bar, the solid capsule clears into the bar's glass under
-	// it: its fill thins first, its edge and shadow after, and its cover
-	// last, onto the bar's own.
-	fill, edge, cover := float32(1), float32(1), float32(1)
-	if !m.toMini {
-		fill = 1 - easeRange(move, 0.5, 0.92)
-		edge = 1 - easeRange(move, 0.7, 1)
-		cover = 1 - easeRange(move, 0.8, 1)
-	}
-	corner := lerp(m.corner[0], m.corner[1], k)
-	// TODO(mygo 1.0): .Left(box.X) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Top(box.Y) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Size(box.W) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(…), s.Height(…), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Radius(corner) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Background(a.miniSurface().Alpha(fill)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Border(white.Alpha((0.14 + 0.12*(1-fill)) * edge)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderWidth(…), s.BorderColor(…), or the style s.Dynamic(func() s.Attr {…})
-	capsule := ui.Box().Key("capsule").Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Left(box.X), mygostyle.Top(box.Y), mygostyle.Width(box.W), mygostyle.Height(box.H), mygostyle.Radius(corner), mygostyle.Background(a.miniSurface().Alpha(fill)), mygostyle.BorderWidth(1), mygostyle.BorderColor(white.Alpha((0.14+0.12*(1-fill))*edge)), mygostyle.Shadow(mygostyle.BoxShadow{X: 0, Y: 12, Blur: 30, Spread: -10, Color: mygostyle.RGBA(0, 0, 0, 0.45*fill)}))
-	tr := a.pl.Current()
-	discs := m.round[0] >= m.disc[0].W/2-0.5 && m.round[1] >= m.disc[1].W/2-0.5
-	// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-	switch {
-	case tr == nil || cover <= 0:
-	case discs && a.spins():
-		// TODO(mygo 1.0): .Left(disc.X) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Top(disc.Y) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		a.barDisc(tr, disc.W, discSmooth).Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Left(disc.X), mygostyle.Top(disc.Y), mygostyle.Opacity(cover))
-	default:
-		// Its corners go from the one end's to the other's, rather than a
-		// disc that turns square as the mini window takes over; inside the
-		// capsule, which clips it to its own.
-		r := lerp(m.round[0], m.round[1], k)
-		if m.square {
-			// TODO(mygo 1.0): .Clip is an attribute now: put s.Overflow(s.Clip) in the element's Style, given a signal or a function of the state
-			capsule.Clip()
-		}
-		capsule.Children(func() {
-			// TODO(mygo 1.0): .Left(disc.X - box.X) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Top(disc.Y - box.Y) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Size(disc.W) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(…), s.Height(…), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Radius(r) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Shadow(mygostyle.RGBA(0, 0, 0, 0.4*cover*(1-b2f(m.square)))) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Shadow(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Box().Key("morph-cover").Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Left(disc.X-box.X), mygostyle.Top(disc.Y-box.Y), mygostyle.Width(disc.W), mygostyle.Height(disc.H), mygostyle.Radius(r), mygostyle.Opacity(cover), mygostyle.Shadow(mygostyle.BoxShadow{X: 0, Y: 6, Blur: 18, Spread: -6, Color: mygostyle.RGBA(0, 0, 0, 0.4*cover*(1-b2f(m.square)))})).Children(func() {
-				a.coverFill(tr.Album.PicURL, m.artPx, r)
-				if m.square {
-					// The square's shade, coming as the cover grows into it.
-					near := easeRange(k, 0.45, 1)
-					if !m.toMini {
-						near = 1 - easeRange(k, 0, 0.55)
-					}
-					// TODO(mygo 1.0): .Opacity(near) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Opacity(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					ui.Box().Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Top(0), mygostyle.Left(0), mygostyle.Right(0), mygostyle.Bottom(0), mygostyle.Opacity(near)).PassThrough(true).
-						Draw(func(p *ui.Painter, rr ui.Rect) { drawSquareShade(p, rr, 0) })
+			if t >= handOver {
+				if !m.handed {
+					m.handed = true
+					a.placeMini()
 				}
-			})
-		})
-	}
-	// TODO(mygo 1.0): c.AnimationFrame is gone: an animated value (ui.NewAnimated, ui.Spring) or ui.OnFrame asks for frames while it moves; in a Draw, p.RepaintNext()
-	c.AnimationFrame()
-	if t < 1 {
-		return
-	}
-	if m.ending++; m.ending < 3 {
-		return
-	}
-	win, toMini := m.win, m.toMini
-	m.win = nil
-	// Not from within its own frame.
-	a.post(func() {
-		win.Hide()
-		win.Destroy()
-		if toMini {
-			a.hideMain()
+				a.miniWin.SetOpacity(float64(easeRange(t, handOver, 1)))
+			}
 		} else {
-			a.dropFloat(&a.miniWin)
+			move = clamp01((t - 0.14) / 0.86)
+			// The window is all there before the capsule lands, for the bar's
+			// glass to be there to melt into.
+			a.win.SetOpacity(float64(easeRange(t, 0.2, 0.72)))
+			if !m.handed {
+				a.miniWin.SetOpacity(float64(1 - easeRange(t, 0, 0.2)))
+				if t >= 0.2 {
+					m.handed = true
+					a.miniWin.Hide()
+					a.miniWin.SetOpacity(1)
+				}
+			}
 		}
-		a.win.SetOpacity(1)
+		k := 1 - (1-move)*(1-move)*(1-move)
+		box, disc := lerpRect(m.box[0], m.box[1], k), lerpRect(m.disc[0], m.disc[1], k)
+		if m.square {
+			// The cover is to fill the capsule, clipped to it: going out it
+			// grows a little ahead of it, and coming back stays filling it a
+			// little longer, so the two meet gently rather than at the last
+			// frame.
+			kc := 1 - (1-move)*(1-move)*(1-move)*(1-move)*(1-move)
+			if !m.toMini {
+				kc = k * k
+			}
+			disc = lerpRect(m.disc[0], m.disc[1], kc)
+		}
+		// Back on the bar, the solid capsule clears into the bar's glass under
+		// it: its fill thins first, its edge and shadow after, and its cover
+		// last, onto the bar's own.
+		fill, edge, cover := float32(1), float32(1), float32(1)
+		if !m.toMini {
+			fill = 1 - easeRange(move, 0.5, 0.92)
+			edge = 1 - easeRange(move, 0.7, 1)
+			cover = 1 - easeRange(move, 0.8, 1)
+		}
+		corner := lerp(m.corner[0], m.corner[1], k)
+		// TODO(mygo 1.0): .Left(box.X) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Top(box.Y) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Size(box.W) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(…), s.Height(…), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Radius(corner) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Background(a.miniSurface().Alpha(fill)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Border(white.Alpha((0.14 + 0.12*(1-fill)) * edge)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderWidth(…), s.BorderColor(…), or the style s.Dynamic(func() s.Attr {…})
+		capsule := ui.Box().Key("capsule").Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Left(box.X), mygostyle.Top(box.Y), mygostyle.Width(box.W), mygostyle.Height(box.H), mygostyle.Radius(corner), mygostyle.Background(a.miniSurface().Alpha(fill)), mygostyle.BorderWidth(1), mygostyle.BorderColor(white.Alpha((0.14+0.12*(1-fill))*edge)), mygostyle.Shadow(mygostyle.BoxShadow{X: 0, Y: 12, Blur: 30, Spread: -10, Color: mygostyle.RGBA(0, 0, 0, 0.45*fill)}))
+		tr := a.pl.Current()
+		discs := m.round[0] >= m.disc[0].W/2-0.5 && m.round[1] >= m.disc[1].W/2-0.5
+		// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+		switch {
+		case tr == nil || cover <= 0:
+		case discs && a.spins():
+			// TODO(mygo 1.0): .Left(disc.X) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			// TODO(mygo 1.0): .Top(disc.Y) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			a.barDisc(tr, disc.W, discSmooth).Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Left(disc.X), mygostyle.Top(disc.Y), mygostyle.Opacity(cover))
+		default:
+			// Its corners go from the one end's to the other's, rather than a
+			// disc that turns square as the mini window takes over; inside the
+			// capsule, which clips it to its own.
+			r := lerp(m.round[0], m.round[1], k)
+			if m.square {
+				capsule.Style(mygostyle.Overflow(mygostyle.Clip))
+			}
+			capsule.Children(func() {
+				// TODO(mygo 1.0): .Left(disc.X - box.X) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				// TODO(mygo 1.0): .Top(disc.Y - box.Y) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				// TODO(mygo 1.0): .Size(disc.W) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(…), s.Height(…), or the style s.Dynamic(func() s.Attr {…})
+				// TODO(mygo 1.0): .Radius(r) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				// TODO(mygo 1.0): .Shadow(mygostyle.RGBA(0, 0, 0, 0.4*cover*(1-b2f(m.square)))) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Shadow(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Box().Key("morph-cover").Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Left(disc.X-box.X), mygostyle.Top(disc.Y-box.Y), mygostyle.Width(disc.W), mygostyle.Height(disc.H), mygostyle.Radius(r), mygostyle.Opacity(cover), mygostyle.Shadow(mygostyle.BoxShadow{X: 0, Y: 6, Blur: 18, Spread: -6, Color: mygostyle.RGBA(0, 0, 0, 0.4*cover*(1-b2f(m.square)))})).Children(func() {
+					a.coverFill(tr.Album.PicURL, m.artPx, r)
+					if m.square {
+						// The square's shade, coming as the cover grows into it.
+						near := easeRange(k, 0.45, 1)
+						if !m.toMini {
+							near = 1 - easeRange(k, 0, 0.55)
+						}
+						// TODO(mygo 1.0): .Opacity(near) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Opacity(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+						ui.Box().Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Top(0), mygostyle.Left(0), mygostyle.Right(0), mygostyle.Bottom(0), mygostyle.Opacity(near)).PassThrough(true).
+							Draw(func(p *ui.Painter, rr ui.Rect) { drawSquareShade(p, rr, 0) })
+					}
+				})
+			})
+		}
+		if t < 1 {
+			return
+		}
+		if m.ending++; m.ending < 3 {
+			return
+		}
+		win, toMini := m.win, m.toMini
+		m.win = nil
+		// Not from within its own frame.
+		a.post(func() {
+			win.Hide()
+			win.Destroy()
+			if toMini {
+				a.hideMain()
+			} else {
+				a.dropFloat(&a.miniWin)
+			}
+			a.win.SetOpacity(1)
+		})
 	})
 }
 

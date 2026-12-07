@@ -30,60 +30,52 @@ type marqueeState struct {
 // does not fit. The box is what to place and size; the label is the text,
 // for what flies from it.
 func (a *app) marqueeLine(key, text string, size float32, weight int, spacing float32) (box, label ui.Element) {
-	c := ui.Current()
-	box = ui.Box().Key(key).Style(style.Shrink(1), style.MinWidth(0), style.Overflow(style.ClipX))
 	if a.more.marquees == nil {
 		a.more.marquees = map[string]*marqueeState{}
 	}
 	s := a.more.marquees[key]
-	now := time.Now()
 	if s == nil || s.text != text {
-		s = &marqueeState{text: text, start: now}
+		s = &marqueeState{text: text, start: time.Now()}
 		a.more.marquees[key] = s
 	}
-	over := box.Hovered()
-	if over && !s.hover && a.marqueeDone(s, now) {
-		s.start = now
-	}
-	s.hover = over
-
-	room := box.LayoutBounds().W
-	// TODO(mygo 1.0): c.MeasureText is gone: lay the text out with ui.ShapeText, or its spans with ui.ShapeRichText, and read its Width and Height
-	w, _ := c.MeasureText(0, ui.Span{Text: text, Style: style.Of(style.FontSize(size), style.FontWeight(style.Weight(weight)), style.LetterSpacing(spacing))})
-	run := w - room
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-	if room <= 0 || run <= 1 {
-		box.Children(func() {
-			label = ui.Text(text).Style(style.FontSize(size), style.FontWeight(style.Weight(weight)), style.LetterSpacing(spacing), style.SingleLine(true))
-		})
-		return box, label
-	}
-	slide := time.Duration(float64(run) / marqueeSpeed * float64(time.Second))
-	s.slide = slide
-	off := float32(0)
-	if !a.marqueeDone(s, now) {
-		round := 2*marqueeHold + 2*slide
-		t := now.Sub(s.start) % round
+	look := style.Of(style.FontSize(size), style.FontWeight(style.Weight(weight)), style.LetterSpacing(spacing))
+	off := ui.NewSignal(float32(0))
+	box = ui.Box().Key(key).Style(style.Shrink(1), style.MinWidth(0), style.Overflow(style.ClipX))
+	room := box.Size()
+	// The slide runs a frame at a time: where in its round it is comes
+	// from the clock, so frames that came late lose nothing. It stops
+	// once its rounds are done, and the pointer starts it again.
+	var loop *ui.FrameLoop
+	loop = ui.OnFrame(func(f ui.Frame) bool {
+		run := ui.ShapeText(text, look, 0).Width - room.Get().Width
+		if run <= 1 || a.marqueeDone(s, f.Now) {
+			off.Set(0)
+			return false
+		}
+		s.slide = time.Duration(float64(run) / marqueeSpeed * float64(time.Second))
+		round := 2*marqueeHold + 2*s.slide
+		t := f.Now.Sub(s.start) % round
 		switch {
 		case t < marqueeHold:
-			// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-			c.After(marqueeHold - t)
-		case t < marqueeHold+slide:
-			off = run * float32(easeInOut(float64(t-marqueeHold)/float64(slide)))
-			// TODO(mygo 1.0): c.AnimationFrame is gone: an animated value (ui.NewAnimated, ui.Spring) or ui.OnFrame asks for frames while it moves; in a Draw, p.RepaintNext()
-			c.AnimationFrame()
-		case t < 2*marqueeHold+slide:
-			off = run
-			// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-			c.After(2*marqueeHold + slide - t)
+			off.Set(0)
+		case t < marqueeHold+s.slide:
+			off.Set(run * float32(easeInOut(float64(t-marqueeHold)/float64(s.slide))))
+		case t < 2*marqueeHold+s.slide:
+			off.Set(run)
 		default:
-			off = run * float32(1-easeInOut(float64(t-2*marqueeHold-slide)/float64(slide)))
-			c.AnimationFrame()
+			off.Set(run * float32(1-easeInOut(float64(t-2*marqueeHold-s.slide)/float64(s.slide))))
 		}
-	}
+		return true
+	})
+	box.OnHover(func(in bool) {
+		if in && !s.hover && a.marqueeDone(s, time.Now()) {
+			s.start = time.Now()
+			loop.Start()
+		}
+		s.hover = in
+	})
 	box.Children(func() {
-		// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-		label = ui.Text(text).Style(style.FontSize(size), style.FontWeight(style.Weight(weight)), style.LetterSpacing(spacing), style.NoWrap(true)).Style(s.Translate(-off, 0))
+		label = ui.Text(text).Style(look, style.SingleLine(true), style.X(func() float32 { return -off.Get() }))
 	})
 	return box, label
 }

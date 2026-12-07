@@ -29,13 +29,9 @@ func (a *app) downloadsPage() {
 	a.toolRows(tracks, true, a.downloadsHeader)
 }
 
-// scanText says how far the folder's reading has come, and asks for the
-// frame that says the next.
+// scanText says how far the folder's reading has come.
 func (a *app) scanText() string {
-	c := ui.Current()
 	_, done, all := a.scanningDownloads()
-	// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-	c.After(300 * time.Millisecond)
 	if all == 0 {
 		return "正在读取文件夹…"
 	}

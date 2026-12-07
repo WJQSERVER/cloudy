@@ -35,24 +35,24 @@ func (p *privatePresentation) admit(k float32, open bool, mode int) {
 		p.contents, p.chat = true, true
 		return
 	}
+	now := c.Now()
 	if !p.contents && k == 1 {
 		if p.completeAt.IsZero() {
-			p.completeAt = c.Now()
+			p.completeAt = now
 		}
-		if c.Now().After(p.completeAt) {
-			p.contents, p.contactsAt = true, c.Now()
-		}
-		if !p.contents {
-			// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-			c.After(time.Millisecond)
+		if now.After(p.completeAt) {
+			p.contents, p.contactsAt = true, now
+		} else {
+			// The panel has finished growing: the content shows a moment
+			// later, once the glass is in.
+			c.After(time.Millisecond, func() { p.admit(k, open, mode) })
 		}
 	}
 	if p.contents && !p.chat {
-		if c.Now().Sub(p.contactsAt) >= rowStep {
+		if now.Sub(p.contactsAt) >= rowStep {
 			p.chat = true
 		} else {
-			// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-			c.After(rowStep - c.Now().Sub(p.contactsAt))
+			c.After(rowStep-now.Sub(p.contactsAt), func() { p.admit(k, open, mode) })
 		}
 	}
 }

@@ -69,29 +69,34 @@ func (a *app) togetherStartView(ink paneInk) {
 		a.togetherFriends(ink)
 		// TODO(mygo 1.0): menuLine no longer takes a context: give the key to the element it makes with .Key
 		menuLine(ink)
-		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-		if row := a.menuRow(menuAction{label: "复制邀请链接", icon: iconLink}, false, true, ink); row.Clicked() && t.busy == "" {
-			a.togetherCreate(t.song, 0)
-		}
+		a.menuRow(menuAction{label: "复制邀请链接", icon: iconLink}, false, true, ink).OnClick(func() {
+			if t.busy == "" {
+				a.togetherCreate(t.song, 0)
+			}
+		})
 		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if t.pasting {
 			// TODO(mygo 1.0): .Background(ink.hover) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			field := ui.Row().Key("link-row").Style(s.Height(36), s.Margin(4, 0, 0, 0), s.Padding(0, 4, 0, 14), s.Gap(6), s.Radius(999), s.Align(s.Center), s.Background(ink.hover))
 			field.Children(func() {
-				// TODO(mygo 1.0): ui.TextInputBase takes a signal in 1.0, not a pointer: keep t.link in a *ui.Signal and pass it
-				in := ui.TextInputBase(&t.link).
-					Placeholder("粘贴一起听链接").Key("link").AutoFocus().Style(s.Grow(1), s.MinWidth(0), s.FontSize(12.5)).Label("一起听链接")
-				ready := strings.Contains(t.link, "http") && t.busy == ""
-				// TODO(mygo 1.0): settingAction no longer takes a context: give the key to the element it makes with .Key
-				// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-				// TODO(mygo 1.0): Submitted() is gone: run the code in .OnSubmit(func() { … })
-				if settingAction(ink, a.pal.accent, "加入", nil, !ready, false).Clicked() || in.Submitted() && ready {
-					a.togetherJoin(t.link)
+				link := ui.NewSignal(t.link)
+				ui.Watch(link.Get, func(_, v string) { t.link = v })
+				ready := func() bool { return strings.Contains(link.Get(), "http") && t.busy == "" }
+				join := func() {
+					if ready() {
+						a.togetherJoin(link.Get())
+					}
 				}
+				ui.TextInputBase(link).
+					Placeholder("粘贴一起听链接").OnSubmit(join).AutoFocus().
+					Style(s.Grow(1), s.MinWidth(0), s.FontSize(12.5)).Label("一起听链接").Key("link")
+				settingAction(ink, a.pal.accent, "加入", nil, false, false).OnClick(join)
 			})
-		} else if row := a.menuRow(menuAction{label: "粘贴链接加入…", icon: iconClipboard}, false, true, ink); row.Clicked() {
-			t.pasting = true
+		} else {
+			a.menuRow(menuAction{label: "粘贴链接加入…", icon: iconClipboard}, false, true, ink).OnClick(func() {
+				t.pasting = true
+			})
 		}
 		switch t.busy {
 		case "create":
@@ -186,10 +191,9 @@ func (a *app) togetherWaitView(ink paneInk) {
 		a.togetherFriends(ink)
 		// TODO(mygo 1.0): menuLine no longer takes a context: give the key to the element it makes with .Key
 		menuLine(ink)
-		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … }) (left as it is: the if has an init, an else, or leaves the function)
-		if row := a.menuRow(menuAction{label: "取消", icon: iconX, danger: true}, false, true, ink); row.Clicked() {
+		a.menuRow(menuAction{label: "取消", icon: iconX, danger: true}, false, true, ink).OnClick(func() {
 			a.togetherLeave()
-		}
+		})
 	})
 }
 
@@ -222,10 +226,9 @@ func (a *app) togetherRoomView(ink paneInk) {
 		})
 		// TODO(mygo 1.0): menuLine no longer takes a context: give the key to the element it makes with .Key
 		menuLine(ink)
-		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … }) (left as it is: the if has an init, an else, or leaves the function)
-		if row := a.menuRow(menuAction{label: "退出一起听", icon: iconSignOut, danger: true}, false, true, ink); row.Clicked() {
+		a.menuRow(menuAction{label: "退出一起听", icon: iconSignOut, danger: true}, false, true, ink).OnClick(func() {
 			a.togetherLeave()
-		}
+		})
 	})
 }
 
@@ -307,22 +310,13 @@ func (a *app) togetherAvatars(size float32, color s.Color, ring s.Color) ui.Elem
 	if t.room.Connected {
 		label = "和 " + a.togetherPartnerName() + " 一起听"
 	}
-	b := ui.ButtonBase().Style(s.Height(size+10), s.Padding(0, 5, 0, 5), s.Radius(999), s.Align(s.Center)).Label(label).Tooltip(label).FocusRing(false)
-	bg := s.Transparent
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-
-	b.Style(s.Hover(s.Background(color.Alpha(0.1))))
-	b.Style(ui.Animate(&ui.Transition{Colors: true, Animation: motionHover}))
-	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-	b.Style(s.Background(s.Transparent))
-	pose := s.Transform{}
-	// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
-	if b.Pressed() {
-		pose.Scale = 0.96
-	}
-	// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-	b.AnimatePose(pose, ui.Snappy)
+	b := ui.ButtonBase().Style(
+		s.Height(size+10), s.Padding(0, 5, 0, 5), s.Radius(999), s.Align(s.Center),
+		s.Background(s.Transparent),
+		s.Hover(s.Background(color.Alpha(0.1))),
+		s.Pressed(s.Scale(0.96)),
+		ui.Animate(&ui.Transition{Colors: true, Pose: true, Animation: motionHover}),
+	).Label(label).Tooltip(label).FocusRing(false)
 	me := ""
 	if a.profile != nil {
 		me = a.profile.AvatarURL
@@ -335,7 +329,7 @@ func (a *app) togetherAvatars(size float32, color s.Color, ring s.Color) ui.Elem
 			// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 			// TODO(mygo 1.0): .Size is an attribute now: put s.Width(…), s.Height(…) in the element's Style, given a signal or a function of the state
 			// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-			seat.Style(s.BorderWidth(1.2), s.BorderColor(color.Alpha(0.45))).Size(size, size).Margin(0, 0, 0, -size/4)
+			seat.Style(s.BorderWidth(1.2), s.BorderColor(color.Alpha(0.45)), s.Width(size), s.Height(size), s.Margin(0, 0, 0, -size/4))
 			return
 		}
 		if t.unstable {

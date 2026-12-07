@@ -264,15 +264,13 @@ func (a *app) programRow(d *podcastData, i int, cur *netease.Track) {
 	playing := cur != nil && cur.ProgramID == pr.ID
 	row := ui.ButtonBase().Style(style.Height(60), style.Padding(0, 12, 0, 12), style.Gap(14), style.Radius(8), style.Align(style.Center)).FocusRing(false).
 		Label(pr.Name).Disabled(pr.MainSong.ID == 0)
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	switch {
-	case playing:
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+	if playing {
 		row.Style(style.Background(p.accent.Alpha(0.08)))
-	case row.Hovered():
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		row.Style(style.Background(p.hover))
+	} else {
+		row.Style(style.Hover(style.Background(p.hover)))
 	}
+	hovered := ui.NewSignal(false)
+	row.OnHover(hovered.Set)
 	row.Children(func() {
 		cover := pr.CoverURL
 		if cover == "" {
@@ -293,12 +291,10 @@ func (a *app) programRow(d *podcastData, i int, cur *netease.Track) {
 		}
 		// A liked episode's heart shows; the others' as the pointer is on them.
 		ui.Box().Style(style.Width(32), style.Height(32), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
-			// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-			if a.likedPrograms[pr.ID] || row.Hovered() {
+			ui.Show(func() bool { return a.likedPrograms[pr.ID] || hovered.Get() }, func() {
 				tr := pr.Track(d.podcast)
-				// TODO(mygo 1.0): likeButton no longer takes a context: give the key to the element it makes with .Key
 				a.likeButton(&tr, 15, p.muted)
-			}
+			})
 		})
 		// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(clock(time.Duration(pr.Duration)*time.Millisecond)).Style(style.FontSize(12), style.FontFeatures("tnum"), style.TextColor(p.muted))
@@ -311,12 +307,7 @@ func (a *app) programRow(d *podcastData, i int, cur *netease.Track) {
 // podcastRow is a podcast in a list, opening its page.
 func (a *app) podcastRow(pod *netease.Podcast) {
 	p := a.pal
-	row := ui.ButtonBase().Style(style.Padding(10, 12), style.Gap(14), style.Radius(14), style.Align(style.Center)).FocusRing(false).Label(pod.Name)
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	if row.Hovered() {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		row.Style(style.Background(p.hover))
-	}
+	row := ui.ButtonBase().Style(style.Padding(10, 12), style.Gap(14), style.Radius(14), style.Align(style.Center), style.Hover(style.Background(p.hover))).FocusRing(false).Label(pod.Name)
 	row.Children(func() {
 		a.cover(pod.PicURL, 160, 64, 8)
 		ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(4)).Children(func() {
@@ -457,7 +448,7 @@ func (a *app) podcastsPage() {
 	}
 	top, bottom := a.insets()
 	// TODO(mygo 1.0): .Padding(top + pageGap) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	ui.ScrollView().Key("podcasts").TrackScroll(&a.pageScroll).Style(style.Grow(1), style.Padding(top+pageGap, pagePad, bottom+48, pagePad)).ScrollbarInsets(style.Pad(top, 0, bottom, 0)).Children(func() {
+	ui.ScrollView().Key("podcasts").TrackScroll(a.pageScroll).Style(style.Grow(1), style.Padding(top+pageGap, pagePad, bottom+48, pagePad)).ScrollbarInsets(style.Pad(top, 0, bottom, 0)).Children(func() {
 		a.startMark()
 		defer a.endMark()
 		a.heading("播客", "")

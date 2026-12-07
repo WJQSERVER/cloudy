@@ -72,8 +72,6 @@ func (a *app) revealFrame() {
 		}
 	}
 	c.Root().Effect(r)
-	// TODO(mygo 1.0): c.AnimationFrame is gone: an animated value (ui.NewAnimated, ui.Spring) or ui.OnFrame asks for frames while it moves; in a Draw, p.RepaintNext()
-	c.AnimationFrame()
 }
 
 func (r *themeReveal) EffectMargin() ui.Point { return ui.Point{} }

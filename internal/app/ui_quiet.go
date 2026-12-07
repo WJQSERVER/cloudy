@@ -88,26 +88,38 @@ func (a *app) quietComment(tr *netease.Track, lines []lyrics.Line, loaded bool, 
 	return nil, 0
 }
 
+// quietCm is the hot comment the lyrics show under, kept as it fades out:
+// the card follows it, and is made anew as another takes its place.
+var quietCm = ui.NewSignal[*netease.Comment](nil)
+
 // quietShown returns how far a hot comment has come in on el, the
 // lyrics, from 0 to 1, keeping it to show as it goes, and whether one
 // shows now.
 func (a *app) quietShown(el ui.Element, tr *netease.Track, lines []lyrics.Line, loaded bool) (float32, bool) {
 	c := ui.Current()
-	pl := a.pl
-	cm, next := a.quietComment(tr, lines, loaded, pl.Position())
-	if pl.Playing() && next > 0 {
-		// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-		c.After(next + 20*time.Millisecond)
-	}
-	to := float32(0)
-	if cm != nil {
-		to = 1
-	}
-	dim := ui.NewAnimated(to, ui.Animation{Duration: 600 * time.Millisecond})
-	if cm != nil {
-		a.quiet.cm = cm
-	}
-	return dim.Get(), cm != nil
+	// The song's position is the player's, not a signal: read it on the
+	// window's clock while this shows, so the comment follows the song.
+	pos := ui.NewSignal(a.pl.Position())
+	ui.Effect(func() {
+		pos.Get()
+		c.After(200*time.Millisecond, func() { pos.Set(a.pl.Position()) })
+	})
+	cm := ui.NewMemo(func() *netease.Comment {
+		cm, _ := a.quietComment(tr, lines, loaded, pos.Get())
+		return cm
+	})
+	dim := ui.AnimateTo(func() float32 {
+		if cm.Get() != nil {
+			return 1
+		}
+		return 0
+	}, ui.Animation{Duration: 600 * time.Millisecond})
+	ui.Watch(cm.Get, func(c, _ *netease.Comment) {
+		if c != nil {
+			quietCm.Set(c)
+		}
+	})
+	return dim.Get(), cm.Peek() != nil
 }
 
 // quietFaded is how much of the lyrics shows under a hot comment.
@@ -135,60 +147,47 @@ func (a *app) quietCard(dim, top float32) {
 // stageQuiet shows the hot comment kept in the middle of the stage, w
 // wide, its lines sung at f, as far in as dim.
 func (a *app) stageQuiet(dim, f, w float32) {
-	if dim <= 0.01 || a.quiet.cm == nil {
-		return
-	}
-	ui.Column().Key("quiet-stage").Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0), s.Align(s.Center), s.Justify(s.Center)).PassThrough(true).Children(func() {
-		a.hotCard(dim, min(34, max(24, f*0.55)), func(card ui.Element) { card.Style(s.Width(min(760, w*0.6))) })
+	ui.Show(func() bool { return dim > 0.01 && quietCm.Get() != nil }, func() {
+		ui.Column().Key("quiet-stage").Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0), s.Align(s.Center), s.Justify(s.Center)).PassThrough(true).Children(func() {
+			a.hotCard(dim, min(34, max(24, f*0.55)), func(card ui.Element) { card.Style(s.Width(min(760, w*0.6))) })
+		})
 	})
 }
 
 // hotCard shows the hot comment kept, its words at size, as far in as dim;
 // place puts it where it goes.
 func (a *app) hotCard(dim, size float32, place func(ui.Element)) {
-	cm := a.quiet.cm
-	if dim <= 0.01 || cm == nil {
-		return
-	}
-	card := ui.ButtonBase().Key("quiet").Style(s.Direction(s.Vertical), s.Align(s.Start), s.Padding(16, 12), s.Gap(14), s.Radius(14)).FocusRing(false).Label("查看评论")
-	place(card)
-	// Each comment rises in on its own as it takes the last one's place.
-	// TODO(mygo 1.0): ui.Local is gone: make the state in the component with ui.NewSignal, and clean up with ui.OnCleanup
-	seen := ui.Local(card, "seen", func() int64 { return 0 })
-	if *seen != cm.ID {
-		*seen = cm.ID
-		// TODO(mygo 1.0): animations keyed on an element are gone: Jump, Velocity and Settled are methods of the *ui.Animated made once (see docs/ui/migration.md#animation)
-		card.Jump("in", 0)
-	}
-	// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-	in := ui.NewAnimated(1, ui.Animation{Spring: ui.SpringOptions{Duration: 700 * time.Millisecond, Bounce: 0.1}})
-	// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-	// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
-	card.Style(ui.LiveOpacity(min(dim, max(0, in.Get())))).Style(s.Translate(0, (1-in)*16))
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	if card.Hovered() {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		card.Style(s.Background(white.Alpha(0.06)))
-	}
-	card.Children(func() {
-		ui.Row().Style(s.Gap(6), s.Align(s.Center), s.TextColor(white.Alpha(0.5))).Children(func() {
-			ui.Icon(iconComment).Style(s.Width(14), s.Height(14))
-			ui.Text("热评").Style(s.FontSize(12.5), s.FontWeight(700), s.LetterSpacing(0.6))
-		})
-		ui.Text(cm.Content).Style(s.FontSize(size), s.FontWeight(600), s.LineHeight(1.5), s.TextColor(white.Alpha(0.92)), s.MaxLines(6))
-		ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
-			a.avatar(cm.User.AvatarURL, 22, white.Alpha(0.1))
-			ui.Text(cm.User.Nickname).Style(s.FontSize(13), s.TextColor(white.Alpha(0.6)), s.SingleLine(true), s.Shrink(1), s.MinWidth(0))
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if cm.LikedCount > 0 {
-				ui.Row().Style(s.Gap(4), s.Align(s.Center), s.Margin(0, 0, 0, 6), s.TextColor(white.Alpha(0.45))).Children(func() {
-					ui.Icon(iconThumb).Style(s.Width(13), s.Height(13))
-					ui.Text(count(cm.LikedCount)).Style(s.FontSize(12), s.FontFeatures("tnum"))
+	ui.Show(func() bool { return dim > 0.01 && quietCm.Get() != nil }, func() {
+		// A new comment takes the last one's place, rising in on its own.
+		ui.Dynamic(func() {
+			cm := quietCm.Get()
+			card := ui.ButtonBase().Key("quiet").Style(s.Direction(s.Vertical), s.Align(s.Start), s.Padding(16, 12), s.Gap(14), s.Radius(14), s.Hover(s.Background(white.Alpha(0.06)))).FocusRing(false).Label("查看评论")
+			place(card)
+			card.Style(
+				s.Opacity(dim),
+				s.Enter(s.Opacity(0), s.Y(16)),
+				ui.Animate(&ui.Transition{Pose: true, Opacity: true, Animation: ui.Animation{Spring: ui.SpringOptions{Duration: 700 * time.Millisecond, Bounce: 0.1}}}),
+			)
+			card.Children(func() {
+				ui.Row().Style(s.Gap(6), s.Align(s.Center), s.TextColor(white.Alpha(0.5))).Children(func() {
+					ui.Icon(iconComment).Style(s.Width(14), s.Height(14))
+					ui.Text("热评").Style(s.FontSize(12.5), s.FontWeight(700), s.LetterSpacing(0.6))
 				})
-			}
+				ui.Text(cm.Content).Style(s.FontSize(size), s.FontWeight(600), s.LineHeight(1.5), s.TextColor(white.Alpha(0.92)), s.MaxLines(6))
+				ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
+					a.avatar(cm.User.AvatarURL, 22, white.Alpha(0.1))
+					ui.Text(cm.User.Nickname).Style(s.FontSize(13), s.TextColor(white.Alpha(0.6)), s.SingleLine(true), s.Shrink(1), s.MinWidth(0))
+					ui.Show(func() bool { return cm.LikedCount > 0 }, func() {
+						ui.Row().Style(s.Gap(4), s.Align(s.Center), s.Margin(0, 0, 0, 6), s.TextColor(white.Alpha(0.45))).Children(func() {
+							ui.Icon(iconThumb).Style(s.Width(13), s.Height(13))
+							ui.Text(count(cm.LikedCount)).Style(s.FontSize(12), s.FontFeatures("tnum"))
+						})
+					})
+				})
+			})
+			card.OnClick(func() {
+				a.openNpComments()
+			})
 		})
-	})
-	card.OnClick(func() {
-		a.openNpComments()
 	})
 }

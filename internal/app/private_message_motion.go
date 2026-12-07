@@ -113,10 +113,6 @@ func (in *privateRowEntrance) progress(key privateMessageIdentity, mode int) flo
 		return 1
 	}
 	elapsed := c.Now().Sub(in.at) - time.Duration(i)*step
-	if elapsed < rowTime {
-		// TODO(mygo 1.0): c.AnimationFrame is gone: an animated value (ui.NewAnimated, ui.Spring) or ui.OnFrame asks for frames while it moves; in a Draw, p.RepaintNext()
-		c.AnimationFrame()
-	}
 	return privateRowProgress(elapsed, rowTime)
 }
 
@@ -137,8 +133,6 @@ func (a *app) preparePrivateContactsIn(query string, keys []privateMessageIdenti
 		return
 	}
 	if !laidOut {
-		// TODO(mygo 1.0): c.AnimationFrame is gone: an animated value (ui.NewAnimated, ui.Spring) or ui.OnFrame asks for frames while it moves; in a Draw, p.RepaintNext()
-		c.AnimationFrame()
 		return
 	}
 	in.query = query
@@ -166,8 +160,8 @@ func (a *app) preparePrivateMessagesIn(chat *privateChat, historyReady bool) {
 		in.at = c.Now()
 	}
 	if !c.Now().After(in.at) {
-		// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-		c.After(time.Millisecond) // Same-frame rebuilds can still see the old viewport.
+		// The viewport settles a frame later: look again then.
+		c.After(time.Millisecond, func() { a.preparePrivateMessagesIn(chat, historyReady) })
 		return
 	}
 	last = min(last, len(chat.historyRows)-1)
@@ -198,9 +192,10 @@ func (a *app) privateEntranceStyle(e ui.Element, shown, rise float32) {
 		return
 	}
 	if a.motion == motionFull {
-		e.Style(s.Translate(0, rise*(1-shown)))
+		e.Style(s.Enter(s.Opacity(1-shown), s.Y(rise*(1-shown))), ui.Animate(&ui.Transition{Opacity: true, Pose: true, Animation: motionHover}))
+		return
 	}
-	e.Style(ui.LiveOpacity(shown))
+	e.Style(s.Enter(s.Opacity(1-shown)), ui.Animate(&ui.Transition{Opacity: true, Animation: motionHover}))
 }
 
 func (a *app) privateMessageMotion(e ui.Element, chat *privateChat, msg netease.PrivateMessage) {

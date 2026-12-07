@@ -17,7 +17,6 @@ var (
 	likeComment    = netease.LikeComment
 )
 
-// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 // commentState is the comments of a thread, the song's or episode's Now
 // Playing shows, or those of what a page is about (ui_social.go): the hot
 // ones, and the latest, loaded a page at a time as they scroll.
@@ -31,13 +30,13 @@ type commentState struct {
 	loaded  bool
 	loading bool
 	err     string
-	scroll  ui.ScrollState
+	scroll  *ui.ScrollState
 	draft   commentDraft // the comment being written
 	// newest shows the latest comments in place of the best: the
 	// drawer's 精彩 / 最新. A thread with no best ones shows the latest.
 	newest    bool
-	swapped   bool           // the listener chose one or the other, which comes in
-	scrollNew ui.ScrollState // where the latest are scrolled to
+	swapped   bool            // the listener chose one or the other, which comes in
+	scrollNew *ui.ScrollState // where the latest are scrolled to
 }
 
 // commentViews are the drawer's two lists of comments.
@@ -65,7 +64,7 @@ const commentPage = 30
 func (a *app) commentsFor(tr *netease.Track) *commentState {
 	cs := &a.comments
 	if cs.track != tr.ID {
-		*cs = commentState{track: tr.ID, thread: tr.Thread()}
+		*cs = commentState{track: tr.ID, thread: tr.Thread(), scroll: ui.NewScrollState(), scrollNew: ui.NewScrollState()}
 		a.loadComments(cs)
 	}
 	return cs
@@ -128,7 +127,6 @@ func (a *app) commentCount() int {
 	return a.tabCount.n
 }
 
-// TODO(mygo 1.0): motion is gone: an element enters and exits with the attributes s.Enter(…) and s.Exit(…), animated by ui.Animate(…) (see docs/ui/migration.md#animation)
 // rollState is a count as it rolls from one value to another.
 type rollState struct {
 	n    int
@@ -159,7 +157,6 @@ func rollText(st *rollState, n int, text string, fg style.Color, size float32) {
 			// knows the way.
 			st.exit.Y = -dir * rollLine
 		}
-		// TODO(mygo 1.0): motion is gone: an element enters and exits with the attributes s.Enter(…) and s.Exit(…), animated by ui.Animate(…) (see docs/ui/migration.md#animation)
 		st.n, st.exit = n, &motion{}
 	}
 	dir := float32(1)
@@ -175,8 +172,6 @@ func rollText(st *rollState, n int, text string, fg style.Color, size float32) {
 			// counter do: the units are always the last.
 			k := len(chars) - 1 - i
 			roll := ui.Animation{Spring: ui.SpringOptions{Duration: 420 * time.Millisecond, Bounce: 0.15}, Delay: time.Duration(k) * 30 * time.Millisecond}
-			// TODO(mygo 1.0): transitions are the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…), in 1.0
-			// TODO(mygo 1.0): an element's transition is the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…) in 1.0: as the old one, name Position, Size, Colors and Shadow where it named nothing, and give it Animation: ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.EaseOut} where it had no Duration (see docs/ui/migration.md#animation)
 			slot := ui.Box().Key(k).Style(appear(roll, false, &motion{Y: dir * rollLine, Collapse: true}, &motion{Collapse: true})...)
 			slot.Children(func() {
 				ui.Text(string(ch)).Key(ch).Style(style.FontSize(size), style.FontWeight(600), style.FontFeatures("tnum"), style.TextColor(fg)).
@@ -221,16 +216,12 @@ func (a *app) commentsPane(cs *commentState) {
 		ui.Column().Style(style.Grow(1), style.Align(style.Center), style.Justify(style.Center), style.Gap(14)).Children(func() {
 			switch {
 			case cs.err != "":
-				// TODO(mygo 1.0): .TextColor(ink.Alpha(0.5)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(cs.err).Style(style.FontSize(15), style.TextColor(ink.Alpha(0.5)))
-				// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
 				pillButton(iconComment, "重试", ink.Alpha(0.14), ink).OnClick(func() {
 					a.loadComments(cs)
 				})
 			default:
-				// TODO(mygo 1.0): .TextColor(ink.Alpha(0.3)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Icon(iconComment).Style(style.Width(40), style.Height(40), style.TextColor(ink.Alpha(0.3)))
-				// TODO(mygo 1.0): .TextColor(ink.Alpha(0.45)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text("还没有评论，快来抢沙发").Style(style.FontSize(17), style.FontWeight(600), style.TextColor(ink.Alpha(0.45)))
 			}
 		})
@@ -241,9 +232,15 @@ func (a *app) commentsPane(cs *commentState) {
 	// it was left: the one chosen fades in, what it holds rising a little,
 	// as a settings category does.
 	newest := cs.showsNewest()
-	key, at := "comments", &cs.scroll
+	if cs.scroll == nil {
+		cs.scroll = ui.NewScrollState()
+	}
+	if cs.scrollNew == nil {
+		cs.scrollNew = ui.NewScrollState()
+	}
+	key, at := "comments", cs.scroll
 	if newest && cs.choosable() {
-		key, at = "comments-new", &cs.scrollNew
+		key, at = "comments-new", cs.scrollNew
 	}
 	scroll := ui.ScrollView().Key(key).Style(style.Grow(1), style.Padding(4, 8, 48, 0)).TrackScroll(at)
 	if cs.swapped {
@@ -263,22 +260,14 @@ func (a *app) commentsPane(cs *commentState) {
 				// past their new ends crashed the app.
 				hot := cs.hot
 				for i := range hot {
-					// TODO(mygo 1.0): commentRow no longer takes a context: give the key to the element it makes with .Key
 					a.commentRow(cs, &hot[i], now)
 				}
 				ui.Row().Key("foot").Style(style.Height(56), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
 					more := ui.ButtonBase().Key("to-newest").Style(style.Padding(6, 14), style.Radius(999)).FocusRing(false).Label("查看最新评论")
 					a.pressPose(more, 0.96)
 					veil := a.inkOn(false).hover
-					// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-					if !more.Hovered() {
-						veil = veil.Alpha(0)
-					}
-					// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-					// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-					more.Style(style.Background(more.AnimateColor("bg", veil, motionHover)))
+					more.Style(style.Background(veil.Alpha(0)), style.Hover(style.Background(veil)), ui.Animate(&ui.Transition{Colors: true, Animation: motionHover}))
 					more.Children(func() {
-						// TODO(mygo 1.0): .TextColor(ink.Alpha(0.6)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 						ui.Text("查看最新评论").Style(style.FontSize(12.5), style.FontWeight(600), style.TextColor(ink.Alpha(0.6)))
 					})
 					more.OnClick(func() {
@@ -289,7 +278,6 @@ func (a *app) commentsPane(cs *commentState) {
 		})
 		return
 	}
-	var end ui.Rect
 	scroll.Children(func() {
 		col := ui.Column().Style(style.Gap(2))
 		if cs.swapped {
@@ -308,7 +296,6 @@ func (a *app) commentsPane(cs *commentState) {
 			for _, l := range leaving {
 				cm := l.item.(netease.Comment)
 				l.draw = func() {
-					// TODO(mygo 1.0): commentRow no longer takes a context: give the key to the element it makes with .Key
 					a.commentRow(cs, &cm, now)
 				}
 			}
@@ -322,18 +309,19 @@ func (a *app) commentsPane(cs *commentState) {
 				id := latest[i].ID
 				row := ui.Column().Key(commentKey{false, id})
 				if y := a.leaveShift(leaving, i, 2, now); y > 0 {
-					// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
 					row.Style(style.Translate(0, y))
 				}
 				row.Children(func() {
-					// TODO(mygo 1.0): commentRow no longer takes a context: give the key to the element it makes with .Key
 					a.commentRow(cs, &latest[i], now)
 				})
-				a.keyedRowLaid(list, id, row.LayoutBounds().H)
+				ui.Effect(func() {
+					if h := row.Size().Get().Height; h > 0 {
+						a.keyedRowLaid(list, id, h)
+					}
+				})
 			}
 			if cs.loading {
 				a.mk.comments = time.Now()
-				// TODO(mygo 1.0): commentSkeleton no longer takes a context: give the key to the element it makes with .Key
 				commentSkeleton(a.cmShimmer(), 2)
 			}
 			ui.Row().Key("foot").Style(style.Height(56), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
@@ -341,34 +329,33 @@ func (a *app) commentsPane(cs *commentState) {
 				switch {
 				case cs.loading:
 				case cs.err != "":
-					// TODO(mygo 1.0): .Background(ink.Alpha(0.1)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					retry := ui.ButtonBase().Key("retry").Style(style.Padding(6, 14), style.Radius(999), style.Background(ink.Alpha(0.1))).Label("重试")
 					retry.Children(func() {
-						// TODO(mygo 1.0): .TextColor(ink.Alpha(0.7)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 						ui.Text("加载失败，点按重试").Style(style.FontSize(12.5), style.TextColor(ink.Alpha(0.7)))
 					})
 					retry.OnClick(func() {
 						a.loadComments(cs)
 					})
 				case !cs.more:
-					// TODO(mygo 1.0): .TextColor(ink.Alpha(0.35)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Text("没有更多评论了").Style(style.FontSize(12), style.TextColor(ink.Alpha(0.35)))
 				}
 			})
-			end = ui.Box().Key("end").Style(style.Height(0)).Bounds()
 		})
 	})
 	// The next page, once the foot is within a screen of coming into view.
-	if box := scroll.Bounds(); cs.more && !cs.loading && cs.err == "" && end.W > 0 && end.Y < box.Y+box.H*2 {
-		a.loadComments(cs)
-	}
+	ui.Effect(func() {
+		y, most := at.Y(), at.MaxY()
+		height := scroll.Size().Get().Height
+		if cs.more && !cs.loading && cs.err == "" && most > 0 && y+2*height >= most {
+			a.loadComments(cs)
+		}
+	})
 }
 
 func commentHeading(title string) { commentHeadingIn(title, white) }
 
 // commentHeadingIn is commentHeading in ink.
 func commentHeadingIn(title string, ink style.Color) {
-	// TODO(mygo 1.0): .TextColor(ink.Alpha(0.55)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Text(title).Style(style.FontSize(13), style.FontWeight(700), style.TextColor(ink.Alpha(0.55)), style.LetterSpacing(0.2), style.Padding(18, 12, 6, 12))
 }
 
@@ -382,14 +369,11 @@ func (a *app) commentRow(cs *commentState, cm *netease.Comment, now time.Time) {
 		a.avatar(cm.User.AvatarURL, 34, ink.Alpha(0.1))
 		ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(6)).Children(func() {
 			ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
-				// TODO(mygo 1.0): .TextColor(ink.Alpha(0.6)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(cm.User.Nickname).Style(style.FontSize(13), style.FontWeight(600), style.TextColor(ink.Alpha(0.6)), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
 				ui.Spacer()
 				a.commentDelete(cs, cm)
-				// TODO(mygo 1.0): commentLike no longer takes a context: give the key to the element it makes with .Key
 				a.commentLike(cs, cm)
 			})
-			// TODO(mygo 1.0): .TextColor(ink.Alpha(0.92)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(cm.Content).Style(style.FontSize(15), style.LineHeight(1.55), style.TextColor(ink.Alpha(0.92)))
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if len(cm.BeReplied) > 0 {
@@ -397,7 +381,6 @@ func (a *app) commentRow(cs *commentState, cm *netease.Comment, now time.Time) {
 				if r.Content == "" {
 					r.Content = "该评论已删除"
 				}
-				// TODO(mygo 1.0): .Background(ink.Alpha(0.07)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Box().Style(style.Padding(8, 12), style.Radius(14), style.Background(ink.Alpha(0.07))).Children(func() {
 					ui.RichText(func() {
 						ui.Text("@"+r.User.Nickname+"：").Style(style.TextColor(ink.Alpha(0.75)), style.FontWeight(600))
@@ -409,7 +392,6 @@ func (a *app) commentRow(cs *commentState, cm *netease.Comment, now time.Time) {
 			if loc := cm.IPLocation.Location; loc != "" {
 				meta += " · " + loc
 			}
-			// TODO(mygo 1.0): .TextColor(ink.Alpha(0.38)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(meta).Style(style.FontSize(11.5), style.TextColor(ink.Alpha(0.38)))
 		})
 	})
@@ -424,13 +406,11 @@ func (a *app) commentLike(cs *commentState, cm *netease.Comment) {
 		label, fg = "取消赞", a.pal.accent
 	}
 	b := ui.ButtonBase().Style(style.Gap(4), style.Padding(3, 6), style.Margin(-3, -6), style.Radius(999), style.Align(style.Center)).FocusRing(false).Label(label)
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	if b.Hovered() && !cm.Liked {
-		fg = ink.Alpha(0.75)
+	b.Style(style.TextColor(fg))
+	if !cm.Liked {
+		b.Style(style.Hover(style.TextColor(ink.Alpha(0.75))))
 	}
-	// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-	b.Style(style.TextColor(b.AnimateColor("fg", fg, motionHover)))
+	b.Style(ui.Animate(&ui.Transition{Colors: true, Animation: motionHover}))
 	b.Children(func() {
 		icon := iconThumb
 		if cm.Liked {
@@ -504,12 +484,10 @@ func (cs *commentState) setLiked(id int64, like bool) {
 func (a *app) avatar(url string, size float32, empty style.Color) {
 	bmp := bitmap(a.art.get(netease.Sized(url, int(size*3)), false))
 	box := ui.Box().Style(style.Width(size), style.Height(size), style.Radius(size/2), style.NoShrink(true))
-	in := artIn(box, bmp)
-	if in < 1 {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+	if !artIn(bmp) {
 		box.Style(style.Background(empty))
 	}
-	box.Children(func() { artImage(bmp, size/2, in) })
+	box.Children(func() { artImage(bmp, size/2) })
 }
 
 // commentTime says when a comment was written, as NetEase does: in

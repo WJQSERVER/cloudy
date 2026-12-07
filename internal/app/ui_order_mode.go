@@ -1,8 +1,6 @@
 package app
 
 import (
-	"time"
-
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
@@ -32,28 +30,27 @@ func (a *app) ordering(id int64) bool { return a.batch.order && a.batchActive(id
 // list takes a scroll state a frame after it is given one, and says then
 // where it is (listFloats).
 func (a *app) orderGlides(top float32) {
-	c := ui.Current()
 	if a.orderGlide <= 0 {
 		return
 	}
-	// TODO(mygo 1.0): c.AnimationFrame is gone: an animated value (ui.NewAnimated, ui.Spring) or ui.OnFrame asks for frames while it moves; in a Draw, p.RepaintNext()
-	c.AnimationFrame()
-	a.orderGlide--
-	switch a.orderGlide {
-	case 2:
-		if first, _ := a.trackList.Visible(); first > 0 || a.songDrag.base <= top {
-			a.orderGlide = 0
-			return
+	// A few frames, as the list settles: each one is asked for.
+	ui.OnFrame(func(ui.Frame) bool {
+		a.orderGlide--
+		switch a.orderGlide {
+		case 2:
+			if first, _ := a.trackList.Visible(); first > 0 || a.songDrag.base <= top {
+				a.orderGlide = 0
+				return false
+			}
+			a.listLocate, a.listAim = -1, 0
+			a.listScroll.ScrollTo(0, 0)
+		case 0:
+			// The line over the songs stays in view with them.
+			y := a.listScroll.Y() + a.songDrag.base - top - 60
+			a.listScroll.ScrollTo(0, max(0, min(y, a.listScroll.MaxY())), listGlide)
 		}
-		a.listLocate, a.listAim = -1, 0
-		// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
-		a.listScroll = ui.ScrollState{}
-		a.listScroll.ScrollTo(0, 0, ui.Animation{Delay: time.Hour, Duration: time.Millisecond})
-	case 0:
-		// The line over the songs stays in view with them.
-		y := a.listScroll.Y + a.songDrag.base - top - 60
-		a.listScroll.ScrollTo(0, max(0, min(y, a.listScroll.MaxY)), listGlide)
-	}
+		return a.orderGlide > 0
+	})
 }
 
 // songGrip is what a row is dragged by, as it shows: two columns of dots.
@@ -63,8 +60,6 @@ func songGrip(p palette, held bool) {
 		ink = p.muted
 	}
 	grip := ui.Box().Key("grip").Style(s.Width(16), s.Height(20), s.NoShrink(true))
-	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-	ink = ui.NewAnimatedColor(ink, motionHover)
 	grip.Draw(func(pt *ui.Painter, b ui.Rect) {
 		for x := range 2 {
 			for y := range 3 {
@@ -95,10 +90,11 @@ func (a *app) orderBar(pl *netease.Playlist, foreground float32) {
 		}
 		// TODO(mygo 1.0): .TextColor(pal.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(words).Style(s.FontSize(12.5), s.TextColor(pal.muted), s.SingleLine(true), s.Grow(1), s.Shrink(1), s.MinWidth(0))
-		// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
-		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-		if n > 0 && pillButton(nil, "取消选择", pal.hover.Over(pal.bg), pal.text).Clicked() {
-			a.batch.selected = map[int64]bool{}
+		if n > 0 {
+			cancel := pillButton(nil, "取消选择", pal.hover.Over(pal.bg), pal.text)
+			cancel.OnClick(func() {
+				a.batch.selected = map[int64]bool{}
+			})
 		}
 		// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
 		pillButton(iconCheck, "完成", pal.accent, pal.onAccent).OnClick(func() {

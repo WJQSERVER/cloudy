@@ -286,8 +286,7 @@ func (a *app) heartFrom(tr netease.Track) {
 func (a *app) fmPage() {
 	p := a.pal
 	top, bottom := a.insets()
-	// TODO(mygo 1.0): .Padding(top + pageGap) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	ui.ScrollView().Key("fm").TrackScroll(&a.pageScroll).Style(style.Grow(1), style.Padding(top+pageGap, pagePad, bottom+48, pagePad)).ScrollbarInsets(style.Pad(top, 0, bottom, 0)).Children(func() {
+	ui.ScrollView().Key("fm").TrackScroll(a.pageScroll).Style(style.Grow(1), style.Padding(top+pageGap, pagePad, bottom+48, pagePad)).ScrollbarInsets(style.Pad(top, 0, bottom, 0)).Children(func() {
 		a.startMark()
 		defer a.endMark()
 		// Keep a pending choice visible while the previous station plays on.
@@ -309,7 +308,6 @@ func (a *app) fmPage() {
 					labels[i] = m.label
 				}
 				active := !isRoam(chosen)
-				// TODO(mygo 1.0): segmentedControl no longer takes a context: give the key to the element it makes with .Key
 				a.segmentedControl(&mode, labels, active, a.chooseFMMode)
 			})
 		})
@@ -332,15 +330,12 @@ func (a *app) fmCard() {
 	if tr != nil {
 		art = a.art.get(netease.Sized(tr.Album.PicURL, 600), true)
 	}
-	// TODO(mygo 1.0): .Shadow(a.pal.cardShade) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Shadow(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	card := ui.Box().Key("fm-card").Style(style.Height(320), style.Radius(26), style.Background(style.Hex("#232328")), style.TextColor(white), style.Shadow(style.BoxShadow{X: 0, Y: 18, Blur: 44, Spread: -16, Color: a.pal.cardShade}))
-	in := artIn(card, backdrop(art))
 	card.Children(func() {
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if in < 1 {
+		if !artIn(backdrop(art)) {
 			ui.Box().Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0), style.Radius(26), ui.GradientFill(ui.LinearGradient{Angle: 135, Oklab: true, From: style.Oklch(0.42, 0.14, 20), To: style.Oklch(0.3, 0.1, 300)}))
 		}
-		artImage(backdrop(art), 26, in)
+		artImage(backdrop(art), 26)
 		ui.Box().Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0), style.Radius(26), ui.GradientFill(ui.LinearGradient{Angle: 90, Stops: []ui.GradientStop{
 			{Color: style.RGBA(0, 0, 0, 0.35), At: 0},
 			{Color: style.RGBA(0, 0, 0, 0.1), At: 1},
@@ -365,7 +360,6 @@ func (a *app) fmCard() {
 						if a.radioStarting != "" && strings.HasPrefix(a.radioStarting, "fm:") {
 							label = "正在调频…"
 						}
-						// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
 						pillButton(iconPlay, label, white, style.Hex("#1d1d1f")).OnClick(func() {
 							a.playFM()
 						})
@@ -384,29 +378,17 @@ func (a *app) fmCard() {
 				}
 				ui.Row().Style(style.Gap(14), style.Align(style.Center), style.Margin(20, 0, 0, -8)).Children(func() {
 					if a.profile != nil {
-						// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
 						iconButton(iconTrash, 20, white.Alpha(0.8), "不喜欢").OnClick(func() {
 							a.trashFM()
 						})
 					}
-					// TODO(mygo 1.0): likeButton no longer takes a context: give the key to the element it makes with .Key
 					a.likeButton(tr, 20, white.Alpha(0.8))
-					play := ui.ButtonBase().Key("play").Style(style.Width(56), style.Height(56), style.Align(style.Center), style.Justify(style.Center), style.Radius(999), style.Background(white), style.TextColor(style.Hex("#1d1d1f"))).Label("播放/暂停")
-					pose := style.Transform{}
-					// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
-					// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-					if play.Pressed() {
-						pose.Scale = 0.92
-					} else if play.Hovered() {
-						pose.Scale = 1.05
-					}
-					// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-					play.AnimatePose(pose, ui.Snappy)
+					play := ui.ButtonBase().Key("play").Style(style.Width(56), style.Height(56), style.Align(style.Center), style.Justify(style.Center), style.Radius(999), style.Background(white), style.TextColor(style.Hex("#1d1d1f")),
+						style.Hover(style.Scale(1.05)), style.Pressed(style.Scale(0.92)), ui.Animate(&ui.Transition{Pose: true, Animation: ui.Snappy})).Label("播放/暂停")
 					play.Children(func() { playPause(play, pl.Playing(), 22) })
 					play.OnClick(func() {
 						pl.TogglePlay()
 					})
-					// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
 					iconButton(iconNext, 20, white.Alpha(0.8), "下一首").OnClick(func() {
 						pl.Next()
 					})
@@ -476,34 +458,40 @@ func (a *app) fmCovers(tr *netease.Track) {
 				continue
 			}
 			kept = append(kept, item)
-			// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-			c.After(item.until.Sub(now))
+			c.After(item.until.Sub(now), func() {
+				// The cover has left: take it out of the stack.
+				out := state.leaving[:0]
+				for _, it := range state.leaving {
+					if it.key != item.key {
+						out = append(out, it)
+					}
+				}
+				state.leaving = out
+			})
 		}
 		clear(state.leaving[len(kept):])
 		state.leaving = kept
-		draw := func(item fmCoverItem, pose style.Transform, animation ui.Animation, label string) {
+		draw := func(item fmCoverItem, pose style.Transform, animation ui.Animation, label string, leaving bool) {
 			// Fixed geometry keeps the cover on the compositor throughout the move.
-			// TODO(mygo 1.0): transitions are the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…), in 1.0
-			// TODO(mygo 1.0): an element's transition is the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…) in 1.0: as the old one, name Position, Size, Colors and Shadow where it named nothing, and give it Animation: ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.EaseOut} where it had no Duration (see docs/ui/migration.md#animation)
-			// TODO(mygo 1.0): motion is gone: an element enters and exits with the attributes s.Enter(…) and s.Exit(…), animated by ui.Animate(…) (see docs/ui/migration.md#animation)
-			cover := ui.Box().Key(item.key).Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Width(size), style.Height(size), style.Radius(14), style.Background(white.Alpha(0.12)), style.Shadow(style.BoxShadow{X: 0, Y: 20, Blur: 44, Spread: -10, Color: style.RGBA(0, 0, 0, 0.55)})).Label(label).
-				Style(appear(fmCoverEnter, true, &motion{}, nil)...)
-			// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-			cover.AnimatePose(pose, animation)
+			cover := ui.Box().Key(item.key).Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Width(size), style.Height(size), style.Radius(14), style.Background(white.Alpha(0.12)), style.Shadow(style.BoxShadow{X: 0, Y: 20, Blur: 44, Spread: -10, Color: style.RGBA(0, 0, 0, 0.55)}),
+				style.Pose(pose), ui.Animate(&ui.Transition{Pose: true, Opacity: true, Animation: animation})).Label(label)
+			if leaving {
+				gone := ui.Keyframes([]ui.Keyframe{{Value: 1}, {At: fmCoverExit, Value: 0, Ease: fmCoverLeave.Ease}}, ui.KeyframeOptions{NonMotion: true})
+				cover.Style(style.Opacity(func() float32 { return gone.Get() }))
+			}
 			cover.Children(func() { a.coverFill(item.track.Album.PicURL, 600, 14) })
 		}
 		if next >= 0 && next != current {
 			draw(fmCoverItem{key: fmCoverKey{queue[next].ID, next}, track: queue[next]},
-				style.Transform{X: 34, Scale: float32(size-32) / size, Rotate: 4}, fmCoverMove, "下一首封面："+queue[next].Name)
+				style.Transform{X: 34, Scale: float32(size-32) / size, Rotate: 4}, fmCoverMove, "下一首封面："+queue[next].Name, false)
 		}
 		pose := style.Transform{}
 		if !a.pl.Playing() {
 			pose.Scale = 0.94
 		}
-		draw(state.current, pose, fmCoverMove, "当前封面："+tr.Name)
+		draw(state.current, pose, fmCoverMove, "当前封面："+tr.Name, false)
 		for i := len(state.leaving) - 1; i >= 0; i-- {
-			// TODO(mygo 1.0): style.Transform has no Fade: fade with s.Opacity(1 - fade) (Fade 1 was left out)
-			draw(state.leaving[i], style.Transform{X: -42, Y: 3, Scale: 0.96, Rotate: -2}, fmCoverLeave, "")
+			draw(state.leaving[i], style.Transform{X: -42, Y: 3, Scale: 0.96, Rotate: -2}, fmCoverLeave, "", true)
 		}
 	})
 }
@@ -514,20 +502,14 @@ func (a *app) fmCovers(tr *netease.Track) {
 func (a *app) heartCard(p palette) {
 	on := a.pl.Radio() == heartRadio
 	fill, edge := p.hover, p.hairline
-	// TODO(mygo 1.0): .Background(fill) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Border(edge) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderWidth(…), s.BorderColor(…), or the style s.Dynamic(func() s.Attr {…})
 	row := ui.Row().Style(style.Padding(18, 22), style.Gap(18), style.Radius(20), style.Align(style.Center), style.Background(fill), style.BorderWidth(0.5), style.BorderColor(edge))
 	row.Children(func() {
-		// TODO(mygo 1.0): .Background(p.accent.Alpha(0.16)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .TextColor(p.accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Box().Style(style.Width(48), style.Height(48), style.Radius(14), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true), style.Background(p.accent.Alpha(0.16)), style.TextColor(p.accent)).Children(func() { ui.Icon(iconHeartFill).Style(style.Width(22), style.Height(22)) })
 		ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(4)).Children(func() {
 			ui.Text("从你喜欢的音乐出发").Style(style.FontSize(16), style.FontWeight(700))
-			// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text("根据你红心过的歌曲，智能推荐风格相似的音乐，与你的喜欢穿插播放").Style(style.FontSize(13), style.TextColor(p.muted), style.LineHeight(1.4))
 		})
 		if on {
-			// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
 			pillButton(iconX, "退出心动模式", p.press, p.text).OnClick(func() {
 				a.exitRadio()
 			})
@@ -541,7 +523,6 @@ func (a *app) heartCard(p palette) {
 		case a.radioStarting == heartRadio:
 			label = "正在开启…"
 		}
-		// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
 		pillButton(iconHeartFill, label, p.accent, p.onAccent).OnClick(func() {
 			a.startHeartMode()
 		})

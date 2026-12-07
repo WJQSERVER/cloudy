@@ -16,18 +16,17 @@ import (
 
 var fetchSongWiki = netease.SongWikiOf
 
-// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 // wikiState is the wiki of one song, as it loads.
 type wikiState struct {
 	track   int64
 	wiki    *netease.SongWiki
 	loading bool
 	err     string
-	scroll  ui.ScrollState
+	scroll  *ui.ScrollState
 	opening int64 // the similar song being looked up to play
 
-	introOpen  bool           // 创作信息 shown whole
-	artistOpen map[int64]bool // the artists whose introductions show whole
+	introOpen  *ui.Signal[bool] // 创作信息 shown whole
+	artistOpen map[int64]bool   // the artists whose introductions show whole
 }
 
 // wikiShown reports whether tr has a wiki: a song of NetEase's.
@@ -39,7 +38,7 @@ func wikiShown(tr *netease.Track) bool {
 func (a *app) wikiFor(tr *netease.Track) *wikiState {
 	ws := &a.more.wiki
 	if ws.track != tr.ID {
-		*ws = wikiState{track: tr.ID}
+		*ws = wikiState{track: tr.ID, scroll: ui.NewScrollState(), introOpen: ui.NewSignal(false)}
 		a.loadWiki()
 	}
 	return ws
@@ -106,7 +105,6 @@ func (a *app) wikiPane(tr *netease.Track) {
 		if ws.err != "" {
 			ui.Column().Style(style.Grow(1), style.Align(style.Center), style.Justify(style.Center), style.Gap(14)).Children(func() {
 				ui.Text(ws.err).Style(style.FontSize(15), style.TextColor(white.Alpha(0.5)))
-				// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
 				pillButton(iconInfo, "重试", white.Alpha(0.14), white).OnClick(func() {
 					a.loadWiki()
 				})
@@ -117,7 +115,6 @@ func (a *app) wikiPane(tr *netease.Track) {
 			s := npShimmer()
 			s.text(13, 1.3).Style(style.Width(72), style.Margin(18, 12, 6, 12))
 			for i := 0; i < 5; i++ {
-				// TODO(mygo 1.0): .Width(float32(220 + 40*(i%3))) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				s.text(14, 1.4).Style(style.Width(float32(220+40*(i%3))), style.Margin(0, 12, 0, 12))
 			}
 		})
@@ -127,7 +124,13 @@ func (a *app) wikiPane(tr *netease.Track) {
 		wikiNote("这首歌还没有百科")
 		return
 	}
-	scroll := ui.ScrollView().Key("wiki").Style(style.Grow(1), style.Padding(4, 8, 48, 0)).TrackScroll(&ws.scroll)
+	if ws.scroll == nil {
+		ws.scroll = ui.NewScrollState()
+	}
+	if ws.introOpen == nil {
+		ws.introOpen = ui.NewSignal(false)
+	}
+	scroll := ui.ScrollView().Key("wiki").Style(style.Grow(1), style.Padding(4, 8, 48, 0)).TrackScroll(ws.scroll)
 	cols, cardW := wikiGrid(a.more.npPaneW)
 	scroll.Children(func() {
 		ui.Column().Style(style.Gap(2)).Children(func() {
@@ -135,8 +138,7 @@ func (a *app) wikiPane(tr *netease.Track) {
 			if len(w.Memory) > 0 {
 				commentHeading("回忆坐标")
 				ui.Row().Key("memory").Style(style.Wrap(true), style.Gap(8), style.Padding(0, 12)).Children(func() {
-					for i, l := range w.Memory {
-						// TODO(mygo 1.0): wikiTile no longer takes a context: give the key to the element it makes with .Key
+					for _, l := range w.Memory {
 						wikiTile(l, cardW*float32(min(2, cols))/2)
 					}
 				})
@@ -144,7 +146,6 @@ func (a *app) wikiPane(tr *netease.Track) {
 			if w.Album != nil || len(w.Facts) > 0 || len(w.Shows) > 0 || w.Sheets > 0 {
 				commentHeading("歌曲详情")
 				if w.Album != nil {
-					// TODO(mygo 1.0): wikiAlbum no longer takes a context: give the key to the element it makes with .Key
 					a.wikiAlbum(*w.Album)
 				}
 				for _, f := range w.Facts {
@@ -158,24 +159,20 @@ func (a *app) wikiPane(tr *netease.Track) {
 			if w.Intro != "" || len(w.Credits) > 0 {
 				commentHeading("创作信息")
 				if w.Intro != "" {
-					// TODO(mygo 1.0): wikiMore no longer takes a context: give the key to the element it makes with .Key
-					wikiMore(w.Intro, 4, &ws.introOpen)
+					wikiMore(w.Intro, 4, ws.introOpen)
 				}
 				ui.Column().Key("credits").Style(style.Margin(4, 12, 0, 12), style.Padding(4, 14), style.Radius(14), style.Background(white.Alpha(0.05))).Children(func() {
 					for i, cr := range w.Credits {
-						// TODO(mygo 1.0): wikiCredit no longer takes a context: give the key to the element it makes with .Key
 						a.wikiCredit(cr, i > 0)
 					}
 				})
 			}
 			if len(w.Awards) > 0 || len(w.AlbumAwards) > 0 {
 				commentHeading("获奖成就")
-				for i, l := range w.Awards {
-					// TODO(mygo 1.0): wikiLine no longer takes a context: give the key to the element it makes with .Key
+				for _, l := range w.Awards {
 					wikiLine(l.Title, l.Detail)
 				}
-				for i, l := range w.AlbumAwards {
-					// TODO(mygo 1.0): wikiLine no longer takes a context: give the key to the element it makes with .Key
+				for _, l := range w.AlbumAwards {
 					wikiLine(l.Title, "专辑 · "+l.Detail)
 				}
 			}
@@ -192,7 +189,6 @@ func (a *app) wikiPane(tr *netease.Track) {
 			if len(w.Artists) > 0 {
 				commentHeading("关于艺人")
 				for _, ar := range w.Artists {
-					// TODO(mygo 1.0): wikiArtist no longer takes a context: give the key to the element it makes with .Key
 					a.wikiArtist(ar, ws)
 				}
 			}
@@ -201,7 +197,6 @@ func (a *app) wikiPane(tr *netease.Track) {
 				commentHeading("相似歌曲")
 				ui.Row().Key("similar").Style(style.Wrap(true), style.Gap(10), style.Padding(0, 12)).Children(func() {
 					for _, s := range w.Similar {
-						// TODO(mygo 1.0): wikiSong no longer takes a context: give the key to the element it makes with .Key
 						a.wikiSong(s, ws.opening == s.ID, cardW)
 					}
 				})
@@ -211,7 +206,6 @@ func (a *app) wikiPane(tr *netease.Track) {
 				commentHeading("更多版本")
 				ui.Row().Key("versions").Style(style.Wrap(true), style.Gap(8), style.Padding(0, 12)).Children(func() {
 					for _, s := range w.Versions {
-						// TODO(mygo 1.0): wikiVersion no longer takes a context: give the key to the element it makes with .Key
 						a.wikiVersion(s, ws.opening == s.ID, cardW*float32(min(2, cols))/2-4)
 					}
 				})
@@ -221,7 +215,6 @@ func (a *app) wikiPane(tr *netease.Track) {
 				commentHeading("相关歌单")
 				ui.Row().Key("playlists").Style(style.Wrap(true), style.Gap(10), style.Padding(0, 12)).Children(func() {
 					for _, p := range w.Playlists {
-						// TODO(mygo 1.0): wikiPlaylist no longer takes a context: give the key to the element it makes with .Key
 						a.wikiPlaylist(p, cardW)
 					}
 				})
@@ -258,25 +251,30 @@ func wikiTile(l netease.WikiLine, width float32) {
 }
 
 // wikiMore is text cut to lines lines, with 展开 to show it all.
-func wikiMore(text string, lines int, open *bool) {
+func wikiMore(text string, lines int, open *ui.Signal[bool]) {
 	ui.Column().Style(style.Padding(4, 12, 6, 12), style.Gap(4)).Children(func() {
-		t := ui.Text(text).Style(style.FontSize(13.5), style.LineHeight(1.6), style.TextColor(white.Alpha(0.8)))
-		if !*open {
-			// TODO(mygo 1.0): .MaxLines is an attribute now: put s.MaxLines(…) in the element's Style, given a signal or a function of the state
-			t.MaxLines(lines)
-		}
+		ui.Text(text).Style(style.FontSize(13.5), style.LineHeight(1.6), style.TextColor(white.Alpha(0.8)),
+			style.MaxLines(func() int {
+				if open.Get() {
+					return 0
+				}
+				return lines
+			}))
 		if utf8.RuneCountInString(text) > lines*28 {
-			label := "展开"
-			if *open {
-				label = "收起"
-			}
-			b := ui.ButtonBase().Key("more").FocusRing(false).Label(label).Style(style.AlignSelf(style.End))
+			b := ui.ButtonBase().Key("more").FocusRing(false).Label(func() string {
+				if open.Get() {
+					return "收起"
+				}
+				return "展开"
+			}).Style(style.AlignSelf(style.End))
+			b.OnClick(func() { open.Set(!open.Peek()) })
 			b.Children(func() {
-				ui.Text(label).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(white.Alpha(0.6)))
-			})
-			// TODO(mygo 1.0): this handler changes *open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
-			b.OnClick(func() {
-				*open = !*open
+				ui.Text(func() string {
+					if open.Get() {
+						return "收起"
+					}
+					return "展开"
+				}).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(white.Alpha(0.6)))
 			})
 		}
 	})
@@ -288,9 +286,7 @@ func wikiMore(text string, lines int, open *bool) {
 func (a *app) wikiCredit(cr netease.WikiCredit, rule bool) {
 	row := ui.Row().Style(style.Padding(9, 0), style.Gap(14), style.Align(style.Start))
 	if rule {
-		// TODO(mygo 1.0): .BorderColor is an attribute now: put s.BorderColor(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .BorderWidth is an attribute now: put s.BorderWidth(…) in the element's Style, given a signal or a function of the state
-		row.BorderWidth(1, 0, 0, 0).BorderColor(white.Alpha(0.07))
+		row.Style(style.BorderWidth(1, 0, 0, 0), style.BorderColor(white.Alpha(0.07)))
 	}
 	row.Children(func() {
 		ui.Text(cr.Role).Style(style.FontSize(12.5), style.LineHeight(1.5), style.TextColor(white.Alpha(0.5)), style.Width(76), style.NoShrink(true), style.SingleLine(true))
@@ -300,7 +296,6 @@ func (a *app) wikiCredit(cr netease.WikiCredit, rule bool) {
 					ui.Text("  ·  ").Key(-1 - i).Style(style.TextColor(white.Alpha(0.35)))
 				}
 				if p.ID > 0 {
-					// TODO(mygo 1.0): link no longer takes a context: give the key to the element it makes with .Key
 					a.link(p.Name, white.Alpha(0.88), white, route{page: pageArtist, id: p.ID})
 				} else {
 					ui.Text(p.Name).Key(i)
@@ -312,12 +307,8 @@ func (a *app) wikiCredit(cr netease.WikiCredit, rule bool) {
 
 // wikiAlbum is the album the song is on, as a row that opens it.
 func (a *app) wikiAlbum(al netease.WikiSong) {
-	row := ui.ButtonBase().Style(style.Padding(8, 12), style.Margin(0, 0, 4, 0), style.Gap(12), style.Radius(14), style.Align(style.Center)).FocusRing(false).Label("打开专辑 " + al.Name)
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	if row.Hovered() {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		row.Style(style.Background(white.Alpha(0.06)))
-	}
+	row := ui.ButtonBase().Style(style.Padding(8, 12), style.Margin(0, 0, 4, 0), style.Gap(12), style.Radius(14), style.Align(style.Center),
+		style.Hover(style.Background(white.Alpha(0.06))), ui.Animate(&ui.Transition{Colors: true, Animation: motionHover})).FocusRing(false).Label("打开专辑 " + al.Name)
 	row.Children(func() {
 		a.cover(al.CoverURL, 96, 44, 8).Style(style.NoShrink(true))
 		ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(2)).Children(func() {
@@ -339,19 +330,19 @@ func (a *app) wikiArtist(ar netease.WikiArtist, ws *wikiState) {
 		head.Children(func() {
 			a.avatar(ar.AvatarURL, 44, white.Alpha(0.1))
 			ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(3)).Children(func() {
-				name := ui.Text(ar.Name).Style(style.FontSize(15), style.FontWeight(700), style.TextColor(white.Alpha(0.92)), style.SingleLine(true))
-				// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-				if head.Hovered() {
-					// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-					name.Style(style.TextColor(white))
-				}
+				ui.Text(ar.Name).Style(style.FontSize(15), style.FontWeight(700), style.TextColor(white.Alpha(0.92)), style.SingleLine(true),
+					style.Dynamic(func() style.Attr {
+						if head.Focused() {
+							return style.TextColor(white)
+						}
+						return style.Attr{}
+					}))
 				if len(ar.Roles) > 0 {
 					ui.Text(strings.Join(ar.Roles, " · ")).Style(style.FontSize(12), style.TextColor(white.Alpha(0.55)), style.SingleLine(true))
 				}
 			})
 			ui.Icon(iconForward).Style(style.Width(14), style.Height(14), style.TextColor(white.Alpha(0.45)))
 		})
-		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 		head.OnClick(func() {
 			if ar.ID > 0 {
 				a.openArtist(ar.ID)
@@ -361,10 +352,9 @@ func (a *app) wikiArtist(ar netease.WikiArtist, ws *wikiState) {
 			if ws.artistOpen == nil {
 				ws.artistOpen = map[int64]bool{}
 			}
-			open := ws.artistOpen[ar.ID]
-			// TODO(mygo 1.0): wikiMore no longer takes a context: give the key to the element it makes with .Key
-			wikiMore(ar.Brief, 3, &open)
-			ws.artistOpen[ar.ID] = open
+			open := ui.NewSignal(ws.artistOpen[ar.ID])
+			ui.Watch(open.Get, func(v bool, _ bool) { ws.artistOpen[ar.ID] = v })
+			wikiMore(ar.Brief, 3, open)
 		}
 	})
 }
@@ -402,8 +392,8 @@ func wikiLine(title, detail string) {
 func (a *app) wikiSong(s netease.WikiSong, opening bool, width float32) {
 	card := ui.ButtonBase().Style(style.Width(width), style.Direction(style.Vertical), style.Gap(6), style.Padding(0, 0, 4, 0)).FocusRing(false).
 		Label("播放 " + s.Name).Tooltip(s.Name + " - " + s.Artist)
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	hot := card.Hovered()
+	hot := ui.NewSignal(false)
+	card.OnHover(hot.Set)
 	card.Children(func() {
 		ui.Box().Key("art").Style(style.Width(width), style.Height(width)).Children(func() {
 			if s.CoverURL != "" {
@@ -413,8 +403,7 @@ func (a *app) wikiSong(s netease.WikiSong, opening bool, width float32) {
 					ui.Icon(iconNote).Style(style.Width(width*0.28), style.Height(width*0.28), style.TextColor(white.Alpha(0.35)))
 				})
 			}
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if hot || opening {
+			ui.Show(func() bool { return hot.Get() || opening }, func() {
 				ui.Column().Style(style.Position(style.Absolute), style.Left(0), style.Top(0), style.Width(width), style.Height(width), style.Radius(14), style.Background(style.RGBA(0, 0, 0, 0.35)), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
 					if opening {
 						ui.Text("正在打开…").Style(style.FontSize(12), style.TextColor(white))
@@ -422,7 +411,7 @@ func (a *app) wikiSong(s netease.WikiSong, opening bool, width float32) {
 						ui.Icon(iconPlay).Style(style.Width(26), style.Height(26), style.TextColor(white))
 					}
 				})
-			}
+			})
 		})
 		ui.Text(s.Name).Style(style.FontSize(13), style.FontWeight(600), style.TextColor(white.Alpha(0.9)), style.SingleLine(true))
 		ui.Text(strings.ReplaceAll(s.Artist, "/", " / ")).Style(style.FontSize(11.5), style.TextColor(white.Alpha(0.55)), style.SingleLine(true))
@@ -437,12 +426,7 @@ func (a *app) wikiSong(s netease.WikiSong, opening bool, width float32) {
 func (a *app) wikiVersion(s netease.WikiSong, opening bool, width float32) {
 	card := ui.ButtonBase().Style(style.Width(width), style.Padding(10, 12), style.Gap(10), style.Radius(14), style.Align(style.Center)).FocusRing(false).
 		Label("播放 " + s.Name)
-	bg := white.Alpha(0.06)
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-
-	card.Style(s.Hover(s.Background(white.Alpha(0.11))))
-	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-	card.Style(style.Background(bg)).Children(func() {
+	card.Style(style.Background(white.Alpha(0.06)), style.Hover(style.Background(white.Alpha(0.11))), ui.Animate(&ui.Transition{Colors: true, Animation: motionHover})).Children(func() {
 		icon := iconPlay
 		if opening {
 			icon = iconReload
@@ -461,14 +445,16 @@ func (a *app) wikiVersion(s netease.WikiSong, opening bool, width float32) {
 // wikiPlaylist is a playlist with the song in it, as a card that opens it.
 func (a *app) wikiPlaylist(p netease.WikiPlaylist, width float32) {
 	card := ui.ButtonBase().Style(style.Width(width), style.Direction(style.Vertical), style.Gap(6), style.Padding(0, 0, 4, 0)).FocusRing(false).Label("打开歌单 " + p.Name).Tooltip(p.Name)
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	hot := card.Hovered()
+	hot := ui.NewSignal(false)
+	card.OnHover(hot.Set)
 	card.Children(func() {
 		art := a.cover(p.CoverURL, wikiCoverPx, width, 14)
-		if hot {
-			// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
-			art.Style(ui.LiveOpacity(0.85))
-		}
+		art.Style(style.Opacity(func() float32 {
+			if hot.Get() {
+				return 0.85
+			}
+			return 1
+		}), ui.Animate(&ui.Transition{Opacity: true, Animation: motionHover}))
 		ui.Text(p.Name).Style(style.FontSize(12.5), style.FontWeight(600), style.LineHeight(1.35), style.TextColor(white.Alpha(0.9)), style.MaxLines(2))
 	})
 	card.OnClick(func() {

@@ -248,7 +248,6 @@ func (a *app) sideSummary() string {
 // sideSettings is the sidebar's row in the settings, whose button opens
 // the list of what it shows under it, as the calendar's does.
 func (a *app) sideSettings(k *settingsKit) {
-	c := k.c
 	open := a.sideDrawer
 	label := "管理"
 	if open {
@@ -258,7 +257,7 @@ func (a *app) sideSettings(k *settingsKit) {
 	if k.probe {
 		return
 	}
-	drawer(c, "side-drawer", open, func() {
+	drawer("side-drawer", open, func() {
 		ui.Box().Style(style.Padding(0, 20, 16, 20)).Children(func() { a.sideManager(k.ink) })
 	})
 }
@@ -266,8 +265,8 @@ func (a *app) sideSettings(k *settingsKit) {
 // sideSort is a row of the sidebar's list being dragged to a new place.
 type sideSort struct {
 	id       string
-	dragging bool
-	dy       float32
+	dragging *ui.Signal[bool]
+	dy       *ui.Signal[float32]
 }
 
 // sideManager is what the sidebar shows: the items shown, in their order,
@@ -309,65 +308,81 @@ func (a *app) sideManager(ink paneInk) {
 	const rowH, rowGap = float32(52), float32(6)
 	const step = rowH + rowGap
 	d := &a.sideSort
-	if d.dragging && !slices.Contains(shown, d.id) {
-		d.dragging = false
+	if d.dragging == nil {
+		d.dragging, d.dy = ui.NewSignal(false), ui.NewSignal(float32(0))
 	}
-	from, to := -1, -1
-	if d.dragging {
-		from = slices.Index(shown, d.id)
-		to = max(0, min(len(shown)-1, from+int(math.Round(float64(d.dy/step)))))
+	dragging, dy := d.dragging, d.dy
+	fromOf := func() int {
+		if !dragging.Get() {
+			return -1
+		}
+		return slices.Index(shown, d.id)
 	}
-	slot := func(i int) int {
+	toOf := func() int {
+		from := fromOf()
+		if from < 0 {
+			return -1
+		}
+		return max(0, min(len(shown)-1, from+int(math.Round(float64(dy.Get()/step)))))
+	}
+	slot := func(i int) float32 {
+		from, to := fromOf(), toOf()
 		switch {
 		case from < 0 || i == from:
-			return i
+			return float32(i)
 		case from < i && i <= to:
-			return i - 1
+			return float32(i - 1)
 		case to <= i && i < from:
-			return i + 1
+			return float32(i + 1)
 		}
-		return i
+		return float32(i)
 	}
 	glide := ui.Animation{Spring: ui.SpringOptions{Duration: 320 * time.Millisecond, Bounce: 0.15}}
+	lifted := style.Hex("#ffffff")
+	if a.pal.dark {
+		lifted = style.Hex("#323238")
+	}
 	row := func(i int, id string) {
 		it, _ := sideItemOf(id)
-		// TODO(mygo 1.0): .Background(ink.hover) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		r := ui.Row().Key(id).Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Height(rowH), style.Gap(10), style.Padding(6, 8, 6, 8), style.Radius(14), style.Background(ink.hover), style.Align(style.Center), style.Cursor(style.CursorGrab)).Label("拖动排序 " + it.label)
-		dragged := d.dragging && d.id == id
-		// TODO(mygo 1.0): Dragged is gone: .OnPointer gets the moves of a press on the element (Kind ui.PointerMove, X and Y in its box) wherever the pointer goes; .Draggable(offset, ui.DraggableOptions{…}) moves it with a *ui.Signal[ui.Point]
-		if _, dy, ok := r.Dragged(); ok {
-			if !d.dragging || d.id != id {
-				*d = sideSort{id: id, dragging: true}
+		offset := ui.NewSignal(ui.Point{})
+		held := ui.NewSignal(false)
+		r := ui.Row().Key(id).Style(
+			style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Height(rowH),
+			style.Gap(10), style.Padding(6, 8, 6, 8), style.Radius(14), style.Background(ink.hover), style.Align(style.Center),
+			style.Y(func() float32 { return slot(i) * step }),
+			ui.Animate(&ui.Transition{Pose: true, Animation: glide}),
+			style.Dynamic(func() style.Attr {
+				if held.Get() {
+					return style.Of(style.Cursor(style.CursorGrabbing), style.Shadow(style.BoxShadow{Y: 10, Blur: 24, Spread: -8, Color: style.RGBA(0, 0, 0, 0.35)}), style.Background(lifted), style.Scale(1.02), style.ZIndex(1))
+				}
+				return style.Cursor(style.CursorGrab)
+			}),
+		).Label("拖动排序 " + it.label)
+		r.Draggable(offset, ui.DraggableOptions{
+			Axis:     style.Vertical,
+			Dragging: held,
+			OnDragEnd: func(ui.Point) {
+				from := slices.Index(shown, id)
+				to := max(0, min(len(shown)-1, from+int(math.Round(float64(offset.Peek().Y/step)))))
+				if from >= 0 && to != from {
+					moved := slices.Delete(slices.Clone(shown), from, from+1)
+					moved = slices.Insert(moved, to, id)
+					a.sideReorder(moved)
+				}
+				offset.Set(ui.Point{})
+			},
+		})
+		ui.Watch(held.Get, func(_, on bool) {
+			if on {
+				d.id = id
 			}
-			d.dy += dy
-			dragged = true
-		}
-		// TODO(mygo 1.0): DragEnded() is gone: use .OnDragging(func(bool) { … })
-		if _, _, ok := r.DragEnded(); ok && d.dragging && d.id == id {
-			if from >= 0 && to != from {
-				moved := slices.Delete(slices.Clone(shown), from, from+1)
-				moved = slices.Insert(moved, to, id)
-				a.sideReorder(moved)
+			dragging.Set(on)
+		})
+		ui.Watch(offset.Get, func(_, pt ui.Point) {
+			if held.Peek() {
+				dy.Set(pt.Y)
 			}
-			d.dragging, dragged = false, false
-		}
-		pose := style.Transform{Y: float32(slot(i)) * step}
-		if dragged {
-			lo, hi := -float32(i)*step-6, float32(len(shown)-1-i)*step+6
-			pose = style.Transform{Y: float32(i)*step + max(lo, min(hi, d.dy)), Scale: 1.02}
-			lifted := style.Hex("#ffffff")
-			if a.pal.dark {
-				lifted = style.Hex("#323238")
-			}
-			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(…) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): .Cursor is an attribute now: put s.Cursor(…) in the element's Style, given a signal or a function of the state
-			r.Cursor(style.CursorGrabbing).Shadow(0, 10, 24, -8, style.RGBA(0, 0, 0, 0.35)).Background(lifted)
-			// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-			r.AnimatePose(pose, ui.Animation{Spring: ui.SpringOptions{Duration: 70 * time.Millisecond}})
-		} else {
-			r.AnimatePose(pose, glide)
-		}
+		})
 		r.Children(func() {
 			ui.Box().Style(style.Width(14), style.Height(20), style.NoShrink(true)).Draw(func(p *ui.Painter, b ui.Rect) {
 				for x := range 2 {
@@ -378,19 +393,16 @@ func (a *app) sideManager(ink paneInk) {
 			})
 			words(it)
 			if it.group {
-				folded := s.sideFolded(id)
-				// TODO(mygo 1.0): .TextColor(ink.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				folded := ui.NewSignal(s.sideFolded(id))
 				ui.Text("默认收起").Style(style.FontSize(12), style.TextColor(ink.muted), style.NoShrink(true))
-				// TODO(mygo 1.0): settingSwitch no longer takes a context: give the key to the element it makes with .Key
-				// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-				if settingSwitch(&folded).Label("默认收起 " + it.label).Changed() {
-					a.setSideFolded(id, folded)
-				}
+				settingSwitch(folded).Label("默认收起 " + it.label).OnChange(func() {
+					a.setSideFolded(id, folded.Get())
+				})
 			}
-			// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
-			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-			if !it.fixed && iconButton(iconEyeOff, 16, ink.muted, "隐藏 "+it.label).Clicked() {
-				a.setSideShown(id, false)
+			if !it.fixed {
+				iconButton(iconEyeOff, 16, ink.muted, "隐藏 "+it.label).OnClick(func() {
+					a.setSideShown(id, false)
+				})
 			}
 		})
 	}
@@ -399,12 +411,7 @@ func (a *app) sideManager(ink paneInk) {
 		// TODO(mygo 1.0): .Height(float32(len(shown))*step - rowGap) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Box().Key("shown").Style(style.Height(float32(len(shown))*step - rowGap)).Children(func() {
 			for i, id := range shown {
-				if !(d.dragging && d.id == id) {
-					row(i, id)
-				}
-			}
-			if from >= 0 {
-				row(from, d.id)
+				row(i, id)
 			}
 		})
 		if len(hidden) > 0 {

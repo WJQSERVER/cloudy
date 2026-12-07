@@ -12,14 +12,11 @@ import (
 // none followed, at size, centered when center.
 func (a *app) plainLyrics(key string, lines []lyrics.Line, size float32, center bool) {
 	scroll := ui.ScrollView().Key(key).Style(s.Grow(1), s.Padding(24, 12, 48, 0))
-	col := ui.Column().Style(s.Gap(size * 0.55))
+	align := s.Start
 	if center {
-		// TODO(mygo 1.0): .AlignItems is an attribute now: put s.Align(…) in the element's Style, given a signal or a function of the state
-		col.AlignItems(s.Center)
-	} else {
-		// TODO(mygo 1.0): .AlignItems is an attribute now: put s.Align(…) in the element's Style, given a signal or a function of the state
-		col.AlignItems(s.Start)
+		align = s.Center
 	}
+	col := ui.Column().Style(s.Gap(size*0.55), s.Align(align))
 	scroll.Children(func() {
 		col.Children(func() {
 			ui.Text("歌词无时间轴，不随播放滚动").Key("note").Style(s.FontSize(13), s.TextColor(white.Alpha(0.4)))

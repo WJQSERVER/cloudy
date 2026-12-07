@@ -223,7 +223,6 @@ func recognizedTracks(ctx context.Context, results []recognition.Result) []netea
 // recognizedRow is a song found: its cover and name go to its album, its
 // artists to theirs. when is when it was, for a record.
 func (a *app) recognizedRow(order int, result recognition.Result, when string, ink paneInk) {
-	c := ui.Current()
 	track := result.Track
 	playable := track.Playable()
 	row := ui.Row().Key(track.ID).Style(style.Align(style.Center), style.Gap(10))
@@ -279,13 +278,17 @@ func (a *app) recognizedRow(order int, result recognition.Result, when string, i
 		if pos, ok := result.Position(time.Now()); ok {
 			// Where the song has got to since it was heard, counting on.
 			at := clock(pos)
-			// TODO(mygo 1.0): .TextColor(ink.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Text(at).Key("match-time").Style(style.FontSize(12), style.FontFeatures("tnum"), style.TextColor(ink.muted))
-			label = "从 " + at + " 播放 " + track.Name
+			seen := ui.NewSignal(time.Now())
 			if !result.HeardAt.IsZero() {
-				// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-				c.After(time.Second)
+				seen = everySecond()
 			}
+			ui.Text(func() string {
+				if pos, ok := result.Position(seen.Get()); ok {
+					return clock(pos)
+				}
+				return at
+			}).Key("match-time").Style(style.FontSize(12), style.FontFeatures("tnum"), style.TextColor(ink.muted))
+			label = "从 " + at + " 播放 " + track.Name
 		}
 		color := ink.text
 		if !playable {
@@ -329,11 +332,33 @@ func (a *app) easedHeight(key string, build func()) {
 		inner = ui.Column().Key("inner").Style(style.NoShrink(true))
 		inner.Children(build)
 	})
-	if h := inner.LayoutBounds().H; h > 0 && a.motion > motionOff {
-		// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-		box.Style(style.Height(box.AnimateTo("height", h, motionPane)))
+	if a.motion > motionOff {
+		// The height follows what the inner column lays out at, eased.
+		height := ui.AnimateTo(func() float32 { return inner.Size().Get().Height }, motionPane)
+		box.Style(style.Height(func() float32 { return height.Get() }))
 	}
+}
+
+// everySecond returns the time, set again each second while it shows: what
+// counts on follows it.
+func everySecond() *ui.Signal[time.Time] {
+	now := ui.NewSignal(time.Now())
+	c := ui.Current()
+	var cancel func()
+	var arm func()
+	arm = func() {
+		cancel = c.After(time.Second, func() {
+			now.Set(time.Now())
+			arm()
+		})
+	}
+	ui.OnCleanup(func() {
+		if cancel != nil {
+			cancel()
+		}
+	})
+	arm()
+	return now
 }
 
 // recognitionWords is the line under the meter, or over what was found.
@@ -427,7 +452,7 @@ func (a *app) songRecognitionDialog() {
 		// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
 		sz := c.Size().Get()
 		width, _ := sz.Width, sz.Height
-		a.dialogPane(panel.Style(style.Width(min(460, width-32))).Clip().TextColor(ink.text).Label("听歌识曲"), 26, false)
+		a.dialogPane(panel.Style(style.Width(min(460, width-32)), style.Overflow(style.Clip), style.TextColor(ink.text)).Label("听歌识曲"), 26, false)
 		panel.Children(func() {
 			if a.recognized.open {
 				dialogHeader(ink, "识曲记录", "只保存在这台电脑上，最多 50 首。", a.closeSongRecognition)

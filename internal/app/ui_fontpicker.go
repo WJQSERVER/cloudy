@@ -12,15 +12,12 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// TODO(mygo 1.0): ui.Element is gone: an ui.Element lasts as long as the element; keep it with .Ref(&el)
-// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 // fontPicker is the dialog of the fonts beyond those on offer: every
 // family of the system's, and the files the listener imports.
 type fontPicker struct {
 	open   bool
 	query  string
-	box    ui.Element
-	scroll ui.ScrollState
+	scroll *ui.ScrollState
 	names  []string // the system's families, read as the dialog opens
 	// lyric says the font chosen is the lyrics' (settings.LyricFont),
 	// not the app's.
@@ -36,8 +33,7 @@ const fontPickerLimit = 200
 
 func (a *app) openFontPicker(lyric bool) {
 	p := &a.settingsView.fontPick
-	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
-	p.open, p.query, p.scroll, p.lyric = true, "", ui.ScrollState{}, lyric
+	p.open, p.query, p.scroll, p.lyric = true, "", ui.NewScrollState(), lyric
 	p.names = systemFontNames()
 	a.redraw()
 }
@@ -73,86 +69,70 @@ func (a *app) fontPickerDialog() {
 				title = "选择歌词字体"
 			}
 			dialogHeader(ink, title, "本机已安装的字体；缺少的汉字会用默认字体显示", func() { p.open = false })
-			field := ui.Row().Style(s.Height(34), s.Padding(0, 12, 0, 12), s.Gap(7), s.Radius(999), s.Align(s.Center), s.Margin(0, 28, 10, 28))
-			// TODO(mygo 1.0): c.Focused(h) is gone: el.Focused() in a binding, or .OnFocus(fn), on the ui.Element itself
-			if c.Focused(p.box) {
-				// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-				// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(…) in the element's Style, given a signal or a function of the state
-				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-				field.Style(s.Background(a.pal.bg)).Style(s.Shadow(s.BoxShadow{X: 0, Y: 0, Blur: 0, Spread: 3, Color: a.pal.accent.Alpha(0.25)})).Style(s.BorderWidth(1), s.BorderColor(a.pal.accent.Alpha(0.6)))
-			} else {
-				// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-				field.Style(s.Background(ink.hover)).Style(s.BorderWidth(1), s.BorderColor(ink.line))
-			}
+			field := ui.Row().Style(s.Height(34), s.Padding(0, 12, 0, 12), s.Gap(7), s.Radius(999), s.Align(s.Center), s.Margin(0, 28, 10, 28),
+				s.Background(ink.hover), s.BorderWidth(1), s.BorderColor(ink.line),
+				s.FocusWithin(s.Background(a.pal.bg), s.Shadow(s.BoxShadow{X: 0, Y: 0, Blur: 0, Spread: 3, Color: a.pal.accent.Alpha(0.25)}), s.BorderColor(a.pal.accent.Alpha(0.6))))
+			query := ui.NewSignal(p.query)
 			field.Children(func() {
-				// TODO(mygo 1.0): .TextColor(ink.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Icon(iconSearch).Style(s.Width(13), s.Height(13), s.TextColor(ink.muted))
-				// TODO(mygo 1.0): ui.TextInputBase takes a signal in 1.0, not a pointer: keep p.query in a *ui.Signal and pass it
-				// TODO(mygo 1.0): Bind is gone: keep the element with .Ref(&el)
-				ui.TextInputBase(&p.query).
-					Placeholder("搜索字体名称").Key("font-filter").Ref(&p.box).Style(s.Grow(1), s.MinWidth(0), s.FontSize(12.5)).AutoFocus().
-					Label("搜索字体名称")
-				// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
-				// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-				if p.query != "" && iconButton(iconX, 11, ink.muted, "清除搜索").Style(s.Width(20), s.Height(20)).Clicked() {
-					p.query = ""
-				}
+				ui.TextInputBase(query).
+					Placeholder("搜索字体名称").Key("font-filter").Style(s.Grow(1), s.MinWidth(0), s.FontSize(12.5)).AutoFocus().
+					Label("搜索字体名称").
+					OnChange(func() { p.query = query.Get() })
+				ui.Show(func() bool { return query.Get() != "" }, func() {
+					iconButton(iconX, 11, ink.muted, "清除搜索").Style(s.Width(20), s.Height(20)).OnClick(func() {
+						query.Set("")
+						p.query = ""
+					})
+				})
 			})
-			query := strings.ToLower(strings.TrimSpace(p.query))
-			var shown []string
-			more := 0
-			for _, name := range p.names {
-				if query != "" && !strings.Contains(strings.ToLower(name), query) {
-					continue
-				}
-				if len(shown) == fontPickerLimit {
-					more++
-					continue
-				}
-				shown = append(shown, name)
-			}
 			chosen := a.settings.Font
 			if p.lyric {
 				chosen = a.settings.LyricFont
 			}
-			ui.ScrollView().Key("font-list").Style(s.Grow(1), s.Shrink(1), s.Padding(0, 20, 4, 20)).TrackScroll(&p.scroll).Children(func() {
-				if len(shown) == 0 {
-					// TODO(mygo 1.0): .TextColor(ink.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					ui.Text("没有找到匹配的字体").Style(s.FontSize(13), s.TextColor(ink.faint), s.Margin(24, 0, 0, 10))
-				}
-				for _, name := range shown {
-					id := systemFontPrefix + name
-					row := ui.ButtonBase().Key(name).Style(s.Height(52), s.Padding(0, 12, 0, 12), s.Gap(10), s.Radius(14), s.Align(s.Center), s.Justify(s.Start)).FocusRing(false).Label(name)
-					// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-					if id == chosen {
-						// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-						row.Style(s.Background(a.pal.accent.Alpha(0.12)))
-					} else if row.Hovered() {
-						// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-						row.Style(s.Background(ink.hover))
-					}
-					row.Children(func() {
-						ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinWidth(0), s.Gap(2)).Children(func() {
-							// TODO(mygo 1.0): .TextColor(ink.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-							ui.Text(name).Style(s.FontSize(12), s.TextColor(ink.muted), s.SingleLine(true))
-							// TODO(mygo 1.0): .Font(name) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Font(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-							ui.Text("云音乐 Cloudy 0123").Style(s.Font(name), s.FontSize(16), s.SingleLine(true))
-						})
-						// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-						if id == chosen {
-							// TODO(mygo 1.0): .TextColor(a.pal.accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-							ui.Icon(iconCheck).Style(s.Width(14), s.Height(14), s.NoShrink(true), s.TextColor(a.pal.accent))
+			picked := ui.NewSignal(chosen)
+			ui.ScrollView().Key("font-list").Style(s.Grow(1), s.Shrink(1), s.Padding(0, 20, 4, 20)).TrackScroll(p.scroll).Children(func() {
+				ui.Dynamic(func() {
+					q := strings.ToLower(strings.TrimSpace(query.Get()))
+					var shown []string
+					more := 0
+					for _, name := range p.names {
+						if q != "" && !strings.Contains(strings.ToLower(name), q) {
+							continue
 						}
-					})
-					row.OnClick(func() {
-						a.setFont(id)
-					})
-				}
-				if more > 0 {
-					// TODO(mygo 1.0): .TextColor(ink.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					ui.Textf("还有 %d 个字体，输入名称缩小范围", more).Style(s.FontSize(12), s.TextColor(ink.faint), s.Margin(10, 0, 6, 12))
-				}
+						if len(shown) == fontPickerLimit {
+							more++
+							continue
+						}
+						shown = append(shown, name)
+					}
+					if len(shown) == 0 {
+						ui.Text("没有找到匹配的字体").Style(s.FontSize(13), s.TextColor(ink.faint), s.Margin(24, 0, 0, 10))
+					}
+					for _, name := range shown {
+						id := systemFontPrefix + name
+						row := ui.ButtonBase().Key(name).Style(s.Height(52), s.Padding(0, 12, 0, 12), s.Gap(10), s.Radius(14), s.Align(s.Center), s.Justify(s.Start),
+							s.Hover(s.Background(ink.hover)),
+							s.When(func() bool { return picked.Get() == id }, s.Background(a.pal.accent.Alpha(0.12))),
+							ui.Animate(&ui.Transition{Colors: true, Animation: motionHover})).FocusRing(false).Label(name)
+						row.Children(func() {
+							ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinWidth(0), s.Gap(2)).Children(func() {
+								ui.Text(name).Style(s.FontSize(12), s.TextColor(ink.muted), s.SingleLine(true))
+								ui.Text("云音乐 Cloudy 0123").Style(s.Font(name), s.FontSize(16), s.SingleLine(true))
+							})
+							ui.Show(func() bool { return picked.Get() == id }, func() {
+								ui.Icon(iconCheck).Style(s.Width(14), s.Height(14), s.NoShrink(true), s.TextColor(a.pal.accent))
+							})
+						})
+						row.OnClick(func() {
+							picked.Set(id)
+							a.setFont(id)
+						})
+					}
+					if more > 0 {
+						ui.Textf("还有 %d 个字体，输入名称缩小范围", more).Style(s.FontSize(12), s.TextColor(ink.faint), s.Margin(10, 0, 6, 12))
+					}
+				})
 			})
 			dialogFooter(func() {
 				// TODO(mygo 1.0): settingButton no longer takes a context: give the key to the element it makes with .Key

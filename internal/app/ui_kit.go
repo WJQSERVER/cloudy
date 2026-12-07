@@ -112,51 +112,33 @@ func playButton(playing bool, size float32, color style.Color) ui.Element {
 	return b
 }
 
-// playPause draws the icon of b, a button that plays and pauses: as it
-// goes from one to the other, the icon going shrinks and fades as the one
-// coming grows in, with a little spring.
+// playPause draws the icon of b, a button that plays and pauses: the
+// icon coming enters as the one going leaves, with a little spring.
 func playPause(b ui.Element, playing bool, size float32) {
-	to := float32(0)
+	icon := iconPlay
 	if playing {
-		to = 1
+		icon = iconPause
 	}
-	v := ui.NewAnimated(to, ui.Animation{Spring: ui.SpringOptions{Duration: 340 * time.Millisecond, Bounce: 0.3}})
 	ui.Box().Style(style.Width(size), style.Height(size)).Children(func() {
-		// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		for _, icon := range []struct {
-			svg   *ui.SVG
-			shown float32
-		}{{iconPlay, 1 - v}, {iconPause, v.Get()}} {
-			if icon.shown <= 0.01 {
-				continue
-			}
-			s := 0.4 + 0.6*icon.shown
-			// TODO(mygo 1.0): .Opacity(min(icon.shown, 1)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Opacity(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-			ui.Icon(icon.svg).Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Width(size), style.Height(size), style.Opacity(min(icon.shown, 1))).Style(style.ScaleX(s), style.ScaleY(s))
-		}
+		ui.Icon(icon).Key(icon).Style(
+			style.Position(style.Absolute), style.Top(0), style.Left(0), style.Width(size), style.Height(size),
+			style.Enter(style.Opacity(0), style.Scale(0.4)),
+			style.Exit(style.Opacity(0), style.Scale(0.4)),
+			ui.Animate(&ui.Transition{Pose: true, Opacity: true, Animation: ui.Animation{Spring: ui.SpringOptions{Duration: 340 * time.Millisecond, Bounce: 0.3}}}),
+		)
 	})
 }
 
 // roundButton is the button of iconButton, without its icon.
 func roundButton(size float32, color style.Color, label string) ui.Element {
-	b := ui.ButtonBase().Style(style.Width(size+16), style.Height(size+16), style.Align(style.Center), style.Justify(style.Center), style.Radius(999), style.TextColor(color)).Label(label)
-	bg := style.Transparent
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-
-	b.Style(style.Hover(style.Background(style.RGBA(128, 128, 128, 0.14))))
-	b.Style(ui.Animate(&ui.Transition{Colors: true, Animation: motionHover}))
-	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-	b.Style(style.Background(style.Transparent))
-	pose := style.Transform{}
-	// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
-	if b.Pressed() {
-		pose.Scale = 0.88
-	}
-	// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-	b.AnimatePose(pose, ui.Snappy)
-	return b
+	return ui.ButtonBase().Style(
+		style.Width(size+16), style.Height(size+16), style.Align(style.Center), style.Justify(style.Center),
+		style.Radius(999), style.TextColor(color),
+		style.Background(style.Transparent),
+		style.Hover(style.Background(style.RGBA(128, 128, 128, 0.14))),
+		style.Pressed(style.Scale(0.88)),
+		ui.Animate(&ui.Transition{Colors: true, Pose: true, Animation: motionHover}),
+	).Label(label)
 }
 
 // pillButton is a rounded button with an icon and a label.
@@ -181,23 +163,13 @@ func pillIcon(icon *ui.SVG, label string, bg, fg style.Color) ui.Element {
 
 // pillBase is the capsule of a pillButton, with nothing on it yet.
 func pillBase(bg, fg style.Color) ui.Element {
-	b := ui.ButtonBase().Style(style.Height(36), style.Padding(0, 18, 0, 18), style.Gap(8), style.Radius(999), style.Align(style.Center), style.TextColor(fg))
-	fill := bg
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-
-	b.Style(style.Hover(style.Background(bg.Mix(style.RGB(255, 255, 255), 0.12))))
-	b.Style(ui.Animate(&ui.Transition{Colors: true, Animation: motionHover}))
-	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-	b.Style(style.Background(bg))
-	pose := style.Transform{}
-	// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
-	if b.Pressed() {
-		pose.Scale = 0.96
-	}
-	// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-	b.AnimatePose(pose, ui.Snappy)
-	return b
+	return ui.ButtonBase().Style(
+		style.Height(36), style.Padding(0, 18, 0, 18), style.Gap(8), style.Radius(999), style.Align(style.Center), style.TextColor(fg),
+		style.Background(bg),
+		style.Hover(style.Background(bg.Mix(style.RGB(255, 255, 255), 0.12))),
+		style.Pressed(style.Scale(0.96)),
+		ui.Animate(&ui.Transition{Colors: true, Pose: true, Animation: motionHover}),
+	)
 }
 
 type trackCoverKey struct {
@@ -275,19 +247,15 @@ func (a *app) coverBox(key any, url string, px int, size, radius float32) ui.Ele
 		box.Key(key)
 	}
 	bmp := a.coverBitmap(key, url, px, 0)
-	in := artIn(box, bmp)
-	if in < 1 {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+	in := artIn(bmp)
+	if !in {
 		box.Style(style.Background(p.hover))
 	}
 	box.Children(func() {
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if in < 1 {
-			// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Opacity(1 - in) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Opacity(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Icon(iconNote).Style(style.Width(size*0.3), style.Height(size*0.3), style.TextColor(p.faint), style.Opacity(1-in))
+		if !in {
+			ui.Icon(iconNote).Style(style.Width(size*0.3), style.Height(size*0.3), style.TextColor(p.faint))
 		}
-		artImage(bmp, radius, in)
+		artImage(bmp, radius)
 	})
 	return box
 }
@@ -311,27 +279,20 @@ func backdrop(art *artwork) *ui.Bitmap {
 // artFade is how an artwork fades in over its placeholder.
 var artFade = ui.Animation{Duration: 320 * time.Millisecond}
 
-// artIn returns how far bmp has faded in on el, the element that shows it
-// or its placeholder: over a moment once it loads while el shows, and at
-// once if it was ready as el first showed.
-func artIn(el ui.Element, bmp *ui.Bitmap) float32 {
-	if bmp == nil {
-		return el.Jump("art", 0)
-	}
-	return el.AnimateTo("art", 1, artFade)
-}
+// artIn reports whether bmp is ready to show, in place of its placeholder.
+func artIn(bmp *ui.Bitmap) bool { return bmp != nil }
 
-// artImage fills its parent with bmp, its corners rounded by radius, as
-// far faded in as in.
-func artImage(bmp *ui.Bitmap, radius, in float32) {
-	if bmp == nil || in <= 0 {
+// artImage fills its parent with bmp, its corners rounded by radius, fading
+// in over its placeholder as it is made.
+func artImage(bmp *ui.Bitmap, radius float32) {
+	if bmp == nil {
 		return
 	}
-	img := ui.Image(bmp).Fit(ui.Cover).Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0), style.Radius(radius))
-	if in < 1 {
-		// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
-		img.Style(ui.LiveOpacity(in))
-	}
+	ui.Image(bmp).Fit(ui.Cover).Style(
+		style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0), style.Radius(radius),
+		style.Enter(style.Opacity(0)),
+		ui.Animate(&ui.Transition{Opacity: true, Animation: artFade}),
+	)
 }
 
 // clock formats a duration as minutes and seconds.
@@ -496,27 +457,30 @@ func (a *app) segmentedNamed(name string, selected *int, labels ...string) bool 
 }
 
 func (a *app) segmentedOf(name string, selected *int, segs []segment, active bool, pick func(int)) bool {
-	c := ui.Current()
-	t := c.Theme()
+	t := ui.Current().Theme()
 	const height, inset = segHeight, segInset
 	width := float32(0)
-	for _, s := range segs {
-		if s.icon != nil {
+	for _, seg := range segs {
+		if seg.icon != nil {
 			width = max(width, segIconW)
 			continue
 		}
-		// TODO(mygo 1.0): c.MeasureText is gone: lay the text out with ui.ShapeText, or its spans with ui.ShapeRichText, and read its Width and Height
-		w, _ := c.MeasureText(0, ui.Span{Text: s.label, Style: style.FontSize(13)})
-		width = max(width, w+30)
+		width = max(width, ui.ShapeText(seg.label, style.FontSize(13), 0).Width+30)
 	}
 	track, capsule, press := segmentColors(t.Dark)
 	before := *selected
-	parts := ui.SegmentedBase(selected)
+	// The control's own signal follows the page's, and writes back to it
+	// as the listener chooses another segment.
+	sel := ui.NewSignal(*selected)
+	ui.Watch(sel.Get, func(_, i int) {
+		*selected = i
+		if pick != nil {
+			pick(i)
+		}
+	})
+	parts := ui.SegmentedBase(sel)
 	if name != "" {
-		parts.Track.Label(name)
-	}
-	if pick != nil {
-		parts.Track.OnChange(func() { pick(*selected) })
+		parts.Group.Label(name)
 	}
 	// Full motion, or full as it was chosen in this very control: the
 	// slide away from it still lifts.
@@ -528,21 +492,32 @@ func (a *app) segmentedOf(name string, selected *int, segs []segment, active boo
 	if liquid {
 		slide = lensSlide
 	}
-	at := parts.Track.AnimateTo("at", float32(*selected), slide)
+	at := ui.NewAnimated(float32(*selected), slide)
+	ui.Watch(func() float32 { return float32(sel.Get()) }, func(_, cur float32) { at.Set(cur) })
 	n := len(segs)
-	hasSelection := active && *selected >= 0 && *selected < n
+	hasSelection := func() bool { return active && sel.Get() >= 0 && sel.Get() < n }
+	hasSelectionNow := func() bool { return active && sel.Peek() >= 0 && sel.Peek() < n }
 	dark := t.Dark
 	// lift is how far the capsule has risen into a lens of liquid glass,
 	// as it is held or slides to another segment: it falls back as it
 	// lands.
-	var lift float32
-	held := false
-	parts.Track.Height(height).Padding(inset).Radius(999).Background(track).Draw(func(p *ui.Painter, r ui.Rect) {
-		pill := ui.Rect{X: r.X + inset + at*width, Y: r.Y + inset, W: width, H: r.H - 2*inset}
-		if !hasSelection || lift >= 0.999 {
+	held := ui.NewSignal(false)
+	lift := ui.NewAnimated(0, lensLiftDown)
+	ui.Watch(func() bool { return held.Get() || abs32(at.Get()-float32(sel.Get())) > 0.02 }, func(_, up bool) {
+		if up {
+			lift.Animate(1, lensLiftUp)
+		} else {
+			lift.Set(0)
+		}
+	})
+	group := parts.Group.Style(style.Height(height), style.Padding(inset), style.Radius(999), style.Background(track))
+	group.Draw(func(p *ui.Painter, r ui.Rect) {
+		pos, l := at.Peek(), lift.Peek()
+		pill := ui.Rect{X: r.X + inset + pos*width, Y: r.Y + inset, W: width, H: r.H - 2*inset}
+		if !hasSelectionNow() || l >= 0.999 {
 			return
 		}
-		stay, round := 1-lift, pill.H/2
+		stay, round := 1-l, pill.H/2
 		if dark {
 			p.Shadow(pill, round, 0, 1, 4, 0, style.RGBA(0, 0, 0, 0.28*stay))
 		} else {
@@ -550,61 +525,72 @@ func (a *app) segmentedOf(name string, selected *int, segs []segment, active boo
 			p.Shadow(pill, round, 0, 2, 6, 0, style.RGBA(0, 0, 0, 0.08*stay))
 		}
 		p.Fill(pill, capsule.Alpha(stay), round)
-	}).Children(func() {
-		for i, s := range segs {
-			// TODO(mygo 1.0): .Segment() takes no index in 1.0: the first call makes segment 0, the next segment 1, so call it in their order (it was i)
-			// TODO(mygo 1.0): .Radius is an attribute now: put s.Radius(…) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): .Center is an attribute now: put s.Align(s.Center), s.Justify(s.Center) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
-			seg := parts.Segment().Style(style.Width(width)).Style(style.Height(height - 2*inset)).Center().Radius(999).Label(s.label)
-			if s.icon != nil {
-				seg.Tooltip(s.label)
-			} else if s.tip != "" {
-				seg.Tooltip(s.tip)
+	})
+	ui.Watch(at.Get, func(_, _ float32) { group.Repaint() })
+	ui.Watch(lift.Get, func(_, _ float32) { group.Repaint() })
+	group.Children(func() {
+		for i, seg := range segs {
+			i, seg := i, seg
+			el := parts.Segment().Style(
+				style.Width(width), style.Height(height-2*inset), style.Radius(999),
+				style.Align(style.Center), style.Justify(style.Center),
+				style.Pressed(style.Background(press)),
+				ui.Animate(&ui.Transition{Colors: true, Animation: motionHover}),
+			).Label(seg.label)
+			if seg.icon != nil {
+				el.Tooltip(seg.label)
+			} else if seg.tip != "" {
+				el.Tooltip(seg.tip)
 			}
-			if pick != nil {
-				seg.OnClick(func() { pick(i) })
-			}
-			on := hasSelection && i == *selected
-			if i == *selected && *selected != before {
-				a.mk.segAt = seg.Bounds()
-			}
-			bg := style.Transparent
-			if seg.Pressed() && !on {
-				bg = press
-			}
-			seg.Background(seg.AnimateColor("bg", bg, motionHover))
-			color, weight := style.Palette.Text.Alpha(0.62), 400
-			if on {
-				color, weight = style.Palette.Text, 600
-			} else if seg.Hovered() {
-				color = style.Palette.Text
-			}
-			color = seg.AnimateColor("ink", color, motionHover)
-			seg.Children(func() {
-				if s.icon != nil {
-					// TODO(mygo 1.0): .TextColor(color) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					ui.Icon(s.icon).Style(style.Width(15), style.Height(15), style.TextColor(color))
+			hover := ui.NewSignal(false)
+			el.OnHover(func(in bool) { hover.Set(in) })
+			on := func() bool { return hasSelection() && i == sel.Get() }
+			el.OnPress(func(down bool) {
+				if on() {
+					held.Set(down)
+				}
+			})
+			el.OnClick(func() {
+				a.mk.segAt = el.Bounds()
+			})
+			el.Children(func() {
+				ink := func() style.Color {
+					switch {
+					case on():
+						return style.Palette.Text
+					case hover.Get():
+						return style.Palette.Text
+					}
+					return style.Palette.Text.Alpha(0.62)
+				}
+				if seg.icon != nil {
+					ui.Icon(seg.icon).Style(style.Width(15), style.Height(15), style.TextColor(ink))
 					return
 				}
-				// TODO(mygo 1.0): .TextColor(color) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				ui.Text(s.label).Style(style.FontSize(13), style.FontWeight(style.Weight(weight)), style.TextColor(color), style.SingleLine(true))
+				ui.Text(seg.label).Style(
+					style.FontSize(13), style.SingleLine(true),
+					style.TextColor(ink),
+					style.FontWeight(func() style.Weight {
+						if on() {
+							return 600
+						}
+						return 400
+					}),
+				)
 			})
-			if on && seg.Pressed() {
-				held = true
-			}
 		}
 		if !liquid {
 			return
 		}
-		lift = lensLift(parts.Track, at, float32(*selected), held)
-		if !hasSelection || lift <= 0.01 {
-			return
-		}
-		// The lens: larger than the capsule, the names under it bent
-		// through it.
-		a.liquidLens("lens", ui.Rect{X: inset + at*width, Y: inset, W: width, H: height - 2*inset}, lift, 0.1, 0.2)
+		ui.Dynamic(func() {
+			l := lift.Get()
+			if !hasSelection() || l <= 0.01 {
+				return
+			}
+			// The lens: larger than the capsule, the names under it bent
+			// through it.
+			a.liquidLens("lens", ui.Rect{X: inset + at.Get()*width, Y: inset, W: width, H: height - 2*inset}, l, 0.1, 0.2)
+		})
 	})
 	return *selected != before
 }

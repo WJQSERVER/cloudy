@@ -136,25 +136,30 @@ const (
 )
 
 // headFit is how close the buttons of a header are set, and their words in
-// them.
-type headFit struct{ pad, gap float32 }
+// them: read as the page is made, or followed as the width changes.
+type headFit struct {
+	pad, gap func() float32
+}
 
 // headFitFor is how close they are on a page w wide: in the narrowest
 // windows, all in a line still.
 func headFitFor(w float32, tight bool) headFit {
 	switch {
 	case w < 700:
-		return headFit{pad: 7, gap: 5}
+		return headFit{pad: func() float32 { return 7 }, gap: func() float32 { return 5 }}
 	case tight:
-		return headFit{pad: 12, gap: 8}
+		return headFit{pad: func() float32 { return 12 }, gap: func() float32 { return 8 }}
 	}
-	return headFit{pad: 15, gap: 10}
+	return headFit{pad: func() float32 { return 15 }, gap: func() float32 { return 10 }}
 }
 
 // eased is fit as the buttons of row come to it.
 func (fit headFit) eased(a *app, row ui.Element) headFit {
 	if a.motion == motionFull {
-		fit.pad, fit.gap = row.AnimateTo("pad", fit.pad, npDrawerMove), row.AnimateTo("gap", fit.gap, npDrawerMove)
+		return headFit{
+			pad: ui.AnimateTo(fit.pad, npDrawerMove).Get,
+			gap: ui.AnimateTo(fit.gap, npDrawerMove).Get,
+		}
 	}
 	return fit
 }
@@ -164,14 +169,11 @@ func (fit headFit) eased(a *app, row ui.Element) headFit {
 func (a *app) headRow(w float32, tight bool) (ui.Element, headFit) {
 	row := ui.Row().Key("head-buttons")
 	fit := headFitFor(w, tight).eased(a, row)
+	attrs := []style.Attr{style.GapX(fit.gap), style.GapY(8), style.Margin(10, 0, 0, 0)}
 	if w < 860 {
-		// TODO(mygo 1.0): .Wrap is an attribute now: put s.Wrap(…) in the element's Style, given a signal or a function of the state
-		row.Wrap()
+		attrs = append(attrs, style.Wrap(true))
 	}
-	// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): .GapY is an attribute now: put s.GapY(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): .GapX is an attribute now: put s.GapX(…) in the element's Style, given a signal or a function of the state
-	return row.GapX(fit.gap).GapY(8).Margin(10, 0, 0, 0), fit
+	return row.Style(attrs...), fit
 }
 
 // playlistTight reports whether the buttons of a playlist's page w wide do
@@ -197,40 +199,27 @@ func (a *app) countPill(icon *ui.SVG, label string, n int, words bool) ui.Elemen
 	}
 	b := pillBase(p.hover.Over(p.bg), p.text).Style(style.Gap(0)).Label(name)
 	k := b2f(words)
-	if a.motion == motionFull {
-		// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-		k = ui.NewAnimated(k, npDrawerMove)
-	}
-	// TODO(mygo 1.0): .PaddingX is an attribute now: put s.PaddingX(…) in the element's Style, given a signal or a function of the state
-	b.PaddingX(lerp(11, 18, k))
+	b.Style(style.PaddingX(lerp(11, 18, k)))
 	if !words {
 		b.Tooltip(name)
 	}
 	b.Children(func() {
 		ui.Box().Key("icon").Style(style.Width(14), style.Height(14), style.NoShrink(true)).Children(func() {
 			ui.Icon(icon).Style(style.Width(14), style.Height(14))
-			if n > 0 && k < 0.5 {
-				// TODO(mygo 1.0): countBadge no longer takes a context: give the key to the element it makes with .Key
+			if n > 0 && !words {
 				countBadge(n, p.accent, p.onAccent).Style(style.Position(style.Absolute), style.Top(-7), style.Left(9))
 			}
 		})
-		if k <= 0.01 {
-			return
-		}
 		// The words stay whole, cut off by the pill as it closes.
-		room := max(0, (wordPillText(label)+8+countBadgeWidth(n))*k)
-		// TODO(mygo 1.0): .Width(room) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		row := ui.Row().Key("words").Style(style.Width(room), style.Height(20), style.NoShrink(true), style.Overflow(style.Clip), style.Align(style.Center), style.Opacity(easeRange(k, 0.2, 0.9)))
-		if k < 0.99 {
-			row.Effect(sideEdgeFade{depth: 22 * clamp01((1-k)*5)})
-		}
-		row.Children(func() {
-			// TODO(mygo 1.0): .Width(wordPillText(label)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Text(label).Style(style.FontSize(14), style.FontWeight(600), style.SingleLine(true), style.Width(wordPillText(label)), style.NoShrink(true), style.Margin(0, 0, 0, 8))
-			if n > 0 && k >= 0.5 {
-				// TODO(mygo 1.0): countBadge no longer takes a context: give the key to the element it makes with .Key
-				countBadge(n, p.accent, p.onAccent).Style(style.Margin(0, 0, 0, 6))
-			}
+		ui.Show(words, func() {
+			row := ui.Row().Key("words").Style(style.Width(wordPillText(label)+8+countBadgeWidth(n)), style.Height(20), style.NoShrink(true), style.Overflow(style.Clip), style.Align(style.Center)).
+				Style(appear(npDrawerMove, false, &motion{Opacity: 0}, &motion{Opacity: 0})...)
+			row.Children(func() {
+				ui.Text(label).Style(style.FontSize(14), style.FontWeight(600), style.SingleLine(true), style.Width(wordPillText(label)), style.NoShrink(true), style.Margin(0, 0, 0, 8))
+				if n > 0 {
+					countBadge(n, p.accent, p.onAccent).Style(style.Margin(0, 0, 0, 6))
+				}
+			})
 		})
 	})
 	return b
@@ -336,23 +325,11 @@ func (a *app) stackFits() bool {
 // pageDrawerStep moves the drawer, on main, the box of the page.
 func (a *app) pageDrawerStep(main ui.Element) {
 	s := &a.more.social
-	to := b2f(a.pageCommentsOut())
-	switch a.motion {
-	case motionOff:
-		s.k = to
-	case motionLite:
-		s.k = ui.NewAnimated(to, motionFade)
-	default:
-		s.k = ui.NewAnimated(to, npDrawerMove)
-	}
-	if to == 0 && s.k < 0.001 {
-		s.k = 0
-	}
+	// The drawer's place is its target: it comes and goes with the
+	// attributes of its element (s.Enter, s.Exit), which ui.Animate moves.
+	s.k = b2f(a.pageCommentsOut())
 	// Above the bar of a batch, too.
 	s.lift = b2f(a.batch.on) * 60
-	if a.motion == motionFull {
-		s.lift = ui.NewAnimated(s.lift, motionPane)
-	}
 }
 
 // pageDrawer is the drawer of the page's comments, over the page and under
@@ -375,8 +352,7 @@ func (a *app) pageDrawer(foreground float32) {
 		about: a.drawerAbout(),
 	})
 	if out && !a.nowPlaying && !a.menu.open && !a.batch.on {
-		// TODO(mygo 1.0): c.OnShortcut is gone: ui.Shortcut(mods, key, fn), for as long as the component is shown; for the keys while the focus is inside an element, el.OnShortcut(mods, key, fn)
-		c.OnShortcut(0, ui.KeyEscape, func() { s.out = false })
+		ui.Shortcut(0, ui.KeyEscape, func() { s.out = false })
 	}
 }
 
@@ -399,8 +375,7 @@ func (a *app) socialPill(key string, icon *ui.SVG, label string, n int, what str
 	}
 	// TODO(mygo 1.0): pillBase no longer takes a context: give the key to the element it makes with .Key
 	b := pillBase(bg, fg).Label(label)
-	// TODO(mygo 1.0): .PaddingX is an attribute now: put s.PaddingX(…) in the element's Style, given a signal or a function of the state
-	b.PaddingX(fit.pad)
+	b.Style(style.PaddingX(fit.pad))
 	b.Children(func() {
 		ui.Icon(icon).Style(style.Width(15), style.Height(15))
 		text := label

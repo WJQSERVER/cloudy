@@ -453,19 +453,20 @@ func (a *app) playlistNameDialog() {
 		ink := a.inkOn(false)
 		dialogHeader(ink, title, "", func() { d.open = false })
 		ui.Column().Style(style.Padding(0, 28)).Children(func() {
-			// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.name in a *ui.Signal and pass it
-			in := ui.TextInput(&d.name).Placeholder("歌单名称").Key("name").Label("歌单名称").Style(style.FontSize(14)).AutoFocus()
+			name := ui.NewSignal(d.name)
+			in := ui.TextInput(name)
+			in.OnChange(func() { d.name = name.Get() })
 			in.OnSubmit(func() {
+				d.name = name.Get()
 				a.submitName()
 			})
+			in.Placeholder("歌单名称").Key("name").Label("歌单名称").Style(style.FontSize(14))
+			in.AutoFocus()
 		})
 		dialogFooter(func() {
-			// TODO(mygo 1.0): this handler changes d.open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
-			// TODO(mygo 1.0): settingButton no longer takes a context: give the key to the element it makes with .Key
 			settingButton(ink, "取消", nil, false, false).OnClick(func() {
 				d.open = false
 			})
-			// TODO(mygo 1.0): primaryButton no longer takes a context: give the key to the element it makes with .Key
 			primaryButton(action, nil, p, strings.TrimSpace(d.name) == "" || d.busy).OnClick(func() {
 				a.submitName()
 			})

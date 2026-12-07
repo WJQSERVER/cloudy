@@ -52,44 +52,42 @@ func (a *app) fullScreenButton(shown bool) {
 	if a.fullHintAt.IsZero() {
 		a.fullHintAt = now
 	}
-	hint := false
-	if left := fullHintFor - now.Sub(a.fullHintAt); left > 0 && !a.npFull {
-		hint = true
-		// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-		c.After(left)
+	left := fullHintFor - now.Sub(a.fullHintAt)
+	// The bubble goes when its time is up: the timer sets the signal it
+	// shows by, and the view follows it.
+	hint := ui.NewSignal(left > 0 && !a.npFull)
+	if hint.Peek() {
+		c.After(left, func() { hint.Set(false) })
 	}
 	icon, label := iconFullScreen, "全屏 (F11)"
 	if a.npFull {
 		icon, label = iconLeaveFull, "退出全屏 (Esc)"
 	}
-	right := c.TitleBar().Right + 14
-	// TODO(mygo 1.0): .Right(right) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Right(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	reveal(ui.Row().Key("full-reveal").Style(s.Position(s.Absolute), s.Top(0), s.Right(right), s.Height(topBar()), s.Gap(npTopGap), s.Align(s.Center)), shown || hint).Children(func() {
-		// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
-		iconButton(icon, 18, white.Alpha(0.7), label).OnClick(func() {
-			a.setNpFull(!a.npFull)
-		})
-		// The settings at the corner, as on the main window: those of
-		// the tab showing (#111, whose pure music had no way there).
-		// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
-		gear := iconButton(iconSettings, 18, white.Alpha(0.7), "设置")
-		gear.OnClick(func() {
-			a.growFrom("settings", gear, 14)
-			a.openSettingsAt(npSettingsFor(a.npPane))
+	bar := c.TitleBar()
+	right := func() float32 { return bar.Get().Right + 14 }
+	ui.Show(func() bool { return shown || hint.Get() }, func() {
+		ui.Row().Key("full-reveal").Style(s.Position(s.Absolute), s.Top(0), s.Right(right), s.Height(topBar()), s.Gap(npTopGap), s.Align(s.Center)).
+			Style(appear(motionPane, false, &motion{}, nil)...).Children(func() {
+			iconButton(icon, 18, white.Alpha(0.7), label).OnClick(func() {
+				a.setNpFull(!a.npFull)
+			})
+			// The settings at the corner, as on the main window: those of
+			// the tab showing (#111, whose pure music had no way there).
+			gear := iconButton(iconSettings, 18, white.Alpha(0.7), "设置")
+			gear.OnClick(func() {
+				a.growFrom("settings", gear, 14)
+				a.openSettingsAt(npSettingsFor(a.npPane))
+			})
 		})
 	})
-	if hint {
-		// Under the full screen button, left of the settings.
-		// TODO(mygo 1.0): .Right(right - 8 + npTopButton + npTopGap) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Right(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): transitions are the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…), in 1.0
-		// TODO(mygo 1.0): an element's transition is the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…) in 1.0: as the old one, name Position, Size, Colors and Shadow where it named nothing, and give it Animation: ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.EaseOut} where it had no Duration (see docs/ui/migration.md#animation)
-		// TODO(mygo 1.0): motion is gone: an element enters and exits with the attributes s.Enter(…) and s.Exit(…), animated by ui.Animate(…) (see docs/ui/migration.md#animation)
-		ui.Row().Key("full-hint").Style(s.Position(s.Absolute), s.Top(topBar()-2), s.Right(right-8+npTopButton+npTopGap), s.Height(30), s.Padding(0, 12, 0, 12), s.Radius(999), s.Align(s.Center), s.Background(s.RGBA(0, 0, 0, 0.55)), s.BorderWidth(0.5), s.BorderColor(white.Alpha(0.16))).PassThrough(true).
+	// Under the full screen button, left of the settings.
+	ui.Show(hint, func() {
+		ui.Row().Key("full-hint").Style(s.Position(s.Absolute), s.Top(topBar()-2), s.Right(func() float32 { return right() - 8 + npTopButton + npTopGap }), s.Height(30), s.Padding(0, 12, 0, 12), s.Radius(999), s.Align(s.Center), s.Background(s.RGBA(0, 0, 0, 0.55)), s.BorderWidth(0.5), s.BorderColor(white.Alpha(0.16))).PassThrough(true).
 			Style(appear(motionPane, false, &motion{Y: -6}, &motion{Y: -6})...).
 			Children(func() {
 				ui.Text("按 F11 全屏，Esc 退出").Style(s.FontSize(12.5), s.TextColor(white.Alpha(0.92)), s.SingleLine(true))
 			})
-	}
+	})
 }
 
 // npTopButton is how wide a button at Now Playing's top right is

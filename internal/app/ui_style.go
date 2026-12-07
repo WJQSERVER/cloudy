@@ -384,39 +384,27 @@ func (a *app) languagePill(s *roamStyle) {
 	on := language == s.label
 	pill := ui.ButtonBase().Style(mygostyle.Direction(mygostyle.Horizontal), mygostyle.Height(34), mygostyle.Padding(0, 14), mygostyle.Gap(7), mygostyle.Radius(999), mygostyle.Align(mygostyle.Center)).FocusRing(false).Label(s.label)
 	bg, edge, ink := p.hover, p.hairline, p.text
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	switch {
-	case on:
+	if on {
 		bg, edge, ink = p.accent.Alpha(0.16), p.accent, p.accent
-	case pill.Hovered():
-		bg = p.press
 	}
-	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-	pill.Style(mygostyle.Background(pill.AnimateColor("bg", bg, motionHover)))
-	// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-	pill.Style(mygostyle.BorderWidth(1), mygostyle.BorderColor(pill.AnimateColor("edge", edge, motionHover)))
-	// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
-	if pill.Pressed() {
-		// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-		pill.AnimatePose(mygostyle.Transform{Scale: 0.96}, ui.Snappy)
-	} else {
-		pill.AnimatePose(mygostyle.Transform{}, ui.Snappy)
-	}
+	pill.Style(
+		mygostyle.Background(bg),
+		mygostyle.BorderWidth(1),
+		mygostyle.BorderColor(edge),
+		mygostyle.Hover(mygostyle.Background(p.press)),
+		mygostyle.Pressed(mygostyle.Scale(0.96)),
+		ui.Animate(&ui.Transition{Colors: true, Pose: true, Animation: motionHover}),
+	)
 	pill.Children(func() {
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if s.icon != nil {
-			// TODO(mygo 1.0): .TextColor(ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Icon(s.icon).Style(mygostyle.Width(16), mygostyle.Height(16), mygostyle.TextColor(ink))
 		} else {
-			// TODO(mygo 1.0): .TextColor(ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(s.glyph).Style(mygostyle.FontSize(15), mygostyle.FontWeight(800), mygostyle.TextColor(ink))
 		}
 		label := s.label
 		if on && isRoam(a.radioStarting) {
 			label = "正在调频…"
 		}
-		// TODO(mygo 1.0): .TextColor(p.text) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(label).Style(mygostyle.FontSize(13.5), mygostyle.FontWeight(500), mygostyle.TextColor(p.text), mygostyle.SingleLine(true))
 	})
 	pill.OnClick(func() {
@@ -428,24 +416,12 @@ func (a *app) languagePill(s *roamStyle) {
 // keeping the language chosen.
 func (a *app) shuffleTile() {
 	p := a.pal
-	tile := ui.ButtonBase().Style(mygostyle.Direction(mygostyle.Vertical), mygostyle.Height(72), mygostyle.Gap(6), mygostyle.Radius(14), mygostyle.Align(mygostyle.Center), mygostyle.Justify(mygostyle.Center)).FocusRing(false).Label("随机漫游")
-	bg, edge := mygostyle.Transparent, p.faint
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-
-	tile.Style(mygostyle.Hover(mygostyle.Background(p.hover), mygostyle.BorderColor(p.muted)))
-	tile.Style(ui.Animate(&ui.Transition{Colors: true, Animation: motionHover}))
-	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-	tile.Style(mygostyle.Background(mygostyle.Transparent))
-	// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-	tile.Style(mygostyle.BorderWidth(1), mygostyle.BorderColor(p.faint))
-	// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
-	if tile.Pressed() {
-		// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-		tile.AnimatePose(mygostyle.Transform{Scale: 0.97}, ui.Snappy)
-	} else {
-		tile.AnimatePose(mygostyle.Transform{}, ui.Snappy)
-	}
+	tile := ui.ButtonBase().Style(mygostyle.Direction(mygostyle.Vertical), mygostyle.Height(72), mygostyle.Gap(6), mygostyle.Radius(14), mygostyle.Align(mygostyle.Center), mygostyle.Justify(mygostyle.Center), mygostyle.Background(mygostyle.Transparent), mygostyle.BorderWidth(1), mygostyle.BorderColor(p.faint)).FocusRing(false).Label("随机漫游")
+	tile.Style(
+		mygostyle.Hover(mygostyle.Background(p.hover), mygostyle.BorderColor(p.muted)),
+		mygostyle.Pressed(mygostyle.Scale(0.97)),
+		ui.Animate(&ui.Transition{Colors: true, Pose: true, Animation: motionHover}),
+	)
 	tile.Children(func() {
 		// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Icon(iconShuffle).Style(mygostyle.Width(22), mygostyle.Height(22), mygostyle.TextColor(p.muted))
@@ -483,55 +459,37 @@ func (a *app) styleTile(s *roamStyle) ui.Element {
 	tile := ui.ButtonBase().Style(mygostyle.Direction(mygostyle.Vertical), mygostyle.Height(72), mygostyle.Gap(6), mygostyle.Radius(14), mygostyle.Align(mygostyle.Center), mygostyle.Justify(mygostyle.Center), mygostyle.BorderWidth(1.5), mygostyle.BorderColor(mygostyle.Transparent)).FocusRing(false).Label(s.label)
 
 	bg, edge, ink := p.hover, mygostyle.Transparent, p.text
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	switch {
-	case on:
+	if on {
 		bg, edge, ink = p.accent.Alpha(0.16), p.accent, p.accent
-	case tile.Hovered():
-		bg = p.press
 	}
-	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-	tile.Style(mygostyle.Background(mygostyle.Transparent))
-	// TODO(mygo 1.0): .BorderColor is an attribute now: put s.BorderColor(…) in the element's Style, given a signal or a function of the state
-	tile.BorderColor(tile.AnimateColor("edge", edge, motionHover))
-	lift := mygostyle.Transform{}
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	if tile.Hovered() {
-		lift.Y = -2
-	}
-	// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
-	if tile.Pressed() {
-		lift = mygostyle.Transform{Scale: 0.97}
-	}
-	// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-	tile.AnimatePose(lift, ui.Snappy)
+	tile.Style(
+		mygostyle.Background(bg),
+		mygostyle.BorderColor(edge),
+		mygostyle.When(!on, mygostyle.Hover(mygostyle.Background(p.press))),
+		mygostyle.Hover(mygostyle.Y(-2)),
+		mygostyle.Pressed(mygostyle.Scale(0.97)),
+		ui.Animate(&ui.Transition{Colors: true, Pose: true, Animation: motionHover}),
+	)
+	hover := ui.NewSignal(false)
+	tile.OnHover(func(in bool) { hover.Set(in) })
 	tile.Children(func() {
 		// Under the pointer the icon lights up: a blurred copy of it in the
 		// accent shows through behind the sharp one. The copy is a normal
 		// child and the sharp one absolute, as absolute children paint last.
-		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-		glow := tile.Hovered()
 		ui.Box().Style(mygostyle.Width(22), mygostyle.Height(22)).Children(func() {
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if glow {
+			ui.Show(hover.Get, func() {
 				ui.Box().Style(mygostyle.Width(22), mygostyle.Height(22), mygostyle.Opacity(0.8), mygostyle.Align(mygostyle.Center), mygostyle.Justify(mygostyle.Center)).Blur(6).Children(func() {
 					if s.icon != nil {
-						// TODO(mygo 1.0): .TextColor(p.accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 						ui.Icon(s.icon).Style(mygostyle.Width(22), mygostyle.Height(22), mygostyle.TextColor(p.accent))
 					} else {
-						// TODO(mygo 1.0): .TextColor(p.accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 						ui.Text(s.glyph).Style(mygostyle.FontSize(21), mygostyle.FontWeight(800), mygostyle.TextColor(p.accent), mygostyle.LineHeight(1.15))
 					}
 				})
-			}
+			})
 			ui.Box().Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Top(0), mygostyle.Left(0), mygostyle.Width(22), mygostyle.Height(22), mygostyle.Align(mygostyle.Center), mygostyle.Justify(mygostyle.Center)).Children(func() {
-				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if s.icon != nil {
-					// TODO(mygo 1.0): .TextColor(ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Icon(s.icon).Style(mygostyle.Width(22), mygostyle.Height(22), mygostyle.TextColor(ink))
 				} else {
-					// TODO(mygo 1.0): .TextColor(ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Text(s.glyph).Style(mygostyle.FontSize(21), mygostyle.FontWeight(800), mygostyle.TextColor(ink), mygostyle.LineHeight(1.15))
 				}
 			})
@@ -542,11 +500,8 @@ func (a *app) styleTile(s *roamStyle) ui.Element {
 		}
 		// The label stays in the text color: the icon alone takes the
 		// accent, so a row of chosen tiles still reads as words.
-		// TODO(mygo 1.0): .TextColor(p.text) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(label).Style(mygostyle.FontSize(13.5), mygostyle.FontWeight(500), mygostyle.TextColor(p.text), mygostyle.SingleLine(true))
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if on {
-			// TODO(mygo 1.0): .TextColor(p.accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Icon(iconCheck).Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Top(8), mygostyle.Right(9), mygostyle.Width(11), mygostyle.Height(11), mygostyle.TextColor(p.accent))
 		}
 	})

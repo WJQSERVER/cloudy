@@ -146,7 +146,6 @@ func (a *app) weekSheet(back bool) {
 		}
 		ui.Text(line).Style(style.FontSize(13), style.TextColor(white.Alpha(0.8)), style.MaxLines(1))
 		ui.Row().Style(style.Gap(12), style.Align(style.Center), style.Margin(12, 0, 0, 0)).Children(func() {
-			// TODO(mygo 1.0): dailyPlayButton no longer takes a context: give the key to the element it makes with .Key
 			a.dailyPlayButton(tracks, ours, ours && playing)
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if d := devicesLine(r); d != "" {
@@ -188,18 +187,21 @@ func (a *app) weekTop(r *weekReport, tracks []netease.Track, ours bool) {
 				label = "暂停 " + s.Track.Name
 			}
 			b := ui.ButtonBase().Key(playKey(&s.Track)).Style(style.Direction(style.Vertical), style.Width(84), style.Gap(6)).FocusRing(false).Label(label)
-			// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-			// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-			up := ui.NewAnimated(b2f(b.Hovered()), ui.Snappy)
+			hover := ui.NewSignal(false)
+			b.OnHover(hover.Set)
 			b.Children(func() {
-				// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-				ui.Box().Style(style.Width(84), style.Height(84), style.Radius(14), style.Shadow(style.BoxShadow{X: 0, Y: 8, Blur: 18, Spread: -6, Color: style.RGBA(0, 0, 0, 0.45)})).Style(style.Translate(0, -3*up)).Children(func() {
+				ui.Box().Style(style.Width(84), style.Height(84), style.Radius(14), style.Shadow(style.BoxShadow{X: 0, Y: 8, Blur: 18, Spread: -6, Color: style.RGBA(0, 0, 0, 0.45)}),
+					style.Dynamic(func() style.Attr {
+						if hover.Get() {
+							return style.Translate(0, -3)
+						}
+						return style.Translate(0, 0)
+					}), ui.Animate(&ui.Transition{Pose: true, Animation: ui.Snappy})).Children(func() {
 					a.coverFill(s.Track.Album.PicURL, 200, 14)
 					ui.Box().Style(style.Position(style.Absolute), style.Top(6), style.Left(6), style.Width(22), style.Height(22), style.Radius(999), style.Align(style.Center), style.Justify(style.Center), style.Background(style.RGBA(0, 0, 0, 0.55))).Children(func() {
 						ui.Text(fmt.Sprint(i+1)).Style(style.FontSize(11.5), style.FontWeight(800), style.TextColor(white))
 					})
-					// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-					weekPlayMark(b.Hovered(), current, current && playing)
+					weekPlayMark(hover.Get, current, current && playing)
 				})
 				ui.Text(s.Track.Name).Style(style.FontSize(12), style.FontWeight(600), style.SingleLine(true))
 				ui.Textf("%d 次", s.Plays).Style(style.FontSize(11), style.FontFeatures("tnum"), style.TextColor(white.Alpha(0.6)), style.SingleLine(true))
@@ -236,7 +238,6 @@ func weekBars(days [7]int, today int) {
 					if i == today {
 						fill = white.Alpha(0.95)
 					}
-					// TODO(mygo 1.0): .Height(max(3, 96*share)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Box().Style(style.Height(max(3, 96*share)), style.Radius(4), style.Background(fill))
 				})
 			}
@@ -257,12 +258,9 @@ func (a *app) weekMosaic(tracks []netease.Track, hovered bool, size float32) {
 	if hovered {
 		pose = style.Transform{Y: -3, Scale: 1.03}
 	}
-	// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-	box.AnimatePose(pose, ui.Snappy)
+	box.Style(style.Pose(pose), ui.Animate(&ui.Transition{Pose: true, Animation: ui.Snappy}))
 	box.Children(func() {
 		for i := range min(4, len(tracks)) {
-			// TODO(mygo 1.0): .Left(float32(i%2) * size / 2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Top(float32(i/2) * size / 2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Box().Style(style.Position(style.Absolute), style.Left(float32(i%2)*size/2), style.Top(float32(i/2)*size/2), style.Width(size/2), style.Height(size/2)).Children(func() {
 				a.coverFill(tracks[i].Album.PicURL, 200, 0)
 			})
@@ -273,25 +271,26 @@ func (a *app) weekMosaic(tracks []netease.Track, hovered bool, size float32) {
 // weekPlayMark is the small round button at the foot of one of the week's
 // first covers, its tile's click being its own: play, under the pointer;
 // on the song playing, pause, or play while it is paused.
-func weekPlayMark(hovered, current, playing bool) {
+func weekPlayMark(hover func() bool, current, playing bool) {
 	const size = 26
 	shown := ui.Box().Key("mark").Style(style.Position(style.Absolute), style.Right(6), style.Bottom(6), style.Width(size), style.Height(size), style.Radius(999), style.Align(style.Center), style.Justify(style.Center), style.Background(white), style.Shadow(style.BoxShadow{X: 0, Y: 4, Blur: 10, Spread: -2, Color: style.RGBA(0, 0, 0, 0.35)})).PassThrough(true)
 
-	// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-	on := ui.NewAnimated(b2f(hovered || current), ui.Snappy)
-	// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-	// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
-	shown.Style(ui.LiveOpacity(on)).AnimatePose(style.Transform{Scale: 0.7 + 0.3*on}, ui.Snappy)
+	on := ui.AnimateTo(func() float32 {
+		if hover() || current {
+			return 1
+		}
+		return 0
+	}, ui.Snappy)
+	scale := ui.AnimateTo(func() float32 { return 0.7 + 0.3*on.Get() }, ui.Snappy)
+	shown.Style(ui.LiveOpacity(on), ui.LivePose(ui.AnimatedPose{Scale: scale}))
 	icon := iconPlay
 	if playing {
 		icon = iconPause
 	}
-	// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
 	shown.Style(style.TextColor(style.Hex("#1d1d1f"))).Children(func() {
 		// A play icon sits a little right of its middle, as it looks.
 		m := ui.Icon(icon).Style(style.Width(11), style.Height(11))
 		if !playing {
-			// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 			m.Style(style.Margin(0, 0, 0, 1))
 		}
 	})
@@ -320,8 +319,7 @@ func (a *app) weekPage() {
 // weekInner is how wide the page's content is.
 func (a *app) weekInner() float32 {
 	c := ui.Current()
-	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-	sz := c.Size().Get()
+	sz := c.Size().Peek()
 	w, _ := sz.Width, sz.Height
 	return w - a.sideWidth(w) - 2*pagePad
 }
@@ -331,12 +329,10 @@ func (a *app) weekInner() float32 {
 func (a *app) weekHead(title, sub string) {
 	ui.Row().Key("head").Style(style.Gap(20), style.Align(style.End), style.Justify(style.SpaceBetween), style.Margin(0, 0, 18, 0)).Children(func() {
 		ui.Column().Style(style.Gap(4), style.Shrink(1), style.MinWidth(0)).Children(func() {
-			// TODO(mygo 1.0): .TextColor(a.pal.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(sub).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(a.pal.muted), style.LetterSpacing(0.4), style.MaxLines(1))
 			ui.Text(title).Style(style.FontSize(30), style.FontWeight(700), style.LetterSpacing(-0.6), style.MaxLines(1))
 		})
 		tab := a.week.tab
-		// TODO(mygo 1.0): segmented no longer takes a context: give the key to the element it makes with .Key
 		if a.segmented(&tab, "本周", "往期", "全部") && tab != a.week.tab {
 			a.week.tab = tab
 			if tab == weekTabAll {
@@ -352,7 +348,6 @@ func (a *app) weekCard() ui.Element {
 	if a.pal.dark {
 		bg = style.RGBA(255, 255, 255, 0.05)
 	}
-	// TODO(mygo 1.0): .Border(a.pal.hairline) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderWidth(…), s.BorderColor(…), or the style s.Dynamic(func() s.Attr {…})
 	return ui.Column().Style(style.Padding(18, 20), style.Radius(20), style.Background(bg), style.BorderWidth(1), style.BorderColor(a.pal.hairline), style.Gap(12), style.MinWidth(0))
 }
 
@@ -361,7 +356,6 @@ func (a *app) weekCardTitle(title, aside string) {
 	ui.Row().Style(style.Gap(10), style.Align(style.Center), style.Justify(style.SpaceBetween)).Children(func() {
 		ui.Text(title).Style(style.FontSize(16), style.FontWeight(700), style.MaxLines(1))
 		if aside != "" {
-			// TODO(mygo 1.0): .TextColor(a.pal.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(aside).Style(style.FontSize(12), style.TextColor(a.pal.muted), style.MaxLines(1))
 		}
 	})
@@ -370,16 +364,13 @@ func (a *app) weekCardTitle(title, aside string) {
 // weekTile is a figure of the page: what it is, the figure, and a line
 // under it, with more under that if any.
 func (a *app) weekTile(key, label, value, note string, more func()) {
-	// TODO(mygo 1.0): weekCard no longer takes a context: give the key to the element it makes with .Key
 	a.weekCard().Style(style.Gap(6)).Children(func() {
-		// TODO(mygo 1.0): .TextColor(a.pal.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(label).Style(style.FontSize(12.5), style.FontWeight(600), style.TextColor(a.pal.muted), style.MaxLines(1))
 		ui.Text(value).Style(style.FontSize(26), style.FontWeight(700), style.LetterSpacing(-0.5), style.FontFeatures("tnum"), style.MaxLines(1))
 		if more != nil {
 			more()
 		}
 		if note != "" {
-			// TODO(mygo 1.0): .TextColor(a.pal.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(note).Style(style.FontSize(12.5), style.TextColor(a.pal.muted), style.MaxLines(2))
 		}
 	})
@@ -389,7 +380,6 @@ func (a *app) weekTile(key, label, value, note string, more func()) {
 // at most.
 func (a *app) weekGrid(key string, minW float32, most int, cells func()) {
 	n := max(1, min(most, int((a.weekInner()+14)/(minW+14))))
-	// TODO(mygo 1.0): .Columns(n) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Columns(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Box().Key(key).Style(style.Columns(style.Repeat(n, style.Fr(1))), style.GapX(14), style.GapY(14), style.Margin(0, 0, 14, 0)).Children(cells)
 }
 
@@ -398,7 +388,6 @@ func (a *app) weekSection(title, aside string) {
 	ui.Row().Style(style.Gap(10), style.Align(style.End), style.Justify(style.SpaceBetween), style.Margin(16, 0, 12, 0)).Children(func() {
 		ui.Text(title).Style(style.FontSize(19), style.FontWeight(700), style.LetterSpacing(-0.3))
 		if aside != "" {
-			// TODO(mygo 1.0): .TextColor(a.pal.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(aside).Style(style.FontSize(12), style.TextColor(a.pal.muted))
 		}
 	})
@@ -406,11 +395,8 @@ func (a *app) weekSection(title, aside string) {
 
 // weekNote is a line saying where the page's figures come from.
 func (a *app) weekNote(text string) {
-	// TODO(mygo 1.0): .Background(a.pal.hover) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Row().Key("note").Style(style.Gap(8), style.Align(style.Start), style.Padding(12, 16), style.Radius(14), style.Background(a.pal.hover), style.Margin(4, 0, 22, 0)).Children(func() {
-		// TODO(mygo 1.0): .TextColor(a.pal.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Icon(iconInfo).Style(style.Width(14), style.Height(14), style.NoShrink(true), style.TextColor(a.pal.muted), style.Margin(2, 0, 0, 0))
-		// TODO(mygo 1.0): .TextColor(a.pal.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(text).Style(style.FontSize(12.5), style.LineHeight(1.5), style.TextColor(a.pal.muted), style.Grow(1), style.Shrink(1), style.MinWidth(0))
 	})
 }
@@ -420,11 +406,9 @@ func (a *app) weekNote(text string) {
 func (a *app) weekPlayButtons(tracks []netease.Track) {
 	p := a.pal
 	ui.Row().Key("buttons").Style(style.Gap(10), style.Wrap(true), style.Margin(0, 0, 18, 0)).Children(func() {
-		// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
 		pillButton(iconPlay, "播放全部", p.accent, p.onAccent).OnClick(func() {
 			a.playList(tracks, false)
 		})
-		// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
 		pillButton(iconShuffle, "随机播放", p.hover.Over(p.bg), p.text).OnClick(func() {
 			a.playList(tracks, true)
 		})
@@ -517,7 +501,6 @@ func (a *app) weekStrip(weeks []time.Time, pick time.Time) {
 		most = max(most, a.report(w).secs)
 	}
 	p := a.pal
-	// TODO(mygo 1.0): weekCard no longer takes a context: give the key to the element it makes with .Key
 	a.weekCard().Style(style.Margin(0, 0, 16, 0)).Children(func() {
 		ui.Row().Style(style.Gap(10), style.Align(style.End), style.Height(118)).Children(func() {
 			for _, w := range shown {
@@ -525,32 +508,28 @@ func (a *app) weekStrip(weeks []time.Time, pick time.Time) {
 				on := w.Equal(pick)
 				b := ui.ButtonBase().Key(w.Unix()).Style(style.Direction(style.Vertical), style.Grow(1), style.Basis(0), style.MinWidth(0), style.MaxWidth(64), style.Height(118), style.Justify(style.End), style.Align(style.Stretch), style.Gap(5)).
 					Label(weekRange(w) + " · " + weekLength(r.secs))
-				// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-				hovered := b.Hovered()
+				hover := ui.NewSignal(false)
+				b.OnHover(hover.Set)
 				b.Children(func() {
-					// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Textf("%.1f", float32(r.secs)/3600).Style(style.FontSize(10.5), style.FontFeatures("tnum"), style.TextColor(p.muted), style.TextAlign(style.Center), style.SingleLine(true))
-					fill := p.accent.Alpha(0.45)
-					if on {
-						fill = p.accent
-					} else if hovered {
-						fill = p.accent.Alpha(0.65)
+					fill := func() style.Color {
+						switch {
+						case on:
+							return p.accent
+						case hover.Get():
+							return p.accent.Alpha(0.65)
+						}
+						return p.accent.Alpha(0.45)
 					}
-					// TODO(mygo 1.0): .Height(max(4, 80*float32(r.secs)/float32(most))) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					// TODO(mygo 1.0): .Background(fill) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					bar := ui.Box().Style(style.Width(style.Fill), style.Height(max(4, 80*float32(r.secs)/float32(most))), style.Radius(8), style.Background(fill))
+					bar := ui.Box().Style(style.Width(style.Fill), style.Height(max(4, 80*float32(r.secs)/float32(most))), style.Radius(8),
+						style.Background(func() style.Color { return fill() }), ui.Animate(&ui.Transition{Colors: true, Animation: motionHover}))
 					if r.partial {
-						// TODO(mygo 1.0): .BorderStyle is an attribute now: put s.BorderStyle(…) in the element's Style, given a signal or a function of the state
-						// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-						// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-						bar.Style(style.Background(fill.Alpha(0.25))).Style(style.BorderWidth(1), style.BorderColor(fill)).BorderStyle(style.Dashed)
+						bar.Style(style.Background(func() style.Color { return fill().Alpha(0.25) }), style.BorderWidth(1), style.BorderColor(func() style.Color { return fill() }), style.BorderStyle(style.Dashed))
 					}
 					label := ui.Textf("%d.%02d", w.Month(), w.Day()).Style(style.FontSize(11), style.FontFeatures("tnum"), style.TextAlign(style.Center), style.SingleLine(true))
 					if on {
-						// TODO(mygo 1.0): .FontWeight is an attribute now: put s.FontWeight(…) in the element's Style, given a signal or a function of the state
 						label.Style(style.FontWeight(700))
 					} else {
-						// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
 						label.Style(style.TextColor(p.muted))
 					}
 				})
@@ -560,7 +539,6 @@ func (a *app) weekStrip(weeks []time.Time, pick time.Time) {
 				})
 			}
 		})
-		// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text("柱子显示每周的收听时长。虚线表示该周的播放记录可能不完整。").Style(style.FontSize(12), style.TextColor(p.muted))
 	})
 }
@@ -577,9 +555,7 @@ func (a *app) weekPicker(weeks []time.Time, pick time.Time, r *weekReport, track
 	p := a.pal
 	ui.Row().Key("picker").Style(style.Gap(12), style.Wrap(true), style.Align(style.Center), style.Justify(style.SpaceBetween), style.Margin(0, 0, 16, 0)).Children(func() {
 		ui.Row().Style(style.Gap(10), style.Align(style.Center)).Children(func() {
-			// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
 			prev := iconButton(iconBack, 16, p.text, "上一周").Disabled(at == 0)
-			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 			prev.OnClick(func() {
 				if at > 0 {
 					a.week.pick = weeks[at-1].Unix()
@@ -587,12 +563,9 @@ func (a *app) weekPicker(weeks []time.Time, pick time.Time, r *weekReport, track
 			})
 			ui.Column().Style(style.Gap(2)).Children(func() {
 				ui.Text(weekRange(pick)).Style(style.FontSize(22), style.FontWeight(700), style.FontFeatures("tnum"))
-				// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Textf("第 %d 周", weekNumber(pick)).Style(style.FontSize(12), style.TextColor(p.muted))
 			})
-			// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
 			next := iconButton(iconForward, 16, p.text, "下一周").Disabled(at == len(weeks)-1)
-			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 			next.OnClick(func() {
 				if at < len(weeks)-1 {
 					a.week.pick = weeks[at+1].Unix()
@@ -602,19 +575,16 @@ func (a *app) weekPicker(weeks []time.Time, pick time.Time, r *weekReport, track
 			if r.partial {
 				chip = "记录可能不完整"
 			}
-			// TODO(mygo 1.0): .Background(p.accent.Alpha(0.14)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(chip).Style(style.FontSize(12), style.FontWeight(600), style.Padding(5, 10), style.Radius(999), style.Background(p.accent.Alpha(0.14)))
 		})
 		if len(tracks) == 0 {
 			return
 		}
 		ui.Row().Style(style.Gap(10)).Children(func() {
-			// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
 			pillButton(iconPlay, "播放这一周", p.accent, p.onAccent).OnClick(func() {
 				a.playList(tracks, false)
 			})
 			// TODO(mygo 1.0): this handler changes a.naming.name, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
-			// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
 			pillButton(iconListPlus, "存为歌单", p.hover.Over(p.bg), p.text).OnClick(func() {
 				a.newPlaylistOf(tracks)
 				if a.naming.open {
@@ -658,18 +628,13 @@ func (a *app) weekFigures(r *weekReport, before int, compared string) {
 			if n == 0 {
 				return
 			}
-			// TODO(mygo 1.0): .Background(p.hover) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Row().Style(style.Height(8), style.Radius(999), style.Overflow(style.ClipY), style.Background(p.hover)).Children(func() {
 				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if r.computer > 0 {
-					// TODO(mygo 1.0): .Grow(float32(r.computer)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Grow(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					// TODO(mygo 1.0): .Background(p.accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Box().Style(style.Grow(float32(r.computer)), style.Basis(0), style.Height(8), style.Background(p.accent))
 				}
 				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if r.phone > 0 {
-					// TODO(mygo 1.0): .Grow(float32(r.phone)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Grow(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					// TODO(mygo 1.0): .Background(p.accent.Alpha(0.35)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Box().Style(style.Grow(float32(r.phone)), style.Basis(0), style.Height(8), style.Background(p.accent.Alpha(0.35)))
 				}
 			})
@@ -683,7 +648,6 @@ func (a *app) weekFigures(r *weekReport, before int, compared string) {
 func (a *app) weekTime(r *weekReport, last *[7]int, today int) {
 	p := a.pal
 	a.weekGrid("when", 380, 2, func() {
-		// TODO(mygo 1.0): weekCard no longer takes a context: give the key to the element it makes with .Key
 		a.weekCard().Children(func() {
 			ui.Row().Style(style.Gap(10), style.Align(style.Center), style.Justify(style.SpaceBetween)).Children(func() {
 				ui.Text("每天听了多久").Style(style.FontSize(16), style.FontWeight(700))
@@ -703,15 +667,11 @@ func (a *app) weekTime(r *weekReport, last *[7]int, today int) {
 						Tooltip(fmt.Sprintf("周%s · %s", weekdays[i], weekLength(r.days[i]))).Children(func() {
 						// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 						if r.days[i] > 0 {
-							// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 							ui.Text(fmt.Sprint(r.days[i]/60)).Style(style.FontSize(10.5), style.FontFeatures("tnum"), style.TextColor(p.muted))
 						}
 						ui.Row().Style(style.Gap(3), style.Align(style.End), style.Height(tall)).Children(func() {
-							// TODO(mygo 1.0): .Height(max(2, tall*float32(last[i])/float32(most))) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-							// TODO(mygo 1.0): .Background(p.text.Alpha(0.14)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 							ui.Box().Style(style.Width(8), style.Height(max(2, tall*float32(last[i])/float32(most))), style.Radius(3), style.Background(p.text.Alpha(0.14)))
 							if today >= 0 && i > today {
-								// TODO(mygo 1.0): .Border(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderWidth(…), s.BorderColor(…), or the style s.Dynamic(func() s.Attr {…})
 								ui.Box().Style(style.Width(14), style.Height(8), style.Radius(4), style.BorderWidth(1), style.BorderColor(p.faint), style.BorderStyle(style.Dashed))
 								return
 							}
@@ -719,8 +679,6 @@ func (a *app) weekTime(r *weekReport, last *[7]int, today int) {
 							if i == today {
 								fill = p.accent
 							}
-							// TODO(mygo 1.0): .Height(max(2, tall*float32(r.days[i])/float32(most))) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-							// TODO(mygo 1.0): .Background(fill) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 							ui.Box().Style(style.Width(14), style.Height(max(2, tall*float32(r.days[i])/float32(most))), style.Radius(4), style.Background(fill))
 						})
 					})
@@ -730,18 +688,14 @@ func (a *app) weekTime(r *weekReport, last *[7]int, today int) {
 				for i := range 7 {
 					t := ui.Text(weekdays[i]).Style(style.Grow(1), style.Basis(0), style.FontSize(12), style.TextAlign(style.Center))
 					if i == today {
-						// TODO(mygo 1.0): .FontWeight is an attribute now: put s.FontWeight(…) in the element's Style, given a signal or a function of the state
 						t.Style(style.FontWeight(700))
 					} else {
-						// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
 						t.Style(style.TextColor(p.muted))
 					}
 				}
 			})
-			// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text("柱子上的数字是分钟").Style(style.FontSize(11.5), style.TextColor(p.muted))
 		})
-		// TODO(mygo 1.0): weekCard no longer takes a context: give the key to the element it makes with .Key
 		a.weekCard().Children(func() {
 			ui.Text("一天里什么时候听").Style(style.FontSize(16), style.FontWeight(700))
 			most := 1
@@ -755,13 +709,11 @@ func (a *app) weekTime(r *weekReport, last *[7]int, today int) {
 					if n > 0 {
 						fill = p.accent.Alpha(0.15 + 0.85*float32(n)/float32(most))
 					}
-					// TODO(mygo 1.0): .Background(fill) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Box().Key(h).Style(style.Grow(1), style.Basis(0), style.Height(64), style.Radius(4), style.Background(fill)).Tooltip(fmt.Sprintf("%d 点 · %d 首", h, n))
 				}
 			})
 			ui.Row().Style(style.Justify(style.SpaceBetween)).Children(func() {
 				for _, h := range []int{0, 6, 12, 18, 24} {
-					// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Textf("%d 点", h).Style(style.FontSize(11), style.FontFeatures("tnum"), style.TextColor(p.muted))
 				}
 			})
@@ -780,7 +732,6 @@ func (a *app) weekTime(r *weekReport, last *[7]int, today int) {
 					weekChip(p, fmt.Sprintf("夜里（22 点到 5 点）听的占 %d%%", night*100/r.count))
 				}
 			})
-			// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text("按这台电脑的时间").Style(style.FontSize(11.5), style.TextColor(p.muted))
 		})
 	})
@@ -794,7 +745,6 @@ func weekLegend(fill style.Color, label string, color style.Color) {
 }
 
 func weekChip(p palette, text string) {
-	// TODO(mygo 1.0): .Background(p.accent.Alpha(0.12)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Text(text).Style(style.FontSize(12.5), style.Padding(5, 11), style.Radius(999), style.Background(p.accent.Alpha(0.12)))
 }
 
@@ -812,14 +762,9 @@ func (a *app) weekRanks(r *weekReport, tracks []netease.Track) {
 		// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		for i := range min(10, len(r.songs)) {
 			s := &r.songs[i]
-			b := ui.ButtonBase().Key(playKey(&s.Track)).Style(style.Direction(style.Horizontal), style.Gap(12), style.Align(style.Center), style.Padding(4), style.Radius(8), style.MinWidth(0)).Label("播放 " + s.Track.Name)
-			// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-			if b.Hovered() {
-				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-				b.Style(style.Background(p.hover))
-			}
+			b := ui.ButtonBase().Key(playKey(&s.Track)).Style(style.Direction(style.Horizontal), style.Gap(12), style.Align(style.Center), style.Padding(4), style.Radius(8), style.MinWidth(0),
+				style.Hover(style.Background(p.hover)), ui.Animate(&ui.Transition{Colors: true, Animation: motionHover})).Label("播放 " + s.Track.Name)
 			b.Children(func() {
-				// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(fmt.Sprint(i+1)).Style(style.Width(20), style.FontSize(13), style.FontWeight(700), style.FontFeatures("tnum"), style.TextColor(p.muted))
 				ui.Box().Style(style.Width(40), style.Height(40), style.Radius(8), style.NoShrink(true), style.Overflow(style.ClipY)).Children(func() {
 					a.coverFill(s.Track.Album.PicURL, 100, 8)
@@ -827,13 +772,9 @@ func (a *app) weekRanks(r *weekReport, tracks []netease.Track) {
 				ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(6)).Children(func() {
 					ui.Row().Style(style.Gap(8), style.Justify(style.SpaceBetween)).Children(func() {
 						ui.Text(s.Track.Name).Style(style.FontSize(13.5), style.FontWeight(600), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
-						// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 						ui.Textf("%d 次 · %s", s.Plays, weekLength(s.Secs)).Style(style.FontSize(12), style.FontFeatures("tnum"), style.TextColor(p.muted), style.SingleLine(true), style.NoShrink(true))
 					})
-					// TODO(mygo 1.0): .Background(p.hover) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Box().Style(style.Height(4), style.Radius(999), style.Background(p.hover)).Children(func() {
-						// TODO(mygo 1.0): .WidthPercent(100 * float32(s.Plays) / float32(top)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.WidthPercent(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-						// TODO(mygo 1.0): .Background(p.accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 						ui.Box().Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Bottom(0), style.Width(style.Percent(100*float32(s.Plays)/float32(top))), style.Radius(999), style.Background(p.accent))
 					})
 				})
@@ -844,7 +785,6 @@ func (a *app) weekRanks(r *weekReport, tracks []netease.Track) {
 		}
 	})
 	a.weekGrid("people", 380, 2, func() {
-		// TODO(mygo 1.0): weekCard no longer takes a context: give the key to the element it makes with .Key
 		a.weekCard().Children(func() {
 			a.weekCardTitle("最常听的歌手", "")
 			for i := range min(5, len(r.artists)) {
@@ -856,7 +796,6 @@ func (a *app) weekRanks(r *weekReport, tracks []netease.Track) {
 				})
 			}
 		})
-		// TODO(mygo 1.0): weekCard no longer takes a context: give the key to the element it makes with .Key
 		a.weekCard().Children(func() {
 			a.weekCardTitle("最常听的专辑", "")
 			ui.Box().Style(style.Columns(style.Repeat(4, style.Fr(1))), style.GapX(12), style.GapY(12)).Children(func() {
@@ -864,20 +803,14 @@ func (a *app) weekRanks(r *weekReport, tracks []netease.Track) {
 				for i := range min(4, len(r.albums)) {
 					al := r.albums[i]
 					b := ui.ButtonBase().Key(i).Style(style.Direction(style.Vertical), style.Gap(6), style.MinWidth(0)).Label(al.Name)
-					// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-					// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-					up := ui.NewAnimated(b2f(b.Hovered()), ui.Snappy)
 					b.Children(func() {
-						// TODO(mygo 1.0): .Shadow(p.cardShade) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Shadow(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-						// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-						ui.Box().Style(style.Width(style.Fill), style.AspectRatio(1), style.Radius(14), style.Overflow(style.ClipY), style.Shadow(style.BoxShadow{X: 0, Y: 6, Blur: 14, Spread: -6, Color: p.cardShade})).Style(style.Translate(0, -2*up)).Children(func() {
+						ui.Box().Style(style.Width(style.Fill), style.AspectRatio(1), style.Radius(14), style.Overflow(style.ClipY), style.Shadow(style.BoxShadow{X: 0, Y: 6, Blur: 14, Spread: -6, Color: p.cardShade}),
+							style.Hover(style.Translate(0, -2)), ui.Animate(&ui.Transition{Pose: true, Animation: ui.Snappy})).Children(func() {
 							a.coverFill(al.Cover, 200, 12)
 						})
 						ui.Text(al.Name).Style(style.FontSize(12.5), style.FontWeight(600), style.SingleLine(true))
-						// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 						ui.Textf("%d 次 · %d 首", al.Plays, al.Songs).Style(style.FontSize(11.5), style.TextColor(p.muted), style.SingleLine(true))
 					})
-					// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 					b.OnClick(func() {
 						if al.ID > 0 {
 							a.open(route{page: pageAlbum, id: al.ID})
@@ -900,22 +833,16 @@ type nameStatKey struct {
 func (a *app) weekNameRow(n *nameStat, open func()) {
 	p := a.pal
 	// By ID and name: two singers may share a name, or have no ID.
-	b := ui.ButtonBase().Key(nameStatKey{n.ID, n.Name}).Style(style.Direction(style.Horizontal), style.Gap(12), style.Align(style.Center), style.Padding(3), style.Radius(8)).Label(n.Name)
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	if b.Hovered() {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		b.Style(style.Background(p.hover))
-	}
+	b := ui.ButtonBase().Key(nameStatKey{n.ID, n.Name}).Style(style.Direction(style.Horizontal), style.Gap(12), style.Align(style.Center), style.Padding(3), style.Radius(8),
+		style.Hover(style.Background(p.hover)), ui.Animate(&ui.Transition{Colors: true, Animation: motionHover})).Label(n.Name)
 	b.Children(func() {
 		ui.Box().Style(style.Width(36), style.Height(36), style.Radius(999), style.NoShrink(true), style.Overflow(style.ClipY)).Children(func() {
 			a.coverFill(n.Cover, 100, 18)
 		})
 		ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(2)).Children(func() {
 			ui.Text(n.Name).Style(style.FontSize(13.5), style.FontWeight(600), style.SingleLine(true))
-			// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Textf("%d 首", n.Songs).Style(style.FontSize(12), style.TextColor(p.muted))
 		})
-		// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Textf("%d 次", n.Plays).Style(style.FontSize(13), style.FontFeatures("tnum"), style.TextColor(p.muted))
 	})
 	b.OnClick(func() {
@@ -944,9 +871,7 @@ func (a *app) weekFacts(r *weekReport, now time.Time) {
 		}
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if len(r.sources) > 0 {
-			// TODO(mygo 1.0): weekCard no longer takes a context: give the key to the element it makes with .Key
 			a.weekCard().Style(style.Gap(10)).Children(func() {
-				// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text("从哪儿点开的").Style(style.FontSize(12.5), style.FontWeight(600), style.TextColor(p.muted))
 				total := 0
 				for _, s := range r.sources {
@@ -960,12 +885,9 @@ func (a *app) weekFacts(r *weekReport, now time.Time) {
 				alphas := []float32{1, 0.66, 0.4, 0.22}
 				ui.Row().Style(style.Height(10), style.Radius(999), style.Overflow(style.ClipY), style.Gap(2)).Children(func() {
 					for i, s := range shown {
-						// TODO(mygo 1.0): .Grow(float32(s.Plays)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Grow(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-						// TODO(mygo 1.0): .Background(p.accent.Alpha(alphas[i])) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 						ui.Box().Style(style.Grow(float32(s.Plays)), style.Basis(0), style.Height(10), style.Background(p.accent.Alpha(alphas[i])))
 					}
 					if rest > 0 {
-						// TODO(mygo 1.0): .Background(p.text.Alpha(0.12)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 						ui.Box().Style(style.Grow(float32(rest)), style.Basis(0), style.Height(10), style.Background(p.text.Alpha(0.12)))
 					}
 				})
@@ -977,7 +899,6 @@ func (a *app) weekFacts(r *weekReport, now time.Time) {
 						weekLegend(p.text.Alpha(0.12), fmt.Sprintf("其他 %d%%", rest*100/total), p.text)
 					}
 				})
-				// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text("只算在 Cloudy 里听的").Style(style.FontSize(11.5), style.TextColor(p.muted))
 			})
 		}
@@ -990,14 +911,10 @@ func (a *app) weekFacts(r *weekReport, now time.Time) {
 // weekFact is one of the week's small things.
 func (a *app) weekFact(key string, icon *ui.SVG, label, value, note string) {
 	p := a.pal
-	// TODO(mygo 1.0): weekCard no longer takes a context: give the key to the element it makes with .Key
 	a.weekCard().Style(style.Gap(6)).Children(func() {
-		// TODO(mygo 1.0): .TextColor(p.accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Icon(icon).Style(style.Width(18), style.Height(18), style.TextColor(p.accent))
-		// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(label).Style(style.FontSize(12.5), style.FontWeight(600), style.TextColor(p.muted))
 		ui.Text(value).Style(style.FontSize(20), style.FontWeight(700), style.MaxLines(1))
-		// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(note).Style(style.FontSize(12.5), style.TextColor(p.muted), style.MaxLines(2))
 	})
 }
@@ -1047,8 +964,6 @@ func (a *app) allFigures(l *listenState, days map[int64]int, now time.Time) {
 	}
 	span := int(dayStartOf(now).Sub(dayStartOf(first))/(24*time.Hour)) + 1
 	a.weekGrid("all", 300, 2, func() {
-		// TODO(mygo 1.0): .Background(p.accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .TextColor(p.onAccent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Column().Key("hero").Style(style.Padding(22, 24), style.Radius(20), style.Gap(10), style.Background(p.accent), style.TextColor(p.onAccent), style.Justify(style.Center)).Children(func() {
 			ui.Text("这个账号在网易云累计听过").Style(style.FontSize(13), style.Opacity(0.85))
 			total := l.total.Songs
@@ -1062,10 +977,7 @@ func (a *app) allFigures(l *listenState, days map[int64]int, now time.Time) {
 				ui.Text("首").Style(style.FontSize(18), style.Margin(0, 0, 8, 0))
 			})
 			next := (total/1000 + 1) * 1000
-			// TODO(mygo 1.0): .Background(p.onAccent.Alpha(0.22)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Box().Style(style.Height(8), style.Radius(999), style.Background(p.onAccent.Alpha(0.22))).Children(func() {
-				// TODO(mygo 1.0): .WidthPercent(float32(total%1000) / 10) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.WidthPercent(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				// TODO(mygo 1.0): .Background(p.onAccent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Box().Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Bottom(0), style.Width(style.Percent(float32(total%1000)/10)), style.Radius(999), style.Background(p.onAccent))
 			})
 			line := fmt.Sprintf("再听 %d 首就到 %s 首", next-total, groupDigits(next))
@@ -1113,22 +1025,18 @@ func (a *app) allCalendar(days map[int64]int, since int64, now time.Time) {
 	for _, s := range days {
 		most = max(most, s)
 	}
-	// TODO(mygo 1.0): weekCard no longer takes a context: give the key to the element it makes with .Key
 	a.weekCard().Style(style.Margin(0, 0, 14, 0)).Children(func() {
 		ui.Row().Style(style.Justify(style.SpaceBetween), style.Align(style.Center)).Children(func() {
 			ui.Text("每天听了多少").Style(style.FontSize(16), style.FontWeight(700))
 			ui.Row().Style(style.Gap(4), style.Align(style.Center)).Children(func() {
-				// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text("少").Style(style.FontSize(11.5), style.TextColor(p.muted))
 				for _, k := range []float32{0, 0.25, 0.5, 0.75, 1} {
 					fill := p.hover
 					if k > 0 {
 						fill = p.accent.Alpha(0.15 + 0.85*k)
 					}
-					// TODO(mygo 1.0): .Background(fill) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Box().Style(style.Width(11), style.Height(11), style.Radius(3), style.Background(fill))
 				}
-				// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text("多").Style(style.FontSize(11.5), style.TextColor(p.muted))
 			})
 		})
@@ -1143,14 +1051,11 @@ func (a *app) allCalendar(days map[int64]int, since int64, now time.Time) {
 						switch {
 						case day.After(today):
 						case day.Before(sinceDay) && s == 0:
-							// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
 							cell.Style(style.BorderWidth(1), style.BorderColor(p.hairline))
 							tip = fmt.Sprintf("%d.%02d · 还没开始记录", day.Month(), day.Day())
 						case s == 0:
-							// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 							cell.Style(style.Background(p.hover))
 						default:
-							// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 							cell.Style(style.Background(p.accent.Alpha(0.15 + 0.85*float32(s)/float32(most))))
 						}
 						cell.Tooltip(tip)
@@ -1158,7 +1063,6 @@ func (a *app) allCalendar(days map[int64]int, since int64, now time.Time) {
 				})
 			}
 		})
-		// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text("最近 26 周，一列一周，从上到下是周一到周日（北京时间）。").Style(style.FontSize(11.5), style.TextColor(p.muted))
 	})
 }
@@ -1174,21 +1078,15 @@ func (a *app) allRanks(l *listenState, tracks []netease.Track) {
 		return
 	}
 	a.weekGrid("ranks", 380, 2, func() {
-		// TODO(mygo 1.0): weekCard no longer takes a context: give the key to the element it makes with .Key
 		a.weekCard().Children(func() {
 			a.weekCardTitle("历史最常听", "网易云「所有时间」排行")
 			top := max(1, l.all[0].Plays)
 			// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			for i := range min(8, len(l.all)) {
 				s := &l.all[i]
-				b := ui.ButtonBase().Key(s.Track.ID).Style(style.Direction(style.Horizontal), style.Gap(12), style.Align(style.Center), style.Padding(3), style.Radius(8)).Label("播放 " + s.Track.Name)
-				// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-				if b.Hovered() {
-					// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-					b.Style(style.Background(p.hover))
-				}
+				b := ui.ButtonBase().Key(s.Track.ID).Style(style.Direction(style.Horizontal), style.Gap(12), style.Align(style.Center), style.Padding(3), style.Radius(8),
+					style.Hover(style.Background(p.hover)), ui.Animate(&ui.Transition{Colors: true, Animation: motionHover})).Label("播放 " + s.Track.Name)
 				b.Children(func() {
-					// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Text(fmt.Sprint(i+1)).Style(style.Width(18), style.FontSize(13), style.FontWeight(700), style.FontFeatures("tnum"), style.TextColor(p.muted))
 					ui.Box().Style(style.Width(36), style.Height(36), style.Radius(8), style.NoShrink(true), style.Overflow(style.ClipY)).Children(func() {
 						a.coverFill(s.Track.Album.PicURL, 100, 8)
@@ -1196,13 +1094,9 @@ func (a *app) allRanks(l *listenState, tracks []netease.Track) {
 					ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(5)).Children(func() {
 						ui.Row().Style(style.Gap(8), style.Justify(style.SpaceBetween)).Children(func() {
 							ui.Text(s.Track.Name).Style(style.FontSize(13.5), style.FontWeight(600), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
-							// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 							ui.Textf("%d 次", s.Plays).Style(style.FontSize(12), style.FontFeatures("tnum"), style.TextColor(p.muted), style.NoShrink(true))
 						})
-						// TODO(mygo 1.0): .Background(p.hover) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 						ui.Box().Style(style.Height(4), style.Radius(999), style.Background(p.hover)).Children(func() {
-							// TODO(mygo 1.0): .WidthPercent(100 * float32(s.Plays) / float32(top)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.WidthPercent(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-							// TODO(mygo 1.0): .Background(p.accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 							ui.Box().Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Bottom(0), style.Width(style.Percent(100*float32(s.Plays)/float32(top))), style.Radius(999), style.Background(p.accent))
 						})
 					})
@@ -1212,7 +1106,6 @@ func (a *app) allRanks(l *listenState, tracks []netease.Track) {
 				})
 			}
 		})
-		// TODO(mygo 1.0): weekCard no longer takes a context: give the key to the element it makes with .Key
 		a.weekCard().Children(func() {
 			a.weekCardTitle("一直在听的歌手", "按历史排行加起来")
 			artists := rankedArtists(l.all)

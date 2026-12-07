@@ -72,21 +72,12 @@ func (a *app) lineGlow(l lyrics.Line, st linesStyle) {
 	gain := a.glowGain()
 	aura := lineAura * gain
 	if len(l.Words) == 0 {
-		// TODO(mygo 1.0): .TextColor(a.glowColor.Alpha(max(min(aura, 1), 0.02))) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		line := ui.Text(l.Text).Key("glow").Style(style.TextColor(a.glowColor.Alpha(max(min(aura, 1), 0.02))))
-		// TODO(mygo 1.0): .LetterSpacing is an attribute now: put s.LetterSpacing(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .LineHeight is an attribute now: put s.LineHeight(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .FontWeight is an attribute now: put s.FontWeight(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .FontSize is an attribute now: put s.FontSize(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Right is an attribute now: put s.Right(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Left is an attribute now: put s.Left(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Top is an attribute now: put s.Top(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Absolute is an attribute now: put s.Position(s.Absolute) in the element's Style, given a signal or a function of the state
-		line.Style(style.Position(style.Absolute)).Style(style.Top(0)).Style(style.Left(0)).Style(style.Right(0)).Style(style.FontSize(st.size)).Style(style.FontWeight(st.weight)).Style(style.LineHeight(st.lineHeight)).LetterSpacing(npLyricSpacing).
+		line.Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0))
+		line.Style(style.FontSize(st.size), style.FontWeight(st.weight), style.LineHeight(st.lineHeight), style.LetterSpacing(npLyricSpacing)).
 			Blur(st.size * 0.22).PassThrough(true)
 		if st.center {
 			// Over the line, wrapped and centered as it is.
-			// TODO(mygo 1.0): .TextAlign is an attribute now: put s.TextAlign(…) in the element's Style, given a signal or a function of the state
 			line.Style(style.TextAlign(style.Center))
 		}
 		return

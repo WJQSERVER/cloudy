@@ -174,25 +174,23 @@ func (a *app) whatsNewDialog() {
 		})
 		// The foot: the buttons on the right.
 		ui.Row().Style(style.Padding(16, 28, 22, 28), style.Gap(10), style.Align(style.Center)).Children(func() {
-			// TODO(mygo 1.0): settingButton no longer takes a context: give the key to the element it makes with .Key
-			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-			if (w.cover || w.try) && settingButton(ink, "去设置", nil, false, false).Clicked() {
-				w.open = false
-				a.openSettingsAt(settingsAppearance)
+			if w.cover || w.try {
+				settingButton(ink, "去设置", nil, false, false).OnClick(func() {
+					w.open = false
+					a.openSettingsAt(settingsAppearance)
+				})
 			}
-			// TODO(mygo 1.0): settingButton no longer takes a context: give the key to the element it makes with .Key
-			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-			if w.try && a.pl.Current() != nil && settingButton(ink, "打开分析页", nil, false, false).Clicked() {
-				w.open = false
-				a.nowPlaying, a.npPane = true, paneAnalysis
+			if w.try && a.pl.Current() != nil {
+				settingButton(ink, "打开分析页", nil, false, false).OnClick(func() {
+					w.open = false
+					a.nowPlaying, a.npPane = true, paneAnalysis
+				})
 			}
-			// TODO(mygo 1.0): settingButton no longer takes a context: give the key to the element it makes with .Key
-			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-			if !w.loading && w.notes == "" && settingButton(ink, "在 GitHub 查看", nil, false, false).Clicked() {
-				mygo.Shell.OpenExternal("https://github.com/" + releaseRepo + "/releases/tag/" + releaseTag(w.version))
+			if !w.loading && w.notes == "" {
+				settingButton(ink, "在 GitHub 查看", nil, false, false).OnClick(func() {
+					mygo.Shell.OpenExternal("https://github.com/" + releaseRepo + "/releases/tag/" + releaseTag(w.version))
+				})
 			}
-			// TODO(mygo 1.0): this handler changes w.open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
-			// TODO(mygo 1.0): primaryButton no longer takes a context: give the key to the element it makes with .Key
 			primaryButton("知道了", nil, p, false).OnClick(func() {
 				w.open = false
 			})

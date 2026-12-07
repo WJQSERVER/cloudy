@@ -60,6 +60,9 @@ type deskSwap struct {
 	oldOff   float32  // how far it had slid, too long for the room (deskScrollStill)
 	lastMain deskMain // the line showing, and under it, for the next swap
 	lastNext string
+	// pillW and pillH are the capsule's size, easing from the line before's
+	// to the new one's rather than jumping (#173).
+	pillW, pillH *ui.Animated
 }
 
 // How the line changes: the new one in over deskSwapIn, rising deskSwapRise
@@ -106,8 +109,6 @@ func (a *app) deskSwapping(m deskMain, next string, flying bool) (in, out float3
 		s.at = time.Time{}
 		return 1, 1
 	}
-	// TODO(mygo 1.0): c.AnimationFrame is gone: an animated value (ui.NewAnimated, ui.Spring) or ui.OnFrame asks for frames while it moves; in a Draw, p.RepaintNext()
-	c.AnimationFrame()
 	return clamp01(float32(gone) / float32(dur)), clamp01(float32(gone) / float32(outDur))
 }
 
@@ -172,11 +173,6 @@ func (a *app) deskSwapOld(look deskLook, scale float32, align style.Alignment, p
 // up by, grown downward.
 func (a *app) deskPill(body ui.Element, fill style.Color, align style.Alignment) {
 	const radius = 26
-	b := body.LayoutBounds()
-	if b.W <= 0 {
-		body.Style(style.Radius(radius)).Style(style.Background(fill))
-		return
-	}
 	var anim ui.Animation
 	switch {
 	case a.motion == motionFull && !a.settings.DeskStill:
@@ -184,16 +180,32 @@ func (a *app) deskPill(body ui.Element, fill style.Color, align style.Alignment)
 	case a.motion == motionLite && !a.settings.DeskStill:
 		anim = ui.Animation{Duration: deskSwapLiteIn}
 	}
-	w := ui.NewAnimated(b.W, anim)
-	h := ui.NewAnimated(b.H, anim)
+	sw := &a.desk.swap
+	if sw.pillW == nil {
+		sw.pillW, sw.pillH = ui.NewAnimated(0, anim), ui.NewAnimated(0, anim)
+	}
+	w, h := sw.pillW, sw.pillH
+	// The capsule follows the line's laid-out size, easing to it, and
+	// paints again while it moves.
+	size := body.Size()
+	ui.Watch(size.Get, func(_, sz ui.Size) {
+		w.Animate(sz.Width, anim)
+		h.Animate(sz.Height, anim)
+	})
+	ui.Effect(func() {
+		w.Get()
+		h.Get()
+		body.Repaint()
+	})
 	body.Draw(func(p *ui.Painter, r ui.Rect) {
-		x := r.X + (r.W-w)/2
+		ww, hh := w.Peek(), h.Peek()
+		x := r.X + (r.W-ww)/2
 		switch align {
 		case style.Start:
 			x = r.X
 		case style.End:
-			x = r.X + r.W - w
+			x = r.X + r.W - ww
 		}
-		p.Fill(ui.Rect{X: x, Y: r.Y, W: w.Get(), H: h.Get()}, fill, min(radius, h.Get()/2))
+		p.Fill(ui.Rect{X: x, Y: r.Y, W: ww, H: hh}, fill, min(radius, hh/2))
 	})
 }

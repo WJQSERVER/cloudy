@@ -198,16 +198,27 @@ func (a *app) imagePageBackdrop(page ui.Element) {
 		g, show = &a.pageImgOut, 0
 	}
 	// It comes in as it loads, and goes out as another comes.
-	show = ui.NewAnimated(show, ui.Animation{Duration: backdropFade})
-	if g == &a.pageImgOut && (show < 0.005 || a.motion == motionOff) {
+	showAnim := ui.NewAnimated(0, ui.Animation{Duration: backdropFade})
+	if a.motion == motionOff {
+		showAnim.Jump(show)
+	} else {
+		showAnim.Set(show)
+	}
+	if g == &a.pageImgOut && (showAnim.Peek() < 0.005 || a.motion == motionOff) {
 		a.pageImgOut = pageImageState{}
 	}
 	bmp, w, h := g.bmp, float32(g.w), float32(g.h)
+	// The picture fades in, and the drawing reads the value as it moves.
+	ui.Effect(func() {
+		showAnim.Get()
+		page.Repaint()
+	})
 	page.Draw(func(p *ui.Painter, r ui.Rect) {
 		p.Fill(r, bg, 0)
 		if bmp == nil || w <= 0 || h <= 0 {
 			return
 		}
+		show := showAnim.Peek()
 		p.Clip(r, 0, func() {
 			p.ImageRegion(bmp, ui.Rect{}, coverRect(r, w, h), ui.ImageOptions{Tint: white.Alpha(show)})
 		})

@@ -518,29 +518,30 @@ func (a *app) songsBar(tracks []netease.Track, liked bool, foreground float32) {
 			a.batch = batchSelection{}
 			return chosen
 		}
-		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-		switch {
-		case download.Clicked():
+		download.OnClick(func() {
 			// The choice stays until the dialog says which of the songs
 			// are downloaded already and the listener confirms (#86).
 			a.confirmBatchDownload(a.chosenOf(tracks))
-		case like.Clicked():
+		})
+		like.OnClick(func() {
 			if liked {
 				a.unlikeAll(take())
 			} else {
 				a.likeAll(take())
 			}
-		case next.Clicked():
-			a.playNext(take())
-		case queue.Clicked():
-			a.addAllToQueue(take())
-		case toList.Clicked():
+		})
+		next.OnClick(func() { a.playNext(take()) })
+		queue.OnClick(func() { a.addAllToQueue(take()) })
+		toList.OnClick(func() {
 			// The choice stays until a playlist is picked: the menu may
 			// be closed without one.
 			a.addAllMenu(toList, false, a.chosenOf(tracks))
-		case onCloud && cloudDel.Clicked():
-			// The choice stays until the songs are deleted.
-			a.confirmCloudDelete(a.chosenOf(tracks))
+		})
+		if onCloud {
+			cloudDel.OnClick(func() {
+				// The choice stays until the songs are deleted.
+				a.confirmCloudDelete(a.chosenOf(tracks))
+			})
 		}
 		// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
 		pillButton(nil, "取消", pal.hover.Over(pal.bg), pal.text).OnClick(func() {
@@ -556,8 +557,7 @@ func (a *app) floatBar() ui.Element {
 	bar := ui.Row().Style(s.Position(s.Absolute), s.Left(glassBarSide), s.Right(glassBarSide), s.Bottom(playerBarHeight+10), s.Height(h), s.Gap(8), s.Align(s.Center))
 	if !a.settings.playerGlass() {
 		a.pane(bar, h/2, false)
-		// TODO(mygo 1.0): .PaddingX is an attribute now: put s.PaddingX(…) in the element's Style, given a signal or a function of the state
-		return bar.PaddingX(14)
+		return bar.Style(s.PaddingX(14))
 	}
 	// The player bar's own glass, shadow and insets: its edges, its first
 	// and its last control line up with the bar's under it.

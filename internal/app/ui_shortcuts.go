@@ -7,21 +7,30 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// TODO(mygo 1.0): ui.Element is gone: an ui.Element lasts as long as the element; keep it with .Ref(&el)
-// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
+// shortcutEditor is the global shortcuts' dialog: whether it shows, the
+// action recording a key, the element that takes the keys, why the last one
+// was refused, and how far its list is scrolled.
 type shortcutEditor struct {
 	open      bool
-	recording string
+	recording *ui.Signal[string]
 	capture   ui.Element
-	err       string
-	scroll    ui.ScrollState
+	err       *ui.Signal[string]
+	scroll    *ui.ScrollState
 }
 
+// shortcutsGen changes as the shortcuts are set: what shows them follows it.
+var shortcutsGen = ui.NewSignal(0)
+
 func (a *app) openShortcutEditor() {
-	a.keys.setup.open = true
-	a.keys.setup.recording, a.keys.setup.err = "", ""
-	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
-	a.keys.setup.scroll = ui.ScrollState{}
+	s := &a.keys.setup
+	if s.recording == nil {
+		s.recording = ui.NewSignal("")
+		s.err = ui.NewSignal("")
+	}
+	s.open = true
+	s.recording.Set("")
+	s.err.Set("")
+	s.scroll = ui.NewScrollState()
 	a.redraw()
 }
 
@@ -30,6 +39,7 @@ func (a *app) openShortcutEditor() {
 const shortcutOff = "off"
 
 func (a *app) shortcutDisplay(act shortcutAction) string {
+	shortcutsGen.Get()
 	custom := strings.TrimSpace(a.settings.Shortcuts[act.id])
 	if custom == shortcutOff {
 		return "已禁用"
@@ -77,50 +87,54 @@ func shortcutDefaults(act shortcutAction) string {
 func (a *app) shortcutEditorDialog() {
 	c := ui.Current()
 	s := &a.keys.setup
-	if !s.open {
-		s.recording = ""
+	if s.recording == nil {
+		s.recording = ui.NewSignal("")
+		s.err = ui.NewSignal("")
+		s.scroll = ui.NewScrollState()
 	}
-	a.pauseKeys(s.recording != "")
+	a.pauseKeys(s.recording.Peek() != "")
 	ink := a.inkOn(false)
-	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
 	sz := c.Size().Get()
 	w, h := sz.Width, sz.Height
 	a.dialog("shortcut-editor", 0.35, &s.open, func(panel ui.Element) {
-		panel.Style(s.Width(min(640, w-80))).Style(s.MaxHeight(min(720, h-56))).Style(s.TextColor(ink.text))
+		panel.Style(style.Width(min(640, w-80))).Style(style.MaxHeight(min(720, h-56))).Style(style.TextColor(ink.text))
 		a.dialogPane(panel, 26, false)
 		panel.Children(func() {
-			// TODO(mygo 1.0): Bind is gone: keep the element with .Ref(&el)
 			capture := ui.Box().Key("shortcut-capture").Style(style.Width(1), style.Height(1)).Focusable().Ref(&s.capture).AutoFocus()
-			// TODO(mygo 1.0): HandleInput is gone: use OnPointer, OnPointerMove, OnKey, OnScroll and OnTouch
-			capture.HandleInput(func(ev ui.InputEvent) bool { return a.recordShortcut(ev) })
+			capture.OnKey(func(ev ui.KeyEvent) bool { return a.recordShortcut(ev) })
 			hint := "选择一个功能录制组合键；按 Esc 取消本次录制"
 			if !a.settings.GlobalKeys {
 				hint = "全局快捷键已关闭；可以先保存组合键，开启后生效"
 			}
 			dialogHeader(ink, "自定义全局快捷键", hint, func() { s.open = false })
 			k := &settingsKit{a: a, c: c, ink: ink}
-			ui.ScrollView().Key("shortcut-list").Style(style.Grow(1), style.Shrink(1), style.Padding(0, 28, 4, 28)).TrackScroll(&s.scroll).Children(func() {
+			ui.ScrollView().Key("shortcut-list").Style(style.Grow(1), style.Shrink(1), style.Padding(0, 28, 4, 28)).TrackScroll(s.scroll).Children(func() {
 				k.card(func() {
-					// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 					for _, act := range shortcutActions {
-						recording := s.recording == act.id
+						act := act
 						k.row(act.label, shortcutDefaults(act), func() {
-							if recording {
-								// TODO(mygo 1.0): .TextColor(a.pal.accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+							ui.Show(func() bool { return s.recording.Get() == act.id }, func() {
 								ui.Text("按下组合键…").Style(style.FontSize(12.5), style.FontWeight(600), style.TextColor(a.pal.accent))
-							} else {
-								keycaps(a.shortcutDisplay(act), ink)
-							}
-							label := "录制"
-							if recording {
-								label = "取消"
-							}
-							// TODO(mygo 1.0): this handler changes s.recording, s.err, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
-							k.button("record-"+act.id, label, nil, false, false).Style(style.Width(72), style.Justify(style.Center)).OnClick(func() {
-								if recording {
-									s.recording, s.err = "", ""
+							}, func() {
+								keycaps(func() string { return a.shortcutDisplay(act) }, ink)
+							})
+							record := k.button("record-"+act.id, "录制", nil, false, false).Style(style.Width(72), style.Justify(style.Center))
+							record.Label(func() string {
+								if s.recording.Get() == act.id {
+									return "取消"
+								}
+								return "录制"
+							})
+							record.OnClick(func() {
+								a.pressedFrom(record, 14)
+								if s.recording.Peek() == act.id {
+									s.recording.Set("")
+									s.err.Set("")
+									a.pauseKeys(false)
 								} else {
-									s.recording, s.err = act.id, ""
+									s.recording.Set(act.id)
+									s.err.Set("")
+									a.pauseKeys(true)
 									s.capture.Focus()
 								}
 								a.redraw()
@@ -128,42 +142,45 @@ func (a *app) shortcutEditorDialog() {
 							// Off, one by one: a key the listener needs in
 							// another app, say. On again, it has its
 							// default.
-							off := strings.TrimSpace(a.settings.Shortcuts[act.id]) == shortcutOff
-							toggle := "禁用"
-							if off {
-								toggle = "启用"
+							off := func() bool {
+								shortcutsGen.Get()
+								return strings.TrimSpace(a.settings.Shortcuts[act.id]) == shortcutOff
 							}
-							// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-							k.button("off-"+act.id, toggle, nil, false, false).Style(style.Width(60), style.Justify(style.Center)).OnClick(func() {
-								if !recording {
-									a.setShortcutOff(act, !off)
+							toggle := k.button("off-"+act.id, "禁用", nil, false, false).Style(style.Width(60), style.Justify(style.Center))
+							toggle.Label(func() string {
+								if off() {
+									return "启用"
+								}
+								return "禁用"
+							})
+							toggle.OnClick(func() {
+								a.pressedFrom(toggle, 14)
+								if s.recording.Peek() != act.id {
+									a.setShortcutOff(act, !off())
 								}
 							})
 						})
 					}
 				})
-				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-				if s.err != "" {
+				ui.Show(func() bool { return s.err.Get() != "" }, func() {
 					ui.Row().Style(style.Gap(6), style.Align(style.Center), style.Margin(10, 0, 0, 18)).Children(func() {
 						ui.Icon(iconWarn).Style(style.Width(13), style.Height(13), style.TextColor(warnColor))
-						ui.Text(s.err).Style(style.FontSize(12.5), style.TextColor(warnColor))
+						ui.Text(func() string { return s.err.Get() }).Style(style.FontSize(12.5), style.TextColor(warnColor))
 					})
-				}
+				})
 			})
 			dialogFooter(func() {
-				// TODO(mygo 1.0): this handler changes a.settings.Shortcuts, a.toast, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
-				// TODO(mygo 1.0): settingButton no longer takes a context: give the key to the element it makes with .Key
 				settingButton(ink, "恢复默认", iconReload, false, false).OnClick(func() {
 					a.settings.Shortcuts = nil
 					a.settings.save()
 					a.applyGlobalKeys()
-					s.recording, s.err = "", ""
+					s.recording.Set("")
+					s.err.Set("")
+					shortcutsGen.Set(shortcutsGen.Peek() + 1)
 					a.toast = "已恢复默认全局快捷键"
 					a.redraw()
 				})
 				ui.Spacer()
-				// TODO(mygo 1.0): this handler changes s.open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
-				// TODO(mygo 1.0): primaryButton no longer takes a context: give the key to the element it makes with .Key
 				primaryButton("完成", iconCheck, a.pal, false).OnClick(func() {
 					s.open = false
 				})
@@ -173,61 +190,60 @@ func (a *app) shortcutEditorDialog() {
 }
 
 // keycaps shows a combination as keys, each on a cap of its own: Ctrl,
-// Alt, then the key.
-func keycaps(keys string, ink paneInk) {
-	if keys = strings.TrimSpace(keys); keys == "" || keys == "未设置" || keys == "已禁用" {
-		if keys == "" {
-			keys = "未设置"
+// Alt, then the key, as the combination reads now.
+func keycaps(keys func() string, ink paneInk) {
+	ui.Dynamic(func() {
+		k := strings.TrimSpace(keys())
+		if k == "" || k == "未设置" || k == "已禁用" {
+			if k == "" {
+				k = "未设置"
+			}
+			ui.Text(k).Style(style.FontSize(12.5), style.TextColor(ink.faint))
+			return
 		}
-		// TODO(mygo 1.0): .TextColor(ink.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Text(keys).Style(style.FontSize(12.5), style.TextColor(ink.faint))
-		return
-	}
-	// What is said of it, as that it is not registered, after the caps.
-	note := ""
-	if i := strings.Index(keys, "（"); i > 0 {
-		keys, note = keys[:i], keys[i:]
-	}
-	ui.Row().Style(style.Gap(4), style.Align(style.Center)).Children(func() {
-		defer func() {
+		// What is said of it, as that it is not registered, after the caps.
+		note := ""
+		if i := strings.Index(k, "（"); i > 0 {
+			k, note = k[:i], k[i:]
+		}
+		ui.Row().Style(style.Gap(4), style.Align(style.Center)).Children(func() {
 			if note != "" {
 				ui.Text(note).Style(style.FontSize(11.5), style.TextColor(warnColor), style.Margin(0, 0, 0, 2))
 			}
-		}()
-		for i, key := range strings.Split(keys, "+") {
-			// TODO(mygo 1.0): .Background(ink.hover) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Border(ink.line) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderWidth(…), s.BorderColor(…), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Shadow(ink.line) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Shadow(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Box().Key(i).Style(style.Height(24), style.MinWidth(24), style.Padding(0, 7, 0, 7), style.Radius(8), style.Align(style.Center), style.Justify(style.Center), style.Background(ink.hover), style.BorderWidth(0.5), style.BorderColor(ink.line), style.Shadow(style.BoxShadow{X: 0, Y: 1, Blur: 0, Spread: 0, Color: ink.line})).Children(func() {
-				ui.Text(strings.TrimSpace(key)).Style(style.FontSize(11.5), style.FontWeight(600), style.FontFeatures("tnum"), style.SingleLine(true))
-			})
-		}
+			for i, key := range strings.Split(k, "+") {
+				ui.Box().Key(i).Style(style.Height(24), style.MinWidth(24), style.Padding(0, 7, 0, 7), style.Radius(8), style.Align(style.Center), style.Justify(style.Center), style.Background(ink.hover), style.BorderWidth(0.5), style.BorderColor(ink.line), style.Shadow(style.BoxShadow{X: 0, Y: 1, Blur: 0, Spread: 0, Color: ink.line})).Children(func() {
+					ui.Text(strings.TrimSpace(key)).Style(style.FontSize(11.5), style.FontWeight(600), style.FontFeatures("tnum"), style.SingleLine(true))
+				})
+			}
+		})
 	})
 }
 
 // recordShortcut takes the keys pressed while a row is recording.
-func (a *app) recordShortcut(ev ui.InputEvent) bool {
+func (a *app) recordShortcut(ev ui.KeyEvent) bool {
 	s := &a.keys.setup
-	if s.recording == "" || ev.Kind != ui.InputKeyDown {
+	if s.recording.Peek() == "" {
 		return false
 	}
 	if ev.Repeat {
 		return true
 	}
 	if ev.Key == ui.KeyEscape {
-		s.recording, s.err = "", ""
+		s.recording.Set("")
+		s.err.Set("")
+		a.pauseKeys(false)
 		a.redraw()
 		return true
 	}
 	keys, ok := shortcutFromEvent(ev)
 	if !ok {
-		s.err = "请按 Ctrl/Alt/Super 加一个键，或直接按 F1–F12"
+		s.err.Set("请按 Ctrl/Alt/Super 加一个键，或直接按 F1–F12")
 		a.redraw()
 		return true
 	}
 	var act shortcutAction
 	for _, candidate := range shortcutActions {
-		if candidate.id == s.recording {
+		if candidate.id == s.recording.Peek() {
 			act = candidate
 			break
 		}
@@ -241,7 +257,7 @@ func (a *app) recordShortcut(ev ui.InputEvent) bool {
 			used = a.keys.bound[other.id]
 		}
 		if used != "" && strings.EqualFold(used, keys) {
-			s.err = "这个组合键已经用于「" + other.label + "」"
+			s.err.Set("这个组合键已经用于「" + other.label + "」")
 			a.redraw()
 			return true
 		}
@@ -250,7 +266,7 @@ func (a *app) recordShortcut(ev ui.InputEvent) bool {
 	// not work: the listener learns it now, not after saving.
 	if a.settings.GlobalKeys && !strings.EqualFold(a.keys.bound[act.id], keys) {
 		if err := registerShortcut(keys, func() {}); err != nil {
-			s.err = "「" + keyLabel(keys) + "」已被其他软件占用，请换一个组合键"
+			s.err.Set("「" + keyLabel(keys) + "」已被其他软件占用，请换一个组合键")
 			a.redraw()
 			return true
 		}
@@ -262,7 +278,10 @@ func (a *app) recordShortcut(ev ui.InputEvent) bool {
 	a.settings.Shortcuts[act.id] = keys
 	a.settings.save()
 	a.applyGlobalKeys()
-	s.recording, s.err = "", ""
+	s.recording.Set("")
+	s.err.Set("")
+	a.pauseKeys(false)
+	shortcutsGen.Set(shortcutsGen.Peek() + 1)
 	switch {
 	case !a.settings.GlobalKeys:
 		a.toast = "已保存；打开全局快捷键后生效"
@@ -303,9 +322,9 @@ var keypadKeyNames = map[ui.Key]string{
 	ui.KeyEqual: "NumAdd", ui.KeyMinus: "NumSub", ui.KeyPeriod: "NumDec", ui.KeySlash: "NumDiv",
 }
 
-func shortcutFromEvent(ev ui.InputEvent) (string, bool) {
+func shortcutFromEvent(ev ui.KeyEvent) (string, bool) {
 	name := shortcutKeyNames[ev.Key]
-	if n := keypadKeyNames[ev.Key]; ev.Keypad && n != "" {
+	if n := keypadKeyNames[ev.Key]; numpadCode(ev.Code) && n != "" {
 		name = n
 	}
 	if name == "" {
@@ -333,6 +352,19 @@ func shortcutFromEvent(ev ui.InputEvent) (string, bool) {
 		return name, true
 	}
 	return strings.Join(mods, "+") + "+" + name, true
+}
+
+// numpadCode says a key came from the keypad, whose keys type the same as
+// the main ones.
+func numpadCode(code ui.KeyCode) bool {
+	switch code {
+	case ui.CodeNumpad0, ui.CodeNumpad1, ui.CodeNumpad2, ui.CodeNumpad3, ui.CodeNumpad4,
+		ui.CodeNumpad5, ui.CodeNumpad6, ui.CodeNumpad7, ui.CodeNumpad8, ui.CodeNumpad9,
+		ui.CodeNumpadAdd, ui.CodeNumpadSubtract, ui.CodeNumpadMultiply, ui.CodeNumpadDivide,
+		ui.CodeNumpadDecimal, ui.CodeNumpadEqual:
+		return true
+	}
+	return false
 }
 
 // keypadLabels show the keypad's keys that are not digits.
@@ -381,6 +413,7 @@ func (a *app) setShortcutOff(act shortcutAction, off bool) {
 	}
 	a.settings.save()
 	a.applyGlobalKeys()
-	a.keys.setup.err = ""
+	shortcutsGen.Set(shortcutsGen.Peek() + 1)
+	a.keys.setup.err.Set("")
 	a.redraw()
 }

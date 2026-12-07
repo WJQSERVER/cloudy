@@ -1,58 +1,39 @@
 package app
 
 import (
-	"github.com/egoist/mygo/ui"
 	"time"
+
+	"github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
 )
 
-// TODO(mygo 1.0): ui.Element is gone: an ui.Element lasts as long as the element; keep it with .Ref(&el)
-// A new row can be constructed in overscan, outside the viewport.
-// Start only after its committed geometry actually reaches the viewport.
+// A new row can be constructed in overscan, outside the viewport: it comes
+// in as it first shows, the engine running the entrance of what enters.
 type privateBubbleEntrance struct {
-	handle ui.Element
-	at     time.Time
-	done   bool
+	at   time.Time
+	done bool
 }
 
 var privateHistoryFollow = ui.Animation{Duration: 240 * time.Millisecond, Ease: motionEase}
 
 const privateBubbleDuration = 380 * time.Millisecond
 
-// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
-func (a *app) privateBubbleMotion(row ui.Element, in *privateBubbleEntrance, history *ui.ListState) {
-	c := ui.Current()
-	row.Ref(&in.handle)
+// privateBubbleMotion brings a new row in: it fades in and rises, over the
+// motion the app asks for. Made once, as the row is, it starts the entrance
+// the engine runs as the row shows.
+func (a *app) privateBubbleMotion(row ui.Element, in *privateBubbleEntrance, history *ui.ListElement[privateHistoryEntry, privateHistoryKey]) {
 	if in.done {
 		return
 	}
+	in.done = true
+	in.at = ui.Current().Now()
 	if a.motion == motionOff {
-		in.done = true
 		return
 	}
-	if in.at.IsZero() {
-		r, v := in.handle.Bounds(), history.Handle.Bounds()
-		visible := r.H > 0 && v.H > 0 && r.Y < v.Y+v.H && r.Y+r.H > v.Y
-		if !visible {
-			row.Style(ui.LiveOpacity(float32(0)))
-			history.Visible() // Rebuild when scrolling changes the visible rows.
-			if r.H == 0 || v.H == 0 {
-				// TODO(mygo 1.0): c.AnimationFrame is gone: an animated value (ui.NewAnimated, ui.Spring) or ui.OnFrame asks for frames while it moves; in a Draw, p.RepaintNext()
-				c.AnimationFrame()
-			}
-			return
-		}
-		in.at = c.Now()
-	}
-	elapsed := c.Now().Sub(in.at)
-	if elapsed >= privateBubbleDuration {
-		in.done = true
-		return
-	}
-	c.AnimationFrame()
-	shown := privateRowProgress(elapsed, privateBubbleDuration)
-	a.privateEntranceStyle(row, shown, 16)
 	if a.motion == motionFull {
-		scale := float32(0.985) + 0.015*shown
-		row.TransformOrigin(1, 1).Scale(scale, scale)
+		row.Style(style.Enter(style.Opacity(0), style.Y(16), style.Origin(1, 1)),
+			ui.Animate(&ui.Transition{Opacity: true, Pose: true, Animation: motionHover}))
+		return
 	}
+	row.Style(style.Enter(style.Opacity(0)), ui.Animate(&ui.Transition{Opacity: true, Animation: motionHover}))
 }

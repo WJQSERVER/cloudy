@@ -121,12 +121,7 @@ func (a *app) albumHead(g albumGroup, tracks []netease.Track) {
 	// It slides in with the rows under it (the list's head, albumSlideIn).
 	head := ui.Column().Key("album-open-"+g.key).Style(s.Gap(14), s.Padding(0, 0, 26, 0))
 	head.Children(func() {
-		back := ui.ButtonBase().Key("album-back").Style(s.Height(30), s.Padding(0, 10, 0, 10), s.Gap(4), s.Radius(999), s.Align(s.Center), s.AlignSelf(s.Start), s.Margin(0, 0, 0, -10)).FocusRing(false).Label("返回全部专辑")
-		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-		if back.Hovered() {
-			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-			back.Style(s.Background(p.hover))
-		}
+		back := ui.ButtonBase().Key("album-back").Style(s.Height(30), s.Padding(0, 10, 0, 10), s.Gap(4), s.Radius(999), s.Align(s.Center), s.AlignSelf(s.Start), s.Margin(0, 0, 0, -10), s.Hover(s.Background(p.hover))).FocusRing(false).Label("返回全部专辑")
 		back.Children(func() {
 			// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
@@ -162,10 +157,10 @@ func (a *app) albumHead(g albumGroup, tracks []netease.Track) {
 					pillButton(iconShuffle, "随机播放", p.hover.Over(p.bg), p.text).OnClick(func() {
 						a.playList(tracks, true)
 					})
-					// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
-					// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-					if g.id > 0 && pillButton(iconAlbum, "网易云专辑页", p.hover.Over(p.bg), p.text).Clicked() {
-						a.open(route{page: pageAlbum, id: g.id})
+					if g.id > 0 {
+						pillButton(iconAlbum, "网易云专辑页", p.hover.Over(p.bg), p.text).OnClick(func() {
+							a.open(route{page: pageAlbum, id: g.id})
+						})
 					}
 				})
 			})

@@ -80,7 +80,6 @@ type miniResize struct {
 
 // miniGrips are the mini window's edges and corners, which resize it.
 func (a *app) miniGrips() {
-	c := ui.Current()
 	type grip struct {
 		key                    string
 		left, top, horiz, vert bool
@@ -97,7 +96,19 @@ func (a *app) miniGrips() {
 		{"sw", true, false, true, true, s.CursorResizeNESW},
 	}
 	r := &a.more.miniResize
-	held := false
+	// Where the button cannot be read, the resize follows the pointer in
+	// frames while it is held.
+	resizeLoop := ui.OnFrame(func(ui.Frame) bool {
+		if r.key == "" || r.tracked {
+			return false
+		}
+		if down, _ := primaryButtonDown(); down {
+			a.miniResizeTo(mygo.Screen.CursorScreenPoint())
+			return true
+		}
+		a.endMiniResize()
+		return false
+	})
 	for _, g := range grips {
 		// TODO(mygo 1.0): .Cursor(g.cursor) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Cursor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		b := ui.ButtonBase().Key("grip-"+g.key).Style(s.Position(s.Absolute), s.Cursor(g.cursor)).FocusRing(false).Label("调整迷你窗口大小")
@@ -127,51 +138,36 @@ func (a *app) miniGrips() {
 			// TODO(mygo 1.0): .Right is an attribute now: put s.Right(…) in the element's Style, given a signal or a function of the state
 			b.Style(s.Right(0)).Style(s.Top(miniCorner)).Style(s.Bottom(miniCorner)).Style(s.Width(miniGrip))
 		case "nw":
-			// TODO(mygo 1.0): .Size is an attribute now: put s.Width(…), s.Height(…) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): .Left is an attribute now: put s.Left(…) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): .Top is an attribute now: put s.Top(…) in the element's Style, given a signal or a function of the state
-			b.Style(s.Top(0)).Style(s.Left(0)).Size(miniCorner, miniCorner)
+			b.Style(s.Top(0), s.Left(0), s.Width(miniCorner), s.Height(miniCorner))
 		case "se":
-			// TODO(mygo 1.0): .Size is an attribute now: put s.Width(…), s.Height(…) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): .Right is an attribute now: put s.Right(…) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): .Bottom is an attribute now: put s.Bottom(…) in the element's Style, given a signal or a function of the state
-			b.Style(s.Bottom(0)).Style(s.Right(0)).Size(miniCorner, miniCorner)
+			b.Style(s.Bottom(0), s.Right(0), s.Width(miniCorner), s.Height(miniCorner))
 		case "ne":
-			// TODO(mygo 1.0): .Size is an attribute now: put s.Width(…), s.Height(…) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): .Right is an attribute now: put s.Right(…) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): .Top is an attribute now: put s.Top(…) in the element's Style, given a signal or a function of the state
-			b.Style(s.Top(0)).Style(s.Right(0)).Size(miniCorner, miniCorner)
+			b.Style(s.Top(0), s.Right(0), s.Width(miniCorner), s.Height(miniCorner))
 		case "sw":
-			// TODO(mygo 1.0): .Size is an attribute now: put s.Width(…), s.Height(…) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): .Left is an attribute now: put s.Left(…) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): .Bottom is an attribute now: put s.Bottom(…) in the element's Style, given a signal or a function of the state
-			b.Style(s.Bottom(0)).Style(s.Left(0)).Size(miniCorner, miniCorner)
+			b.Style(s.Bottom(0), s.Left(0), s.Width(miniCorner), s.Height(miniCorner))
 		}
-		// TODO(mygo 1.0): DoubleClicked() is gone: use .OnPointer and the event's click count
-		if b.DoubleClicked() {
+		b.OnPointer(func(ev ui.PointerEvent) {
+			if ev.Kind != ui.PointerPress || ev.Clicks != 2 {
+				return
+			}
 			// As it was at first.
 			a.setMiniBounds(a.miniBoundsFor(miniW, miniH, g.left, g.top))
 			a.settings.MiniW, a.settings.MiniH = 0, 0
 			a.settings.save()
-			continue
-		}
-		// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
-		if !b.Pressed() || a.miniWin == nil {
-			continue
-		}
-		held = true
-		if r.key == "" {
+		})
+		b.OnPress(func(down bool) {
+			if !down {
+				a.endMiniResize()
+				return
+			}
+			if a.miniWin == nil || r.key != "" {
+				return
+			}
 			a.startMiniResize(g.key, g.left, g.top, g.horiz, g.vert)
-		}
-	}
-	switch {
-	case r.key == "" || r.tracked:
-	case held:
-		a.miniResizeTo(mygo.Screen.CursorScreenPoint())
-		// TODO(mygo 1.0): c.AnimationFrame is gone: an animated value (ui.NewAnimated, ui.Spring) or ui.OnFrame asks for frames while it moves; in a Draw, p.RepaintNext()
-		c.AnimationFrame()
-	default:
-		a.endMiniResize()
+			if !r.tracked {
+				resizeLoop.Start()
+			}
+		})
 	}
 }
 
@@ -294,18 +290,18 @@ func (a *app) miniView() {
 	if !locked {
 		root.DragWindow()
 	}
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	over := root.Hovered()
-	// TODO(mygo 1.0): HandleInput is gone: use OnPointer, OnPointerMove, OnKey, OnScroll and OnTouch
-	root.HandleInput(func(ev ui.InputEvent) bool {
-		if ev.Kind == ui.InputPointerDown && ev.Button == 1 {
+	over := ui.NewSignal(false)
+	root.OnHover(over.Set)
+	root.OnPointer(func(ev ui.PointerEvent) {
+		if ev.Kind == ui.PointerPress && ev.Button == 1 {
 			// Its panel, from anywhere on it: a narrow strip has no room
 			// for the gear. Taken here, not with RightClicked, which makes
 			// the window's handle a button that a press no longer moves.
 			miniRightClick(a)
-			return true
 		}
-		if a.scrollVolume(ev) {
+	})
+	root.OnScroll(func(ev ui.ScrollEvent) bool {
+		if a.scrollVolume(ev.DY) {
 			a.more.miniVolumeAt = c.Now()
 			return true
 		}
@@ -314,11 +310,11 @@ func (a *app) miniView() {
 	root.Children(func() {
 		switch layout {
 		case miniStrip:
-			a.miniStripView(tr, w, h, over)
+			a.miniStripView(tr, w, h, over.Peek())
 		case miniStandard:
-			a.miniStandardView(tr, w, over)
+			a.miniStandardView(tr, w, over.Peek())
 		case miniCard:
-			a.miniCardView(tr, w, h, over)
+			a.miniCardView(tr, w, h, over.Peek())
 		default:
 			a.miniSquareView(tr, w, h, over)
 		}
@@ -328,14 +324,6 @@ func (a *app) miniView() {
 	})
 	// ← and → go back and on there too.
 	a.seekKeys()
-	switch {
-	case layout >= miniCard && pl.Playing():
-		// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-		c.After(200 * time.Millisecond) // the line sung
-	case pl.Playing():
-		// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-		c.After(time.Second)
-	}
 }
 
 func miniRadius(l miniLayout, h float32) float32 {
@@ -371,8 +359,8 @@ func (a *app) miniCover(tr *netease.Track, size float32, square bool) {
 	box.OnClick(func() {
 		restoreFromMini(a)
 	})
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	hovered := box.Hovered()
+	hovered := ui.NewSignal(false)
+	box.OnHover(hovered.Set)
 	box.Children(func() {
 		// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		switch {
@@ -392,14 +380,13 @@ func (a *app) miniCover(tr *netease.Track, size float32, square bool) {
 			}
 			a.barDisc(tr, size, frame)
 		}
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if hovered {
+		ui.Show(hovered, func() {
 			mark := min(24, max(16, size*0.28))
 			ui.Box().Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0), s.Radius(radius), s.Align(s.Center), s.Justify(s.Center), s.Background(s.RGBA(0, 0, 0, 0.35)), s.TextColor(white)).PassThrough(true).
 				Children(func() {
 					ui.Icon(iconExpand).Style(s.Width(mark), s.Height(mark))
 				})
-		}
+		})
 	})
 }
 
@@ -413,14 +400,20 @@ func (a *app) miniTitle(tr *netease.Track, size float32, percent bool) {
 			name, sub = tr.Name, firstArtist(tr)
 		}
 		a.marqueeLine("mini-title", name, size, 700, 0)
+		// The volume shows a moment as the wheel turns it, then the artists
+		// come back: a timer sets the signal the line follows.
+		subNow, wait := sub, time.Duration(0)
 		if percent {
 			if since := c.Now().Sub(a.more.miniVolumeAt); !a.more.miniVolumeAt.IsZero() && since < volumeShown {
-				// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-				c.After(volumeShown - since)
-				sub = fmt.Sprintf("音量 %d%%", int(a.volume*100+0.5))
+				wait = volumeShown - since
+				subNow = fmt.Sprintf("音量 %d%%", int(a.volume*100+0.5))
 			}
 		}
-		ui.Text(sub).Style(s.FontSize(size*0.86), s.TextColor(white.Alpha(0.62)), s.SingleLine(true))
+		subSig := ui.NewSignal(subNow)
+		if wait > 0 {
+			c.After(wait, func() { subSig.Set(sub) })
+		}
+		ui.Text(subSig).Style(s.FontSize(size*0.86), s.TextColor(white.Alpha(0.62)), s.SingleLine(true))
 	})
 }
 
@@ -529,15 +522,52 @@ func (a *app) miniStandardView(tr *netease.Track, w float32, over bool) {
 // miniLyric is the line sung, and under it what 原文下方 asks for or the
 // one after it.
 func (a *app) miniLyric(tr *netease.Track, size float32, center bool) {
-	main, next := "", ""
-	if tr != nil {
-		lines, _ := a.shownLyrics()
-		main, next, _ = a.lyricPair(lines)
-		if main == "" && next == "" {
-			main = tr.Album.Name
+	// The line sung and the one after follow the song: a timer sets them as
+	// it plays, and stops with the view.
+	main, next := ui.NewSignal(""), ui.NewSignal("")
+	var stop func()
+	var tick func()
+	tick = func() {
+		m, n := "", ""
+		if tr != nil {
+			lines, _ := a.shownLyrics()
+			m, n, _ = a.lyricPair(lines)
+			if m == "" && n == "" {
+				m = tr.Album.Name
+			}
+		}
+		main.Set(m)
+		next.Set(n)
+		if tr != nil && a.pl.Playing() {
+			stop = ui.Current().After(200*time.Millisecond, tick)
 		}
 	}
-	a.lyricLines("mini-lyric", main, next, size, 4, 8, center)
+	stop = ui.Current().After(0, tick)
+	ui.OnCleanup(func() {
+		if stop != nil {
+			stop()
+		}
+	})
+	a.lyricLinesFollowing("mini-lyric", main, next, size, 4, 8, center)
+}
+
+// lyricLinesFollowing is lyricLines for text that changes, in signals.
+func (a *app) lyricLinesFollowing(key string, main, next *ui.Signal[string], size, gap, rise float32, center bool) ui.Element {
+	col := ui.Column().Key(key).Style(s.Gap(gap), s.MinWidth(0), s.Align(s.Stretch))
+	a.lyricFace(col)
+	col.Children(func() {
+		line := ui.Text(main).Key("line").Style(s.FontSize(size), s.FontWeight(700), s.TextColor(white.Alpha(0.95))).
+			Style(appear(motionPane, false, &motion{Y: rise}, &motion{Y: -rise})...)
+		after := ui.Text(next).Key("next").Style(s.FontSize(size*0.78), s.TextColor(white.Alpha(0.5)))
+		if center {
+			line.Style(s.TextAlign(s.Center), s.MaxLines(2), s.LineHeight(1.3))
+			after.Style(s.TextAlign(s.Center), s.MaxLines(1))
+		} else {
+			line.Style(s.SingleLine(true))
+			after.Style(s.SingleLine(true))
+		}
+	})
+	return col
 }
 
 // lyricPair is what the mini window and the analysis show of lines where
@@ -582,18 +612,11 @@ func (a *app) lyricLines(key, main, next string, size, gap, rise float32, center
 			Style(appear(motionPane, false, &motion{Y: rise}, &motion{Y: -rise})...)
 		after := ui.Text(next).Key("next"+next).Style(s.FontSize(size*0.78), s.TextColor(white.Alpha(0.5)))
 		if center {
-			// TODO(mygo 1.0): .LineHeight is an attribute now: put s.LineHeight(…) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): .MaxLines is an attribute now: put s.MaxLines(…) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): .TextAlign is an attribute now: put s.TextAlign(…) in the element's Style, given a signal or a function of the state
-			line.Style(s.TextAlign(s.Center)).MaxLines(2).LineHeight(1.3)
-			// TODO(mygo 1.0): .MaxLines is an attribute now: put s.MaxLines(…) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): .TextAlign is an attribute now: put s.TextAlign(…) in the element's Style, given a signal or a function of the state
-			after.Style(s.TextAlign(s.Center)).MaxLines(1)
+			line.Style(s.TextAlign(s.Center), s.MaxLines(2), s.LineHeight(1.3))
+			after.Style(s.TextAlign(s.Center), s.MaxLines(1))
 		} else {
-			// TODO(mygo 1.0): .SingleLine is an attribute now: put s.SingleLine(…) in the element's Style, given a signal or a function of the state
-			line.SingleLine()
-			// TODO(mygo 1.0): .SingleLine is an attribute now: put s.SingleLine(…) in the element's Style, given a signal or a function of the state
-			after.SingleLine()
+			line.Style(s.SingleLine(true))
+			after.Style(s.SingleLine(true))
 		}
 	})
 	return col
@@ -632,55 +655,54 @@ func (a *app) miniCardView(tr *netease.Track, w, h float32, over bool) {
 // it, all but the lyrics fade away and the lyrics settle, larger and in the
 // middle, low on the cover, as an album's sleeve would set them; the
 // pointer coming back brings the rest back at once.
-func (a *app) miniSquareView(tr *netease.Track, w, h float32, over bool) {
-	c := ui.Current()
-	now := c.Now()
-	if over || a.more.miniResize.key != "" {
-		a.more.miniHoverAt = now
-	}
-	idle := false
-	if since := now.Sub(a.more.miniHoverAt); !a.more.miniHoverAt.IsZero() && since >= miniIdleAfter {
-		idle = true
-	} else if !over {
-		// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-		c.After(miniIdleAfter - since)
-	}
-	if a.more.miniHoverAt.IsZero() {
-		a.more.miniHoverAt = now
-		// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-		c.After(miniIdleAfter)
-	}
-	anim := ui.Box().Key("square-idle").Style(s.Position(s.Absolute), s.Width(0), s.Height(0)).PassThrough(true)
-	target := float32(0)
-	if idle {
-		target = 1
-	}
-	dur := 520 * time.Millisecond
-	if !idle {
-		dur = 220 * time.Millisecond // back at once for the pointer
-	}
-	// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-	k := ui.NewAnimated(target, ui.Animation{Duration: dur, Ease: ui.EaseInOut})
+func (a *app) miniSquareView(tr *netease.Track, w, h float32, over *ui.Signal[bool]) {
+	// Left alone a moment, all but the lyrics go: a timer sets idle, which
+	// the fade follows.
+	idle := ui.NewSignal(false)
+	var stop func()
+	ui.Watch(over.Get, func(in, _ bool) {
+		if stop != nil {
+			stop()
+			stop = nil
+		}
+		if in {
+			idle.Set(false)
+			return
+		}
+		stop = ui.Current().After(miniIdleAfter, func() { idle.Set(true) })
+	})
+	ui.OnCleanup(func() {
+		if stop != nil {
+			stop()
+		}
+	})
+	k := ui.NewAnimated(0, ui.Animation{Duration: 220 * time.Millisecond, Ease: ui.EaseInOut})
+	ui.Watch(idle.Get, func(on, _ bool) {
+		if on {
+			k.Animate(1, ui.Animation{Duration: 520 * time.Millisecond, Ease: ui.EaseInOut})
+		} else {
+			k.Animate(0, ui.Animation{Duration: 220 * time.Millisecond, Ease: ui.EaseInOut}) // back at once for the pointer
+		}
+	})
+	rest := func() float32 { return 1 - k.Get() }
 
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if tr != nil {
 		ui.Box().Key("square-art").Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0), s.Radius(26)).PassThrough(true).Children(func() {
 			a.coverFill(tr.Album.PicURL, miniArtPx(w, h), 26)
 		})
 		a.more.miniCoverAt, a.more.miniCoverRound = ui.Rect{X: 0, Y: 0, W: w, H: h}, 26
 	}
-	ui.Box().Key("square-shade").Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0), s.Radius(26)).PassThrough(true).
-		Draw(func(p *ui.Painter, r ui.Rect) { drawSquareShade(p, r, k.Get()) })
+	shade := ui.Box().Key("square-shade").Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0), s.Radius(26)).PassThrough(true).
+		Draw(func(p *ui.Painter, r ui.Rect) { drawSquareShade(p, r, k.Peek()) })
+	ui.Effect(func() {
+		k.Get()
+		shade.Repaint()
+	})
 
 	scale := min(1.3, max(1, w/300))
-	rest := 1 - k
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-	if rest > 0.01 {
-		// TODO(mygo 1.0): .Opacity(rest) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Opacity(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Show(func() bool { return rest() > 0.01 }, func() {
 		ui.Row().Style(s.Position(s.Absolute), s.Top(10), s.Right(10), s.Opacity(rest)).Children(func() { a.miniBack(true, true, true) })
-		// TODO(mygo 1.0): .Opacity(rest) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Opacity(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-		ui.Column().Key("square-foot").Style(s.Position(s.Absolute), s.Left(18), s.Right(18), s.Bottom(14), s.Gap(6), s.Align(s.Stretch), s.Opacity(rest)).Style(s.Translate(0, 10*k)).Children(func() {
+		ui.Column().Key("square-foot").Style(s.Position(s.Absolute), s.Left(18), s.Right(18), s.Bottom(14), s.Gap(6), s.Align(s.Stretch), s.Opacity(rest), s.Y(func() float32 { return 10 * k.Get() })).Children(func() {
 			a.miniTitle(tr, 17*scale, false)
 			if h >= 260 {
 				a.miniLyric(tr, 14*scale, false)
@@ -695,17 +717,15 @@ func (a *app) miniSquareView(tr *netease.Track, w, h float32, over bool) {
 				}
 			})
 		})
-	}
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-	if k > 0.01 {
-		// Alone, the lyrics: centered, low, and a size larger, rising into
-		// place as the rest goes, straight on the cover, with nothing under
-		// them.
-		// TODO(mygo 1.0): .Opacity(k) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Opacity(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Column().Key("square-lyric").Style(s.Position(s.Absolute), s.Left(22), s.Right(22), s.Bottom(h*0.1+8), s.Align(s.Center), s.Opacity(k.Get)).Style(s.Translate(0, 14*(1-k))).PassThrough(true).Children(func() {
+	})
+	// Alone, the lyrics: centered, low, and a size larger, rising into
+	// place as the rest goes, straight on the cover, with nothing under
+	// them.
+	ui.Show(func() bool { return k.Get() > 0.01 }, func() {
+		ui.Column().Key("square-lyric").Style(s.Position(s.Absolute), s.Left(22), s.Right(22), s.Bottom(h*0.1+8), s.Align(s.Center), s.Opacity(k.Get), s.Y(func() float32 { return 14 * (1 - k.Get()) })).PassThrough(true).Children(func() {
 			a.miniLyric(tr, 19*scale, true)
 		})
-	}
+	})
 }
 
 // miniIdleAfter is how long after the pointer leaves the square that all

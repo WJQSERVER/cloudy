@@ -98,21 +98,18 @@ func (a *app) accentDialog() {
 		a.pane(panel, 20, false)
 		panel.Style(s.Width(312)).Style(s.Padding(20)).Style(s.Gap(14))
 		ui.Text("自定义主题色").Style(s.FontSize(17), s.FontWeight(700))
-		// TODO(mygo 1.0): ui.ColorPicker takes a signal in 1.0, not a pointer: keep d.color in a *ui.Signal and pass it
-		picker := ui.ColorPicker(&d.color)
-		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-		if picker.Changed() {
-			d.color.A = 255
-			a.settings.Accent, a.settings.AccentCover = hexOf(d.color), false
+		color := ui.NewSignal(d.color)
+		ui.ColorPicker(color).OnChange(func() {
+			c := color.Peek()
+			c.A = 255
+			d.color = c
+			a.settings.Accent, a.settings.AccentCover = hexOf(c), false
 			d.dirty = true
 			a.redraw()
-		}
-		// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		})
 		ui.Text("浅色和深色各自取合适的深浅，不会照搬这个颜色。").
 			Style(s.FontSize(11.5), s.TextColor(p.muted), s.LineHeight(1.4))
 		ui.Row().Style(s.Justify(s.End)).Children(func() {
-			// TODO(mygo 1.0): this handler changes d.open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
-			// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
 			pillButton(nil, "完成", p.accent, p.onAccent).OnClick(func() {
 				d.open = false
 			})

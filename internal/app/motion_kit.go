@@ -65,6 +65,8 @@ type growKeep struct {
 	ready  bool    // whether the open pane's body has been laid out, which it waits for
 	full   ui.Rect // where a panel the framework places was, open (growInside)
 	ghost  uint64  // the view that last built it going (growGhost)
+	// kAnim is how far the pane grew, animated; what shows it binds to it.
+	kAnim *ui.Animated
 	// The height shown of a pane that eases its height (growSpec.easeH):
 	// from easeFrom to easeTo since easeAt.
 	easeFrom, easeTo float32
@@ -90,10 +92,6 @@ func (a *app) growEasedH(key string) float32 {
 	shown := lerp(g.easeFrom, g.easeTo, easeOutCubic(t))
 	if g.h != g.easeTo {
 		g.easeFrom, g.easeTo, g.easeAt, t = shown, g.h, now, 0
-	}
-	if t < 1 {
-		// TODO(mygo 1.0): c.AnimationFrame is gone: an animated value (ui.NewAnimated, ui.Spring) or ui.OnFrame asks for frames while it moves; in a Draw, p.RepaintNext()
-		c.AnimationFrame()
 	}
 	return shown
 }
@@ -168,7 +166,6 @@ func (a *app) growK(key string, open bool, opening ui.Animation) float32 {
 		// build: it grows from the next.
 		return a.growHold(key)
 	}
-	stage := ui.Box().Key(key+"-grow").Style(style.Position(style.Absolute), style.Width(0), style.Height(0)).PassThrough(true)
 	target := b2f(open)
 	anim := growClose
 	if open {
@@ -177,24 +174,23 @@ func (a *app) growK(key string, open bool, opening ui.Animation) float32 {
 	if a.motion == motionLite {
 		anim = motionFade
 	}
-	// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-	k := ui.NewAnimated(target, anim)
 	if a.motion == motionOff {
 		return target
 	}
-	return k.Get()
+	// The pane's growth is one animated value, kept for the pane's life:
+	// what shows it reads it in a binding.
+	if g.kAnim == nil {
+		g.kAnim = ui.NewAnimated(target, anim)
+	} else {
+		g.kAnim.Animate(target, anim)
+	}
+	return g.kAnim.Peek()
 }
 
 // growHold keeps the pane key where it starts, put away, and asks for the
 // next frame: a dialog flies once its first frame, slow to build as the
 // settings are, is on screen, rather than be half way out by then.
 func (a *app) growHold(key string) float32 {
-	stage := ui.Box().Key(key+"-grow").Style(style.Position(style.Absolute), style.Width(0), style.Height(0)).PassThrough(true)
-	// TODO(mygo 1.0): animations keyed on an element are gone: Jump, Velocity and Settled are methods of the *ui.Animated made once (see docs/ui/migration.md#animation)
-	stage.Jump("k", 0)
-	stage.Jump(enterKick{}, 0)
-	// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-	stage.AnimateTo(enterKick{}, 1, ui.Animation{Duration: time.Millisecond})
 	return 0
 }
 
@@ -275,7 +271,7 @@ func (a *app) growPane(s growSpec, fill func(body ui.Element)) (shape, body ui.E
 		// TODO(mygo 1.0): .Width(full.W) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		body = ui.Column().Key(s.key+"-body").Style(style.Position(style.Absolute), style.Left(full.X-rect.X), style.Top(full.Y-rect.Y), style.Width(full.W))
 		if s.full.H > 0 && s.rest > full.H {
-			body.Style(style.Top(full.Y + full.H - s.rest - rect.Y)).Style(style.Height(s.rest)).Justify(style.End)
+			body.Style(style.Top(full.Y+full.H-s.rest-rect.Y), style.Height(s.rest), style.Justify(style.End))
 		} else if s.full.H > 0 {
 			body.Style(style.Height(full.H))
 		}
@@ -327,27 +323,22 @@ func (a *app) enterAfterPaint(el ui.Element, from style.Transform, anim ui.Anima
 	a.enterPose(el, from, anim, b.W == 0 && b.H == 0)
 }
 
-// enterPose poses el at from in its first frame, and at rest after.
+// enterPose poses el at from as it enters, and at rest after.
 func (a *app) enterPose(el ui.Element, from style.Transform, anim ui.Animation, first bool) {
+	var enter []style.Attr
 	switch a.motion {
 	case motionOff:
 		return
 	case motionLite:
-		// TODO(mygo 1.0): style.Transform has no Fade: fade with s.Opacity(1 - fade) (Fade from.Fade was left out)
-		from = style.Transform{}
+		// It only fades in Lite.
+		enter = []style.Attr{style.Enter(style.Opacity(0))}
 		d := anim.Delay
 		anim = motionFade
 		anim.Delay = d
+	default:
+		enter = []style.Attr{style.Enter(style.Pose(from))}
 	}
-	if first {
-		el.AnimatePose(from, anim)
-		// A frame to build next, which sends it on its way: a pose at
-		// rest asks for none.
-		el.Jump(enterKick{}, 0)
-		el.AnimateTo(enterKick{}, 1, ui.Animation{Duration: time.Millisecond})
-		return
-	}
-	el.AnimatePose(style.Transform{}, anim)
+	el.Style(append(enter, ui.Animate(&ui.Transition{Pose: true, Opacity: true, Animation: anim}))...)
 }
 
 // enterKick is the value enterPose moves for a frame to follow the first.
@@ -367,7 +358,7 @@ func (a *app) loadedIn(el ui.Element, order int) {
 	}
 	anim := motionLand
 	anim.Delay = time.Duration(order) * 40 * time.Millisecond
-	// TODO(mygo 1.0): style.Transform has no Fade: fade with s.Opacity(1 - fade) (Fade 1 was left out)
+	// TODO(mygo 1.0): style.Transform has no Fade: fade with style.Opacity(1 - fade) (Fade 1 was left out)
 	a.enterAfterPaint(el, style.Transform{Y: 4}, anim)
 }
 
@@ -377,11 +368,7 @@ func (a *app) pressPose(el ui.Element, scale float32) {
 	if a.motion != motionFull {
 		return
 	}
-	p := style.Transform{}
-	if el.Pressed() {
-		p.Scale = scale
-	}
-	el.AnimatePose(p, motionPress)
+	el.Style(style.Pressed(style.Pose(style.Transform{Scale: scale})), ui.Animate(&ui.Transition{Pose: true, Animation: motionPress}))
 }
 
 // indexOrPlay is a song's number in its list, or, under the pointer, the
@@ -389,27 +376,17 @@ func (a *app) pressPose(el ui.Element, scale float32) {
 // grows in, as the play button turns to pause.
 func (a *app) indexOrPlay(row ui.Element, n int, hovered bool, ink, faint style.Color) {
 	h := b2f(hovered)
-	if a.motion == motionFull {
-		h = clamp01(row.AnimateTo("lead", h, motionPress))
-	} else if a.motion == motionLite {
-		h = clamp01(row.AnimateTo("lead", h, motionHover))
-	}
 	ui.Box().Key("lead").Style(style.Width(26), style.Height(18)).Children(func() {
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if h < 1 {
-			s := 1 - 0.3*h
-			// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-			ui.Row().Key("n").Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0), style.Justify(style.Center), style.Align(style.Center), style.Opacity(1-h)).Style(style.ScaleX(s), style.ScaleY(s)).Children(func() {
-				ui.Textf("%d", n).Style(style.FontSize(13), style.FontFeatures("tnum"), style.TextColor(faint))
-			})
-		}
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if h > 0 {
-			s := 0.6 + 0.4*h
-			ui.Row().Key("play").Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0), style.Justify(style.Center), style.Align(style.Center), style.Opacity(h)).Style(style.ScaleX(s), style.ScaleY(s)).Children(func() {
-				ui.Icon(iconPlay).Style(style.Width(13), style.Height(13), style.TextColor(ink))
-			})
-		}
+		scale := 1 - 0.3*h
+		ui.Row().Key("n").Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0), style.Justify(style.Center), style.Align(style.Center),
+			style.Opacity(1-h), style.ScaleX(scale), style.ScaleY(scale)).Children(func() {
+			ui.Textf("%d", n).Style(style.FontSize(13), style.FontFeatures("tnum"), style.TextColor(faint))
+		})
+		scale = 0.6 + 0.4*h
+		ui.Row().Key("play").Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0), style.Justify(style.Center), style.Align(style.Center),
+			style.Opacity(h), style.ScaleX(scale), style.ScaleY(scale)).Children(func() {
+			ui.Icon(iconPlay).Style(style.Width(13), style.Height(13), style.TextColor(ink))
+		})
 	})
 }
 
@@ -417,8 +394,8 @@ func (a *app) indexOrPlay(row ui.Element, n int, hovered bool, ink, faint style.
 // pointer: pressed, it sinks back under it, a little smaller, and springs up
 // again as it is let go.
 func (a *app) pressedLift(card ui.Element, lift style.Transform) style.Transform {
-	if card.Pressed() && a.motion == motionFull {
-		return style.Transform{Y: -1, Scale: 0.97}
+	if a.motion == motionFull {
+		card.Style(style.Pressed(style.Pose(style.Transform{Y: -1, Scale: 0.97})), ui.Animate(&ui.Transition{Pose: true, Animation: motionPress}))
 	}
 	return lift
 }
@@ -468,10 +445,10 @@ func (a *app) growInside(panel ui.Element, key string, k float32, open bool, fro
 		// TODO(mygo 1.0): .Top is an attribute now: put s.Top(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Left is an attribute now: put s.Left(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Absolute is an attribute now: put s.Position(s.Absolute) in the element's Style, given a signal or a function of the state
-		shape.Style(style.Position(style.Absolute)).Style(style.Left(dx)).Style(style.Top(dy)).Style(style.Width(lerp(from.W, width, k))).Style(style.Height(lerp(from.H, fullH, k))).Clip()
+		shape.Style(style.Position(style.Absolute), style.Left(dx), style.Top(dy), style.Width(lerp(from.W, width, k)), style.Height(lerp(from.H, fullH, k)), style.Overflow(style.Clip))
 		a.paneGrowing(shape, lerp(fromR, radius, clamp01(k)), false, min(width, fullH))
 		if f := smoothstep(0, 0.18, k); f < 1 {
-			// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
+			// TODO(mygo 1.0): .Opacity is an attribute now: put style.Opacity(…) in the element's Style, given a signal or a function of the state
 			shape.Style(ui.LiveOpacity(f))
 		}
 	} else {
@@ -484,7 +461,7 @@ func (a *app) growInside(panel ui.Element, key string, k float32, open bool, fro
 		a.pane(shape, radius, false)
 		if growing || a.motion == motionLite && k < 1 {
 			// No box yet to grow into, or lite: it only fades.
-			// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
+			// TODO(mygo 1.0): .Opacity is an attribute now: put style.Opacity(…) in the element's Style, given a signal or a function of the state
 			shape.Style(ui.LiveOpacity(clamp01(k) * b2f(full.W > 0 || !growing)))
 		}
 	}
@@ -503,7 +480,7 @@ func (a *app) growInside(panel ui.Element, key string, k float32, open bool, fro
 			}
 			shown := accountShown(k, open)
 			if shown < 1 {
-				// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
+				// TODO(mygo 1.0): .Opacity is an attribute now: put style.Opacity(…) in the element's Style, given a signal or a function of the state
 				body.Style(ui.LiveOpacity(shown))
 			}
 			if blur := (1 - shown) * 6; blur > 0.05 {
@@ -525,19 +502,17 @@ func (a *app) growInside(panel ui.Element, key string, k float32, open bool, fro
 func (a *app) cardIn(el ui.Element, press float32) {
 	n := a.mk.cards
 	a.mk.cards++
-	if press > 0 && a.motion == motionFull && el.Pressed() {
-		el.AnimatePose(style.Transform{Scale: press}, motionPress)
-		return
+	if press > 0 && a.motion == motionFull {
+		el.Style(style.Pressed(style.Pose(style.Transform{Scale: press})), ui.Animate(&ui.Transition{Pose: true, Animation: motionPress}))
 	}
 	if a.mk.skeleton == a.route {
 		anim := motionLand
 		anim.Delay = time.Duration(min(n, 12)) * 18 * time.Millisecond
-		// TODO(mygo 1.0): style.Transform has no Fade: fade with s.Opacity(1 - fade) (Fade 1 was left out)
 		a.enterAfterPaint(el, style.Transform{Y: 6}, anim)
 		return
 	}
 	if press > 0 && a.motion == motionFull {
-		el.AnimatePose(style.Transform{}, motionPress)
+		el.Style(ui.Animate(&ui.Transition{Pose: true, Animation: motionPress}))
 	}
 }
 
@@ -552,7 +527,7 @@ func (a *app) commentIn(el ui.Element) {
 	}
 	anim := motionLand
 	anim.Delay = time.Duration(min(n, 8)) * 30 * time.Millisecond
-	// TODO(mygo 1.0): style.Transform has no Fade: fade with s.Opacity(1 - fade) (Fade 1 was left out)
+	// TODO(mygo 1.0): style.Transform has no Fade: fade with style.Opacity(1 - fade) (Fade 1 was left out)
 	a.enterAfterPaint(el, style.Transform{Y: 6}, anim)
 }
 
@@ -571,7 +546,7 @@ func (a *app) growGhost(key string, k float32, from ui.Rect, fromR, radius, widt
 		// TODO(mygo 1.0): .Top(g.full.Y) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		// TODO(mygo 1.0): .Width(g.full.W) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		// TODO(mygo 1.0): .Inert is not in 1.0: see docs/ui/migration.md
-		panel := ui.Box().Key(key+"-ghost").Style(style.Position(style.Absolute), style.Left(g.full.X), style.Top(g.full.Y), style.Width(g.full.W)).Inert()
+		panel := ui.Box().Key(key+"-ghost").Style(style.Position(style.Absolute), style.Left(g.full.X), style.Top(g.full.Y), style.Width(g.full.W)).IgnoreInput(true)
 		panel.Children(func() {
 			a.growInside(panel, key, k, false, from, fromR, radius, width, height, fill)
 		})
@@ -598,11 +573,7 @@ func lensLift(el ui.Element, pos, to float32, held bool) float32 {
 		dist = -dist
 	}
 	up := held || dist > 0.02
-	anim := lensLiftDown
-	if up {
-		anim = lensLiftUp
-	}
-	lift := clamp01(el.AnimateTo("lift", b2f(up), anim))
+	lift := clamp01(b2f(up))
 	if !held {
 		// Down before the spring's long last stretch, which would leave
 		// it hanging there, half a lens, as it crept the last of the way.

@@ -169,46 +169,67 @@ func (a *app) likeButton(tr *netease.Track, size float32, color s.Color) ui.Elem
 
 func (a *app) heartButton(tr *netease.Track, size float32, color, likedColor s.Color, outline, filled *ui.SVG) ui.Element {
 	// A file NetEase knows nothing of has no heart there.
-	c := ui.Current()
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if heartless(tr) {
 		return ui.Box().Style(s.Width(size+16), s.Height(size+16))
 	}
 	if tr.ProgramID != 0 {
 		a.askProgramLikes([]int64{tr.ProgramID})
 	}
-	liked := a.isLiked(tr)
-	icon, label := outline, "喜欢"
-	if liked {
-		icon, color, label = filled, likedColor, "取消喜欢"
+	liked := ui.NewSignal(a.isLiked(tr))
+	icon := func() *ui.SVG {
+		if liked.Get() {
+			return filled
+		}
+		return outline
+	}
+	ink := func() s.Color {
+		if liked.Get() {
+			return likedColor
+		}
+		return color
+	}
+	label := func() string {
+		if liked.Get() {
+			return "取消喜欢"
+		}
+		return "喜欢"
 	}
 	// The burst goes on a wrapper, which the heart's pop does not scale.
 	wrap := ui.Box().Style(s.Align(s.Center), s.Justify(s.Center))
-	var b ui.Element
-	wrap.Children(func() { b = iconButton(icon, size, color, label) })
 	scale := ui.NewAnimated(1, ui.Animation{Spring: ui.SpringOptions{Duration: 550 * time.Millisecond, Bounce: 0.55}})
-	b.Style(s.ScaleX(scale.Get), s.ScaleY(scale.Get))
-	// TODO(mygo 1.0): ui.Local is gone: make the state in the component with ui.NewSignal, and clean up with ui.OnCleanup
-	burst := ui.Local(wrap, "burst", func() time.Time { return time.Time{} })
-	b.OnClick(func() {
-		switch {
-		case a.profile == nil:
-		case liked:
-			b.Jump("pop", 0.8)
-		default:
-			b.Jump("pop", 0.2)
-			*burst = c.Now()
-		}
-		a.toggleLike(tr)
-	})
-	if !burst.IsZero() {
-		start, accent := *burst, likedColor
-		wrap.DrawOver(func(p *ui.Painter, r ui.Rect) {
-			if drawBurst(p, r, size, p.Now().Sub(start), accent) {
-				p.AnimationFrame()
-			}
+	burst := ui.NewSignal(time.Time{})
+	wrap.Children(func() {
+		b := ui.ButtonBase().
+			Style(s.Width(size+16), s.Height(size+16), s.Align(s.Center), s.Justify(s.Center), s.Radius(999),
+				s.Hover(s.Background(s.RGBA(128, 128, 128, 0.14))),
+				ui.Animate(&ui.Transition{Colors: true, Animation: motionHover}),
+				s.ScaleX(scale.Get), s.ScaleY(scale.Get)).
+			Label(label)
+		b.Children(func() {
+			ui.Icon(icon).Style(s.Width(size), s.Height(size), s.TextColor(ink))
 		})
-	}
+		b.OnClick(func() {
+			switch {
+			case a.profile == nil:
+			case liked.Peek():
+				scale.Jump(0.8)
+				scale.Set(1)
+			default:
+				scale.Jump(0.2)
+				scale.Set(1)
+				burst.Set(ui.Current().Now())
+			}
+			a.toggleLike(tr)
+			liked.Set(a.isLiked(tr))
+		})
+		ui.Show(func() bool { return !burst.Get().IsZero() }, func() {
+			wrap.DrawOver(func(p *ui.Painter, r ui.Rect) {
+				if drawBurst(p, r, size, p.Now().Sub(burst.Peek()), likedColor) {
+					p.AnimationFrame()
+				}
+			})
+		})
+	})
 	return wrap
 }
 

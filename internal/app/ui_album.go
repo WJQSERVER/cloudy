@@ -144,25 +144,17 @@ func (a *app) albumGrid(albums []netease.AlbumProfile) {
 // and the year it came out. It returns the card, for a menu of its own.
 func (a *app) albumCard(al *netease.AlbumProfile) ui.Element {
 	p := a.pal
-	card := ui.ButtonBase().Style(style.Direction(style.Vertical), style.Gap(10), style.Align(style.Stretch)).FocusRing(false).Label(al.Name)
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	hovered := card.Hovered()
-	var artAt ui.Rect
+	card := ui.ButtonBase().Style(style.Direction(style.Vertical), style.Gap(10), style.Align(style.Stretch)).FocusRing(false).Label(al.Name).Group()
+	var art ui.Element
 	card.Children(func() {
-		art := ui.Box().Style(style.AspectRatio(1), style.Radius(14))
-		artAt = art.Bounds()
+		art = ui.Box().Style(
+			style.AspectRatio(1), style.Radius(14),
+			style.Shadow(style.BoxShadow{X: 0, Y: 2, Blur: 8, Spread: -2, Color: p.cardShade}),
+			style.GroupHover(style.Y(-3), style.Shadow(style.BoxShadow{X: 0, Y: 12, Blur: 28, Spread: -6, Color: p.cardShade})),
+			style.Pressed(style.Scale(0.98)),
+			ui.Animate(&ui.Transition{Pose: true, Shadow: true, Animation: motionPress}),
+		)
 		a.landBack(art, al.PicURL)
-		lift := style.Transform{}
-		if hovered {
-			lift = style.Transform{Y: -3}
-			// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(…) in the element's Style, given a signal or a function of the state
-			art.Style(style.Shadow(style.BoxShadow{X: 0, Y: 12, Blur: 28, Spread: -6, Color: p.cardShade}))
-		} else {
-			// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(…) in the element's Style, given a signal or a function of the state
-			art.Style(style.Shadow(style.BoxShadow{X: 0, Y: 2, Blur: 8, Spread: -2, Color: p.cardShade}))
-		}
-		// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-		art.AnimatePose(a.pressedLift(card, lift), motionPress)
 		art.Children(func() { a.coverFill(al.PicURL, 400, 14) })
 		ui.Text(al.Name).Style(style.FontSize(13), style.FontWeight(500), style.MaxLines(2), style.LineHeight(1.35))
 		var meta []string
@@ -181,7 +173,7 @@ func (a *app) albumCard(al *netease.AlbumProfile) ui.Element {
 		})
 	})
 	card.OnClick(func() {
-		a.flyFrom(al.PicURL, artAt, 14)
+		a.flyFrom(al.PicURL, art.Bounds(), 14)
 		a.open(route{page: pageAlbum, id: al.ID})
 	})
 	return card

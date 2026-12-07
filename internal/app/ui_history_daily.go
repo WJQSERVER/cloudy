@@ -228,10 +228,8 @@ func (a *app) historyNothing(msg string, retry func()) {
 		// TODO(mygo 1.0): .TextColor(a.pal.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		// TODO(mygo 1.0): .Width(w - 2*pagePad) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(msg).Style(style.FontSize(13), style.TextColor(a.pal.muted), style.TextAlign(style.Center), style.Width(w-2*pagePad))
-		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if retry != nil && ui.Button("重试").Clicked() {
-			retry()
+		if retry != nil {
+			ui.Button("重试").OnClick(retry)
 		}
 	})
 }

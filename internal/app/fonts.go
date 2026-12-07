@@ -10,6 +10,7 @@ import (
 
 	"github.com/egoist/mygo"
 	_ "github.com/egoist/mygo/locales/zh-Hans"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -109,7 +110,7 @@ func (a *app) lyricFamily() string {
 // it is not the app's.
 func (a *app) lyricFace(e ui.Element) ui.Element {
 	if a.settings.LyricFont != "" {
-		e.Font(a.lyricFamily())
+		e.Style(s.Font(a.lyricFamily()))
 	}
 	return e
 }

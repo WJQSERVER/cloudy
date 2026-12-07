@@ -141,23 +141,28 @@ func (a *app) recognizedList(ink paneInk) {
 func (a *app) recognizedFooter(ink paneInk) {
 	r := &a.recognized
 	if len(r.songs) > 0 {
-		label, color := "清空记录", ink.muted
-		if r.sure {
-			label, color = "再点一次清空", dangerColor
-		}
-		// TODO(mygo 1.0): footText no longer takes a context: give the key to the element it makes with .Key
-		clear := a.footText(label, color, ink)
-		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … }) (left as it is: the if has an init, an else, or leaves the function)
-		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-		if clear.Clicked() {
-			if r.sure {
-				a.clearRecognized()
+		// The 清空 button asks again once, its second click clearing:
+		// a signal says which, and the button follows it.
+		sure := ui.NewSignal(r.sure)
+		ui.Dynamic(func() {
+			label, color := "清空记录", ink.muted
+			if sure.Get() {
+				label, color = "再点一次清空", dangerColor
 			}
-			r.sure = !r.sure
-		} else if r.sure && !clear.Hovered() {
-			// Moved away from, it asks again from the start.
-			r.sure = false
-		}
+			clear := a.footText(label, color, ink)
+			clear.OnClick(func() {
+				if sure.Get() {
+					a.clearRecognized()
+				}
+				sure.Set(!sure.Get())
+			})
+			clear.OnHover(func(in bool) {
+				if !in && sure.Get() {
+					// Moved away from, it asks again from the start.
+					sure.Set(false)
+				}
+			})
+		})
 	}
 	ui.Spacer()
 	// TODO(mygo 1.0): fillButton no longer takes a context: give the key to the element it makes with .Key
@@ -166,14 +171,11 @@ func (a *app) recognizedFooter(ink paneInk) {
 
 // footText is a word in a dialog's foot that is pressed, with no capsule.
 func (a *app) footText(label string, color s.Color, ink paneInk) ui.Element {
-	b := ui.ButtonBase().Style(s.Height(32), s.Padding(0, 2, 0, 2), s.Align(s.Center), s.Justify(s.Center)).FocusRing(false).Label(label)
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	if b.Hovered() && color == ink.muted {
-		color = ink.text
+	b := ui.ButtonBase().Style(s.Height(32), s.Padding(0, 2, 0, 2), s.Align(s.Center), s.Justify(s.Center), s.TextColor(color),
+		ui.Animate(&ui.Transition{Colors: true, Animation: motionHover})).FocusRing(false).Label(label)
+	if color == ink.muted {
+		b.Style(s.Hover(s.TextColor(ink.text)))
 	}
-	// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-	b.Style(s.TextColor(b.AnimateColor("ink", color, motionHover)))
 	b.Children(func() { ui.Text(label).Style(s.FontSize(13), s.FontWeight(600)) })
 	return b
 }

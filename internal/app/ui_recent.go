@@ -43,23 +43,29 @@ func (a *app) recentPage() {
 				if len(r.played) == 0 {
 					return
 				}
-				label, color := "清空记录", p.text
-				if r.sure {
-					label, color = "再点一次清空", p.accent
-				}
-				// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
-				clear := pillButton(iconTrash, label, p.hover.Over(p.bg), color)
-				// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … }) (left as it is: the if has an init, an else, or leaves the function)
-				// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-				if clear.Clicked() {
-					if r.sure {
-						a.clearHistory()
+				// The 清空 button asks again once, its second click
+				// clearing: a signal says which, and the button follows
+				// it, its words and color made again as it changes.
+				sure := ui.NewSignal(r.sure)
+				ui.Dynamic(func() {
+					label, color := "清空记录", p.text
+					if sure.Get() {
+						label, color = "再点一次清空", p.accent
 					}
-					r.sure = !r.sure
-				} else if r.sure && !clear.Hovered() {
-					// Moved away from, it asks again from the start.
-					r.sure = false
-				}
+					clear := pillButton(iconTrash, label, p.hover.Over(p.bg), color)
+					clear.OnClick(func() {
+						if sure.Get() {
+							a.clearHistory()
+						}
+						sure.Set(!sure.Get())
+					})
+					clear.OnHover(func(in bool) {
+						if !in && sure.Get() {
+							// Moved away from, it asks again from the start.
+							sure.Set(false)
+						}
+					})
+				})
 			})
 		}
 	}

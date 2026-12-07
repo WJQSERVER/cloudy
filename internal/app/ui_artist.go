@@ -26,10 +26,8 @@ func (a *app) artistLinks(tr *netease.Track, color, hover style.Color, album ...
 			}
 			switch {
 			case tr.PodcastID != 0:
-				// TODO(mygo 1.0): link no longer takes a context: give the key to the element it makes with .Key
 				a.link(ar.Name, color, hover, podcast)
 			case ar.ID != 0:
-				// TODO(mygo 1.0): link no longer takes a context: give the key to the element it makes with .Key
 				a.link(ar.Name, color, hover, route{page: pageArtist, id: ar.ID})
 			default:
 				ui.Text(ar.Name)
@@ -40,10 +38,8 @@ func (a *app) artistLinks(tr *netease.Track, color, hover style.Color, album ...
 			ui.Text(" — ")
 			switch {
 			case tr.PodcastID != 0:
-				// TODO(mygo 1.0): link no longer takes a context: give the key to the element it makes with .Key
 				a.link(tr.Album.Name, color, hover, podcast)
 			case tr.Album.ID != 0:
-				// TODO(mygo 1.0): link no longer takes a context: give the key to the element it makes with .Key
 				a.link(tr.Album.Name, color, hover, route{page: pageAlbum, id: tr.Album.ID})
 			default:
 				ui.Text(tr.Album.Name)
@@ -54,14 +50,8 @@ func (a *app) artistLinks(tr *netease.Track, color, hover style.Color, album ...
 
 // link is text in a RichText that opens a page.
 func (a *app) link(text string, color, hover style.Color, r route) {
-	link := ui.Link(text, "").Style(style.TextColor(color))
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	if link.Hovered() {
-		// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-		link.Style(style.TextColor(hover))
-	}
-	// Once built: a song's row is in a list, which a new page resets.
-	link.OnClick(func() { a.openPage(r) })
+	ui.Link(text, "").Style(style.TextColor(color), style.Hover(style.TextColor(hover)), ui.Animate(&ui.Transition{Colors: true, Animation: motionHover})).
+		OnClick(func() { a.openPage(r) })
 }
 
 // openPage opens a page in the main window, from wherever a link to it
@@ -366,7 +356,6 @@ func (a *app) artistPage() {
 			header = func() {
 				a.artistHeader(d)
 				ui.Column().Style(style.Padding(40, 0), style.Gap(12), style.Align(style.Center)).Children(func() {
-					// TODO(mygo 1.0): .TextColor(a.pal.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Text(d.latestErr).Style(style.TextColor(a.pal.muted), style.FontSize(13))
 					ui.Button("重试").Key("retry").OnClick(func() {
 						a.loadLatest(d.profile.ID)
@@ -388,8 +377,7 @@ func (a *app) artistPage() {
 // a tab of a page that lists tracks puts its header in the same place.
 func (a *app) scrollPage(content func()) {
 	top, bottom := a.insets()
-	// TODO(mygo 1.0): .Padding(top + pageGap) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	ui.ScrollView().Key(a.route).TrackScroll(&a.pageScroll).Style(style.Grow(1), style.Padding(top+pageGap, pagePad-12, bottom+32, pagePad-12)).ScrollbarInsets(style.Pad(top, 0, bottom, 0)).Children(func() {
+	ui.ScrollView().Key(a.route).TrackScroll(a.pageScroll).Style(style.Grow(1), style.Padding(top+pageGap, pagePad-12, bottom+32, pagePad-12)).ScrollbarInsets(style.Pad(top, 0, bottom, 0)).Children(func() {
 		a.startMark()
 		defer a.endMark()
 		content()
@@ -400,7 +388,6 @@ func (a *app) scrollPage(content func()) {
 func (a *app) empty(msg string) {
 	ui.Column().Style(style.Padding(40, 0), style.Gap(12), style.Align(style.Center), style.AlignSelf(style.Center)).Children(func() {
 		mascotView(72)
-		// TODO(mygo 1.0): .TextColor(a.pal.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(msg).Style(style.FontSize(13), style.TextColor(a.pal.muted))
 	})
 }
@@ -421,14 +408,12 @@ func (a *app) artistHeader(d *artistData) {
 		if photo == "" {
 			photo = ar.PicURL
 		}
-		// TODO(mygo 1.0): .Shadow(p.cardShade) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Shadow(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Box().Style(style.Width(artistPhotoSize), style.Height(artistPhotoSize), style.Radius(artistPhotoSize/2), style.Shadow(style.BoxShadow{X: 0, Y: 18, Blur: 40, Spread: -10, Color: p.cardShade})).Children(func() {
 			a.coverFill(photo, 600, artistPhotoSize/2)
 		})
 		info := ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(8))
 		a.loadedIn(info, 0)
 		info.Children(func() {
-			// TODO(mygo 1.0): .TextColor(p.accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text("歌手").Style(style.FontSize(12), style.FontWeight(600), style.TextColor(p.accent))
 			ui.Text(ar.Name).Style(style.FontSize(30), style.FontWeight(800), style.LetterSpacing(-0.6), style.MaxLines(2), style.LineHeight(1.2))
 			var meta []string
@@ -441,15 +426,12 @@ func (a *app) artistHeader(d *artistData) {
 			if ar.AlbumSize > 0 {
 				meta = append(meta, fmt.Sprintf("%d 张专辑", ar.AlbumSize))
 			}
-			// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(strings.Join(meta, " · ")).Style(style.FontSize(13), style.TextColor(p.muted))
 			a.introLine(ar.Name+" 的介绍", ar.BriefDesc, ar.ID)
 			ui.Row().Style(style.Gap(10), style.Margin(10, 0, 0, 0)).Children(func() {
-				// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
 				pillButton(iconPlay, "播放", p.accent, p.onAccent).OnClick(func() {
 					a.playList(songs, false)
 				})
-				// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
 				pillButton(iconShuffle, "随机播放", p.hover.Over(p.bg), p.text).OnClick(func() {
 					a.playList(songs, true)
 				})
@@ -457,7 +439,6 @@ func (a *app) artistHeader(d *artistData) {
 				if ar.Followed {
 					icon, label = iconCheck, "已关注"
 				}
-				// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
 				pillButton(icon, label, p.hover.Over(p.bg), p.text).OnClick(func() {
 					a.toggleFollow(ar.ID)
 				})
@@ -467,7 +448,6 @@ func (a *app) artistHeader(d *artistData) {
 	ui.Row().Style(style.Align(style.Center), style.Margin(34, 0, 14, 0)).Children(func() {
 		ui.Text(artistTabTitles[a.artistTab]).Style(style.FontSize(19), style.FontWeight(700), style.LetterSpacing(-0.3))
 		ui.Spacer()
-		// TODO(mygo 1.0): segmented no longer takes a context: give the key to the element it makes with .Key
 		if a.segmented(&a.artistTab, "热门", "最新", "专辑", "动态") {
 			a.loadArtist(ar.ID)
 		}

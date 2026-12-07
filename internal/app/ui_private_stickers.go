@@ -26,9 +26,18 @@ type privateStickerPicker struct {
 	group, err                  string
 	page                        netease.PrivateStickerPage
 	pageGroup                   string // The group on screen can lag behind the requested group.
-	scroll                      ui.ScrollState
+	scroll                      *ui.ScrollState
 	emoji, smallEmoji, classic  bool
 	emojiCaret                  *int
+}
+
+// scrollState is where the picker's grid is scrolled, made the first time
+// it is needed.
+func (p *privateStickerPicker) scrollState() *ui.ScrollState {
+	if p.scroll == nil {
+		p.scroll = ui.NewScrollState()
+	}
+	return p.scroll
 }
 
 func privateFavoriteStickerGroup(id string) bool {
@@ -62,11 +71,14 @@ func (p *privateStickerPicker) title() string {
 
 func (a *app) privateStickerButton(chat *privateChat, ink paneInk) {
 	p := &a.dm.stickers
-	// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
+	// Whether the picker shows, as the view follows it; open keeps it for
+	// what reads it outside.
+	open := ui.NewSignal(p.open)
+	ui.Watch(open.Get, func(on, _ bool) { p.open = on })
 	button := iconButton(iconPrivateSmile, 18, ink.muted, "网易云表情").Style(s.Width(32), s.Height(32)).Disabled(chat.sending)
 	button.OnClick(func() {
-		p.open = !p.open
-		if !p.open || p.loading {
+		open.Set(!open.Peek())
+		if !open.Peek() || p.loading {
 			return
 		}
 		if p.group == "" && len(p.groups) != 0 {
@@ -75,16 +87,14 @@ func (a *app) privateStickerButton(chat *privateChat, ink paneInk) {
 	})
 	const key = "dm-sticker-picker"
 	// It grows up out of its button, and goes back into it.
-	k := a.growK(key, p.open, growOpen)
-	if k <= growGone && !p.open {
+	k := a.growK(key, open.Peek(), growOpen)
+	if k <= growGone && !open.Peek() {
 		return
 	}
 	from := button.Bounds()
 	content := func(panel ui.Element) {
-		panel.AttachTo(button, s.AnchorTopStart, s.AnchorBottomStart).Size(privateStickerPanelWidth, 310).TextColor(ink.text)
-		if p.open {
-			panel.Label("选择网易云表情")
-		}
+		panel.Style(s.Width(privateStickerPanelWidth), s.Height(310), s.TextColor(ink.text))
+		panel.Label("选择网易云表情")
 		a.growInside(panel, key, k, p.open, from, 14, 20, privateStickerPanelWidth, 310, func(body ui.Element) {
 			body.Style(s.Padding(privateStickerPanelPadding)).Style(s.Gap(8))
 			body.Children(func() {
@@ -95,8 +105,8 @@ func (a *app) privateStickerButton(chat *privateChat, ink paneInk) {
 					a.privateStickerTabs(ink)
 					return
 				}
-				ui.ScrollView().Key("sticker-grid").Style(s.Grow(1), s.MinHeight(0), s.Gap(5)).TrackScroll(&p.scroll).Children(func() {
-					passive := !p.open || p.loading && p.pageGroup != p.group
+				ui.ScrollView().Key("sticker-grid").Style(s.Grow(1), s.MinHeight(0), s.Gap(5)).TrackScroll(p.scrollState()).Children(func() {
+					passive := p.loading && p.pageGroup != p.group
 					ui.Row().Key("sticker-tiles").Style(s.Wrap(true), s.Gap(5), s.Align(s.Center)).Children(func() {
 						for _, sticker := range p.page.Items {
 							a.privateStickerTile(chat, sticker, passive, ink)
@@ -132,7 +142,7 @@ func (a *app) privateStickerButton(chat *privateChat, ink paneInk) {
 								a.loadPrivateStickerPage()
 							}
 						})
-						if p.open && p.scroll.Y > 0 && p.scroll.MaxY-p.scroll.Y <= 20 {
+						if at := p.scrollState(); at.Y() > 0 && at.MaxY()-at.Y() <= 20 {
 							a.loadPrivateStickerPage()
 						}
 					case len(p.page.Items) == 0:
@@ -144,18 +154,7 @@ func (a *app) privateStickerButton(chat *privateChat, ink paneInk) {
 			})
 		})
 	}
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-	if p.open {
-		// TODO(mygo 1.0): ui.PopoverBase takes a signal in 1.0, not a pointer: keep p.open in a *ui.Signal and pass it
-		ui.PopoverBase(button, &p.open, content).Key(key)
-	} else {
-		// Keep the anchored surface in front of the dialog without the popover's dismissal scope.
-		ui.Overlay(func() {
-			// TODO(mygo 1.0): .Inert is not in 1.0: see docs/ui/migration.md
-			panel := ui.Box().Key(key).Inert()
-			panel.Children(func() { content(panel) })
-		})
-	}
+	ui.PopoverBase(button, open, content, ui.Placement{Side: ui.SideTop, Align: s.Start})
 }
 
 func (a *app) privateStickerTile(chat *privateChat, sticker netease.PrivateSticker, passive bool, ink paneInk) {
@@ -176,9 +175,9 @@ func (a *app) privateStickerTile(chat *privateChat, sticker netease.PrivateStick
 		}
 		cell = ui.ButtonBase().Key(key).Label(label).Tooltip(label).Disabled(chat.sending)
 	}
-	cell.Size(size, size).Center().Radius(8)
-	if !passive && cell.Hovered() {
-		cell.Style(s.Background(ink.hover))
+	cell.Style(s.Width(size), s.Height(size), s.Align(s.Center), s.Justify(s.Center), s.Radius(8))
+	if !passive {
+		cell.Style(s.Hover(s.Background(ink.hover)))
 	}
 	cell.Children(func() { sticker.URL = a.privateStickerImage(sticker, imageSize, false) })
 	if passive {
@@ -369,47 +368,32 @@ func (a *app) privateStickerImage(sticker netease.PrivateSticker, size float32, 
 		return src
 	}
 	box := ui.Box().Key("sticker-image").Style(s.Width(size), s.Height(size), s.Align(s.Center), s.Justify(s.Center)).Role(ui.RoleImage).Label(label)
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if bmp == nil {
-		if animate {
-			// TODO(mygo 1.0): animations keyed on an element are gone: Jump, Velocity and Settled are methods of the *ui.Animated made once (see docs/ui/migration.md#animation)
-			box.Jump("art", 0)
-		}
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Radius is an attribute now: put s.Radius(…) in the element's Style, given a signal or a function of the state
-		box.Style(s.Radius(8)).Style(s.Background(a.pal.hover))
+		box.Style(s.Radius(8), s.Background(a.pal.hover))
 		if art != nil && art.failed {
 			box.Role(ui.RoleGroup).Label("图片加载失败").Children(func() {
-				// TODO(mygo 1.0): .TextColor(a.pal.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text("加载失败").Style(s.FontSize(10), s.TextColor(a.pal.muted))
 			})
 			return ""
 		}
 		return src
 	}
-	in := float32(1)
-	if a.motion != motionOff {
-		in = artIn(box, bmp)
-	} else {
-		box.Jump("art", 1)
-	}
-	if in < 1 {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Radius is an attribute now: put s.Radius(…) in the element's Style, given a signal or a function of the state
-		box.Style(s.Radius(8)).Style(s.Background(a.pal.hover.Alpha(1 - in)))
-	}
-	if in == 0 {
-		return src
+	box.Style(s.Radius(8))
+	// What comes in fades from nothing, as the artwork lands.
+	fade := func(el ui.Element) ui.Element {
+		if a.motion == motionOff {
+			return el
+		}
+		return el.Style(s.Enter(s.Opacity(0)), ui.Animate(&ui.Transition{Opacity: true, Animation: artFade}))
 	}
 	box.Children(func() {
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if animate && art.sticker != nil && a.motion != motionOff {
-			ui.Box().Style(s.Width(size), s.Height(size), s.Opacity(in)).Draw(func(p *ui.Painter, r ui.Rect) {
+			fade(ui.Box().Style(s.Width(size), s.Height(size))).Draw(func(p *ui.Painter, r ui.Rect) {
 				// Keep the cache entry alive for as long as its frames are drawn.
 				art.sticker.paint(p, r)
 			})
 		} else {
-			ui.Image(bmp).Fit(ui.Contain).Style(s.Width(size), s.Height(size), s.Opacity(in))
+			fade(ui.Image(bmp).Fit(ui.Contain).Style(s.Width(size), s.Height(size)))
 		}
 	})
 	return src

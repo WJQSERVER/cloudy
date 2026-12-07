@@ -41,8 +41,7 @@ func npShimmer() shimmer {
 
 func (s shimmer) in() shimmer {
 	c := ui.Current()
-	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-	s.span, _ = c.Size()
+	s.span = c.Size().Get().Width
 	s.still = c.Preferences().ReduceMotion
 	return s
 }
@@ -168,9 +167,7 @@ func (a *app) playlistCardsSkeleton(s shimmer, n int, min float32, freq bool) {
 // the header, which may hold blocks of its own.
 func (a *app) trackSkeleton(s shimmer, covers bool, header func()) {
 	c := ui.Current()
-	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-	sz := c.Size().Get()
-	_, h := sz.Width, sz.Height
+	size := c.Size()
 	wide := a.pageWidth() > 820
 	top, bottom := a.insets()
 	a.underTop, a.underBottom = false, true
@@ -186,9 +183,17 @@ func (a *app) trackSkeleton(s shimmer, covers bool, header func()) {
 	sk.Children(func() {
 		a.startMark()
 		header()
-		// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		for i := range max(8, int(h/54)) {
-			ui.Row().Key(i).Style(style.Height(54), style.NoShrink(true), style.Padding(0, 12, 0, 12), style.Gap(14), style.Align(style.Center)).Children(func() {
+		// As many rows as fill the window, following its height.
+		rows := func() []int {
+			n := max(8, int(size.Get().Height/54))
+			out := make([]int, n)
+			for i := range out {
+				out[i] = i
+			}
+			return out
+		}
+		ui.For(rows, func(i int) int { return i }, func(i int) {
+			ui.Row().Style(style.Height(54), style.NoShrink(true), style.Padding(0, 12, 0, 12), style.Gap(14), style.Align(style.Center)).Children(func() {
 				ui.Box().Style(style.Width(26), style.Align(style.Center), style.Justify(style.Center)).Children(func() { s.text(13, 1.3).Style(style.Width(12)) })
 				if covers {
 					s.bone(8).Style(style.Width(38), style.Height(38))
@@ -208,7 +213,7 @@ func (a *app) trackSkeleton(s shimmer, covers bool, header func()) {
 				ui.Box().Style(style.Width(32), style.Height(32))
 				ui.Row().Style(style.Width(44), style.Justify(style.End)).Children(func() { s.text(12.5, 1.3).Style(style.Width(30)) })
 			})
-		}
+		})
 	})
 }
 
@@ -281,7 +286,7 @@ func lyricsSkeleton(s shimmer) {
 // stageSkeleton is stageLine's words while the lyrics load.
 func stageSkeleton(s shimmer, f, w float32) {
 	ui.Row().Style(style.Wrap(true), style.Justify(style.Center), style.Align(style.Center), style.Padding(0, w*0.1), style.Gap(f*0.35)).Children(func() {
-		for i, n := range []float32{2.2, 1.3, 3.1, 1.8} {
+		for _, n := range []float32{2.2, 1.3, 3.1, 1.8} {
 			// TODO(mygo 1.0): bone no longer takes a context: give the key to the element it makes with .Key
 			// TODO(mygo 1.0): .Size(f * n) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(…), s.Height(…), or the style s.Dynamic(func() s.Attr {…})
 			s.bone(f*0.22).Style(style.Width(f*n), style.Height(f*0.85))

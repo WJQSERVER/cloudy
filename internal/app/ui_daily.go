@@ -21,11 +21,9 @@ func (a *app) dailyArt(now time.Time, size float32) {
 		art = a.art.get(netease.Sized(a.daily[0].Album.PicURL, 600), true)
 	}
 	radius := size * 0.07
-	// TODO(mygo 1.0): .Shadow(a.pal.cardShade) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Shadow(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	box := ui.Box().Style(style.Width(size), style.Height(size), style.Radius(radius), style.Background(style.Hex("#3a3a40")), style.Shadow(style.BoxShadow{X: 0, Y: 18, Blur: 40, Spread: -10, Color: a.pal.cardShade}))
-	in := artIn(box, backdrop(art))
 	box.Children(func() {
-		artImage(backdrop(art), radius, in)
+		artImage(backdrop(art), radius)
 		ui.Box().Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0), style.Radius(radius), ui.GradientFill(ui.LinearGradient{Angle: 180, Stops: []ui.GradientStop{
 			{Color: style.RGBA(0, 0, 0, 0), At: 0.35},
 			{Color: style.RGBA(0, 0, 0, 0.4), At: 1},
@@ -51,58 +49,62 @@ func (a *app) dailyCard(now time.Time, back bool) {
 	if len(songs) == 0 {
 		return
 	}
-	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-	sz := c.Size().Get()
+	sz := c.Size().Peek()
 	w, _ := sz.Width, sz.Height
 	inner := w - a.sideWidth(w) - 2*pagePad
 	still := c.Preferences().ReduceMotion
 	art := a.art.get(netease.Sized(songs[0].Album.PicURL, 600), true)
 	card := ui.ButtonBase().Key("daily").Style(style.Height(dailyHeight), style.Radius(dailyRadius), style.TextColor(white)).FocusRing(false).Label("每日推荐")
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	hovered := card.Hovered() && !back
+	hover := ui.NewSignal(false)
+	card.OnHover(func(in bool) { hover.Set(in && !back) })
 	a.deckGrip(card, deckDaily)
 	ours, playing := a.dailyPlaying()
 
 	// The cover's colors, eased in as it loads.
 	deep, rich, glow := dailyColors(art)
-	fade := ui.Animation{Duration: 600 * time.Millisecond}
-	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-	deep, rich, glow = card.AnimateColor("deep", deep, fade), card.AnimateColor("rich", rich, fade), card.AnimateColor("glow", glow, fade)
-	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-	card.Style(style.Background(deep))
-	// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-	lift := ui.NewAnimated(b2f(hovered), ui.Snappy)
+	card.Style(style.Background(deep), ui.Animate(&ui.Transition{Colors: true, Animation: ui.Animation{Duration: 600 * time.Millisecond}}))
+	lift := ui.AnimateTo(func() float32 {
+		if hover.Get() {
+			return 1
+		}
+		return 0
+	}, ui.Snappy)
 	if a.deckFlat(deckDaily) {
-		// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(…) in the element's Style, given a signal or a function of the state
-		card.Style(style.Shadow(style.BoxShadow{X: 0, Y: 14 + 8*lift, Blur: 34 + 12*lift, Spread: -14, Color: a.pal.cardShade}))
+		card.Style(style.Dynamic(func() style.Attr {
+			k := lift.Get()
+			return style.Shadow(style.BoxShadow{X: 0, Y: 14 + 8*k, Blur: 34 + 12*k, Spread: -14, Color: a.pal.cardShade})
+		}))
 	}
 	// A sheen sweeps across once as the pointer comes in.
-	sweep := float32(0)
-	if hovered && !still {
-		sweep = ui.NewAnimated(1, ui.Animation{Duration: 1100 * time.Millisecond, Ease: ui.EaseInOut})
-	} else {
-		// TODO(mygo 1.0): animations keyed on an element are gone: Jump, Velocity and Settled are methods of the *ui.Animated made once (see docs/ui/migration.md#animation)
-		card.Jump("sweep", 0)
-	}
+	sweep := ui.AnimateTo(func() float32 {
+		if hover.Get() && !still {
+			return 1
+		}
+		return 0
+	}, ui.Animation{Duration: 1100 * time.Millisecond, Ease: ui.EaseInOut})
 
 	// The record: tucked in, out a little under the pointer, out while it
 	// plays.
-	out := float32(0)
-	switch {
-	case ours:
-		out = 1
-	case hovered:
-		out = 0.6
-	}
-	out = ui.NewAnimated(out, ui.Animation{Spring: ui.SpringOptions{Duration: 700 * time.Millisecond, Bounce: 0.25}})
-	turn := 0.0
-	switch {
-	case still, back:
-	case playing:
-		turn = 1
-	case hovered:
-		turn = 0.12
-	}
+	out := ui.AnimateTo(func() float32 {
+		switch {
+		case ours:
+			return 1
+		case hover.Get():
+			return 0.6
+		}
+		return 0
+	}, ui.Animation{Spring: ui.SpringOptions{Duration: 700 * time.Millisecond, Bounce: 0.25}})
+	turn := ui.AnimateTo(func() float32 {
+		switch {
+		case still, back:
+			return 0
+		case playing:
+			return 1
+		case hover.Get():
+			return 0.12
+		}
+		return 0
+	}, ui.Snappy)
 	showStack, showPicks, showDay := inner >= 620, inner >= 1040, inner >= 900
 	backdrop := backdrop(art)
 
@@ -112,16 +114,16 @@ func (a *app) dailyCard(now time.Time, back bool) {
 			// At the display's rate: paced to dailyRate, the frames that only
 			// paint came unevenly on Windows once the pointer rested, the
 			// refreshes between skipped by more than they should be.
-			spin.to = turn
-			if spin.step(p.Now(), turn) {
+			spin.to = float64(turn.Peek())
+			if spin.step(p.Now(), float64(turn.Peek())) {
 				p.AnimationFrame()
 			}
 			// Where the record turns: at the right, in its sleeve's stack.
 			cx := r.X + r.W - dailyPadX - 12 - deckSmallCover/2
 			if showStack {
-				cx = r.X + r.W - dailyPadX - stackWidth + sleeveLeft + sleeveSize/2 + recordOut(out)
+				cx = r.X + r.W - dailyPadX - stackWidth + sleeveLeft + sleeveSize/2 + recordOut(out.Peek())
 			}
-			drawDailyBackdrop(p, r, backdrop, deep, rich, glow, cx, float32(spin.angle), sweep)
+			drawDailyBackdrop(p, r, backdrop, deep, rich, glow, cx, float32(spin.angle), sweep.Peek())
 			// The day, set huge and faint after the words, cut off by the
 			// foot, where the covers leave it room.
 			if showDay {
@@ -129,18 +131,25 @@ func (a *app) dailyCard(now time.Time, back bool) {
 				p.Clip(r, dailyRadius, func() { p.RichText(r.X+dailyPadX+300, r.Y+r.H*0.22, 0, day) })
 			}
 		})
+		// The drawing reads the animated values as it paints: paint it again as they move.
+		ui.Effect(func() {
+			lift.Get()
+			sweep.Get()
+			out.Get()
+			turn.Get()
+			card.Repaint()
+		})
 		ui.Row().Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0), style.Padding(0, dailyPadX), style.Gap(28), style.Align(style.Center)).Children(func() {
 			ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(6)).Children(func() {
 				ui.Textf("%d月%d日 %s · %s", now.Month(), now.Day(), weekday(now), a.dailyNote()).Style(style.FontSize(12), style.FontWeight(600), style.LetterSpacing(0.3), style.TextColor(white.Alpha(0.66)), style.MaxLines(1))
 				ui.Text("每日推荐").Style(style.FontSize(32), style.FontWeight(800), style.LetterSpacing(-0.8), style.LineHeight(1.15))
 				ui.Text(dailyArtists(songs)).Style(style.FontSize(13), style.TextColor(white.Alpha(0.8)), style.MaxLines(1))
 				ui.Row().Style(style.Gap(10), style.Margin(12, 0, 0, 0)).Children(func() {
-					// TODO(mygo 1.0): dailyPlayButton no longer takes a context: give the key to the element it makes with .Key
 					a.dailyPlayButton(songs, ours, playing)
-					// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
-					// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-					if a.profile == nil && pillButton(iconUser, "登录", white.Alpha(0.16), white).Clicked() {
-						a.openLogin()
+					if a.profile == nil {
+						pillButton(iconUser, "登录", white.Alpha(0.16), white).OnClick(func() {
+							a.openLogin()
+						})
 					}
 				})
 			})
@@ -149,13 +158,12 @@ func (a *app) dailyCard(now time.Time, back bool) {
 			}
 			switch {
 			case showStack:
-				a.dailyStack(songs, hovered && !still, out)
+				a.dailyStack(songs, hover, out)
 			case inner >= deckSmallMin:
-				a.deckCoverArt("small", songs[0].Album.PicURL, iconNote, hovered && !still, deckSmallCover)
+				a.deckCoverArt("small", songs[0].Album.PicURL, iconNote, false, deckSmallCover)
 			}
 		})
 	})
-	// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 	card.OnClick(func() {
 		if a.deckClicked() {
 			a.open(route{page: pageDaily})
@@ -204,40 +212,44 @@ func (a *app) queueIs(songs []netease.Track) bool {
 // pointer; on the song that plays, a round button lit up, its bars moving
 // with the music as it plays, which turn to pause under the pointer, or to
 // play when paused. The row's click is the button's.
-func (a *app) pickMark(num string, numColor style.Color, size float32, hovered, current, playing bool) {
-	box := ui.Box().Style(style.Width(size), style.Height(size), style.NoShrink(true), style.Align(style.Center), style.Justify(style.Center), style.Radius(999))
-	// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-	on := ui.NewAnimated(b2f(current), ui.Snappy)
-	if on > 0.005 {
-		lit := float32(0.2)
-		if hovered {
-			lit = 0.3
-		}
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		box.Style(style.Background(white.Alpha(lit * on)))
-		// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-		box.AnimatePose(style.Transform{Scale: 0.7 + 0.3*on}, ui.Snappy)
-	}
+func (a *app) pickMark(num string, numColor style.Color, size float32, hover func() bool, current, playing bool) {
+	box := ui.Box().Style(style.Width(size), style.Height(size), style.NoShrink(true), style.Align(style.Center), style.Justify(style.Center), style.Radius(999),
+		style.Background(func() style.Color {
+			switch {
+			case !current:
+				return style.Transparent
+			case hover():
+				return white.Alpha(0.3)
+			}
+			return white.Alpha(0.2)
+		}), style.Scale(func() float32 {
+			if current {
+				return 1
+			}
+			return 0.7
+		}), ui.Animate(&ui.Transition{Colors: true, Pose: true, Animation: ui.Snappy}))
 	icon := size * 0.42
 	box.Children(func() {
-		switch {
-		case current && playing && !hovered:
-			ui.Box().Style(style.Width(size*0.48), style.Height(size*0.42)).Draw(func(p *ui.Painter, r ui.Rect) {
-				lv, live := a.pl.Levels()
-				a.pickBars.step(p.Now(), lv, live)
-				drawBars(p, r, &a.pickBars, 3, white, 2)
-				if live || a.pickBars.group(0, player.Bands) > 0.01 {
-					p.AnimationFrameRate(dailyRate)
-				}
-			})
-		case current && playing:
-			ui.Icon(iconPause).Style(style.Width(icon), style.Height(icon))
-		case current || hovered:
-			// A play icon sits a little right of its middle, as it looks.
-			ui.Icon(iconPlay).Style(style.Width(icon), style.Height(icon), style.Margin(0, 0, 0, 1))
-		default:
-			ui.Text(num).Style(style.FontSize(12), style.FontWeight(700), style.FontFeatures("tnum"), style.TextColor(numColor))
-		}
+		ui.Dynamic(func() {
+			switch {
+			case current && playing && !hover():
+				ui.Box().Style(style.Width(size*0.48), style.Height(size*0.42)).Draw(func(p *ui.Painter, r ui.Rect) {
+					lv, live := a.pl.Levels()
+					a.pickBars.step(p.Now(), lv, live)
+					drawBars(p, r, &a.pickBars, 3, white, 2)
+					if live || a.pickBars.group(0, player.Bands) > 0.01 {
+						p.AnimationFrameRate(dailyRate)
+					}
+				})
+			case current && playing:
+				ui.Icon(iconPause).Style(style.Width(icon), style.Height(icon))
+			case current || hover():
+				// A play icon sits a little right of its middle, as it looks.
+				ui.Icon(iconPlay).Style(style.Width(icon), style.Height(icon), style.Margin(0, 0, 0, 1))
+			default:
+				ui.Text(num).Style(style.FontSize(12), style.FontWeight(700), style.FontFeatures("tnum"), style.TextColor(numColor))
+			}
+		})
 	})
 }
 
@@ -367,39 +379,25 @@ func dailyArtists(songs []netease.Track) string {
 // bars dancing, and pauses them; paused, it goes on.
 func (a *app) dailyPlayButton(songs []netease.Track, ours, playing bool) {
 	ink := style.Hex("#1d1d1f")
-	b := ui.ButtonBase().Style(style.Height(38), style.Padding(0, 20, 0, 20), style.Gap(8), style.Radius(999), style.Align(style.Center), style.TextColor(ink), style.Shadow(style.BoxShadow{X: 0, Y: 6, Blur: 16, Spread: -6, Color: style.RGBA(0, 0, 0, 0.35)}))
-	fill := white
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-
-	b.Style(style.Hover(style.Background(style.Hex("#f2f2f4"))))
-	b.Style(ui.Animate(&ui.Transition{Colors: true, Animation: motionHover}))
-	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-	b.Style(style.Background(white))
-	pose := style.Transform{}
-	// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
-	if b.Pressed() {
-		pose.Scale = 0.95
-	}
-	// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-	b.AnimatePose(pose, ui.Snappy)
-	label := "播放"
-	// As wide hovered as not, its icon and its four characters: narrower,
-	// it would leave the pointer, and flicker between the two.
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	switch {
-	case playing && b.Hovered():
-		label = "暂停播放"
-	case playing:
-		label = "正在播放"
-	case ours:
-		label = "继续播放"
+	hover := ui.NewSignal(false)
+	b := ui.ButtonBase().Style(style.Height(38), style.Padding(0, 20, 0, 20), style.Gap(8), style.Radius(999), style.Align(style.Center), style.TextColor(ink), style.Shadow(style.BoxShadow{X: 0, Y: 6, Blur: 16, Spread: -6, Color: style.RGBA(0, 0, 0, 0.35)}),
+		style.Background(white), style.Hover(style.Background(style.Hex("#f2f2f4"))), style.Pressed(style.Scale(0.95)),
+		ui.Animate(&ui.Transition{Colors: true, Pose: true, Animation: ui.Snappy}))
+	b.OnHover(hover.Set)
+	label := func() string {
+		switch {
+		case playing && hover.Get():
+			return "暂停播放"
+		case playing:
+			return "正在播放"
+		case ours:
+			return "继续播放"
+		}
+		return "播放"
 	}
 	b.Label(label)
 	b.Children(func() {
-		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if playing && !b.Hovered() {
+		ui.Show(func() bool { return playing && !hover.Get() }, func() {
 			accent := a.pal.accent
 			ui.Box().Style(style.Width(14), style.Height(13)).Draw(func(p *ui.Painter, r ui.Rect) {
 				lv, live := a.pl.Levels()
@@ -409,13 +407,14 @@ func (a *app) dailyPlayButton(songs []netease.Track, ours, playing bool) {
 					p.AnimationFrameRate(dailyRate)
 				}
 			})
-		} else {
-			icon := iconPlay
-			if playing {
-				icon = iconPause
-			}
-			ui.Icon(icon).Style(style.Width(14), style.Height(14))
-		}
+		}, func() {
+			ui.Icon(func() *ui.SVG {
+				if playing {
+					return iconPause
+				}
+				return iconPlay
+			}).Style(style.Width(14), style.Height(14))
+		})
 		ui.Text(label).Style(style.FontSize(14), style.FontWeight(650), style.SingleLine(true))
 	})
 	b.OnClick(func() {
@@ -437,21 +436,16 @@ func (a *app) dailyPicks(songs []netease.Track, ours bool) {
 			tr := &songs[i]
 			row := ui.ButtonBase().Key(tr.ID).Style(style.Direction(style.Horizontal), style.Gap(12), style.Padding(7, 12), style.Radius(14), style.Align(style.Center)).FocusRing(false).Label(tr.Name)
 			a.songContext(row, tr, 0)
-			bg := white.Alpha(0)
-			// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-			if row.Hovered() || a.menuHeld(row) {
-				bg = white.Alpha(0.1)
-			}
-			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-			row.Style(style.Background(row.AnimateColor("bg", bg, motionHover)))
+			hover := ui.NewSignal(false)
+			row.OnHover(hover.Set)
+			row.Style(style.Background(white.Alpha(0)), style.Hover(style.Background(white.Alpha(0.1))), ui.Animate(&ui.Transition{Colors: true, Animation: motionHover}))
 			current := ours && cur != nil && cur.ID == tr.ID
 			if current && playing {
 				row.Label("暂停 " + tr.Name)
 			}
 			row.Children(func() {
 				// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-				a.pickMark(fmt.Sprintf("%02d", i+1), white.Alpha(0.45), 24, row.Hovered(), current, playing)
+				a.pickMark(fmt.Sprintf("%02d", i+1), white.Alpha(0.45), 24, hover.Get, current, playing)
 				ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(1)).Children(func() {
 					ui.Text(tr.Name).Style(style.FontSize(13), style.FontWeight(600), style.MaxLines(1))
 					a.artistLinks(tr, white.Alpha(0.6), white).Style(style.FontSize(11.5), style.MaxLines(1))
@@ -470,29 +464,27 @@ func (a *app) dailyPicks(songs []netease.Track, ours bool) {
 
 // dailyStack is the day's first cover, as a sleeve with its record out as
 // far as out, the two covers after it behind; fanned, they spread.
-func (a *app) dailyStack(songs []netease.Track, fanned bool, out float32) {
+func (a *app) dailyStack(songs []netease.Track, fanned *ui.Signal[bool], out *ui.Animated) {
 	spring := ui.Animation{Spring: ui.SpringOptions{Duration: 600 * time.Millisecond, Bounce: 0.3}}
 	ui.Box().Key("stack").Style(style.Width(stackWidth), style.Height(sleeveSize), style.NoShrink(true)).Children(func() {
 		// The covers behind, the farthest first.
 		for i := min(2, len(songs)-1); i >= 1; i-- {
 			size := float32(sleeveSize - 18*i)
-			pose := style.Transform{Rotate: -5 * float32(i), Y: 2}
-			if fanned {
-				pose = style.Transform{Rotate: -9 * float32(i), X: -10 * float32(i), Y: -2}
+			pose := func() style.Transform {
+				if fanned.Get() {
+					return style.Transform{Rotate: -9 * float32(i), X: -10 * float32(i), Y: -2}
+				}
+				return style.Transform{Rotate: -5 * float32(i), Y: 2}
 			}
-			// TODO(mygo 1.0): .Left(sleeveLeft - 30*float32(i)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Top((sleeveSize - size) / 2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Size(size) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(…), s.Height(…), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Opacity(1 - 0.12*float32(i)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Opacity(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			cov := ui.Box().Key(i).Style(style.Position(style.Absolute), style.Left(sleeveLeft-30*float32(i)), style.Top((sleeveSize-size)/2), style.Width(size), style.Height(size), style.Radius(14), style.Opacity(1-0.12*float32(i)), style.Shadow(style.BoxShadow{X: 0, Y: 10, Blur: 22, Spread: -6, Color: style.RGBA(0, 0, 0, 0.45)}))
-			// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-			cov.AnimatePose(pose, spring)
+			cov := ui.Box().Key(i).Style(style.Position(style.Absolute), style.Left(sleeveLeft-30*float32(i)), style.Top((sleeveSize-size)/2), style.Width(size), style.Height(size), style.Radius(14), style.Opacity(1-0.12*float32(i)), style.Shadow(style.BoxShadow{X: 0, Y: 10, Blur: 22, Spread: -6, Color: style.RGBA(0, 0, 0, 0.45)}),
+				style.Pose(pose()), ui.Animate(&ui.Transition{Pose: true, Animation: spring}))
+			cov.Style(style.Dynamic(func() style.Attr { return style.Pose(pose()) }))
 			cov.Children(func() { a.coverFill(songs[i].Album.PicURL, 240, 14) })
 		}
 		// The record, behind its sleeve.
 		mid := float32(sleeveLeft + sleeveSize/2)
-		// TODO(mygo 1.0): .Left(mid + recordOut(out) - recordSize/2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Box().Key("record").Style(style.Position(style.Absolute), style.Left(mid+recordOut(out)-recordSize/2), style.Top((sleeveSize-recordSize)/2), style.Width(recordSize), style.Height(recordSize), style.Radius(recordSize/2), style.Shadow(style.BoxShadow{X: 0, Y: 8, Blur: 20, Spread: -4, Color: style.RGBA(0, 0, 0, 0.5)})).
+		ui.Box().Key("record").Style(style.Position(style.Absolute), style.Left(mid+recordOut(out.Peek())-recordSize/2), style.Top((sleeveSize-recordSize)/2), style.Width(recordSize), style.Height(recordSize), style.Radius(recordSize/2), style.Shadow(style.BoxShadow{X: 0, Y: 8, Blur: 20, Spread: -4, Color: style.RGBA(0, 0, 0, 0.5)}),
+			style.Dynamic(func() style.Attr { return style.Left(mid + recordOut(out.Get()) - recordSize/2) })).
 			Draw(func(p *ui.Painter, r ui.Rect) {
 				// It turns in its own frames too: those of the backdrop alone
 				// left it as it was painted once the pointer rested, and it
@@ -504,8 +496,11 @@ func (a *app) dailyStack(songs []netease.Track, fanned bool, out float32) {
 				drawRecord(p, r, bitmap(a.art.get(netease.Sized(songs[0].Album.PicURL, 240), false)), float32(spin.angle))
 			})
 		// The sleeve.
-		sleeve := ui.Box().Key("sleeve").Style(style.Position(style.Absolute), style.Left(sleeveLeft), style.Top(0), style.Width(sleeveSize), style.Height(sleeveSize), style.Radius(14), style.Shadow(style.BoxShadow{X: 0, Y: 16, Blur: 30, Spread: -8, Color: style.RGBA(0, 0, 0, 0.5)}))
-		sleeve.AnimatePose(style.Transform{Rotate: -2 * b2f(fanned), Y: -3 * b2f(fanned)}, spring)
+		sleeve := ui.Box().Key("sleeve").Style(style.Position(style.Absolute), style.Left(sleeveLeft), style.Top(0), style.Width(sleeveSize), style.Height(sleeveSize), style.Radius(14), style.Shadow(style.BoxShadow{X: 0, Y: 16, Blur: 30, Spread: -8, Color: style.RGBA(0, 0, 0, 0.5)}),
+			style.Dynamic(func() style.Attr {
+				f := b2f(fanned.Get())
+				return style.Pose(style.Transform{Rotate: -2 * f, Y: -3 * f})
+			}), ui.Animate(&ui.Transition{Pose: true, Animation: spring}))
 		sleeve.Children(func() {
 			a.coverFill(songs[0].Album.PicURL, 400, 14)
 			// Light on its gloss, and its edge.
@@ -584,7 +579,6 @@ func (a *app) dailyPage() {
 		ui.Row().Style(style.Gap(28), style.Align(style.End), style.Padding(0, 0, 26, 0)).Children(func() {
 			a.dailyArt(now, 212)
 			ui.Column().Style(style.Gap(8)).Children(func() {
-				// TODO(mygo 1.0): .TextColor(p.accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text("每日推荐").Style(style.FontSize(12), style.FontWeight(600), style.TextColor(p.accent))
 				ui.Text("每日歌曲推荐").Style(style.FontSize(30), style.FontWeight(800), style.LetterSpacing(-0.6))
 				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
@@ -596,20 +590,16 @@ func (a *app) dailyPage() {
 					})
 					return
 				}
-				// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				a.loadedIn(ui.Textf("%d 首 · %s", len(songs), a.dailyBlurb()).Style(style.FontSize(13), style.TextColor(p.muted)), 1)
 				buttons := ui.Row().Style(style.Gap(10), style.Margin(8, 0, 0, 0))
 				a.loadedIn(buttons, 2)
 				buttons.Children(func() {
-					// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
 					pillButton(iconPlay, "播放全部", p.accent, p.onAccent).OnClick(func() {
 						a.playList(songs, false)
 					})
-					// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
 					pillButton(iconShuffle, "随机播放", p.hover.Over(p.bg), p.text).OnClick(func() {
 						a.playList(songs, true)
 					})
-					// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
 					pillButton(iconHistory, "历史日推", p.hover.Over(p.bg), p.text).OnClick(func() {
 						a.open(route{page: pageHistoryDaily})
 					})

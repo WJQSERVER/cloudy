@@ -53,7 +53,6 @@ func mascotView(size float32) ui.Element {
 // aboutCard says what the app is, and where its license, source and origin
 // are. The license itself is the only description here.
 func (a *app) aboutCard(k *settingsKit) {
-	c := k.c
 	ui.Row().Style(style.Padding(16, 20), style.Gap(14), style.Align(style.Center)).Children(func() {
 		ui.Image(brandIcon()).Fit(ui.Cover).Style(style.Width(52), style.Height(52), style.NoShrink(true))
 		ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(3)).Children(func() {
@@ -118,8 +117,7 @@ func (a *app) splash() {
 		return
 	}
 	// A build once it is over, to take it away; the frames until then only paint.
-	// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-	c.After(splashTotal - gone)
+	c.After(splashTotal-gone, func() { a.splashed = true })
 	bg, dark := a.pal.bg, a.pal.dark
 	ui.Box().Key("splash").Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0)).PassThrough(true).Draw(func(p *ui.Painter, r ui.Rect) {
 		gone := p.Now().Sub(a.splashAt)
@@ -263,9 +261,8 @@ func (a *app) drawSplash(p *ui.Painter, r ui.Rect, t float32, bg style.Color, da
 			ink = style.RGBA(242, 242, 244, .86*name)
 		}
 		const size = 17
-		// TODO(mygo 1.0): MeasureText is gone: lay the text out with ui.ShapeText (p.ShapeText in a Draw), or its spans with ui.ShapeRichText, and read its Width and Height
-		w, _ := p.MeasureText(0, ui.Span{Text: "Cloudy", Style: style.FontSize(size)})
-		p.Text(cx-w/2, cy+S*.5+28+8*(1-out3(span(60, 200))), "Cloudy", size, ink)
+		lay := p.ShapeText("Cloudy", style.FontSize(size), 0)
+		p.Text(lay, cx-lay.Width/2, cy+S*.5+28+8*(1-out3(span(60, 200))), ink)
 	}
 
 	// Landing: a soft ring out of the bar's cover.

@@ -283,8 +283,8 @@ func chorusColor(fill, smoke s.Color) s.Color {
 // bar is dragged to shows, in r.
 func drawChorusName(p *ui.Painter, r ui.Rect, x, top float32, span netease.Chorus, k float32) {
 	sp := ui.Span{Text: "副歌  " + clock(span.Start) + "–" + clock(span.End), Style: s.Of(s.FontSize(12), s.FontWeight(700), s.TextColor(white.Alpha(k)), s.FontFeatures("tnum"))}
-	// TODO(mygo 1.0): MeasureText is gone: lay the text out with ui.ShapeText (p.ShapeText in a Draw), or its spans with ui.ShapeRichText, and read its Width and Height
-	tw, th := p.MeasureText(200, sp)
+	l := p.ShapeText(sp.Text, sp.Style, 200)
+	tw, th := l.Width, l.Height
 	w, h := tw+16, th+8
 	bx := min(max(x-w/2, r.X), r.X+r.W-w)
 	b := ui.Rect{X: bx, Y: top - 8 - h + 4*(1-k), W: w, H: h}

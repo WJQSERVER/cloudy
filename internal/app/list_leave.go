@@ -104,8 +104,6 @@ func (a *app) leavingRows(list string) []*rowLeave {
 		return nil
 	}
 	a.leaves[list] = ls
-	// TODO(mygo 1.0): c.AnimationFrame is gone: an animated value (ui.NewAnimated, ui.Spring) or ui.OnFrame asks for frames while it moves; in a Draw, p.RepaintNext()
-	c.AnimationFrame()
 	return ls
 }
 
@@ -186,20 +184,16 @@ func (a *app) leaveGhost(ls []*rowLeave, l *rowLeave, gap float32) {
 		}
 		shift += (x.h + gap) * a.rowLeaveClosing(x, now)
 	}
+	// The ghost goes on fading by itself: an animated value asks for the
+	// frames it moves in, and its style follows it.
+	gone := ui.Keyframes([]ui.Keyframe{{Value: k}, {At: time.Duration(float32(fade) * (1 - k)), Value: 1, Ease: ui.EaseOut}}, ui.KeyframeOptions{NonMotion: true})
 	// The list puts gap on both sides of a row: it takes none of them.
 	ui.Box().Key(leaveKey{l.key}).Style(style.Height(0), style.Margin(-gap, 0, 0, 0)).Children(func() {
-		// TODO(mygo 1.0): .Height(l.h) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Opacity(1 - k) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Opacity(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Inert is not in 1.0: see docs/ui/migration.md
-		ghost := ui.Column().Key("ghost").Style(style.Position(style.Absolute), style.Top(shift+gap), style.Left(0), style.Right(0), style.Height(l.h), style.Opacity(1-k)).Inert()
-		if a.motion == motionFull {
-			s := 1 - 0.03*k
-			// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-			ghost.Scale(s, s)
-			if k > 0.01 {
-				ghost.Blur(3 * k)
-			}
-		}
+		ghost := ui.Column().Key("ghost").Style(style.Position(style.Absolute), style.Top(shift+gap), style.Left(0), style.Right(0), style.Height(l.h),
+			style.Opacity(func() float32 { return 1 - gone.Get() }),
+			style.Scale(func() float32 { return 1 - 0.03*gone.Get() })).
+			Blur(func() float64 { return 3 * float64(gone.Get()) }).
+			PassThrough(true).AccessHidden(true)
 		ghost.Children(func() { l.draw() })
 	})
 }

@@ -13,7 +13,6 @@ type moreState struct {
 	// queue is the queue's popover over the player bar.
 	queue struct {
 		open bool
-		list ui.ListState
 		at   int // as app.queueAt
 	}
 	// social is the comments of the album, playlist or podcast shown.

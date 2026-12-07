@@ -59,17 +59,16 @@ func (a *app) captionsPane(tr *netease.Track, h float32) {
 	}
 	if pl.Playing() {
 		if i := lyrics.Index(lines, pos); i+1 < len(lines) {
-			// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-			c.After(lines[i+1].At - pos + 20*time.Millisecond)
+			// The next line is due then: a frame at that time lights it.
+			c.After(lines[i+1].At-pos+20*time.Millisecond, a.redraw)
 		}
 	}
 	if a.lyricTrack != tr.ID {
 		a.lyricTrack, a.lyricAt = tr.ID, -2
-		// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
-		a.lyricScroll, a.lyricGlide = ui.ScrollState{}, lyricGlide{}
+		a.lyricScroll, a.lyricGlide = ui.NewScrollState(), lyricGlide{}
 	}
-	lag := a.lyricGlide.step(&a.lyricScroll)
-	scroll := ui.ScrollView().Key("captions").Style(style.Grow(1), style.Padding(0, 8, h*0.5, 0)).TrackScroll(&a.lyricScroll)
+	lag := a.lyricGlide.step(a.lyricScroll)
+	scroll := ui.ScrollView().Key("captions").Style(style.Grow(1), style.Padding(0, 8, h*0.5, 0)).TrackScroll(a.lyricScroll)
 	a.timedLines(scroll, lines, pos, cur, lag, linesStyle{size: 24, weight: 700, lineHeight: 1.4}, func() {
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if cs.work != nil {

@@ -92,36 +92,22 @@ var viewSlide = ui.Animation{Spring: ui.SpringOptions{Duration: 420 * time.Milli
 // capsule that slides to the other as it changes, as the segmented
 // controls of the settings do.
 func (a *app) albumViewSwitch() {
-	c := ui.Current(
-	// The segmented control's measures and colors (segmentedOf).
-	)
 	p := a.pal
 
 	const seg, segH, inset = segIconW, segHeight - 2*segInset, segInset
 	trackInk, capsule, _ := segmentColors(p.dark)
 	chosen := float32(b2f(a.settings.AlbumGrid))
-	// TODO(mygo 1.0): .Background(trackInk) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	track := ui.Row().Key("album-view").Style(s.Height(segH+2*inset), s.Padding(inset), s.Radius(999), s.Background(trackInk), s.Align(s.Center))
-	// The capsule glides by the time since it was clicked, kept in the app:
-	// the header the switch is in is built anew as the list under it
-	// switches (all but the downloads' were), and an animation of the
-	// element's own started there from where it was going (a viewer, 1.3.2).
-	sw := &a.more.capsule
-	at := chosen
-	if t := float32(c.Now().Sub(sw.at)) / float32(capsuleGlide); a.motion != motionOff && t >= 0 && t < 1 {
-		k := 1 - (1-t)*(1-t)*(1-t)
-		at = sw.from + (chosen-sw.from)*k
-		// TODO(mygo 1.0): c.AnimationFrame is gone: an animated value (ui.NewAnimated, ui.Spring) or ui.OnFrame asks for frames while it moves; in a Draw, p.RepaintNext()
-		c.AnimationFrame()
-	}
-	shade := p.cardShade
+	// The capsule glides to the other choice as it changes, its own
+	// animation asking for the frames it moves in.
+	glide := ui.NewAnimated(chosen, ui.Animation{Spring: ui.SpringOptions{Duration: capsuleGlide, Bounce: 0.08}})
 	track.Draw(func(pt *ui.Painter, r ui.Rect) {
-		pill := ui.Rect{X: r.X + inset + at*seg, Y: r.Y + inset, W: seg, H: segH}
-		pt.Shadow(pill, segH/2, 0, 1, 3, 0, shade)
+		pill := ui.Rect{X: r.X + inset + glide.Peek()*seg, Y: r.Y + inset, W: seg, H: segH}
+		pt.Shadow(pill, segH/2, 0, 1, 3, 0, p.cardShade)
 		pt.Fill(pill, capsule, segH/2)
 	})
+	ui.Watch(glide.Get, func(_, _ float32) { track.Repaint() })
 	track.Children(func() {
-		// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		for i, opt := range []struct {
 			icon  *ui.SVG
 			label string
@@ -129,21 +115,22 @@ func (a *app) albumViewSwitch() {
 		}{{iconViewList, "列表", false}, {iconViewGrid, "网格", true}} {
 			on := a.settings.AlbumGrid == opt.grid
 			b := ui.ButtonBase().Key(i).Style(s.Width(seg), s.Height(segH), s.Radius(999), s.Align(s.Center), s.Justify(s.Center)).FocusRing(false).Label(opt.label + "视图").Tooltip(opt.label)
-			// Lit as the capsule comes under it.
-			k := 1 - min(1, abs32(at-float32(i)))
-			col := p.muted.Mix(p.text, k)
-			// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-			if b.Hovered() && !on {
-				col = p.text
+			hover := ui.NewSignal(false)
+			b.OnHover(func(in bool) { hover.Set(in) })
+			// Lit as the capsule comes under it, and fully under the pointer.
+			col := func() s.Color {
+				k := 1 - min(1, abs32(glide.Get()-float32(i)))
+				if hover.Get() && !on {
+					return p.text
+				}
+				return p.muted.Mix(p.text, k)
 			}
 			b.Children(func() {
-				// TODO(mygo 1.0): .TextColor(col) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Icon(opt.icon).Style(s.Width(15), s.Height(15), s.TextColor(col))
 			})
-			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 			b.OnClick(func() {
 				if !on {
-					sw.from, sw.at = at, c.Now()
+					glide.Set(float32(b2f(opt.grid)))
 					a.switchView(opt.grid)
 				}
 			})
@@ -167,40 +154,35 @@ func (a *app) albumGridLine(line, cols int, groups []albumGroup, tracks []neteas
 // name and what it holds. A click shows its songs.
 func (a *app) albumGroupCard(g albumGroup, tracks []netease.Track) ui.Element {
 	p := a.pal
-	card := ui.ButtonBase().Style(s.Direction(s.Vertical), s.Gap(10), s.Align(s.Stretch)).FocusRing(false).Label(g.name)
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	hovered := card.Hovered()
+	card := ui.ButtonBase().Style(s.Direction(s.Vertical), s.Gap(10), s.Align(s.Stretch)).FocusRing(false).Label(g.name).Group()
+	hovered := ui.NewSignal(false)
+	card.OnHover(func(in bool) { hovered.Set(in) })
 	var artAt ui.Rect
 	card.Children(func() {
-		art := ui.Box().Style(s.AspectRatio(1), s.Radius(14))
+		art := ui.Box().Style(
+			s.AspectRatio(1), s.Radius(14),
+			s.Shadow(s.BoxShadow{X: 0, Y: 2, Blur: 8, Spread: -2, Color: p.cardShade}),
+			s.GroupHover(s.Y(-3), s.Shadow(s.BoxShadow{X: 0, Y: 12, Blur: 28, Spread: -6, Color: p.cardShade})),
+			s.GroupPressed(s.Y(-1), s.Scale(0.97)),
+			ui.Animate(&ui.Transition{Pose: true, Shadow: true, Animation: motionPress}),
+		)
 		artAt = art.Bounds()
 		// Its cover flies back here as its album closes.
 		a.landBack(art, g.cover)
-		lift := s.Transform{}
-		if hovered {
-			lift = s.Transform{Y: -3}
-			// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(…) in the element's Style, given a signal or a function of the state
-			art.Style(s.Shadow(s.BoxShadow{X: 0, Y: 12, Blur: 28, Spread: -6, Color: p.cardShade}))
-		} else {
-			// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(…) in the element's Style, given a signal or a function of the state
-			art.Style(s.Shadow(s.BoxShadow{X: 0, Y: 2, Blur: 8, Spread: -2, Color: p.cardShade}))
-		}
-		// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-		art.AnimatePose(a.pressedLift(card, lift), motionPress)
 		art.Children(func() {
 			if g.cover != "" {
 				a.coverFill(g.cover, 400, 14)
 			} else {
-				// TODO(mygo 1.0): .Background(p.hover) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Box().Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0), s.Radius(14), s.Background(p.hover), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
-					// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Icon(iconAlbum).Style(s.Width(40), s.Height(40), s.TextColor(p.muted))
 				})
 			}
-			a.coverPlayButton(hovered, func() {
-				if g.start+g.n <= len(tracks) {
-					a.playList(tracks[g.start:g.start+g.n], false)
-				}
+			ui.Show(hovered.Get, func() {
+				a.coverPlayButton(true, func() {
+					if g.start+g.n <= len(tracks) {
+						a.playList(tracks[g.start:g.start+g.n], false)
+					}
+				})
 			})
 		})
 		ui.Text(g.name).Style(s.FontSize(13), s.FontWeight(500), s.MaxLines(2), s.LineHeight(1.35))

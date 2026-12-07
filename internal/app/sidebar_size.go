@@ -33,34 +33,27 @@ func (a *app) sideWidth(w float32) float32 {
 func (a *app) sidebarResizer(w float32) {
 	// Inside the sidebar: over its edge, the page, drawn after it, would
 	// take the press.
-	edge := ui.Box().Key("sidebar-edge").Style(style.Position(style.Absolute), style.Right(0), style.Top(0), style.Bottom(0), style.Width(6), style.Cursor(style.CursorResizeEW)).Label("调整侧边栏宽度")
-	// TODO(mygo 1.0): DoubleClicked() is gone: use .OnPointer and the event's click count
-	if edge.DoubleClicked() {
-		a.settings.SidebarWidth = 0
-		a.settings.save()
-		return
-	}
-	// TODO(mygo 1.0): Dragged is gone: .OnPointer gets the moves of a press on the element (Kind ui.PointerMove, X and Y in its box) wherever the pointer goes; .Draggable(offset, ui.DraggableOptions{…}) moves it with a *ui.Signal[ui.Point]
-	if dx, _, ok := edge.Dragged(); ok {
-		if dx != 0 {
-			a.settings.SidebarWidth = int(a.sideWidth(w) + dx)
-			a.sideDragging = true
+	edge := ui.Box().Key("sidebar-edge").Style(style.Position(style.Absolute), style.Right(0), style.Top(0), style.Bottom(0), style.Width(6), style.Cursor(style.CursorResizeEW), style.Hover(style.Background(a.pal.accent.Alpha(0.5)))).Label("调整侧边栏宽度")
+	edge.OnPointer(func(ev ui.PointerEvent) {
+		if ev.Kind == ui.PointerPress && ev.Clicks == 2 {
+			a.settings.SidebarWidth = 0
+			a.settings.save()
 		}
-		return
-	}
-	if a.sideDragging {
-		// Let go: kept for the next launch.
-		a.sideDragging = false
-		a.settings.SidebarWidth = int(a.sideWidth(w))
-		a.settings.save()
-	}
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	if edge.Hovered() {
-		// A line along the edge shows what the pointer may drag.
-		edge.Draw(func(p *ui.Painter, r ui.Rect) {
-			p.Fill(ui.Rect{X: r.X + r.W/2 - 1, Y: r.Y, W: 2, H: r.H}, a.pal.accent.Alpha(0.5), 1)
-		})
-	}
+	})
+	// The drag follows the pointer across the window, from wherever it
+	// pressed the edge: the width is what it was plus how far it went.
+	drag := ui.NewSignal(ui.Point{})
+	dragging := ui.NewSignal(false)
+	ui.Effect(func() { a.sideDragging = dragging.Get() })
+	edge.Draggable(drag, ui.DraggableOptions{
+		Axis:     style.Horizontal,
+		Dragging: dragging,
+		OnDragEnd: func(ui.Point) {
+			a.settings.SidebarWidth = int(a.sideWidth(w) + drag.Peek().X)
+			a.settings.save()
+			drag.Set(ui.Point{})
+		},
+	})
 }
 
 // sideDims are the sizes of the sidebar's rows, as the listener chose them.

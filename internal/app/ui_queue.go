@@ -19,50 +19,24 @@ type queueLook struct {
 	dark                     bool // its menus go over dark
 }
 
-// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
 // queueRows lists the songs to play, in the order they will, the one
 // playing lit: a click plays one, a drag moves it, and the ✕ takes it out.
 // list scrolls them; at is the row it last brought into view, -1 while
 // they were not shown, for them to open at the song playing.
-func (a *app) queueRows(list *ui.ListState, at *int, look queueLook, rowH, coverSize float32) {
+func (a *app) queueRows(list *ui.ListElement[int, any], at *int, look queueLook, rowH, coverSize float32) {
 	c := ui.Current()
 	pl := a.pl
 	a.queueRowsBuilt = true
 	a.takeOutOfQueue(c.Now(), rowH, look, coverSize)
 	order, cur := pl.PlayOrder()
-	// Opened, it shows the track playing at its top; after, it follows it
-	// as little as keeps it in view.
-	if cur >= 0 && cur != *at {
-		if *at < 0 {
-			list.ScrollTo(cur, s.Start)
-		} else {
-			list.ScrollIntoView(cur)
-		}
-		*at = cur
-	}
 	queue := pl.Queue()
 	// Keyed by the song: removing one shifts the indices of those after it.
-	list.Key = func(row int) any { return queue[order[row]].ID }
-	// Dragged, the rows move in the play order; the song playing plays on.
-	list.Reorder = func(rows []int, to int) { pl.Reorder(rows, to) }
 	// Taken out, a song's row leaves where it was as those after it close
 	// up (list_leave.go): the rows of the list are the songs and those.
 	leaving := a.leavingRows("queue")
+	key := func(row int) any { return queue[order[row]].ID }
 	if len(leaving) > 0 {
-		list.Key = func(row int) any { return leaveKeyOf(leaving, row, func(r int) any { return queue[order[r]].ID }) }
-		list.Reorder = func(rows []int, to int) {
-			var songs []int
-			for _, row := range rows {
-				if r, l := leaveRow(leaving, row); l == nil {
-					songs = append(songs, r)
-				}
-			}
-			at, _ := leaveRow(leaving, to)
-			if at < 0 {
-				at, _ = leaveRow(leaving, to+1)
-			}
-			pl.Reorder(songs, max(at, 0))
-		}
+		key = func(row int) any { return leaveKeyOf(leaving, row, func(r int) any { return queue[order[r]].ID }) }
 	}
 	now := c.Now()
 	// Taken out as the queue is built next: the player changes the order
@@ -107,7 +81,11 @@ func (a *app) queueRows(list *ui.ListState, at *int, look queueLook, rowH, cover
 		})
 		a.queueAddDrawer(look)
 	}
-	ui.List(list, len(order)+len(leaving), func(n int) {
+	rows := make([]int, len(order)+len(leaving))
+	for i := range rows {
+		rows[i] = i
+	}
+	built := ui.List(rows, key, func(n int, _ ui.ListRow) {
 		r, gone := leaveRow(leaving, n)
 		if gone != nil {
 			a.leaveGhost(leaving, gone, 2)
@@ -116,7 +94,7 @@ func (a *app) queueRows(list *ui.ListState, at *int, look queueLook, rowH, cover
 		i := order[r]
 		tr := &queue[i]
 		playing := r == cur
-		row := ui.ButtonBase().Key(tr.ID).Style(s.Height(rowH), s.Padding(0, 10, 0, 10), s.Gap(14), s.Radius(14), s.Align(s.Center)).FocusRing(false).Label(tr.Name)
+		row := ui.ButtonBase().Key(tr.ID).Style(s.Height(rowH), s.Padding(0, 10, 0, 10), s.Gap(14), s.Radius(14), s.Align(s.Center)).FocusRing(false).Label(tr.Name).Group()
 		if y := a.leaveShift(leaving, r, 2, now); y > 0 {
 			// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
 			row.Style(s.Translate(0, y))
@@ -129,16 +107,14 @@ func (a *app) queueRows(list *ui.ListState, at *int, look queueLook, rowH, cover
 			return acts
 		}, a.songHead(tr))
 		bg := look.hover.Alpha(0)
-		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-		switch {
-		case playing:
+		if playing {
 			bg = look.on
-		case row.Hovered() || a.menuHeld(row):
-			bg = look.hover
 		}
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-		row.Style(s.Background(row.AnimateColor("bg", bg, motionHover)))
+		row.Style(
+			s.Background(bg),
+			s.When(!playing, s.Hover(s.Background(look.hover))),
+			ui.Animate(&ui.Transition{Colors: true, Animation: motionHover}),
+		)
 		// In a room, what cannot be shared is skipped there (#185).
 		apart := a.inTogether() && !shareable(tr)
 		if !tr.Playable() || apart {
@@ -164,17 +140,18 @@ func (a *app) queueRows(list *ui.ListState, at *int, look queueLook, rowH, cover
 			// TODO(mygo 1.0): .TextColor(look.time) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(clock(tr.Length())).Style(s.FontSize(12), s.FontFeatures("tnum"), s.TextColor(look.time))
 			// 播放中的歌曲不可移除，但仍保留操作区，让各行时长对齐。
-			// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-			reveal(ui.Box().Key("remove-reveal").Style(s.Width(26), s.Height(26), s.NoShrink(true)), row.Hovered()).Children(func() {
+			ui.Box().Key("remove-reveal").Style(
+				s.Width(26), s.Height(26), s.NoShrink(true),
+				s.Opacity(0), s.GroupHover(s.Opacity(1)),
+				ui.Animate(&ui.Transition{Opacity: true, Animation: ui.Animation{Duration: 200 * time.Millisecond}}),
+			).Children(func() {
 				if !playing {
-					// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
 					iconButton(iconX, 12, look.artist, "从待播清单移除").Style(s.Width(26), s.Height(26)).OnClick(func() {
 						remove(r)
 					})
 				}
 			})
 		})
-		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 		row.OnClick(func() {
 			if !playing {
 				if tr.Playable() {
@@ -186,8 +163,37 @@ func (a *app) queueRows(list *ui.ListState, at *int, look queueLook, rowH, cover
 				}
 			}
 		})
-	}).Key("queue").
-		Style(s.Grow(1), s.Padding(8, 0, 40, 0), s.Gap(2))
+	})
+	// Opened, it shows the track playing at its top; after, it follows it
+	// as little as keeps it in view.
+	if cur >= 0 && cur != *at {
+		if *at < 0 {
+			built.ScrollTo(cur, s.Start)
+		} else {
+			built.ScrollTo(cur, 0)
+		}
+		*at = cur
+	}
+	// Dragged, the rows move in the play order; the song playing plays on.
+	built.Reorder(func(rows []int, to int) {
+		if len(leaving) == 0 {
+			pl.Reorder(rows, to)
+			return
+		}
+		var songs []int
+		for _, row := range rows {
+			if r, l := leaveRow(leaving, row); l == nil {
+				songs = append(songs, r)
+			}
+		}
+		at, _ := leaveRow(leaving, to)
+		if at < 0 {
+			at, _ = leaveRow(leaving, to+1)
+		}
+		pl.Reorder(songs, max(at, 0))
+	})
+	*list = *built
+	list.Key("queue").Style(s.Grow(1), s.Padding(8, 0, 40, 0), s.Gap(2))
 }
 
 // queueButton opens the queue from the player bar, in a pane over the
@@ -240,7 +246,8 @@ func (a *app) queueButton(color s.Color, size float32) {
 					a.queueEmpty(ink)
 					return
 				}
-				a.queueRows(&q.list, &q.at, queueLook{
+				var list ui.ListElement[int, any]
+				a.queueRows(&list, &q.at, queueLook{
 					text: ink.text, head: ink.muted, artist: ink.muted, time: ink.faint,
 					on: a.pal.accent.Alpha(0.12), hover: ink.hover, pill: ink.hover,
 				}, 52, 38)
@@ -248,10 +255,18 @@ func (a *app) queueButton(color s.Color, size float32) {
 		})
 		// A press on a row's menu, over the pane, is not one outside it:
 		// the menu closes first, and the pane stays for what it chose.
-		if q.open && ((shape.PressedOutside() && !a.menu.open) || shape.OverlayShortcut(0, ui.KeyEscape)) {
-			q.open = false
-			a.growShut("queue")
-		}
+		shape.OnPressOutside(func() {
+			if q.open && !a.menu.open {
+				q.open = false
+				a.growShut("queue")
+			}
+		})
+		shape.OverlayShortcut(0, ui.KeyEscape, func() {
+			if q.open {
+				q.open = false
+				a.growShut("queue")
+			}
+		})
 	})
 }
 
@@ -279,16 +294,18 @@ func (a *app) queueEmpty(ink paneInk) {
 			// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			for i, pl := range lists {
 				id, name := pl.ID, names[i]
-				b := ui.ButtonBase().Key(id).Style(s.Height(52), s.Padding(0, 10, 0, 10), s.Gap(12), s.Radius(14), s.Align(s.Center), s.Justify(s.Start)).
+				b := ui.ButtonBase().Key(id).Style(s.Height(52), s.Padding(0, 10, 0, 10), s.Gap(12), s.Radius(14), s.Align(s.Center), s.Justify(s.Start),
+					s.Hover(s.Background(ink.hover)),
+					ui.Animate(&ui.Transition{Colors: true, Animation: ui.Animation{Duration: 100 * time.Millisecond}})).
 					FocusRing(false).Label("播放歌单 " + name)
-				bg := ink.hover.Alpha(0)
-				// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-
-				b.Style(s.Hover(s.Background(ink.hover)))
-				b.Style(ui.Animate(&ui.Transition{Colors: true, Animation: ui.Animation{Duration: 100 * time.Millisecond}}))
-				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-				// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-				b.Style(s.Background(ink.hover.Alpha(0)))
+				hot := ui.NewSignal(false)
+				b.OnHover(func(in bool) { hot.Set(in) })
+				play := ui.AnimateTo(func() float32 {
+					if hot.Get() {
+						return 1
+					}
+					return 0
+				}, ui.Snappy)
 				loading := a.loadingPl[id]
 				b.Children(func() {
 					ui.Box().Style(s.Width(38), s.Height(38), s.Radius(8), s.NoShrink(true)).Children(func() { a.coverFill(pl.Cover(), 120, 8) })
@@ -302,10 +319,8 @@ func (a *app) queueEmpty(ink paneInk) {
 						// TODO(mygo 1.0): .TextColor(ink.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 						ui.Text(sub).Style(s.FontSize(12), s.TextColor(ink.muted), s.SingleLine(true))
 					})
-					// TODO(mygo 1.0): .TextColor(ink.muted.Alpha(b.AnimateTo("play", b2f(b.Hovered()), ui.Snappy))) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-					// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-					ui.Icon(iconPlay).Style(s.Width(14), s.Height(14), s.TextColor(ink.muted.Alpha(b.AnimateTo("play", b2f(b.Hovered()), ui.Snappy))), s.NoShrink(true))
+					ui.Icon(iconPlay).Style(s.Width(14), s.Height(14), s.NoShrink(true),
+						s.TextColor(func() s.Color { return ink.muted.Alpha(play.Get()) }))
 				})
 				b.OnClick(func() {
 					a.loadPlaylist(id, true)
@@ -346,17 +361,11 @@ func (a *app) queueAddDrawer(look queueLook) {
 			// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			for i, pl := range lists {
 				id, name := pl.ID, names[i]
-				b := ui.ButtonBase().Key(id).Style(s.Height(40), s.Padding(0, 10, 0, 10), s.Gap(10), s.Radius(14), s.Align(s.Center), s.Justify(s.Start)).
+				b := ui.ButtonBase().Key(id).Style(s.Height(40), s.Padding(0, 10, 0, 10), s.Gap(10), s.Radius(14), s.Align(s.Center), s.Justify(s.Start),
+					s.Hover(s.Background(look.hover)),
+					ui.Animate(&ui.Transition{Colors: true, Animation: ui.Animation{Duration: 100 * time.Millisecond}}),
+					s.TextColor(look.text)).
 					FocusRing(false).Label("加入播放列表 " + name)
-				bg := look.hover.Alpha(0)
-				// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-
-				b.Style(s.Hover(s.Background(look.hover)))
-				b.Style(ui.Animate(&ui.Transition{Colors: true, Animation: ui.Animation{Duration: 100 * time.Millisecond}}))
-				// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-				// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-				b.Style(s.Background(look.hover.Alpha(0))).Style(s.TextColor(look.text))
 				b.Children(func() {
 					ui.Box().Style(s.Width(28), s.Height(28), s.Radius(8), s.NoShrink(true)).Children(func() { a.coverFill(pl.Cover(), 80, 8) })
 					ui.Text(name).Style(s.FontSize(13.5), s.SingleLine(true), s.Shrink(1), s.MinWidth(0))

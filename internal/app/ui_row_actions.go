@@ -39,29 +39,19 @@ func (a *app) rowActsHeld(tr *netease.Track) bool {
 	return a.menu.open && a.more.rowActs == tr.ID && tr.ID != 0
 }
 
-// rowActs are tr's buttons in its row, listed in pid if set, shown as far
-// as shown says, 0 to 1. A file NetEase knows nothing of has its menu only.
-func (a *app) rowActs(row ui.Element, tr *netease.Track, pid int64, show bool) {
+// rowActs are tr's buttons in its row, listed in pid if set, shown as the
+// row is looked at (hover). A file NetEase knows nothing of has its menu only.
+func (a *app) rowActs(row ui.Element, tr *netease.Track, pid int64, hover *ui.Signal[bool]) {
 	p := a.pal
-	k := b2f(show)
-	if a.motion != motionOff {
-		k = ui.NewAnimated(k, motionHover)
-	}
-	acts := ui.Row().Key("acts").Style(s.Width(rowActsW), s.NoShrink(true), s.Margin(0, 10, 0, 0), s.Gap(2), s.Align(s.Center), s.Justify(s.End))
-	if k < 0.999 {
-		// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
-		acts.Style(ui.LiveOpacity(k))
-	}
-	if !show {
-		// Away, they take no clicks: the row's are its own.
-		acts.PassThrough(true)
-	}
-	if k < 0.005 {
-		// Gone, they are not built, their room kept: a long list's rows
-		// would have four buttons each, read out and clicked by name.
-		acts.Children(func() {})
-		return
-	}
+	held := a.rowActsHeld(tr)
+	acts := ui.Row().Key("acts").Style(s.Width(rowActsW), s.NoShrink(true), s.Margin(0, 10, 0, 0), s.Gap(2), s.Align(s.Center), s.Justify(s.End),
+		ui.Animate(&ui.Transition{Opacity: true, Animation: motionHover}),
+		s.Dynamic(func() s.Attr {
+			if hover.Get() || held {
+				return s.Opacity(1)
+			}
+			return s.Opacity(0)
+		}))
 	ink := p.muted
 	song := *tr
 	// A right click on one of them is on the row: its menu.
@@ -70,44 +60,40 @@ func (a *app) rowActs(row ui.Element, tr *netease.Track, pid int64, show bool) {
 		return b
 	}
 	acts.Children(func() {
-		netEase := tr.ID > 0 && tr.ProgramID == 0
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if netEase {
-			// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
-			if a.downloadedSong(tr) {
-				// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
-				done := menu(iconButton(iconRowDownloaded, rowActsSize, p.accent.Alpha(0.85), "已下载"))
-				done.Tooltip("已下载")
-			} else if b := menu(iconButton(iconRowDownload, rowActsSize, ink, "下载")).Tooltip("下载"); b.Clicked() {
-				a.startDownload(song)
+		ui.Show(func() bool { return hover.Get() || held }, func() {
+			netEase := tr.ID > 0 && tr.ProgramID == 0
+			if netEase {
+				if a.downloadedSong(tr) {
+					done := menu(iconButton(iconRowDownloaded, rowActsSize, p.accent.Alpha(0.85), "已下载"))
+					done.Tooltip("已下载")
+				} else {
+					b := menu(iconButton(iconRowDownload, rowActsSize, ink, "下载")).Tooltip("下载")
+					b.OnClick(func() { a.startDownload(song) })
+				}
+				add := menu(iconButton(iconRowAdd, rowActsSize, ink, "添加到歌单")).Tooltip("添加到歌单")
+				add.OnClick(func() {
+					a.rowAddTo(add, song, pid)
+				})
+			} else {
+				// Their room kept, the rows' columns stay in line.
+				ui.Box().Style(s.Width(2*(rowActsSize+12)+2), s.Height(rowActsSize+12))
 			}
-			// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
-			add := menu(iconButton(iconRowAdd, rowActsSize, ink, "添加到歌单")).Tooltip("添加到歌单")
-			add.OnClick(func() {
-				a.rowAddTo(add, song, pid)
-			})
-		} else {
-			// Their room kept, the rows' columns stay in line.
-			ui.Box().Style(s.Width(2*(rowActsSize+12)+2), s.Height(rowActsSize+12))
-		}
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if commentable(tr) {
-			// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
-			cm := menu(iconButton(iconComment, rowActsSize-1, ink, "查看评论")).Tooltip("评论")
-			if a.songCommentsOut(tr.ID) {
-				cm.Style(s.TextColor(p.text))
+			if commentable(tr) {
+				cm := menu(iconButton(iconComment, rowActsSize-1, ink, "查看评论")).Tooltip("评论")
+				if a.songCommentsOut(tr.ID) {
+					cm.Style(s.TextColor(p.text))
+				}
+				cm.OnClick(func() {
+					a.toggleSongComments(song)
+				})
+			} else {
+				ui.Box().Style(s.Width(rowActsSize+12), s.Height(rowActsSize+12))
 			}
-			cm.OnClick(func() {
-				a.toggleSongComments(song)
+			more := menu(iconButton(iconMore, rowActsSize, ink, "更多")).Tooltip("更多")
+			more.OnClick(func() {
+				a.more.rowActs = song.ID
+				a.menuBelow(more, false, a.songActions(&song, pid), a.songHead(&song))
 			})
-		} else {
-			ui.Box().Style(s.Width(rowActsSize+12), s.Height(rowActsSize+12))
-		}
-		// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
-		more := menu(iconButton(iconMore, rowActsSize, ink, "更多")).Tooltip("更多")
-		more.OnClick(func() {
-			a.more.rowActs = song.ID
-			a.menuBelow(more, false, a.songActions(&song, pid), a.songHead(&song))
 		})
 	})
 }

@@ -23,11 +23,22 @@ import (
 // it, kept while it is away.
 type mineView struct {
 	query       string
+	querySig    *ui.Signal[string] // the search field's text, for the view to follow
 	box         ui.Element
 	open        map[string]bool // by the key of the kind
 	locateSaved bool            // reveal the saved playlist section once
 	// only is the kind the page is narrowed to, of mineFilters: 0 for all.
 	only int
+}
+
+// queryText is the search field's text as a signal, the field following it;
+// query keeps it too, for what reads it outside the view.
+func (v *mineView) queryText() *ui.Signal[string] {
+	if v.querySig == nil {
+		v.querySig = ui.NewSignal(v.query)
+		ui.Watch(v.querySig.Get, func(q, _ string) { v.query = q })
+	}
+	return v.querySig
 }
 
 // mineFilters are the kinds the page may be narrowed to, the podcasts
@@ -100,10 +111,13 @@ func (a *app) openMine(kind string) {
 		v.open = map[string]bool{}
 	}
 	v.open[kind], v.query, v.only = true, "", mineOnly(kind)
+	if v.querySig != nil {
+		v.querySig.Set("")
+	}
 	v.locateSaved = kind == mineSaved
 	r := route{page: pageUser, id: a.profile.UserID}
 	if a.route == r && !v.locateSaved {
-		a.pageScroll.Y = 0
+		a.pageScroll.ScrollTo(0, 0)
 	}
 	a.open(r)
 }
@@ -130,23 +144,25 @@ func (a *app) sideMore(n int, kind string) {
 
 func (a *app) sideMoreButton(key, label, words string, icon *ui.SVG) ui.Element {
 	p := a.pal
-	b := ui.ButtonBase().Key(key).Style(style.Height(30), style.Padding(0, 10, 0, 10), style.Gap(6), style.Radius(8), style.Align(style.Center)).FocusRing(false).Label(label)
-	color := p.muted
-	bg := style.Transparent
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	if b.Hovered() {
-		bg = p.hover
-		color = p.text
+	hovered := ui.NewSignal(false)
+	color := func() style.Color {
+		if hovered.Get() {
+			return p.text
+		}
+		return p.muted
 	}
-	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-	b.Style(style.Background(b.AnimateColor("bg", bg, motionHover)))
+	b := ui.ButtonBase().Key(key).Style(style.Height(30), style.Padding(0, 10, 0, 10), style.Gap(6), style.Radius(8), style.Align(style.Center),
+		style.Background(func() style.Color {
+			if hovered.Get() {
+				return p.hover
+			}
+			return style.Transparent
+		}),
+		ui.Animate(&ui.Transition{Colors: true, Animation: motionHover})).FocusRing(false).Label(label)
+	b.OnHover(hovered.Set)
 	b.Children(func() {
-		// TODO(mygo 1.0): .TextColor(color) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(words).Style(style.FontSize(12), style.TextColor(color), style.Grow(1), style.MinWidth(0), style.SingleLine(true))
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if icon != nil {
-			// TODO(mygo 1.0): .TextColor(color) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Icon(icon).Style(style.Width(11), style.Height(11), style.TextColor(color), style.NoShrink(true))
 		}
 	})
@@ -258,34 +274,26 @@ func (a *app) mineSearch() {
 // mineField is the search field over the listener's page, saying what it
 // finds in the kind the page is narrowed to.
 func (a *app) mineField() {
-	c := ui.Current()
 	p := a.pal
 	v := &a.mineView
-	field := ui.Row().Style(style.Width(300), style.Height(34), style.Padding(0, 12, 0, 12), style.Gap(7), style.Radius(999), style.Align(style.Center))
-	// TODO(mygo 1.0): c.Focused(h) is gone: el.Focused() in a binding, or .OnFocus(fn), on the ui.Element itself
-	if c.Focused(v.box) {
-		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		field.Style(style.Background(p.bg)).Style(style.Shadow(style.BoxShadow{X: 0, Y: 0, Blur: 0, Spread: 3, Color: p.accent.Alpha(0.25)})).Style(style.BorderWidth(1), style.BorderColor(p.accent.Alpha(0.6)))
-	} else {
-		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		field.Style(style.Background(p.hover)).Style(style.BorderWidth(1), style.BorderColor(p.hairline))
-	}
+	query := v.queryText()
+	field := ui.Row().Style(style.Width(300), style.Height(34), style.Padding(0, 12, 0, 12), style.Gap(7), style.Radius(999), style.Align(style.Center)).
+		Style(style.Dynamic(func() style.Attr {
+			if v.box.Focused() {
+				return style.Of(style.Background(p.bg), style.Shadow(style.BoxShadow{X: 0, Y: 0, Blur: 0, Spread: 3, Color: p.accent.Alpha(0.25)}), style.BorderWidth(1), style.BorderColor(p.accent.Alpha(0.6)))
+			}
+			return style.Of(style.Background(p.hover), style.BorderWidth(1), style.BorderColor(p.hairline))
+		}))
 	hint := [...]string{"搜索歌单、专辑、歌手和播客", "搜索歌单名或创建者", "搜索专辑名或歌手名", "搜索歌手名"}[v.only]
 	field.Children(func() {
-		// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Icon(iconSearch).Style(style.Width(13), style.Height(13), style.TextColor(p.muted))
-		// TODO(mygo 1.0): ui.TextInputBase takes a signal in 1.0, not a pointer: keep v.query in a *ui.Signal and pass it
-		// TODO(mygo 1.0): Bind is gone: keep the element with .Ref(&el)
-		ui.TextInputBase(&v.query).
+		ui.TextInputBase(query).
 			Placeholder(hint).Key("mine-filter").Ref(&v.box).Style(style.Grow(1), style.MinWidth(0), style.FontSize(12.5)).Label(hint)
-		// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
-		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-		if v.query != "" && iconButton(iconX, 11, p.muted, "清除搜索").Style(style.Width(20), style.Height(20)).Clicked() {
-			v.query = ""
-		}
+		ui.Show(func() bool { return query.Get() != "" }, func() {
+			iconButton(iconX, 11, p.muted, "清除搜索").Style(style.Width(20), style.Height(20)).OnClick(func() {
+				query.Set("")
+			})
+		})
 	})
 }
 
@@ -293,39 +301,64 @@ func (a *app) mineField() {
 // control of their order if order is set, and the button that shows those
 // past the first row, or hides them again. It reports whether they show:
 // all do while the page is searched.
-func (a *app) foldHead(kind, title string, n, perRow int, order func()) bool {
+func (a *app) foldHead(kind, title string, n, perRow int, order func()) *ui.Signal[bool] {
 	p := a.pal
 	v := &a.mineView
 	// Searched or narrowed to it, a kind shows all it has.
 	searching := mineQuery(v.query) != "" || v.only != onlyAll
-	open := searching || v.open[kind]
+	open := ui.NewSignal(searching || v.open[kind])
+	ui.Watch(open.Get, func(on, _ bool) {
+		if v.open == nil {
+			v.open = map[string]bool{}
+		}
+		v.open[kind] = on
+	})
 	ui.Row().Key("head-"+kind).Style(style.Align(style.Center), style.Gap(10), style.Margin(34, 0, 14, 0)).Children(func() {
 		ui.Text(title).Style(style.FontSize(19), style.FontWeight(700), style.LetterSpacing(-0.3))
-		// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(fmt.Sprint(n)).Style(style.FontSize(13), style.FontWeight(600), style.TextColor(p.faint), style.Margin(3, 0, 0, 0))
 		ui.Box().Style(style.Grow(1))
 		if order != nil && n > 1 {
 			order()
 		}
-		if searching || n <= perRow {
-			return
-		}
-		if a.foldButton(open, n) {
-			if v.open == nil {
-				v.open = map[string]bool{}
-			}
-			v.open[kind] = !open
+		if !searching && n > perRow {
+			a.foldButton(open, n)
 		}
 	})
 	return open
 }
 
+// foldGridBy lays n things out as grid does, the first row of them, and
+// the rest under it while open, opening and closing as the sidebar's
+// groups do.
+func (a *app) foldGridBy(kind string, open *ui.Signal[bool], n, perRow int, gapY float32, grid func() ui.Element, item func(i int)) {
+	first := min(n, perRow)
+	grid().Key(kind + "-first").Children(func() {
+		for i := range first {
+			item(i)
+		}
+	})
+	if n <= first {
+		return
+	}
+	ui.Show(open, func() {
+		rest := ui.Column().Key(kind + "-rest").Style(style.Margin(gapY, 0, 0, 0))
+		if a.motion > motionOff {
+			rest.Style(appear(motionPane, false, &motion{Collapse: true}, &motion{Collapse: true})...)
+		}
+		rest.Children(func() {
+			grid().Children(func() {
+				for i := first; i < n; i++ {
+					item(i)
+				}
+			})
+		})
+	})
+}
+
 // foldGrid lays n things out as grid does, the first row of them, and the
 // rest under it while open, opening and closing as the sidebar's groups do.
 func (a *app) foldGrid(kind string, open bool, n, perRow int, gapY float32, grid func() ui.Element, item func(i int)) {
-	c := ui.Current()
 	first := min(n, perRow)
-	// TODO(mygo 1.0): c.Key is gone: give an element its key with .Key(k), and keyed rows with ui.For
 	grid().Key(kind + "-first").Children(func() {
 		for i := range first {
 			item(i)
@@ -382,18 +415,24 @@ func (a *app) albumOrder() {
 // orderChip is the button of an order, which opens the menu of the others.
 func (a *app) orderChip(label string, menu [][]menuAction) {
 	p := a.pal
-	b := ui.ButtonBase().Key("order").Style(style.Height(28), style.Padding(0, 10, 0, 10), style.Gap(5), style.Radius(999), style.Align(style.Center)).FocusRing(false).Label("排序：" + label)
-	color := p.muted
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	if b.Hovered() {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		b.Style(style.Background(p.hover))
-		color = p.text
+	hovered := ui.NewSignal(false)
+	color := func() style.Color {
+		if hovered.Get() {
+			return p.text
+		}
+		return p.muted
 	}
+	b := ui.ButtonBase().Key("order").Style(style.Height(28), style.Padding(0, 10, 0, 10), style.Gap(5), style.Radius(999), style.Align(style.Center),
+		style.Background(func() style.Color {
+			if hovered.Get() {
+				return p.hover
+			}
+			return style.Transparent
+		}),
+		ui.Animate(&ui.Transition{Colors: true, Animation: motionHover})).FocusRing(false).Label("排序：" + label)
+	b.OnHover(hovered.Set)
 	b.Children(func() {
-		// TODO(mygo 1.0): .TextColor(color) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Icon(iconUpDown).Style(style.Width(12), style.Height(12), style.TextColor(color))
-		// TODO(mygo 1.0): .TextColor(color) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(label).Style(style.FontSize(12.5), style.TextColor(color), style.SingleLine(true))
 	})
 	b.OnClick(func() {
@@ -442,8 +481,7 @@ func (a *app) minePage(d *userData) {
 			}
 			group := ui.Column().Key(kind)
 			if locateSaved && kind == mineSaved {
-				// TODO(mygo 1.0): .ScrollIntoView takes ui.ScrollIntoViewOptions{Align: …} in 1.0 (zero: as little as shows it) and returns nothing
-				group.ScrollIntoView()
+				group.ScrollIntoView(ui.ScrollIntoViewOptions{})
 			}
 			group.Children(func() {
 				open := a.foldHead(kind, title, len(lists), cardCols, a.playlistOrder)
@@ -451,7 +489,7 @@ func (a *app) minePage(d *userData) {
 					a.empty("还没有创建歌单")
 					return
 				}
-				a.foldGrid(kind, open, len(lists), cardCols, 28, cardGrid, func(i int) {
+				a.foldGridBy(kind, open, len(lists), cardCols, 28, cardGrid, func(i int) {
 					a.minePlaylistCard(&lists[i], mine)
 				})
 			})
@@ -461,7 +499,7 @@ func (a *app) minePage(d *userData) {
 	albums := filterAlbums(a.sortedAlbums(), q)
 	if a.mineView.shown(mineAlbums) && len(a.myAlbums) > 0 && shows(len(albums)) {
 		open := a.foldHead(mineAlbums, "收藏的专辑", len(albums), cardCols, a.albumOrder)
-		a.foldGrid(mineAlbums, open, len(albums), cardCols, 28, cardGrid, func(i int) {
+		a.foldGridBy(mineAlbums, open, len(albums), cardCols, 28, cardGrid, func(i int) {
 			al := &albums[i]
 			// TODO(mygo 1.0): albumCard no longer takes a context: give the key to the element it makes with .Key
 			card := a.albumCard(al)
@@ -480,7 +518,7 @@ func (a *app) minePage(d *userData) {
 			if len(d.artists) == 0 {
 				a.empty("还没有关注歌手")
 			}
-			a.foldGrid(mineArtists, open, len(artists), cols, 28, func() ui.Element {
+			a.foldGridBy(mineArtists, open, len(artists), cols, 28, func() ui.Element {
 				// TODO(mygo 1.0): .Columns(cols) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Columns(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				return ui.Box().Style(style.Columns(style.Repeat(cols, style.Fr(1))), style.GapX(20), style.GapY(28))
 			}, func(i int) {
@@ -499,7 +537,7 @@ func (a *app) minePage(d *userData) {
 			if len(d.podcasts) == 0 {
 				a.empty("还没有订阅播客")
 			}
-			a.foldGrid(minePodcasts, open, len(pods), cols, 4, func() ui.Element {
+			a.foldGridBy(minePodcasts, open, len(pods), cols, 4, func() ui.Element {
 				// TODO(mygo 1.0): .Columns(cols) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Columns(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				return ui.Box().Style(style.Columns(style.Repeat(cols, style.Fr(1))), style.GapX(8), style.GapY(4), style.Margin(0, -12))
 			}, func(i int) {

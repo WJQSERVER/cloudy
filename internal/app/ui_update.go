@@ -90,10 +90,10 @@ func (a *app) updateDialog() {
 			case u.err != "":
 				// Neither GitHub nor its mirrors: the installers wait on a
 				// cloud drive reachable from anywhere.
-				// TODO(mygo 1.0): settingButton no longer takes a context: give the key to the element it makes with .Key
-				// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-				if manualDownloadURL != "" && settingButton(ink, "从夸克网盘下载", iconDownload, false, false).Clicked() {
-					mygo.Shell.OpenExternal(manualDownloadURL)
+				if manualDownloadURL != "" {
+					settingButton(ink, "从夸克网盘下载", iconDownload, false, false).OnClick(func() {
+						mygo.Shell.OpenExternal(manualDownloadURL)
+					})
 				}
 				later("close", "关闭")
 				// TODO(mygo 1.0): primaryButton no longer takes a context: give the key to the element it makes with .Key

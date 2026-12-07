@@ -189,46 +189,35 @@ func (a *app) channelDialog() {
 		panel.Style(style.Width(440)).Style(style.TextColor(ink.text)).Label("选择发布渠道")
 		dialogHeader(ink, "选择发布渠道", "以后 Cloudy 会分两个渠道更新，选一个适合你的", func() { ask.open = false })
 		ui.Column().Style(style.Padding(0, 20), style.Gap(4)).Children(func() {
-			// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+			chosen := ui.NewSignal(ask.chosen)
 			for _, ch := range updateChannels() {
-				on := ch.channel == ask.chosen
+				ch := ch
+				on := func() bool { return chosen.Get() == ch.channel }
 				row := ui.ButtonBase().Key(ch.label).Style(style.Height(60), style.Padding(0, 12, 0, 12), style.Gap(10), style.Radius(14), style.Align(style.Center), style.Justify(style.Start)).FocusRing(false).Label(ch.label).Selected(on)
-				bg := style.Transparent
-				// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
-				// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-				switch {
-				case on:
-					bg = a.pal.accent.Alpha(0.12)
-				case row.Pressed():
-					bg = ink.press
-				case row.Hovered() || row.FocusVisible():
-					bg = ink.hover
-				}
-				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-				// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-				row.Style(style.Background(row.AnimateColor("bg", bg, motionHover)))
+				row.Style(
+					style.Hover(style.Background(ink.hover)),
+					style.Pressed(style.Background(ink.press)),
+					style.FocusVisible(style.Background(ink.hover)),
+					style.When(on, style.Background(a.pal.accent.Alpha(0.12))),
+					ui.Animate(&ui.Transition{Colors: true, Animation: motionHover}),
+				)
 				row.Children(func() {
 					ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(2)).Children(func() {
-						// TODO(mygo 1.0): .TextColor(ink.text) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 						ui.Text(ch.label).Style(style.FontSize(14), style.FontWeight(600), style.TextColor(ink.text), style.SingleLine(true))
-						// TODO(mygo 1.0): .TextColor(ink.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 						ui.Text(ch.about).Style(style.FontSize(12.5), style.TextColor(ink.muted), style.SingleLine(true))
 					})
-					if on {
-						// TODO(mygo 1.0): .TextColor(a.pal.accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Show(on, func() {
 						ui.Icon(iconCheck).Style(style.Width(16), style.Height(16), style.NoShrink(true), style.TextColor(a.pal.accent))
-					}
+					})
 				})
-				// TODO(mygo 1.0): this handler changes ask.chosen, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				row.OnClick(func() {
+					chosen.Set(ch.channel)
 					ask.chosen = ch.channel
 				})
 			}
-			// TODO(mygo 1.0): .TextColor(ink.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text("之后可以在「设置 → 关于 → 更新」里更改").Style(style.FontSize(12), style.TextColor(ink.muted), style.Margin(8, 0, 0, 12))
 		})
 		dialogFooter(func() {
-			// TODO(mygo 1.0): primaryButton no longer takes a context: give the key to the element it makes with .Key
 			primaryButton("确定", nil, a.pal, false).OnClick(func() {
 				a.answerChannel(ask.chosen)
 			})

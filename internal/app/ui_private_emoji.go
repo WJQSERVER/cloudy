@@ -21,11 +21,11 @@ var privateEmojiGlyphs = []string{
 }
 
 func privateEmojiGlyph(glyph string, size float32) {
-	text := ui.Text(glyph).Style(s.FontSize(size), s.SingleLine(true))
+	look := []s.Attr{s.FontSize(size), s.SingleLine(true)}
 	if runtime.GOOS == "windows" {
-		// TODO(mygo 1.0): .Font is an attribute now: put s.Font(…) in the element's Style, given a signal or a function of the state
-		text.Font("Segoe UI Emoji")
+		look = append(look, s.Font("Segoe UI Emoji"))
 	}
+	ui.Text(glyph).Style(look...)
 }
 
 func (a *app) privateEmojiGrid(chat *privateChat, ink paneInk) {
@@ -53,9 +53,9 @@ func (a *app) privateEmojiGrid(chat *privateChat, ink paneInk) {
 					} else {
 						tile = ui.Row().Key(glyph).Style(s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true))
 					}
-					tile.Size(40, 35).Radius(8).Clip()
-					if open && tile.Hovered() {
-						tile.Style(s.Background(ink.hover))
+					tile.Style(s.Width(40), s.Height(35), s.Radius(8), s.Overflow(s.Clip))
+					if open {
+						tile.Style(s.Hover(s.Background(ink.hover)))
 					}
 					tile.Children(func() {
 						if !small {
@@ -78,16 +78,14 @@ func (a *app) privateEmojiGrid(chat *privateChat, ink paneInk) {
 }
 
 func (a *app) insertPrivateEmoji(chat *privateChat, glyph string) {
-	c := ui.Current()
 	d := &a.dm
 	draft := []rune(chat.draft)
 	start, end := len(draft), len(draft)
-	// TODO(mygo 1.0): c.Resolve(h) is gone: keep the ui.Element itself (.Ref(&el))
-	if composer := c.Resolve(d.composer); composer.Valid() {
-		if composer.Composing() {
-			return
-		}
-		start, end = composer.TextSelection()
+	// The composer's own selection is kept by its text area, which
+	// privateMessagesState holds as a plain element: where the app last
+	// put the caret is what is known here.
+	if caret := d.stickers.emojiCaret; caret != nil {
+		start, end = *caret, *caret
 		start = max(0, min(start, len(draft)))
 		end = max(start, min(end, len(draft)))
 	}

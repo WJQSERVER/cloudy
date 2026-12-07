@@ -56,13 +56,14 @@ func (a *app) privateMediaCover(media netease.PrivateMessageMedia) {
 		cover.Tooltip("此分享缺少可播放的资源编号")
 		return
 	}
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	hovered := cover.Hovered()
+	hovered := ui.NewSignal(false)
+	cover.OnHover(func(in bool) { hovered.Set(in) })
 	label := "播放" + media.Label()
 	cover.Children(func() {
-		// TODO(mygo 1.0): coverPlayControl no longer takes a context: give the key to the element it makes with .Key
-		a.coverPlayControl(hovered, 30, label).
-			Style(s.Position(s.Absolute), s.Top(13), s.Left(13)).Tooltip(label).
-			OnClick(func() { a.playPrivateMedia(media) })
+		ui.Show(hovered.Get, func() {
+			a.coverPlayControl(true, 30, label).
+				Style(s.Position(s.Absolute), s.Top(13), s.Left(13)).Tooltip(label).
+				OnClick(func() { a.playPrivateMedia(media) })
+		})
 	})
 }

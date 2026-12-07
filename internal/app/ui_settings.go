@@ -61,6 +61,27 @@ var warnColor = style.Hex("#e0a84e")
 // dangerColor is the color of a button that deletes what it names.
 var dangerColor = style.Hex("#e5484d")
 
+// settingsQuery is what is searched in the settings, and settingsTab the
+// category shown: the settings' own signals, which their body follows.
+// settingsView holds the same, for the code reading it as a value.
+var (
+	settingsQuery = ui.NewSignal("")
+	settingsTab   = ui.NewSignal(settingsCategory(0))
+)
+
+// scrollStates are the app's scroll states once made: a zero ui.ScrollState
+// cannot be tracked, and the app keeps them as plain fields.
+var scrollStates = map[*ui.ScrollState]bool{}
+
+// readyScroll makes sure st is a scroll state, keeping what it scrolled to.
+func readyScroll(st *ui.ScrollState) *ui.ScrollState {
+	if !scrollStates[st] {
+		*st = *ui.NewScrollState()
+		scrollStates[st] = true
+	}
+	return st
+}
+
 // openSettings shows the settings over the main window, where its glass has
 // the app to show through: a window of its own would have nothing under it.
 func (a *app) openSettings() {
@@ -69,6 +90,8 @@ func (a *app) openSettings() {
 	a.measureOtherCache()
 	a.dl.pathDraft = a.downloadFolder()
 	a.settingsView.query = ""
+	settingsQuery.Set("")
+	settingsTab.Set(a.settingsView.tab)
 	a.settingsView.open = true
 	a.showMain()
 	a.redraw()
@@ -77,6 +100,7 @@ func (a *app) openSettings() {
 // openSettingsAt shows the settings at a category.
 func (a *app) openSettingsAt(category settingsCategory) {
 	a.settingsView.tab = category
+	settingsTab.Set(category)
 	a.openSettings()
 }
 
@@ -104,13 +128,14 @@ func (a *app) changed() {
 // settingsPanel is the settings, a pane over the window while they are open.
 func (a *app) settingsPanel() {
 	c := ui.Current()
-	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-	sz := c.Size().Get()
-	w, h := sz.Width, sz.Height
 	ink := a.inkOn(false)
 	a.settingsView.drawn = a.dialogProgress("settings", 0.3, &a.settingsView.open, func(panel ui.Element, _ float32, _ bool) {
 		// It grows from the corner of who listens, whose row opens it.
-		panel.Style(style.Width(min(940, w-48))).Style(style.Height(max(h-72, 320))).Style(style.TextColor(ink.text)).Label("设置")
+		panel.Style(
+			style.Width(func() float32 { return min(940, c.Size().Get().Width-48) }),
+			style.Height(func() float32 { return max(c.Size().Get().Height-72, 320) }),
+			style.TextColor(ink.text),
+		).Label("设置")
 		a.dialogPane(panel, 26, false)
 		panel.Children(func() {
 			a.scalingBody(func() {
@@ -171,33 +196,31 @@ func (a *app) globalGlassDialog() {
 // visible while their contents scroll.
 func (a *app) settingsSidebar() {
 	ink := a.inkOn(false)
-	searching := strings.TrimSpace(a.settingsView.query) != ""
+	searching := func() bool { return strings.TrimSpace(settingsQuery.Get()) != "" }
 	line := ink.line
 	ui.Column().Key("settings-nav").Style(style.Width(224), style.NoShrink(true), style.Padding(22, 12, 16, 14), style.Gap(2)).Label("设置分类").Draw(func(p *ui.Painter, r ui.Rect) {
 		// A hairline between it and what it lists.
 		p.Fill(ui.Rect{X: r.X + r.W - 1, Y: r.Y + 20, W: 1, H: r.H - 40}, line, 0)
 	}).Children(func() {
-		// TODO(mygo 1.0): .Background(ink.hover) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		field := ui.Row().Key("settings-search").Style(style.Height(34), style.Padding(0, 10, 0, 10), style.Gap(8), style.Radius(8), style.Align(style.Center), style.Background(ink.hover), style.Margin(0, 0, 12, 0))
 		field.Children(func() {
-			// TODO(mygo 1.0): .TextColor(ink.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Icon(iconSearch).Style(style.Width(15), style.Height(15), style.NoShrink(true), style.TextColor(ink.muted))
-			// TODO(mygo 1.0): ui.TextInputBase takes a signal in 1.0, not a pointer: keep a.settingsView.query in a *ui.Signal and pass it
-			// TODO(mygo 1.0): Bind is gone: keep the element with .Ref(&el)
-			in := ui.TextInputBase(&a.settingsView.query).
-				Placeholder("搜索").Key("settings-query").Ref(&a.settingsView.searchBox).Style(style.Grow(1), style.MinWidth(0), style.FontSize(13)).Label("搜索设置")
-			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-			if in.Changed() {
-				// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
-				a.settingsView.searchScroll = ui.ScrollState{}
-			}
-			if a.settingsView.query != "" {
-				// TODO(mygo 1.0): this handler changes a.settingsView.query, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
-				// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
+			in := ui.TextInputBase(settingsQuery)
+			in.Placeholder("搜索")
+			in.Key("settings-query")
+			in.Ref(&a.settingsView.searchBox)
+			in.Style(style.Grow(1), style.MinWidth(0), style.FontSize(13))
+			in.Label("搜索设置")
+			in.OnChange(func() {
+				a.settingsView.query = settingsQuery.Peek()
+				a.settingsView.searchScroll = *ui.NewScrollState()
+			})
+			ui.Show(func() bool { return settingsQuery.Get() != "" }, func() {
 				iconButton(iconX, 11, ink.muted, "清除搜索").Style(style.Width(22), style.Height(22)).OnClick(func() {
+					settingsQuery.Set("")
 					a.settingsView.query = ""
 				})
-			}
+			})
 		})
 		ui.ScrollView().Key("settings-nav-list").Style(style.Grow(1), style.MinHeight(0), style.Gap(2), style.Margin(0, -6, 0, -6), style.Padding(0, 6)).Children(func() { a.settingsNavItems(ink, searching) })
 	})
@@ -206,39 +229,30 @@ func (a *app) settingsSidebar() {
 // settingsNavItems are the categories: who listens first, as a card,
 // then the rest, each with its icon on a small square, the accent's
 // where it is the one chosen.
-func (a *app) settingsNavItems(ink paneInk, searching bool) {
-	// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+func (a *app) settingsNavItems(ink paneInk, searching func() bool) {
 	for i, category := range settingsCategories {
-		selected := a.settingsView.tab == settingsCategory(i) && !searching
+		i := i
+		selected := func() bool { return settingsTab.Get() == settingsCategory(i) && !searching() }
 		account := settingsCategory(i) == settingsAccount
-		button := ui.ButtonBase().Key(category.label).Style(style.Gap(10), style.Align(style.Center), style.Justify(style.Start)).
-			FocusRing(false).Label("设置分类：" + category.label).Selected(selected)
+		button := ui.ButtonBase().Key(category.label).Style(
+			style.Gap(10), style.Align(style.Center), style.Justify(style.Start),
+			style.Background(func() style.Color {
+				if selected() {
+					return ink.press
+				}
+				return style.Transparent
+			}),
+			style.Hover(style.Background(ink.hover.Alpha(0.6))),
+			style.TextColor(ink.text),
+		).FocusRing(false).Label("设置分类：" + category.label).Selected(selected)
 		if account {
-			// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): .Radius is an attribute now: put s.Radius(…) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
-			button.Style(style.Padding(8, 10)).Style(style.Radius(14)).Style(style.Margin(0, 0, 12, 0))
+			button.Style(style.Padding(8, 10), style.Radius(14), style.Margin(0, 0, 12, 0))
 		} else {
-			// TODO(mygo 1.0): .Radius is an attribute now: put s.Radius(…) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): .PaddingX is an attribute now: put s.PaddingX(…) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
-			button.Style(style.Height(36)).PaddingX(8).Radius(8)
+			button.Style(style.Height(36), style.PaddingX(8), style.Radius(8))
 			if category.gap {
-				// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 				button.Style(style.Margin(12, 0, 0, 0))
 			}
 		}
-		bg, weight := style.Transparent, 400
-		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-		if selected {
-			bg, weight = ink.press, 600
-		} else if button.Hovered() {
-			bg = ink.hover.Alpha(0.6)
-		}
-		// At once, as the page it names changes at once.
-		// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		button.Style(style.Background(bg)).Style(style.TextColor(ink.text))
 		button.Children(func() {
 			if account {
 				name, sub := "未登录", "登录网易云账号"
@@ -246,35 +260,40 @@ func (a *app) settingsNavItems(ink paneInk, searching bool) {
 					name, sub = a.profile.Nickname, "网易云账号"
 					a.avatar(a.profile.AvatarURL, 42, ink.press)
 				} else {
-					// TODO(mygo 1.0): .Background(ink.press) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Box().Style(style.Width(42), style.Height(42), style.Radius(999), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true), style.Background(ink.press)).Children(func() {
-						// TODO(mygo 1.0): .TextColor(ink.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 						ui.Icon(iconUser).Style(style.Width(20), style.Height(20), style.TextColor(ink.muted))
 					})
 				}
 				ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(2)).Children(func() {
 					ui.Text(name).Style(style.FontSize(15), style.FontWeight(600), style.SingleLine(true))
-					// TODO(mygo 1.0): .TextColor(ink.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Text(sub).Style(style.FontSize(12), style.TextColor(ink.muted), style.SingleLine(true))
 				})
 				return
 			}
 			// One color in the whole list: the accent, on the one chosen.
-			tile, glyph := ink.hover, ink.muted
-			if selected {
-				tile, glyph = a.pal.accent, white
-			}
-			// TODO(mygo 1.0): .Background(tile) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Box().Style(style.Width(24), style.Height(24), style.Radius(8), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true), style.Background(tile)).Children(func() {
-				// TODO(mygo 1.0): .TextColor(glyph) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				ui.Icon(category.icon).Style(style.Width(15), style.Height(15), style.TextColor(glyph))
+			ui.Box().Style(
+				style.Width(24), style.Height(24), style.Radius(8), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true),
+				style.Background(func() style.Color {
+					if selected() {
+						return a.pal.accent
+					}
+					return ink.hover
+				}),
+			).Children(func() {
+				ui.Icon(category.icon).Style(style.Width(15), style.Height(15), style.TextColor(func() style.Color {
+					if selected() {
+						return white
+					}
+					return ink.muted
+				}))
 			})
-			ui.Text(category.label).Style(style.FontSize(14), style.FontWeight(style.Weight(weight)))
+			ui.Text(category.label).Style(style.FontSize(14))
 		})
-		// TODO(mygo 1.0): this handler changes a.settingsView.tab, a.settingsView.query, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 		button.OnClick(func() {
 			a.settingsView.tab = settingsCategory(i)
 			a.settingsView.query = ""
+			settingsTab.Set(settingsCategory(i))
+			settingsQuery.Set("")
 		})
 	}
 }
@@ -426,7 +445,7 @@ func (k *settingsKit) rowOf(r settingRow, control func()) {
 		k.hits++
 		return
 	}
-	c, ink := k.c, k.ink
+	ink := k.ink
 	first := k.rows == 0
 	k.rows++
 	left := float32(20)
@@ -440,11 +459,7 @@ func (k *settingsKit) rowOf(r settingRow, control func()) {
 		return
 	}
 	row := k.rowOpening(r.opens)
-	// TODO(mygo 1.0): .MinHeight is an attribute now: put s.MinHeight(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): .AlignItems is an attribute now: put s.Align(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): .Gap is an attribute now: put s.Gap(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
-	row.Style(style.Padding(11, 20, 11, left)).Style(style.Gap(20)).AlignItems(style.Center).MinHeight(62).
+	row.Style(style.Padding(11, 20, 11, left), style.Gap(20), style.Align(style.Center), style.MinHeight(62)).
 		Draw(func(p *ui.Painter, b ui.Rect) {
 			rowLit(p, b, r.opens)
 			if !first {
@@ -491,7 +506,7 @@ func (k *settingsKit) rowOf(r settingRow, control func()) {
 // only if that is a caution or how things stand, or while searching,
 // where it may be what was found.
 func (k *settingsKit) plainRow(r settingRow, first bool, control func()) {
-	c, ink := k.c, k.ink
+	ink := k.ink
 	line := ink.line.Alpha(0.75)
 	// Under its name only a caution, or anything while searching, where it
 	// may be what was found. How things stand is its value, at its end
@@ -499,11 +514,7 @@ func (k *settingsKit) plainRow(r settingRow, first bool, control func()) {
 	said := r.desc != "" && (r.warn || k.searching)
 	state := r.keep && r.desc != "" && !said
 	row := k.rowOpening(r.opens)
-	// TODO(mygo 1.0): .MinHeight is an attribute now: put s.MinHeight(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): .AlignItems is an attribute now: put s.Align(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): .Gap is an attribute now: put s.Gap(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
-	row.Style(style.Padding(4, 12, 4, 16)).Style(style.Gap(16)).AlignItems(style.Center).MinHeight(48).
+	row.Style(style.Padding(4, 12, 4, 16), style.Gap(16), style.Align(style.Center), style.MinHeight(48)).
 		Draw(func(p *ui.Painter, b ui.Rect) {
 			rowLit(p, b, r.opens)
 			if !first {
@@ -589,30 +600,21 @@ func (k *settingsKit) button(key any, label string, icon *ui.SVG, disabled, dang
 
 // settingAction is an action of the settings' rows (settingsKit.button).
 func settingAction(ink paneInk, accent style.Color, label string, icon *ui.SVG, disabled, danger bool) ui.Element {
-	b := ui.ButtonBase().Style(style.Height(32), style.Padding(0, 8, 0, 8), style.Gap(5), style.Radius(8), style.Align(style.Center), style.NoShrink(true)).
-		FocusRing(false).Label(label).Disabled(disabled)
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	hot := b.Hovered() && !disabled
-	bg, fg := style.Transparent, accent
+	fg := accent
 	if danger {
 		fg = ink.muted
-		if hot {
-			fg = dangerColor
-		}
 	}
-	if hot {
-		bg = ink.hover
-	}
-	// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-	b.Style(style.Background(b.AnimateColor("bg", bg, motionHover))).Style(style.TextColor(b.AnimateColor("fg", fg, motionHover)))
-	if disabled {
-		// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
-		b.Style(ui.LiveOpacity(0.4))
+	b := ui.ButtonBase().Style(
+		style.Height(32), style.Padding(0, 8, 0, 8), style.Gap(5), style.Radius(8), style.Align(style.Center), style.NoShrink(true),
+		style.Background(style.Transparent), style.Hover(style.Background(ink.hover)),
+		style.TextColor(fg),
+		style.Disabled(style.Opacity(0.4)),
+		ui.Animate(&ui.Transition{Colors: true, Animation: motionHover}),
+	).FocusRing(false).Label(label).Disabled(disabled)
+	if danger {
+		b.Style(style.Hover(style.TextColor(dangerColor)))
 	}
 	b.Children(func() {
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if icon == iconPlus {
 			ui.Icon(icon).Style(style.Width(13), style.Height(13))
 		}
@@ -625,59 +627,60 @@ func settingAction(ink paneInk, accent style.Color, label string, icon *ui.SVG, 
 // (four characters at most, no membership tag): the rest are a value and
 // its ⌄ (choose). It reports a change.
 func (k *settingsKit) pick(key, label string, i *int, labels ...string) bool {
-	return k.a.segmentedControl(i, labels, true, nil).Key(key)
+	return k.a.segmentedControl(i, labels, true, nil)
 }
 
 // pickTips is pick with each of labels explained, as the pointer rests on
 // it, by its tip.
 func (k *settingsKit) pickTips(key string, i *int, tips []string, labels ...string) bool {
-	return k.a.segmentedTips(i, labels, tips).Key(key)
+	return k.a.segmentedTips(i, labels, tips)
 }
 
 // pickIcons is pick of icons, named by labels, as 外观's sun, moon and
 // screen.
 func (k *settingsKit) pickIcons(key string, i *int, icons []*ui.SVG, labels ...string) bool {
-	return k.a.segmentedIcons(i, icons, labels, nil).Key(key)
+	return k.a.segmentedIcons(i, icons, labels, nil)
 }
 
 // menu is a value with what can be done with it, as a folder's path: its
 // ⌄ opens the actions, run with the one chosen.
 func (k *settingsKit) menu(key, label, value string, actions []string, run func(i int)) {
-	shown := value
-	changed := k.a.valueSelect(label, &shown, actions).Key(key)
-	if !changed {
-		return
-	}
-	for i, act := range actions {
-		if act == shown {
-			run(i)
+	shown := ui.NewSignal(value)
+	k.a.valueSelectDo(label, shown, actions, func(o string) {
+		for i, act := range actions {
+			if act == o {
+				run(i)
+			}
 		}
-	}
+		shown.Set(value)
+	}).Key(key)
 }
 
 // confirm is an action that takes something away for good, as 清除: asked
 // once, it asks again, red, for a few seconds, and does it only then.
 func (k *settingsKit) confirm(key, label string, disabled bool, run func()) {
 	v := &k.a.settingsView
-	asking := v.confirming == key && time.Since(v.confirmAt) < 4*time.Second
-	words, ink := label, k.ink
-	if asking {
-		words = "确认" + label
+	asking := ui.NewSignal(v.confirming == key && time.Since(v.confirmAt) < 4*time.Second)
+	if asking.Peek() {
+		ui.Current().After(time.Until(v.confirmAt.Add(4*time.Second)), func() { asking.Set(false) })
+	}
+	ui.Show(asking.Get, func() {
+		ink := k.ink
 		ink.muted = dangerColor
-	}
-	b := settingAction(ink, k.a.pal.accent, words, nil, disabled, true).Key(key)
-	// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-	if !b.Clicked() {
-		return
-	}
-	if asking {
-		v.confirming = ""
-		run()
-		return
-	}
-	v.confirming, v.confirmAt = key, time.Now()
-	a := k.a
-	time.AfterFunc(4*time.Second, func() { a.post(a.redraw) })
+		b := settingAction(ink, k.a.pal.accent, "确认"+label, nil, disabled, true).Key(key)
+		b.OnClick(func() {
+			asking.Set(false)
+			v.confirming = ""
+			run()
+		})
+	}, func() {
+		b := settingAction(k.ink, k.a.pal.accent, label, nil, disabled, true).Key(key)
+		b.OnClick(func() {
+			v.confirming, v.confirmAt = key, time.Now()
+			asking.Set(true)
+			k.a.pressedFrom(b, 14)
+		})
+	})
 }
 
 // addRow is a row that adds to the list over it, all of it a button: a +
@@ -690,22 +693,20 @@ func (k *settingsKit) addRow(key, label string, run func()) {
 		k.hits++
 		return
 	}
-	c, ink, accent := k.c, k.ink, k.a.pal.accent
+	ink, accent := k.ink, k.a.pal.accent
 	first := k.rows == 0
 	k.rows++
 	line := ink.line.Alpha(0.75)
-	b := ui.ButtonBase().Key(key).Style(style.Padding(4, 12, 4, 16), style.Gap(8), style.MinHeight(48), style.Align(style.Center), style.Justify(style.Start)).FocusRing(false).Label(label)
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	hot := b.Hovered()
-	// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
+	b := ui.ButtonBase().Key(key).Style(
+		style.Padding(4, 12, 4, 16), style.Gap(8), style.MinHeight(48), style.Align(style.Center), style.Justify(style.Start), style.Radius(8),
+		style.Hover(style.Background(ink.hover)),
+		style.TextColor(accent),
+	).FocusRing(false).Label(label)
 	b.Draw(func(p *ui.Painter, r ui.Rect) {
-		if hot {
-			p.Fill(ui.Rect{X: r.X + 4, Y: r.Y + 2, W: r.W - 8, H: r.H - 4}, ink.hover, 8)
-		}
 		if !first {
 			p.Fill(ui.Rect{X: r.X + 16, Y: r.Y, W: r.W - 16, H: 1}, line, 0)
 		}
-	}).Style(style.TextColor(accent)).Children(func() {
+	}).Children(func() {
 		ui.Icon(iconPlus).Style(style.Width(14), style.Height(14), style.NoShrink(true))
 		ui.Text(label).Style(style.FontSize(14), style.FontWeight(500))
 	})
@@ -715,34 +716,20 @@ func (k *settingsKit) addRow(key, label string, run func()) {
 }
 
 func settingButton(ink paneInk, label string, icon *ui.SVG, disabled, danger bool) ui.Element {
-	b := ui.ButtonBase().Style(style.Height(32), style.Padding(0, 16, 0, 16), style.Gap(6), style.Radius(999), style.Align(style.Center), style.NoShrink(true)).
-		FocusRing(false).Label(label).Disabled(disabled)
-	bg, fg := ink.hover, ink.text
+	fg := ink.text
 	if danger {
 		fg = dangerColor
 	}
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	if b.Hovered() && !disabled {
-		bg = ink.press
-	}
-	// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-	b.Style(style.Background(b.AnimateColor("bg", bg, motionHover))).Style(style.BorderWidth(0.5), style.BorderColor(ink.line)).Style(style.TextColor(fg))
-	if disabled {
-		// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
-		b.Style(ui.LiveOpacity(0.45))
-	}
-	pose := style.Transform{}
-	// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
-	if b.Pressed() && !disabled {
-		pose.Scale = 0.96
-	}
-	// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-	b.AnimatePose(pose, ui.Snappy)
+	b := ui.ButtonBase().Style(
+		style.Height(32), style.Padding(0, 16, 0, 16), style.Gap(6), style.Radius(999), style.Align(style.Center), style.NoShrink(true),
+		style.Background(ink.hover), style.Hover(style.Background(ink.press)),
+		style.BorderWidth(0.5), style.BorderColor(ink.line),
+		style.TextColor(fg),
+		style.Disabled(style.Opacity(0.45)),
+		style.Pressed(style.Scale(0.96)),
+		ui.Animate(&ui.Transition{Colors: true, Pose: true, Animation: motionHover}),
+	).FocusRing(false).Label(label).Disabled(disabled)
 	b.Children(func() {
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if icon != nil {
 			ui.Icon(icon).Style(style.Width(14), style.Height(14))
 		}
@@ -754,103 +741,103 @@ func settingButton(ink paneInk, label string, icon *ui.SVG, disabled, danger boo
 // choose is a select of a setting among labels, calling pick with the one
 // chosen.
 func (k *settingsKit) choose(key, label, chosen string, labels []string, pick func(i int)) {
-	changed := k.a.valueSelect(label, &chosen, labels).Key(key)
-	if changed {
+	v := ui.NewSignal(chosen)
+	k.a.valueSelectDo(label, v, labels, func(o string) {
 		for i, l := range labels {
-			if l == chosen {
+			if l == o {
 				pick(i)
 			}
 		}
-	}
+	}).Key(key)
 }
 
 // toggle is the switch of a setting, calling then as it changes.
 func (k *settingsKit) toggle(key, label string, on *bool, disabled bool, then func()) {
-	// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-	if settingSwitch(on).Key(key).Label(label).Disabled(disabled).Changed() {
+	v := ui.NewSignal(*on)
+	b := settingSwitch(v)
+	b.Key(key)
+	b.Label(label)
+	b.Disabled(disabled)
+	b.OnChange(func() {
+		*on = v.Peek()
 		if then != nil {
 			then()
 		}
 		k.a.changed()
-	}
+	})
 }
 
 // settingsBody shows one category, keeping its scroll position between
 // visits, or while the listener searches, what matches in all of them.
 func (a *app) settingsBody() {
 	c := ui.Current()
-	k := &settingsKit{a: a, c: c, ink: a.inkOn(false), plain: true, query: strings.ToLower(strings.TrimSpace(a.settingsView.query))}
-	k.searching = k.query != ""
-	key, scroll, label := any(a.settingsView.tab), &a.settingsView.scroll[a.settingsView.tab], settingsCategories[a.settingsView.tab].label
-	if k.query != "" {
-		key, scroll, label = "search", &a.settingsView.searchScroll, "搜索"
-	}
 	// Clear of the pane's round corners, above and below, where its
 	// scroll bar would stand out past them.
 	viewport := ui.Box().Key("settings-viewport").Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Margin(22, 0, 22, 0))
 	// Keep settings text on the final target. An edge Effect resamples the
 	// entire viewport, softening even the text well outside its fade band.
 	viewport.Children(func() {
-		page := ui.ScrollView().Key(key).Label(label+"设置项").TrackScroll(scroll).Style(style.Width(style.Fill), style.Height(style.Fill), style.Padding(4, 30, 12, 26))
-		if a.motion != motionOff {
-			// The category before goes at once, nearly: the next comes in
-			// over where it was.
-			// TODO(mygo 1.0): transitions are the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…), in 1.0
-			// TODO(mygo 1.0): an element's transition is the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…) in 1.0: as the old one, name Position, Size, Colors and Shadow where it named nothing, and give it Animation: ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.EaseOut} where it had no Duration (see docs/ui/migration.md#animation)
-			// TODO(mygo 1.0): motion is gone: an element enters and exits with the attributes s.Enter(…) and s.Exit(…), animated by ui.Animate(…) (see docs/ui/migration.md#animation)
-			page.Style(appear(settingsLeave, false, nil, &motion{})...)
-		}
-		// Not as the settings open: they come in whole.
-		swap := a.motion != motionOff && !a.dialogScaling
-		if swap {
-			// The scroll only fades, its clip where it is: moved, a clip
-			// is drawn on the CPU, and the whole page with it.
-			// TODO(mygo 1.0): style.Transform has no Fade: fade with s.Opacity(1 - fade) (Fade 1 was left out)
-			a.enterAfterPaint(page, style.Transform{}, motionSwap)
-		}
-		page.Children(func() {
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if k.query == "" {
-				cat := settingsCategories[a.settingsView.tab]
-				col := ui.Column().Key(a.settingsView.tab)
-				if swap {
-					// What it holds rises, only moved: a move the renderer
-					// folds into where it draws.
-					a.enterAfterPaint(col, style.Transform{Y: 8}, motionSwap)
-				}
-				col.Children(func() {
-					ui.Text(cat.label).Style(style.FontSize(26), style.FontWeight(700), style.Margin(0, 40, 0, 4))
-					a.settingsPage(k, a.settingsView.tab)
-				})
-				return
+		ui.Dynamic(func() {
+			a.settingsView.query = settingsQuery.Get()
+			a.settingsView.tab = settingsTab.Get()
+			k := &settingsKit{a: a, c: c, ink: a.inkOn(false), plain: true, query: strings.ToLower(strings.TrimSpace(a.settingsView.query))}
+			k.searching = k.query != ""
+			key, scroll, label := any(a.settingsView.tab), &a.settingsView.scroll[a.settingsView.tab], settingsCategories[a.settingsView.tab].label
+			if k.query != "" {
+				key, scroll, label = "search", &a.settingsView.searchScroll, "搜索"
 			}
-			ui.Text("搜索结果").Style(style.FontSize(26), style.FontWeight(700), style.Margin(0, 40, 0, 4))
-			found := false
-			for cat := settingsCategory(0); cat < settingsCategoryCount; cat++ {
-				if k.count(func() { a.settingsPage(k, cat) }) == 0 {
-					continue
-				}
-				found = true
-				ui.Column().Key(cat).Children(func() {
-					ui.Row().Style(style.Gap(8), style.Align(style.Center), style.Margin(22, 0, -10, 4)).Children(func() {
-						// TODO(mygo 1.0): .Background(k.ink.hover) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-						ui.Box().Style(style.Width(22), style.Height(22), style.Radius(8), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true), style.Background(k.ink.hover)).Children(func() {
-							// TODO(mygo 1.0): .TextColor(k.ink.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-							ui.Icon(settingsCategories[cat].icon).Style(style.Width(14), style.Height(14), style.TextColor(k.ink.muted))
-						})
-						ui.Text(settingsCategories[cat].label).Style(style.FontSize(16), style.FontWeight(700))
+			page := ui.ScrollView().Key(key).Label(label+"设置项").TrackScroll(scroll).Style(style.Width(style.Fill), style.Height(style.Fill), style.Padding(4, 30, 12, 26))
+			if a.motion != motionOff {
+				// The category before goes at once, nearly: the next comes in
+				// over where it was.
+				page.Style(appear(settingsLeave, false, nil, &motion{})...)
+			}
+			// Not as the settings open: they come in whole.
+			swap := a.motion != motionOff && !a.dialogScaling
+			if swap {
+				// The scroll only fades, its clip where it is: moved, a clip
+				// is drawn on the CPU, and the whole page with it.
+				a.enterAfterPaint(page, style.Transform{}, motionSwap)
+			}
+			page.Children(func() {
+				if k.query == "" {
+					cat := settingsCategories[a.settingsView.tab]
+					col := ui.Column().Key(a.settingsView.tab)
+					if swap {
+						// What it holds rises, only moved: a move the renderer
+						// folds into where it draws.
+						a.enterAfterPaint(col, style.Transform{Y: 8}, motionSwap)
+					}
+					col.Children(func() {
+						ui.Text(cat.label).Style(style.FontSize(26), style.FontWeight(700), style.Margin(0, 40, 0, 4))
+						a.settingsPage(k, a.settingsView.tab)
 					})
-					a.settingsPage(k, cat)
-				})
-			}
-			if !found {
-				ui.Column().Style(style.Padding(80, 0), style.Gap(8), style.Align(style.Center)).Children(func() {
-					// TODO(mygo 1.0): .TextColor(k.ink.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					ui.Icon(iconSearch).Style(style.Width(28), style.Height(28), style.TextColor(k.ink.faint))
-					// TODO(mygo 1.0): .TextColor(k.ink.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					ui.Text("没有找到「"+strings.TrimSpace(a.settingsView.query)+"」相关的设置").Style(style.FontSize(14), style.TextColor(k.ink.muted))
-				})
-			}
+					return
+				}
+				ui.Text("搜索结果").Style(style.FontSize(26), style.FontWeight(700), style.Margin(0, 40, 0, 4))
+				found := false
+				for cat := settingsCategory(0); cat < settingsCategoryCount; cat++ {
+					if k.count(func() { a.settingsPage(k, cat) }) == 0 {
+						continue
+					}
+					found = true
+					ui.Column().Key(cat).Children(func() {
+						ui.Row().Style(style.Gap(8), style.Align(style.Center), style.Margin(22, 0, -10, 4)).Children(func() {
+							ui.Box().Style(style.Width(22), style.Height(22), style.Radius(8), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true), style.Background(k.ink.hover)).Children(func() {
+								ui.Icon(settingsCategories[cat].icon).Style(style.Width(14), style.Height(14), style.TextColor(k.ink.muted))
+							})
+							ui.Text(settingsCategories[cat].label).Style(style.FontSize(16), style.FontWeight(700))
+						})
+						a.settingsPage(k, cat)
+					})
+				}
+				if !found {
+					ui.Column().Style(style.Padding(80, 0), style.Gap(8), style.Align(style.Center)).Children(func() {
+						ui.Icon(iconSearch).Style(style.Width(28), style.Height(28), style.TextColor(k.ink.faint))
+						ui.Text("没有找到「"+strings.TrimSpace(a.settingsView.query)+"」相关的设置").Style(style.FontSize(14), style.TextColor(k.ink.muted))
+					})
+				}
+			})
 		})
 	})
 }
@@ -880,7 +867,7 @@ func (a *app) settingsPage(k *settingsKit, category settingsCategory) {
 }
 
 func (a *app) settingsAccountPage(k *settingsKit) {
-	c, ink := k.c, k.ink
+	ink := k.ink
 	// The account and what it is told of the plays: one card.
 	k.group("网易云账号", func() {
 		defer a.scrobbleRow(k)
@@ -912,11 +899,11 @@ func (a *app) settingsAccountPage(k *settingsKit) {
 						})
 					}
 				})
-				// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … }) (left as it is: the if has an init, an else, or leaves the function)
-				if b := k.button("logout", "退出登录", iconSignOut, false, true); b.Clicked() {
+				b := k.button("logout", "退出登录", iconSignOut, false, true)
+				b.OnClick(func() {
 					a.growFrom("sign-out", b, 14)
 					a.askSignOut()
-				}
+				})
 			})
 		})
 	})
@@ -924,14 +911,13 @@ func (a *app) settingsAccountPage(k *settingsKit) {
 
 // scrobbleRow is whether the plays count on NetEase, under the account.
 func (a *app) scrobbleRow(k *settingsKit) {
-	c, s := k.c, &a.settings
+	s := &a.settings
 	if !scrobbleWorks {
 		// Shown, but not to be turned on, while NetEase counts none of
 		// the plays told it: off whatever 1.2.0 kept.
 		k.rowOf(settingRow{label: "计入网易云听歌记录", badge: "未开放", desc: "网易云目前不会计入第三方客户端发来的听歌记录，修好后再开放",
 			tip: "把听完或听满 30 秒的歌计入账号的听歌时长和排行"}, func() {
-			off := false
-			settingSwitch(&off).Key("scrobble").Label("计入网易云听歌记录（未开放）").Disabled(true)
+			settingSwitch(ui.NewSignal(false)).Key("scrobble").Label("计入网易云听歌记录（未开放）").Disabled(true)
 		})
 		return
 	}
@@ -942,7 +928,7 @@ func (a *app) scrobbleRow(k *settingsKit) {
 }
 
 func (a *app) settingsPlaybackPage(k *settingsKit) {
-	c, s := k.c, &a.settings
+	s := &a.settings
 	k.group("音质与声音", func() {
 		k.rowOf(settingRow{label: "播放音质", desc: "无损与 Hi-Res 需要黑胶 VIP，超清母带需要黑胶 SVIP，切换后立即生效",
 			tip: "会员不够时，播放所能播放的最高音质"}, func() {
@@ -1012,17 +998,21 @@ func (a *app) settingsPlaybackPage(k *settingsKit) {
 			effectsRow, desc = k.stateRow, a.presetLabel()
 		}
 		effectsRow("音效", desc, func() {
-			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-			if settingSwitch(&s.Effects.On).Key("effects-on").Label("开启音效").Changed() {
+			on := ui.NewSignal(s.Effects.On)
+			sw := settingSwitch(on)
+			sw.Key("effects-on")
+			sw.Label("开启音效")
+			sw.OnChange(func() {
+				s.Effects.On = on.Peek()
 				a.effectsChanged()
-			}
+			})
 		})
 		k.sub("均衡器与预设", "", true, func() {
-			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … }) (left as it is: the if has an init, an else, or leaves the function)
-			if b := k.button("effects-open", "调节…", nil, false, false); b.Clicked() {
+			b := k.button("effects-open", "调节…", nil, false, false)
+			b.OnClick(func() {
 				a.growFrom("effects", b, 14)
 				a.openEffects()
-			}
+			})
 		})
 		a.outputRow(k.row)
 		a.exclusiveRow(k)
@@ -1102,10 +1092,10 @@ func (a *app) settingsThemeGroup(k *settingsKit) {
 					if ac.hex != "" {
 						fill = accentFor(style.Hex(ac.hex), dark)
 					}
-					if a.accentSwatch(ink, "主题色："+ac.label, !cover && s.Accent == ac.hex, func(b ui.Element) { b.Background(fill) }).Key("accent-" + ac.id) {
+					a.accentSwatch("accent-"+ac.id, ink, "主题色："+ac.label, !cover && s.Accent == ac.hex, func(b ui.Element) { b.Style(style.Background(fill)) }, func() {
 						s.Accent, s.AccentCover = ac.hex, false
 						a.changed()
-					}
+					})
 				}
 				// TODO(mygo 1.0): .Background(ink.line) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Box().Key("accent-rule").Style(style.Width(1), style.Height(16), style.Margin(0, 6), style.Background(ink.line))
@@ -1114,30 +1104,29 @@ func (a *app) settingsThemeGroup(k *settingsKit) {
 					if a.sysAccent != "" {
 						sys = accentFor(style.Hex(a.sysAccent), dark)
 					}
-					if a.accentSwatch("accent-system", ink, onSystem("跟随", "主题色"), !cover && s.Accent == accentSystem, func(b ui.Element) {
-						b.Style(style.Background(sys)).Center().Children(func() { ui.Icon(iconMonitor).Style(style.Width(11), style.Height(11), style.TextColor(white)) })
-					}) {
+					a.accentSwatch("accent-system", ink, onSystem("跟随", "主题色"), !cover && s.Accent == accentSystem, func(b ui.Element) {
+						b.Style(style.Background(sys), style.Align(style.Center), style.Justify(style.Center)).Children(func() { ui.Icon(iconMonitor).Style(style.Width(11), style.Height(11), style.TextColor(white)) })
+					}, func() {
 						s.Accent, s.AccentCover = accentSystem, false
 						a.changed()
-					}
+					})
 				}
 				art := ""
 				if tr := a.pl.Current(); tr != nil {
 					art = tr.Album.PicURL
 				}
-				if a.accentSwatch("accent-cover", ink, "跟随当前歌曲的封面", cover, func(b ui.Element) {
+				a.accentSwatch("accent-cover", ink, "跟随当前歌曲的封面", cover, func(b ui.Element) {
 					if art == "" {
-						b.Style(style.Background(ink.hover)).Center().Children(func() {
-							// TODO(mygo 1.0): .TextColor(ink.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+						b.Style(style.Background(ink.hover), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
 							ui.Icon(iconDisc).Style(style.Width(12), style.Height(12), style.TextColor(ink.muted))
 						})
 						return
 					}
 					b.Children(func() { a.coverFill(art, 60, 11) })
-				}) {
+				}, func() {
 					s.AccentCover = !cover
 					a.changed()
-				}
+				})
 				own := s.Accent != "" && s.Accent != accentSystem
 				for _, ac := range accentColors {
 					if ac.hex == s.Accent {
@@ -1145,10 +1134,10 @@ func (a *app) settingsThemeGroup(k *settingsKit) {
 					}
 				}
 				var at ui.Rect
-				if a.accentSwatch("accent-custom", ink, "自定义主题色", !cover && own, func(b ui.Element) {
+				a.accentSwatch("accent-custom", ink, "自定义主题色", !cover && own, func(b ui.Element) {
 					at = b.Bounds()
 					b.Draw(func(pt *ui.Painter, r ui.Rect) { colorWheel(pt, r) })
-				}) {
+				}, func() {
 					a.growFromRect("accent", at, at.H/2) // the picker flies out of the wheel
 					draft := base.accent
 					if hex := a.chosenAccent(); hex != "" {
@@ -1156,7 +1145,7 @@ func (a *app) settingsThemeGroup(k *settingsKit) {
 					}
 					a.settingsView.accentDraft = accentPick{open: true, color: draft}
 					a.redraw()
-				}
+				})
 			})
 		})
 	})
@@ -1164,34 +1153,26 @@ func (a *app) settingsThemeGroup(k *settingsKit) {
 
 // accentSwatch is a swatch of the accent row: a round of 22, filled by
 // fill, ringed 3 out while it is chosen and lifting a little under the
-// pointer. It reports a click.
-func (a *app) accentSwatch(key any, ink paneInk, label string, on bool, fill func(dot ui.Element)) bool {
+// pointer. It runs pick as it is clicked.
+func (a *app) accentSwatch(key any, ink paneInk, label string, on bool, fill func(dot ui.Element), pick func()) {
 	// The ring is the swatch's outline, 2 wide, leaving 2 between it and
 	// the round: both laid out in the swatch and moved by its pose, so
 	// they stay on one center at any scale.
 	const box, dot = 30, 22
-	b := ui.ButtonBase().Key(key).Style(style.Width(box), style.Height(box), style.Radius(999), style.Align(style.Center), style.Justify(style.Center)).FocusRing(false).Label(label).Tooltip(label)
-	// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-	ring := ui.NewAnimated(b2f(on), motionHover)
-	pose := style.Transform{}
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	if b.Hovered() && !on {
-		pose.Scale = 1.08
-	}
-	// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-	b.AnimatePose(a.pressedLift(b, pose), motionHover)
+	b := ui.ButtonBase().Key(key).Style(
+		style.Width(box), style.Height(box), style.Radius(999), style.Align(style.Center), style.Justify(style.Center),
+		style.When(!on, style.Hover(style.Scale(1.08))),
+		style.Pressed(style.Scale(0.94)),
+		ui.Animate(&ui.Transition{Pose: true, Animation: motionHover}),
+	).FocusRing(false).Label(label).Tooltip(label)
+	b.OnClick(pick)
 	b.Children(func() {
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if ring > 0.01 {
-			// TODO(mygo 1.0): .Border(ink.text.Alpha(ring)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderWidth(…), s.BorderColor(…), or the style s.Dynamic(func() s.Attr {…})
-			ui.Box().Key("ring").Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0), style.Radius(999), style.BorderWidth(2), style.BorderColor(ink.text.Alpha(ring.Get()))).PassThrough(true)
+		if on {
+			ui.Box().Key("ring").Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0), style.Radius(999), style.BorderWidth(2), style.BorderColor(ink.text)).PassThrough(true)
 		}
-		// TODO(mygo 1.0): .Border(ink.line) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderWidth(…), s.BorderColor(…), or the style s.Dynamic(func() s.Attr {…})
 		d := ui.Box().Key("dot").Style(style.Width(dot), style.Height(dot), style.Radius(999), style.BorderWidth(0.5), style.BorderColor(ink.line))
 		fill(d)
 	})
-	// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-	return b.Clicked()
 }
 
 func (a *app) settingsStoragePage(k *settingsKit) {
@@ -1355,7 +1336,7 @@ func (k *settingsKit) cacheMeter(key, label string, used int64, limitMB int, lit
 		k.hits++
 		return
 	}
-	c, ink := k.c, k.ink
+	ink := k.ink
 	first := k.rows == 0
 	k.rows++
 	line := ink.line.Alpha(0.75)
@@ -1424,30 +1405,32 @@ func (a *app) settingsSystemPage(k *settingsKit) {
 			k.toggle("global-keys", "全局快捷键", &s.GlobalKeys, false, a.applyGlobalKeys)
 		})
 		k.sub("自定义快捷键", "", s.GlobalKeys, func() {
-			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … }) (left as it is: the if has an init, an else, or leaves the function)
-			if b := k.button("shortcut-custom", "自定义…", nil, false, false); b.Clicked() {
+			b := k.button("shortcut-custom", "自定义…", nil, false, false)
+			b.OnClick(func() {
 				a.growFrom("shortcut-editor", b, 14)
 				a.openShortcutEditor()
-			}
+			})
 		})
 	})
 	k.group("启动", func() {
 		login := a.openAtLogin()
 		k.row("开机时启动", onSystem("登录", "后自动打开 Cloudy"), func() {
-			on := login
-			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-			if settingSwitch(&on).Key("open-at-login").Label("开机时启动").Changed() {
-				a.setOpenAtLogin(on)
-			}
+			on := ui.NewSignal(login)
+			sw := settingSwitch(on)
+			sw.Key("open-at-login")
+			sw.Label("开机时启动")
+			sw.OnChange(func() { a.setOpenAtLogin(on.Peek()) })
 		})
 		k.row("托盘图标", "在通知栏或菜单栏保留图标；关掉后关闭窗口直接退出。这是行为开关，对性能影响很小", func() {
-			on := !s.HideTray
-			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-			if settingSwitch(&on).Key("show-tray").Label("托盘图标").Changed() {
-				s.HideTray = !on
+			on := ui.NewSignal(!s.HideTray)
+			sw := settingSwitch(on)
+			sw.Key("show-tray")
+			sw.Label("托盘图标")
+			sw.OnChange(func() {
+				s.HideTray = !on.Peek()
 				a.changed()
 				a.applyTray()
-			}
+			})
 		})
 		k.sub("隐藏到托盘", "开机自动打开时不弹出窗口，从托盘图标打开", login && !s.HideTray, func() {
 			k.toggle("start-hidden", "开机启动时隐藏到托盘", &s.StartHidden, false, nil)
@@ -1579,28 +1562,35 @@ func (a *app) settingSlider(label string, v *float64, on bool, ink paneInk) {
 	if !on {
 		opacity = 0.4
 	}
+	value := ui.NewSignal(*v)
+	ui.Watch(value.Get, func(x, _ float64) { *v = x })
+	pct := ui.NewMemo(func() int { return int(value.Get()*100 + 0.5) })
 	ui.Row().Style(style.Gap(10), style.Align(style.Center), style.Opacity(opacity)).Children(func() {
-		s := ui.SliderBase(v, 0, 1, ui.SliderOptions{Step: 0.01}).Key("slider").Style(style.Width(200), style.Height(22), style.Cursor(style.CursorPointer)).FocusRing(false).Label(label).Disabled(!on)
-		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-		if s.Changed() {
+		s := ui.SliderBase(value, 0, 1, ui.SliderOptions{Step: 0.01})
+		s.Key("slider")
+		s.Style(style.Width(200), style.Height(22), style.Cursor(style.CursorPointer))
+		s.FocusRing(false)
+		s.Label(label)
+		s.Disabled(!on)
+		s.OnChange(func() {
+			*v = value.Peek()
 			a.settingsView.dirty = true
 			a.redraw()
-		}
-		// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
-		held := s.Pressed()
-		if a.settingsView.dirty && !held {
-			a.settingsView.dirty = false
-			a.settings.save()
-		}
-		thick := float32(4)
-		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-		if s.Hovered() || held {
-			thick = 5
-		}
-		// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-		thick = ui.NewAnimated(thick, ui.Snappy)
-		at, accent := float32(*v), a.pal.accent
+		})
+		s.OnPress(func(down bool) {
+			if down {
+				a.settingsView.dirty = true
+				return
+			}
+			if a.settingsView.dirty {
+				a.settingsView.dirty = false
+				a.settings.save()
+			}
+		})
+		const thick = float32(4)
+		accent := a.pal.accent
 		s.Draw(func(p *ui.Painter, r ui.Rect) {
+			at := float32(value.Peek())
 			y := r.Y + (r.H-thick)/2
 			p.Fill(ui.Rect{X: r.X, Y: y, W: r.W, H: thick}, ink.press, thick/2)
 			p.Fill(ui.Rect{X: r.X, Y: y, W: max(thick, r.W*at), H: thick}, accent, thick/2)
@@ -1609,7 +1599,6 @@ func (a *app) settingSlider(label string, v *float64, on bool, ink paneInk) {
 			p.Shadow(k, knob/2, 0, 1, 4, 0, style.RGBA(0, 0, 0, 0.3))
 			p.Fill(k, white, knob/2)
 		})
-		// TODO(mygo 1.0): .TextColor(ink.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Textf("%d%%", int(*v*100+0.5)).Style(style.FontSize(12), style.FontFeatures("tnum"), style.TextColor(ink.muted), style.Width(36), style.TextAlign(style.End))
+		ui.Textf("%d%%", pct).Style(style.FontSize(12), style.FontFeatures("tnum"), style.TextColor(ink.muted), style.Width(36), style.TextAlign(style.End))
 	})
 }

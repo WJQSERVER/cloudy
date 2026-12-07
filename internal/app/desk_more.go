@@ -32,7 +32,6 @@ const (
 // deskMore is the panel's own state.
 type deskMore struct {
 	opened   time.Time
-	frames   int
 	fonts    bool // the font list is open
 	pick     bool // the color picker is open
 	h, sat   float32
@@ -173,7 +172,7 @@ func (a *app) openDeskMore() {
 		}
 	})
 	m := &a.desk.more
-	m.opened, m.frames, m.fonts, m.query = time.Now(), 0, false, ""
+	m.opened, m.fonts, m.query = time.Now(), false, ""
 	c, _ := deskColorOf(a.settings.DeskColor)
 	if strings.HasPrefix(a.settings.DeskColor, "#") {
 		m.h, m.sat, m.val = toHSV(c)
@@ -271,32 +270,27 @@ func (a *app) deskMoreSet(fit bool) {
 // deskMoreView is the more panel: a card of the tools' stuff, its head and
 // its groups one under another, scrolling if they don't fit.
 func (a *app) deskMoreView() {
-	c := ui.Current()
 	a.floatTheme()
-	s, m := &a.settings, &a.desk.more
+	s := &a.settings
 	lamp := a.deskLookOf("glass").sung
-	fade := ui.Animation{Duration: 140 * time.Millisecond}
 	lines, _ := a.shownLyrics()
 	hasTrans, hasRoman := false, false
 	for _, l := range lines {
 		hasTrans = hasTrans || l.Translation != ""
 		hasRoman = hasRoman || l.Roman != ""
 	}
-	// It comes in from a little lower and smaller, once.
-	m.frames++
-	pose := style.Transform{}
-	if m.frames <= 1 {
-		// TODO(mygo 1.0): style.Transform has no Fade: fade with s.Opacity(1 - fade) (Fade 1 was left out)
-		pose = style.Transform{Y: 10, Scale: 0.97}
-		// TODO(mygo 1.0): c.AnimationFrame is gone: an animated value (ui.NewAnimated, ui.Spring) or ui.OnFrame asks for frames while it moves; in a Draw, p.RepaintNext()
-		c.AnimationFrame()
-	}
-
 	ui.Box().Key("edge").Style(style.Width(style.Fill), style.Height(style.Fill), style.Padding(deskMoreEdge)).Children(func() {
 		// TODO(mygo 1.0): .Background(a.miniSurface().Alpha(0.97)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		card := ui.Column().Key("card").Style(style.Width(style.Fill), style.Height(style.Fill), style.Radius(26), style.Background(a.miniSurface().Alpha(0.97)), style.BorderWidth(1), style.BorderColor(white.Alpha(0.12)), style.Shadow(style.BoxShadow{X: 0, Y: 12, Blur: 32, Spread: -10, Color: style.RGBA(0, 0, 0, 0.6)}), style.Overflow(style.Clip))
-		// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-		card.AnimatePose(pose, ui.Animation{Spring: ui.SpringOptions{Duration: 320 * time.Millisecond, Bounce: 0.14}})
+		if a.motion != motionOff {
+			// It comes in from a little lower and smaller, or only fades
+			// with less motion.
+			enter := []style.Attr{style.Opacity(0)}
+			if a.motion == motionFull {
+				enter = append(enter, style.Y(10), style.Scale(0.97))
+			}
+			card.Style(style.Enter(enter...), ui.Animate(&ui.Transition{Pose: true, Opacity: true, Animation: ui.Animation{Spring: ui.SpringOptions{Duration: 320 * time.Millisecond, Bounce: 0.14}}}))
+		}
 		card.Children(func() {
 			// A glow of the lyrics' color at the top, faint.
 			// TODO(mygo 1.0): .Gradient(lamp.Alpha(0.16)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, ui.GradientFill(ui.LinearGradient{…}), or the style s.Dynamic(func() s.Attr {…})
@@ -357,7 +351,6 @@ func (a *app) deskMoreView() {
 				a.deskGroup("样式", func(func()) { a.deskStylePicks(lamp) })
 				a.deskGroup("配色", func(func()) { a.deskSwatches(lamp) })
 				a.deskGroup("字体", func(func()) { a.deskFontSelect(lamp) })
-				_ = fade
 			})
 		})
 	})
@@ -377,16 +370,11 @@ func (a *app) deskMoreHead(lamp style.Color) {
 			ui.Text("桌面歌词").Style(style.FontSize(15), style.FontWeight(700), style.TextColor(white))
 			ui.Text("改动会立刻显示在歌词上").Style(style.FontSize(11), style.TextColor(white.Alpha(0.5)))
 		})
-		b := ui.ButtonBase().Key("close").Style(style.Width(28), style.Height(28), style.Radius(14), style.Align(style.Center), style.Justify(style.Center)).FocusRing(false).Label("关闭")
-		bg, fg := white.Alpha(0.06), white.Alpha(0.7)
-		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-
-		b.Style(style.Hover(style.Background(white.Alpha(0.14)), style.TextColor(white)))
-		b.Style(ui.Animate(&ui.Transition{Colors: true, Animation: fade}))
-		// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-		b.Style(style.Background(white.Alpha(0.06))).Style(style.TextColor(white.Alpha(0.7))).Children(func() {
+		b := ui.ButtonBase().Key("close").Style(style.Width(28), style.Height(28), style.Radius(14), style.Align(style.Center), style.Justify(style.Center),
+			style.Background(white.Alpha(0.06)), style.TextColor(white.Alpha(0.7)),
+			style.Hover(style.Background(white.Alpha(0.14)), style.TextColor(white)),
+			ui.Animate(&ui.Transition{Colors: true, Animation: fade})).FocusRing(false).Label("关闭")
+		b.Children(func() {
 			ui.Icon(iconX).Style(style.Width(11), style.Height(11))
 		})
 		b.OnClick(func() {
@@ -413,27 +401,32 @@ func (a *app) deskGroup(heading string, body func(rule func())) {
 
 // deskToggle is a row of a group that turns a setting on or off.
 func (a *app) deskToggle(key, label, note string, on *bool, fit bool, lamp style.Color) {
-	fade := ui.Animation{Duration: 140 * time.Millisecond}
-	b := ui.ButtonBase().Key(key).Style(style.Padding(9, 10), style.Gap(12), style.Radius(14), style.Align(style.Center)).FocusRing(false).Label(label)
-	bg := style.Transparent
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
+	a.deskToggleWith(key, label, note, on, fit, lamp, nil)
+}
 
-	b.Style(style.Hover(style.Background(white.Alpha(0.05))))
-	b.Style(ui.Animate(&ui.Transition{Colors: true, Animation: fade}))
-	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-	b.Style(style.Background(style.Transparent)).Children(func() {
+// deskToggleWith is deskToggle, doing set with what it is turned to, as it
+// is turned.
+func (a *app) deskToggleWith(key, label, note string, on *bool, fit bool, lamp style.Color, set func(bool)) {
+	fade := ui.Animation{Duration: 140 * time.Millisecond}
+	b := ui.ButtonBase().Key(key).Style(style.Padding(9, 10), style.Gap(12), style.Radius(14), style.Align(style.Center),
+		style.Hover(style.Background(white.Alpha(0.05))),
+		ui.Animate(&ui.Transition{Colors: true, Animation: fade})).FocusRing(false).Label(label)
+	lit := ui.NewSignal(*on)
+	b.Children(func() {
 		ui.Column().Key("words").Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(3)).PassThrough(true).Children(func() {
 			ui.Text(label).Style(style.FontSize(13), style.FontWeight(600), style.TextColor(white.Alpha(0.94)))
 			if note != "" {
 				ui.Text(note).Style(style.FontSize(11), style.TextColor(white.Alpha(0.48)))
 			}
 		})
-		a.deskSwitch(*on, lamp)
+		a.deskSwitchOf(lit.Get, lamp)
 	})
-	// TODO(mygo 1.0): this handler changes *on, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 	b.OnClick(func() {
-		*on = !*on
+		lit.Set(!lit.Get())
+		*on = lit.Get()
+		if set != nil {
+			set(lit.Get())
+		}
 		a.deskMoreSet(fit)
 	})
 }
@@ -481,10 +474,7 @@ func (a *app) deskSwitchOf(on func() bool, lamp style.Color) {
 // what it is turned to.
 func (a *app) deskToggleDo(key, label, note string, on bool, lamp style.Color, set func(bool)) {
 	v := on
-	a.deskToggle(key, label, note, &v, false, lamp)
-	if v != on {
-		set(v)
-	}
+	a.deskToggleWith(key, label, note, &v, false, lamp, set)
 }
 
 // deskAlignPicks are where lying lines line up, a capsule each (#173).
@@ -511,17 +501,15 @@ func (a *app) deskAlignPicks(lamp style.Color) {
 // name (#173). Saved once let go, not at every step of a drag.
 func (a *app) deskOpacitySlider(lamp style.Color) {
 	s, m := &a.settings, &a.desk.more
-	v := a.deskOpacity()
+	v := ui.NewSignal(a.deskOpacity())
 	ui.Column().Key("opacity").Style(style.Gap(8), style.Padding(10, 10, 12, 10)).Children(func() {
 		ui.Row().Key("head").Style(style.Align(style.Center)).Children(func() {
 			ui.Text("不透明度").Style(style.FontSize(13), style.FontWeight(600), style.TextColor(white.Alpha(0.94)), style.Grow(1))
-			ui.Textf("%d%%", int(math.Round(float64(v)*100))).Style(style.FontSize(12), style.FontFeatures("tnum"), style.TextColor(white.Alpha(0.6)))
+			ui.Text(func() string { return strconv.Itoa(int(math.Round(float64(v.Get())*100))) + "%" }).
+				Style(style.FontSize(12), style.FontFeatures("tnum"), style.TextColor(white.Alpha(0.6)))
 		})
 		bar := ui.Box().Key("track").Style(style.Height(20), style.Cursor(style.CursorPointer)).Label("歌词不透明度")
-		// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
-		if bar.Pressed() {
-			// TODO(mygo 1.0): PointerPosition is gone: .OnPointerMove(func(x, y float32) { … }), or X and Y of .OnPointer's ui.PointerEvent
-			x, _, _ := bar.PointerPosition()
+		take := func(x float32) {
 			if w := bar.LayoutBounds().W; w > 0 {
 				k := clamp01(x / w)
 				o := deskOpacityMin + (1-deskOpacityMin)*float64(k)
@@ -531,19 +519,32 @@ func (a *app) deskOpacitySlider(lamp style.Color) {
 				}
 				if o != s.DeskOpacity {
 					s.DeskOpacity = o
+					v.Set(float32(o))
 					if a.deskWin != nil {
-						// TODO(mygo 1.0): w.Invalidate() only repaints in 1.0, and runs no view again: keep what the view shows in signals, and set them (from a goroutine, in c.Post or w.Update)
 						a.deskWin.Invalidate()
 					}
 				}
 			}
-			m.opacityDrag = true
-		} else if m.opacityDrag {
-			m.opacityDrag = false
-			a.changed()
 		}
-		k := (v - deskOpacityMin) / (1 - deskOpacityMin)
+		bar.OnPointer(func(ev ui.PointerEvent) {
+			switch ev.Kind {
+			case ui.PointerPress:
+				m.opacityDrag = true
+				take(ev.X)
+			case ui.PointerMove:
+				if m.opacityDrag {
+					take(ev.X)
+				}
+			case ui.PointerRelease, ui.PointerCancel:
+				if m.opacityDrag {
+					m.opacityDrag = false
+					a.changed()
+				}
+			}
+		})
 		bar.Draw(func(p *ui.Painter, r ui.Rect) {
+			v := a.deskOpacity()
+			k := (v - deskOpacityMin) / (1 - deskOpacityMin)
 			track := ui.Rect{X: r.X, Y: r.Y + r.H/2 - 3, W: r.W, H: 6}
 			p.Fill(track, white.Alpha(0.12), 3)
 			p.Fill(ui.Rect{X: track.X, Y: track.Y, W: track.W * k, H: track.H}, lamp, 3)

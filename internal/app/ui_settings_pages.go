@@ -18,10 +18,9 @@ import (
 // choiceCards are cards to choose one of, perRow to a row, each a
 // picture thumb builds over its label, with nothing about it but, on
 // the one chosen, a ring: chosen is the one chosen now, or none of them
-// for -1. It returns the one picked, if one was.
-func (a *app) choiceCards(key, what string, labels []string, chosen, perRow int, thumb func(i int)) (int, bool) {
+// for -1. pick runs with the one picked.
+func (a *app) choiceCards(key, what string, labels []string, chosen, perRow int, thumb func(i int), pick func(int)) {
 	ink := a.inkOn(false)
-	picked, ok := 0, false
 	accent := a.pal.accent
 	ui.Column().Key(key).Style(mygostyle.Padding(16, 16, 10, 16), mygostyle.Gap(12)).Children(func() {
 		for from := 0; from < len(labels); from += perRow {
@@ -34,28 +33,23 @@ func (a *app) choiceCards(key, what string, labels []string, chosen, perRow int,
 						continue
 					}
 					l, on := labels[i], i == chosen
-					card := ui.ButtonBase().Key(i).Style(mygostyle.Grow(1), mygostyle.Basis(0), mygostyle.MinWidth(0), mygostyle.Padding(4), mygostyle.Radius(14), mygostyle.Background(mygostyle.Transparent)).FocusRing(false).
+					card := ui.ButtonBase().Key(i).Style(mygostyle.Grow(1), mygostyle.Basis(0), mygostyle.MinWidth(0), mygostyle.Padding(4), mygostyle.Radius(14), mygostyle.Background(mygostyle.Transparent),
+						mygostyle.Hover(mygostyle.Scale(1.04)),
+						mygostyle.Pressed(mygostyle.Scale(0.97)),
+						ui.Animate(&ui.Transition{Pose: true, Animation: ui.Snappy}),
+					).FocusRing(false).
 						Label(what + "：" + l).Selected(on)
-					// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-					ring := ui.NewAnimated(b2f(on), ui.Snappy)
-					pose := mygostyle.Transform{}
-					// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
-					// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-					switch {
-					case card.Pressed():
-						pose.Scale = 0.97
-					case card.Hovered():
-						pose.Scale = 1.04
+					ring := float32(0)
+					if on {
+						ring = 1
 					}
-					// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-					card.AnimatePose(pose, ui.Snappy)
 					card.Draw(func(p *ui.Painter, r ui.Rect) {
 						if ring > 0.01 {
 							// About the picture, a little way off it, as far all
 							// round: the card's padding of 4 is the gap and the
 							// ring, inside its edge, and its corners are the
 							// picture's, 8, as far out.
-							p.Border(ui.Rect{X: r.X, Y: r.Y, W: r.W, H: thumbHeight + 8}, accent.Alpha(ring.Get()), 2, 8+4)
+							p.Border(ui.Rect{X: r.X, Y: r.Y, W: r.W, H: thumbHeight + 8}, accent.Alpha(ring), 2, 8+4)
 						}
 					})
 					card.Children(func() {
@@ -71,43 +65,51 @@ func (a *app) choiceCards(key, what string, labels []string, chosen, perRow int,
 					})
 					// TODO(mygo 1.0): this handler changes picked, ok, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 					card.OnClick(func() {
-						picked, ok = i, true
+						pick(i)
 					})
 				}
 			})
 		}
 	})
-	return picked, ok
 }
 
 // settingSwitch is the switch of the settings: larger than the theme's,
 // its knob springing across.
-func settingSwitch(on *bool) ui.Element {
-	c := ui.Current()
-	t := c.Theme()
+func settingSwitch(on *ui.Signal[bool]) ui.Element {
+	t := ui.Current().Theme()
 	sw := ui.SwitchBase(on).Style(mygostyle.Width(44), mygostyle.Height(26), mygostyle.Radius(13), mygostyle.NoShrink(true)).FocusRing(false)
-	// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-	pos := ui.NewAnimated(b2f(*on), ui.Snappy)
+	// The knob's place and the stretch of a held one move as animated
+	// values, which the drawing reads and repaints with.
+	pos := ui.NewAnimated(b2f(on.Peek()), ui.Snappy)
+	ui.Watch(func() float32 { return b2f(on.Get()) }, func(_, cur float32) { pos.Set(cur) })
+	held := ui.NewSignal(false)
+	sw.OnPress(func(down bool) { held.Set(down) })
 	// Held, the knob stretches toward the side it would go to, as iOS's.
-	held := float32(0)
-	// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
-	if sw.Pressed() {
-		held = 1
-	}
-	stretch := switchStretch * max(0, sw.AnimateTo("held", held, motionPress))
+	stretch := ui.NewAnimated(0, motionPress)
+	ui.Watch(held.Get, func(_, down bool) {
+		if down {
+			stretch.Set(switchStretch)
+		} else {
+			stretch.Set(0)
+		}
+	})
 	off := mygostyle.RGBA(120, 120, 128, 0.3)
 	if t.Dark {
 		off = mygostyle.RGBA(120, 120, 128, 0.42)
 	}
-	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-	sw.Style(mygostyle.Background(off.Mix(t.Accent, min(max(pos.Get(), 0), 1))))
+	accent := t.Accent
+	sw.Style(mygostyle.Background(func() mygostyle.Color {
+		return off.Mix(accent, clamp01(pos.Get()))
+	}))
 	sw.Draw(func(p *ui.Painter, r ui.Rect) {
 		const in = 2
 		d := r.H - 2*in
-		knob := switchKnob(r, in, pos.Get(), stretch)
+		knob := switchKnob(r, in, pos.Peek(), stretch.Peek())
 		p.Shadow(knob, d/2, 0, 1.5, 4, 0, mygostyle.RGBA(0, 0, 0, 0.28))
 		p.Fill(knob, white, d/2)
 	})
+	ui.Watch(func() float32 { return pos.Get() }, func(_, _ float32) { sw.Repaint() })
+	ui.Watch(func() float32 { return stretch.Get() }, func(_, _ float32) { sw.Repaint() })
 	return sw
 }
 
@@ -202,32 +204,32 @@ func (a *app) backdropCards() {
 			chosen = i + 1
 		}
 	}
-	picked, ok := a.choiceCards("backdrop-cards", "播放页背景", labels, chosen, 5, func(i int) {
+	a.choiceCards("backdrop-cards", "播放页背景", labels, chosen, 5, func(i int) {
 		if i == 0 {
 			a.sceneThumbnail("", true)
 			return
 		}
 		a.sceneThumbnail(backdropScenes[i-1].id, false)
+	}, func(picked int) {
+		s.Fog = picked > 0
+		if picked > 0 {
+			s.FogStyle = backdropScenes[picked-1].id
+			// One of the effects that cost power, turned on, leaves the saver.
+			a.leavePowerSaver()
+		}
+		a.changed()
 	})
-	if !ok {
-		return
-	}
-	s.Fog = picked > 0
-	if picked > 0 {
-		s.FogStyle = backdropScenes[picked-1].id
-		// One of the effects that cost power, turned on, leaves the saver.
-		a.leavePowerSaver()
-	}
-	a.changed()
 }
 
 func (a *app) settingsNowPlayingPage(k *settingsKit) {
-	c, s := k.c, &a.settings
+	s := &a.settings
 	effect := func(key, label string, on *bool) {
 		k.toggle(key, label, on, false, a.leavePowerSaver)
 	}
 	slider := func(label string, v *float64, on bool) {
-		k.sub(label, "", on, func() { a.settingSlider(label, v, true, k.ink).Key(label) })
+		k.sub(label, "", on, func() {
+			ui.Box().Key(label).Children(func() { a.settingSlider(label, v, true, k.ink) })
+		})
 	}
 	if !k.probe && !k.searching {
 		a.nowPlayingPreview()
@@ -275,10 +277,10 @@ func (a *app) settingsNowPlayingPage(k *settingsKit) {
 			}
 		})
 		k.sub("倾斜度", "0% 为直上直下", s.LyricPerspective, func() {
-			a.settingSlider("倾斜度", &s.LyricTilt, s.LyricPerspective, k.ink).Key("lyric-tilt")
+			ui.Box().Key("lyric-tilt").Children(func() { a.settingSlider("倾斜度", &s.LyricTilt, s.LyricPerspective, k.ink) })
 		})
 		k.sub("回弹强度", "0% 为平滑滚动", s.LyricPerspective, func() {
-			a.settingSlider("回弹强度", &s.LyricBounce, s.LyricPerspective, k.ink).Key("lyric-bounce")
+			ui.Box().Key("lyric-bounce").Children(func() { a.settingSlider("回弹强度", &s.LyricBounce, s.LyricPerspective, k.ink) })
 		})
 		k.row("模糊其余歌词", "离正在唱的一句越远越模糊", func() {
 			k.toggle("lyric-blur", "模糊其余歌词", &s.LyricBlur, false, nil)
@@ -286,7 +288,7 @@ func (a *app) settingsNowPlayingPage(k *settingsKit) {
 		// Only while some lyrics blur: the perspective ones always do.
 		blurs := s.LyricBlur || s.LyricPerspective
 		k.sub("模糊强度", "", blurs, func() {
-			a.settingSlider("模糊强度", &s.LyricBlurLevel, blurs, k.ink).Key("lyric-blur-level")
+			ui.Box().Key("lyric-blur-level").Children(func() { a.settingSlider("模糊强度", &s.LyricBlurLevel, blurs, k.ink) })
 		})
 		k.row("歌词字号", "鼠标移到播放页也能调", func() {
 			labels, values := scaleChoices(70, 160)
@@ -303,7 +305,9 @@ func (a *app) settingsLyricsPage(k *settingsKit) {
 	k.group("歌词内容", func() {
 		k.row("原文下方", "意译是翻译，音译是日语、韩语等的读音；播放页歌词上方和播放栏的翻译按钮也能切换", func() {
 			under := a.lyricUnder()
-			a.segmentedControl(&under, lyricUnderLabels, true, a.setLyricUnder).Key("lyric-under")
+			ui.Box().Key("lyric-under").Children(func() {
+				a.segmentedControl(&under, lyricUnderLabels, true, a.setLyricUnder)
+			})
 		})
 		k.row("整行亮起", "打开后当前这一行整行一起亮起；关闭时跟唱高亮，唱到哪里亮到哪里（逐字）", func() {
 			k.toggle("np-words", "整行亮起", &s.NpWholeLines, false, nil)
@@ -432,36 +436,37 @@ func materialThumb(p *ui.Painter, r ui.Rect, kind int, tint mygostyle.Color, dar
 // materialGroup chooses the window's material: a preset, or under
 // 自定义 each part of it.
 func (a *app) materialGroup(k *settingsKit) {
-	c, s := k.c, &a.settings
+	s := &a.settings
 	sv := &a.settingsView
 	k.group("材质", func() {
 		k.block("材质 纯色 封面色 液态玻璃 玻璃 背景", func() {
 			tint, dark := a.thumbTint(), a.pal.dark
-			picked, ok := a.choiceCards(c, "material-cards", "材质", []string{"纯色", "封面色", "液态玻璃"}, s.material(), 3, func(i int) {
+			a.choiceCards("material-cards", "材质", []string{"纯色", "封面色", "液态玻璃"}, s.material(), 3, func(i int) {
 				ui.Box().Key("material").Style(mygostyle.Height(thumbHeight)).Draw(func(p *ui.Painter, r ui.Rect) {
 					materialThumb(p, r, i, tint, dark)
 				})
-			})
-			if !ok || picked == s.material() {
-				return
-			}
-			switch picked {
-			case materialGlass:
-				// Asked first, as its switch asks.
-				sv.confirmGlass = true
-				return
-			case materialFlat:
-				s.GlobalGlass, s.SidebarGlass, s.MainGlass, s.LiquidGlass, s.GlassPanels = false, false, false, false, false
-				s.MenuPlain, s.DialogPlain, s.AnalysisPlain = false, false, false
-			case materialCover:
-				s.GlobalGlass, s.SidebarGlass, s.MainGlass, s.LiquidGlass, s.GlassPanels = false, true, true, true, true
-				s.MenuPlain, s.DialogPlain, s.AnalysisPlain = false, false, false
-				a.leavePowerSaver()
-				if a.chosenAccent() != "" {
-					a.toast = "已改用封面色背景，所选主题色将不再显示"
+			}, func(picked int) {
+				if picked == s.material() {
+					return
 				}
-			}
-			a.changed()
+				switch picked {
+				case materialGlass:
+					// Asked first, as its switch asks.
+					sv.confirmGlass = true
+					return
+				case materialFlat:
+					s.GlobalGlass, s.SidebarGlass, s.MainGlass, s.LiquidGlass, s.GlassPanels = false, false, false, false, false
+					s.MenuPlain, s.DialogPlain, s.AnalysisPlain = false, false, false
+				case materialCover:
+					s.GlobalGlass, s.SidebarGlass, s.MainGlass, s.LiquidGlass, s.GlassPanels = false, true, true, true, true
+					s.MenuPlain, s.DialogPlain, s.AnalysisPlain = false, false, false
+					a.leavePowerSaver()
+					if a.chosenAccent() != "" {
+						a.toast = "已改用封面色背景，所选主题色将不再显示"
+					}
+				}
+				a.changed()
+			})
 		})
 		a.pageImageRows(k)
 		open := sv.materialOpen
@@ -472,16 +477,15 @@ func (a *app) materialGroup(k *settingsKit) {
 		// What it opens: in a drawer, but as rows where a search looks.
 		parts := func() {
 			k.sub("全局液态玻璃", "通透的封面色背景，播放栏、菜单和对话框都用玻璃", true, func() {
-				on := s.GlobalGlass
-				// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-				if settingSwitch(&on).Key("global-glass").Label("切换全局液态玻璃").Changed() {
-					if on {
+				on := ui.NewSignal(s.GlobalGlass)
+				settingSwitch(on).Key("global-glass").Label("切换全局液态玻璃").OnChange(func() {
+					if on.Get() {
 						sv.confirmGlass = true
 					} else {
 						s.GlobalGlass = false
 						a.changed()
 					}
-				}
+				})
 			})
 			part := func(key, label string, stored *bool, after func()) {
 				if s.GlobalGlass {
@@ -605,10 +609,10 @@ func (a *app) materialGroup(k *settingsKit) {
 					}
 					clear = s.GlassClearDark
 				}
-				a.settingSlider("玻璃透明度", clear, true, k.ink).Key("玻璃透明度")
+				ui.Box().Key("玻璃透明度").Children(func() { a.settingSlider("玻璃透明度", clear, true, k.ink) })
 			})
 			k.sub("折射强度", "", refractive, func() {
-				a.settingSlider("折射强度", &s.GlassBend, true, k.ink).Key("折射强度")
+				ui.Box().Key("折射强度").Children(func() { a.settingSlider("折射强度", &s.GlassBend, true, k.ink) })
 			})
 		}
 		if k.probe || k.searching {
@@ -620,11 +624,10 @@ func (a *app) materialGroup(k *settingsKit) {
 			k.toggle("top-veil", "封面上的顶部遮罩", &s.TopVeil, false, nil)
 		})
 		k.row("省电模式", "一键关闭玻璃、封面旋转、微光和动态背景；再关一次恢复原样", func() {
-			on := s.PowerSaver
-			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-			if settingSwitch(&on).Key("power-saver").Label("省电模式").Changed() {
-				a.setPowerSaver(on)
-			}
+			on := ui.NewSignal(s.PowerSaver)
+			settingSwitch(on).Key("power-saver").Label("省电模式").OnChange(func() {
+				a.setPowerSaver(on.Get())
+			})
 		})
 	})
 }
@@ -648,12 +651,11 @@ func (a *app) settingsAppearancePage(k *settingsKit) {
 			}
 		})
 		k.row("启动动画", "关闭后每次启动直接进主界面，省下约 2.5 秒；只影响启动，不影响播放", func() {
-			on := !s.NoSplash
-			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-			if settingSwitch(&on).Key("splash").Label("启动动画").Changed() {
-				s.NoSplash = !on
+			on := ui.NewSignal(!s.NoSplash)
+			settingSwitch(on).Key("splash").Label("启动动画").OnChange(func() {
+				s.NoSplash = !on.Get()
 				a.changed()
-			}
+			})
 		})
 		// Only where the desktop asks for less motion, or it was turned on:
 		// elsewhere it changes nothing (PR #28).
@@ -716,20 +718,18 @@ func (a *app) settingsHomePage(k *settingsKit) {
 func (k *settingsKit) opens(key, name, label, desc string, open bool, toggle func()) {
 	o := &rowOpens{key: key, name: name, open: open, toggle: toggle}
 	k.rowOf(settingRow{label: label, desc: desc, opens: o}, func() {
-		c := k.c
-		bg := mygostyle.Color{}
-		if o.hovered {
-			bg = k.ink.hover
-		}
-		chevron := ui.Box().Key(key+"-chevron").Style(mygostyle.Width(30), mygostyle.Height(30), mygostyle.Radius(999), mygostyle.Align(mygostyle.Center), mygostyle.Justify(mygostyle.Center), mygostyle.NoShrink(true))
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-		chevron.Style(mygostyle.Background(chevron.AnimateColor("bg", bg, motionHover)))
+		chevron := ui.Box().Key(key+"-chevron").Style(
+			mygostyle.Width(30), mygostyle.Height(30), mygostyle.Radius(999),
+			mygostyle.Align(mygostyle.Center), mygostyle.Justify(mygostyle.Center), mygostyle.NoShrink(true),
+			mygostyle.GroupHover(mygostyle.Background(k.ink.hover)),
+			ui.Animate(&ui.Transition{Colors: true, Animation: motionHover}),
+		)
 		chevron.Children(func() {
-			// TODO(mygo 1.0): .TextColor(k.ink.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-			// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-			ui.Icon(iconDown).Style(mygostyle.Width(15), mygostyle.Height(15), mygostyle.TextColor(k.ink.muted)).Style(mygostyle.Rotate(chevron.AnimateTo("turn", -90*(1-b2f(open)), motionFast)))
+			ui.Icon(iconDown).Style(
+				mygostyle.Width(15), mygostyle.Height(15), mygostyle.TextColor(k.ink.muted),
+				mygostyle.Rotate(-90*(1-b2f(open))),
+				ui.Animate(&ui.Transition{Pose: true, Animation: motionFast}),
+			)
 		})
 	})
 }
@@ -740,23 +740,23 @@ func (k *settingsKit) rowOpening(o *rowOpens) ui.Element {
 	if o == nil {
 		return ui.Row()
 	}
-	row := ui.Row().Key(o.key).Role(ui.RoleDisclosure).Label(o.name).Expanded(o.open).FocusRing(false)
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	o.hovered, o.at = row.Hovered(), row.Bounds()
+	row := ui.Row().Key(o.key).Role(ui.RoleDisclosure).Label(o.name).Expanded(o.open).FocusRing(false).
+		Group().
+		Style(
+			mygostyle.Hover(mygostyle.Background(k.ink.hover)),
+			mygostyle.Pressed(mygostyle.Background(k.ink.press)),
+			ui.Animate(&ui.Transition{Colors: true, Animation: motionHover}),
+		)
+	row.OnHover(func(in bool) {
+		o.hovered = in
+		if in {
+			o.at = row.Bounds()
+		}
+	})
 	row.OnClick(func() {
+		o.at = row.Bounds()
 		o.toggle()
 	})
-	lit := mygostyle.Color{}
-	// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	switch {
-	case row.Pressed():
-		lit = k.ink.press
-	case row.Hovered():
-		lit = k.ink.hover
-	}
-	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-	o.lit = ui.NewAnimatedColor(lit, motionHover)
 	return row
 }
 
@@ -899,10 +899,7 @@ func (a *app) nowPlayingPreview() {
 			})
 			lines := ui.Column().Style(mygostyle.Grow(1), mygostyle.Shrink(1), mygostyle.MinWidth(0), mygostyle.Gap(8), mygostyle.Align(mygostyle.Start))
 			if s.LyricPerspective {
-				// TODO(mygo 1.0): 3D transforms are attributes in 1.0 (s.Perspective)
-				// TODO(mygo 1.0): 3D transforms are attributes in 1.0 (s.RotateY), with s.Perspective
-				// TODO(mygo 1.0): a transform's origin is an attribute in 1.0 (s.Origin(x, y), fractions of the box, its center when not set)
-				lines.TransformOrigin(0, 0.5).RotateY(-19 * float32(s.LyricTilt)).Perspective(700)
+				lines.Style(mygostyle.Origin(0, 0.5), mygostyle.RotateY(-19*float32(s.LyricTilt)), mygostyle.Perspective(700))
 			}
 			lines.Children(func() {
 				for i, text := range []string{"更早的一句歌词", "上一句歌词", "正在唱的这一句歌词", "下一句歌词", "再下一句歌词"} {
@@ -921,8 +918,7 @@ func (a *app) nowPlayingPreview() {
 					if d > 0 && (s.LyricBlur || s.LyricPerspective) {
 						blur = d * float32(0.6+2.4*s.LyricBlurLevel)
 					}
-					// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-					line.Blur(line.AnimateTo("blur", blur, ui.Animation{Duration: 220 * time.Millisecond}))
+					line.Blur(blur)
 				}
 			})
 		})

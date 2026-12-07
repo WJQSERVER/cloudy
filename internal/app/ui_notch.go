@@ -27,15 +27,16 @@ type notch struct {
 	screenX    float32 // the window's left on the screen
 	screenY    float32
 
-	open       bool // the pointer is over it: it shows the player
-	hello      bool // it shows itself, turned off, with a way to keep it
-	enteredAt  time.Time
-	lastInside time.Time
-	passing    bool   // clicks pass through to what is under the window
-	watched    bool   // the pointer's moves poll
-	unwatch    func() // stops them polling, nil while they don't
-	active     bool   // the app is active, when they go unseen over the menu bar
-	polling    bool   // a poll is due
+	// open is whether the pointer is over it, showing the player, and
+	// hello whether it shows itself, turned off, with a way to keep it.
+	open, hello *ui.Signal[bool]
+	enteredAt   time.Time
+	lastInside  time.Time
+	passing     bool   // clicks pass through to what is under the window
+	watched     bool   // the pointer's moves poll
+	unwatch     func() // stops them polling, nil while they don't
+	active      bool   // the app is active, when they go unseen over the menu bar
+	polling     bool   // a poll is due
 
 	bars  barState
 	scrub scrubState
@@ -48,7 +49,7 @@ const (
 )
 
 func newNotch(a *app) *notch {
-	n := &notch{a: a}
+	n := &notch{a: a, open: ui.NewSignal(false), hello: ui.NewSignal(false)}
 	n.measure()
 	n.winW, n.winH = notchOpenW+60, 240
 	n.place()
@@ -98,7 +99,7 @@ func newNotch(a *app) *notch {
 // greeting. Otherwise it lets them be: each, anywhere on the screen, would
 // wake the app for nothing.
 func (n *notch) watch() {
-	on := n.a.settings.Notch || n.hello
+	on := n.a.settings.Notch || n.hello.Get()
 	switch {
 	case on && n.unwatch == nil:
 		n.unwatch, n.watched = watchPointer(n.poll)
@@ -150,7 +151,8 @@ func (n *notch) setEnabled(on bool) {
 		n.poll()
 		return
 	}
-	n.open, n.hello = false, false
+	n.open.Set(false)
+	n.hello.Set(false)
 	n.win.Hide()
 	n.watch()
 }
@@ -165,7 +167,7 @@ func (n *notch) greet() {
 	}
 	s.NotchGreeted = true
 	s.save()
-	n.hello = true
+	n.hello.Set(true)
 	if n.win == nil {
 		return // as in tests
 	}
@@ -181,8 +183,8 @@ func (n *notch) byeSoon(d time.Duration) {
 	time.AfterFunc(d, func() {
 		mygo.RunOnMain(func() {
 			switch {
-			case !n.hello:
-			case n.open || !n.passing:
+			case !n.hello.Get():
+			case n.open.Get() || !n.passing:
 				n.byeSoon(2 * time.Second)
 			default:
 				n.bye()
@@ -194,18 +196,18 @@ func (n *notch) byeSoon(d time.Duration) {
 // bye ends the greeting: the notch goes back into the housing and, still
 // turned off, hides there.
 func (n *notch) bye() {
-	n.hello = false
+	n.hello.Set(false)
 	// TODO(mygo 1.0): w.Invalidate() only repaints in 1.0, and runs no view again: keep what the view shows in signals, and set them (from a goroutine, in c.Post or w.Update)
 	n.win.Invalidate()
 	if n.a.settings.Notch {
 		return
 	}
-	n.open = false
+	n.open.Set(false)
 	n.passing = true
 	n.win.SetIgnoreMouseEvents(true)
 	time.AfterFunc(time.Second, func() {
 		mygo.RunOnMain(func() {
-			if !n.hello && !n.a.settings.Notch {
+			if !n.hello.Get() && !n.a.settings.Notch {
 				n.win.Hide()
 				n.watch()
 			}
@@ -215,7 +217,7 @@ func (n *notch) bye() {
 
 // keep turns the notch player on, from its greeting.
 func (n *notch) keep() {
-	n.hello = false
+	n.hello.Set(false)
 	n.a.settings.Notch = true
 	n.a.settings.save()
 	n.setEnabled(true)
@@ -226,11 +228,11 @@ func (n *notch) target() (w, h float32) {
 	tr := n.a.pl.Current()
 	s := n.a.settings
 	switch {
-	case n.open && tr == nil:
+	case n.open.Get() && tr == nil:
 		return notchIdleW, n.h0 + 72
-	case n.open:
+	case n.open.Get():
 		return notchOpenW, n.h0 + 178
-	case n.hello && tr != nil:
+	case n.hello.Get() && tr != nil:
 		return notchHelloW, n.h0 + 58
 	case !n.real && !s.NotchVirtual:
 		// Over a menu bar without a notch, it would hide the menus and
@@ -251,7 +253,7 @@ var cursorPoint = func() mygo.Point { return mygo.Screen.CursorScreenPoint() }
 // poll follows the pointer, which the window cannot always see: it lets
 // clicks through where it draws nothing, and opens while over it.
 func (n *notch) poll() {
-	if !n.a.settings.Notch && !n.hello {
+	if !n.a.settings.Notch && !n.hello.Get() {
 		return
 	}
 	pt := cursorPoint()
@@ -260,7 +262,7 @@ func (n *notch) poll() {
 	px, py := float32(pt.X), float32(pt.Y)
 	slack := float32(6)
 	inside := px >= x-slack && px <= x+w+slack && py >= n.screenY-slack && py <= n.screenY+h+slack
-	if !n.real && !n.a.settings.NotchVirtual && !n.open && !n.hello {
+	if !n.real && !n.a.settings.NotchVirtual && !n.open.Get() && !n.hello.Get() {
 		// Without a notch, the pointer pressed against the top edge of
 		// the screen, about its middle, opens it.
 		cx := n.screenX + n.winW/2
@@ -276,11 +278,13 @@ func (n *notch) poll() {
 		// A pointer passing by to the menu bar does not open it: one that
 		// rests there does. While it greets it stays as it is, the pointer
 		// on its button.
-		if !n.open && !n.hello && now.Sub(n.enteredAt) >= 300*time.Millisecond {
-			n.open, changed = true, true
+		if !n.open.Get() && !n.hello.Get() && now.Sub(n.enteredAt) >= 300*time.Millisecond {
+			n.open.Set(true)
+			changed = true
 		}
-	} else if n.open && now.Sub(n.lastInside) > 300*time.Millisecond {
-		n.open, changed = false, true
+	} else if n.open.Get() && now.Sub(n.lastInside) > 300*time.Millisecond {
+		n.open.Set(false)
+		changed = true
 	}
 	pass := !inside
 	if n.win == nil {
@@ -305,7 +309,7 @@ func (n *notch) poll() {
 func (n *notch) pollAgain(inside bool) {
 	var d time.Duration
 	switch {
-	case inside || n.open:
+	case inside || n.open.Get():
 		d = 33 * time.Millisecond
 	case n.active || !n.watched:
 		d = 100 * time.Millisecond
@@ -345,81 +349,85 @@ func (n *notch) view() {
 	a := n.a
 	pl := a.pl
 	tr := pl.Current()
-	// TODO(mygo 1.0): .Font(a.fontFamily()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Font(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	c.Root().Style(style.Background(style.Transparent), style.Font(a.fontFamily()))
 
-	tw, th := n.target()
 	spring := ui.Animation{Spring: ui.SpringOptions{Duration: 520 * time.Millisecond, Bounce: 0.28}}
-	if !n.open {
+	if !n.open.Peek() {
 		spring.Spring.Bounce = 0.12
 	}
 	stage := ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill))
 	// A spring overshoots: never below nothing.
-	// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-	w := max(0, stage.AnimateTo("w", tw, spring))
-	h := max(0, stage.AnimateTo("h", th, spring))
-	opened := float32(0)
-	if n.open {
-		opened = 1
+	target := func() (w, h float32) {
+		w, h = n.target()
+		return max(0, w), max(0, h)
 	}
-	open := ui.NewAnimated(opened, spring)
-	hello := ui.NewAnimated(b2f(n.hello), spring)
-	foot := 10 + 18*open
-	flare := 6 + 8*open
+	w := ui.AnimateTo(func() float32 { v, _ := target(); return v }, spring)
+	h := ui.AnimateTo(func() float32 { _, v := target(); return v }, spring)
+	open := ui.AnimateTo(func() float32 { return b2f(n.open.Get()) }, spring)
+	hello := ui.AnimateTo(func() float32 { return b2f(n.hello.Get()) }, spring)
 	cx := n.winW / 2
 
 	stage.Draw(func(p *ui.Painter, r ui.Rect) {
-		if w < 1 || h < 1 {
+		ww, hh, o := w.Peek(), h.Peek(), open.Peek()
+		if ww < 1 || hh < 1 {
 			return
 		}
-		path := shape(r.X+cx, w, h, flare, foot)
-		if open > 0.05 {
-			p.Shadow(ui.Rect{X: r.X + cx - w/2, Y: r.Y + h - 40, W: w, H: 40}, foot, 0, 14, 30, -6, style.RGBA(0, 0, 0, 0.45*open))
+		path := shape(r.X+cx, ww, hh, 6+8*o, 10+18*o)
+		if o > 0.05 {
+			p.Shadow(ui.Rect{X: r.X + cx - ww/2, Y: r.Y + hh - 40, W: ww, H: 40}, 10+18*o, 0, 14, 30, -6, style.RGBA(0, 0, 0, 0.45*o))
 		}
 		p.FillPath(path, style.RGB(0, 0, 0))
 	})
+	ui.Watch(w.Get, func(_, _ float32) { stage.Repaint() })
+	ui.Watch(h.Get, func(_, _ float32) { stage.Repaint() })
+	ui.Watch(open.Get, func(_, _ float32) { stage.Repaint() })
 	stage.Children(func() {
-		// TODO(mygo 1.0): .Left(cx - w/2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Size(w) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(…), s.Height(…), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Radius(foot) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		body := ui.Box().Style(style.Position(style.Absolute), style.Top(0), style.Left(cx-w/2), style.Width(w), style.Height(h), style.Overflow(style.Clip), style.TextColor(white), style.Radius(0, 0, foot, foot))
+		body := ui.Box().Style(
+			style.Position(style.Absolute), style.Top(0),
+			style.Left(func() float32 { return cx - w.Get()/2 }),
+			style.Width(func() float32 { return w.Get() }),
+			style.Height(func() float32 { return h.Get() }),
+			style.Overflow(style.Clip), style.TextColor(white),
+			style.Dynamic(func() style.Attr {
+				foot := 10 + 18*open.Get()
+				return style.Radius(0, 0, foot, foot)
+			}),
+		)
 		body.Children(func() {
 			if tr == nil {
-				n.idle(open.Get(), (w-notchIdleW)/2)
+				n.idle(open, func() float32 { return (w.Get() - notchIdleW) / 2 })
 				return
 			}
 			if a.settings.NotchActivity || !a.settings.Notch {
-				n.compact(tr, 1-open)
+				n.compact(tr, func() float32 { return 1 - open.Get() })
 			}
-			n.helloRow(hello*(1-open), (w-notchHelloW)/2)
-			if open > 0.02 {
-				n.expanded(tr, open.Get(), (w-notchOpenW)/2)
-			}
+			n.helloRow(hello, open, func() float32 { return (w.Get() - notchHelloW) / 2 })
+			ui.Show(func() bool { return open.Get() > 0.02 }, func() {
+				n.expanded(tr, open, func() float32 { return (w.Get() - notchOpenW) / 2 })
+			})
 		})
 	})
 	a.syncWindows()
 }
 
 // compact shows the cover on the housing's left and the levels on its right.
-func (n *notch) compact(tr *netease.Track, shown float32) {
-	if shown < 0.02 {
-		return
-	}
+func (n *notch) compact(tr *netease.Track, shown func() float32) {
 	art := n.a.art.get(netease.Sized(tr.Album.PicURL, 96), false)
 	s := n.h0 - 12
-	// TODO(mygo 1.0): .Height(n.h0) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	ui.Row().Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Height(n.h0), style.Padding(0, 7, 0, 7), style.Align(style.Center), style.Opacity(shown)).Children(func() {
-		// TODO(mygo 1.0): .Size(s) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(…), s.Height(…), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Radius(s * 0.28) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		cov := ui.Box().Style(style.Width(s), style.Height(s), style.Radius(s*0.28))
-		in := artIn(cov, bitmap(art))
-		if in < 1 {
-			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-			cov.Style(style.Background(white.Alpha(0.12)))
-		}
-		cov.Children(func() { artImage(bitmap(art), s*0.28, in) })
-		ui.Spacer()
-		n.levels(tr, 16, s*0.7, 4)
+	ui.Show(func() bool { return shown() > 0.02 }, func() {
+		ui.Row().Style(
+			style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Height(n.h0),
+			style.Padding(0, 7, 0, 7), style.Align(style.Center), style.Opacity(shown),
+		).Children(func() {
+			cov := ui.Box().Style(style.Width(s), style.Height(s), style.Radius(s*0.28))
+			in := artIn(bitmap(art))
+			if !in {
+				cov.Style(style.Background(white.Alpha(0.12)))
+			}
+			cov.Children(func() { artImage(bitmap(art), s*0.28) })
+			ui.Spacer()
+			n.levels(tr, 16, s*0.7, 4)
+		})
 	})
 }
 
@@ -440,36 +448,34 @@ func (n *notch) levels(tr *netease.Track, w, h float32, count int) {
 	})
 }
 
-func (n *notch) expanded(tr *netease.Track, open, left float32) {
+func (n *notch) expanded(tr *netease.Track, open *ui.Animated, left func() float32) {
 	a := n.a
 	pl := a.pl
 	art := a.art.get(netease.Sized(tr.Album.PicURL, 200), false)
 	a.tickTimes()
-	// TODO(mygo 1.0): .Top(n.h0 + 6) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	col := ui.Column().Style(style.Position(style.Absolute), style.Top(n.h0+6), style.Left(left), style.Width(notchOpenW), style.Padding(8, 22, 16, 22), style.Gap(12), style.Opacity(max(0, open*1.4-0.4)))
-	// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-	col.Style(style.Translate(0, (1-open)*-10))
+	col := ui.Column().Style(
+		style.Position(style.Absolute), style.Top(n.h0+6), style.Left(left), style.Width(notchOpenW),
+		style.Padding(8, 22, 16, 22), style.Gap(12),
+		style.Opacity(func() float32 { return max(0, open.Get()*1.4-0.4) }),
+		style.Y(func() float32 { return (1 - open.Get()) * -10 }),
+		ui.Animate(&ui.Transition{Pose: true, Opacity: true, Animation: ui.Animation{Spring: ui.SpringOptions{Duration: 320 * time.Millisecond, Bounce: 0.1}}}),
+	)
 	col.Children(func() {
 		ui.Row().Style(style.Gap(14), style.Align(style.Center)).Children(func() {
-			cov := ui.ButtonBase().Key("cover").Style(style.Width(60), style.Height(60), style.Radius(12)).FocusRing(false).Label("打开正在播放")
-			lift := style.Transform{}
-			// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-			if cov.Hovered() {
-				lift.Scale = 1.05
-			}
-			cov.AnimatePose(lift, ui.Snappy)
-			in := artIn(cov, bitmap(art))
-			if in < 1 {
-				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+			cov := ui.ButtonBase().Key("cover").Style(
+				style.Width(60), style.Height(60), style.Radius(12),
+				style.Hover(style.Scale(1.05)),
+				ui.Animate(&ui.Transition{Pose: true, Animation: ui.Snappy}),
+			).FocusRing(false).Label("打开正在播放")
+			in := artIn(bitmap(art))
+			if !in {
 				cov.Style(style.Background(white.Alpha(0.12)))
 			}
-			cov.Children(func() { artImage(bitmap(art), 12, in) })
-			// TODO(mygo 1.0): this handler changes a.nowPlaying, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+			cov.Children(func() { artImage(bitmap(art), 12) })
 			cov.OnClick(func() {
 				a.nowPlaying = true
 				a.showMain()
-				// TODO(mygo 1.0): w.Invalidate() only repaints in 1.0, and runs no view again: keep what the view shows in signals, and set them (from a goroutine, in c.Post or w.Update)
-				a.win.Invalidate()
+				a.redraw()
 			})
 			ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(4)).Children(func() {
 				ui.Text(tr.Name).Style(style.FontSize(15), style.FontWeight(700), style.SingleLine(true))
@@ -497,53 +503,56 @@ func (n *notch) expanded(tr *netease.Track, open, left float32) {
 }
 
 // helloRow says, under the housing, what the notch is, while it greets.
-func (n *notch) helloRow(shown, left float32) {
-	if shown < 0.02 {
-		return
-	}
+func (n *notch) helloRow(hello, open *ui.Animated, left func() float32) {
 	a := n.a
-	// TODO(mygo 1.0): .Top(n.h0 + 2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	row := ui.Row().Style(style.Position(style.Absolute), style.Top(n.h0+2), style.Left(left), style.Width(notchHelloW), style.Padding(6, 14, 14, 20), style.Gap(12), style.Align(style.Center), style.Opacity(max(0, shown*1.4-0.4)))
-	// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-	row.Style(style.Translate(0, (1-shown)*-8))
-	row.Children(func() {
-		title, hint := "刘海里也能控制播放", "指针停在这里，即可暂停、切歌"
-		if !n.real {
-			title, hint = "屏幕顶部也能控制播放", "指针移到顶部中央，即可暂停、切歌"
-		}
-		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(2)).Children(func() {
-			ui.Text(title).Style(style.FontSize(13.5), style.FontWeight(700), style.SingleLine(true))
-			ui.Text(hint).Style(style.FontSize(11.5), style.TextColor(white.Alpha(0.55)), style.SingleLine(true))
-		})
-		// TODO(mygo 1.0): .Background(a.pal.accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		b := ui.ButtonBase().Key("keep").Style(style.Padding(6, 14), style.Radius(999), style.Background(a.pal.accent)).FocusRing(false).Label("开启刘海播放器")
-		b.Children(func() { ui.Text("开启").Style(style.FontSize(12.5), style.FontWeight(600)) })
-		b.OnClick(func() {
-			n.keep()
+	shown := func() float32 { return hello.Get() * (1 - open.Get()) }
+	ui.Show(func() bool { return shown() > 0.02 }, func() {
+		row := ui.Row().Style(
+			style.Position(style.Absolute), style.Top(n.h0+2), style.Left(left), style.Width(notchHelloW),
+			style.Padding(6, 14, 14, 20), style.Gap(12), style.Align(style.Center),
+			style.Opacity(func() float32 { return max(0, shown()*1.4-0.4) }),
+			style.Y(func() float32 { return (1 - shown()) * -8 }),
+			ui.Animate(&ui.Transition{Pose: true, Opacity: true, Animation: ui.Animation{Spring: ui.SpringOptions{Duration: 320 * time.Millisecond, Bounce: 0.1}}}),
+		)
+		row.Children(func() {
+			title, hint := "刘海里也能控制播放", "指针停在这里，即可暂停、切歌"
+			if !n.real {
+				title, hint = "屏幕顶部也能控制播放", "指针移到顶部中央，即可暂停、切歌"
+			}
+			ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(2)).Children(func() {
+				ui.Text(title).Style(style.FontSize(13.5), style.FontWeight(700), style.SingleLine(true))
+				ui.Text(hint).Style(style.FontSize(11.5), style.TextColor(white.Alpha(0.55)), style.SingleLine(true))
+			})
+			b := ui.ButtonBase().Key("keep").Style(style.Padding(6, 14), style.Radius(999), style.Background(a.pal.accent)).FocusRing(false).Label("开启刘海播放器")
+			b.Children(func() { ui.Text("开启").Style(style.FontSize(12.5), style.FontWeight(600)) })
+			b.OnClick(func() {
+				n.keep()
+			})
 		})
 	})
 }
 
 // idle is the notch with nothing to play: it opens on a way to the app.
-func (n *notch) idle(open, left float32) {
-	if open < 0.02 {
-		return
-	}
+func (n *notch) idle(open *ui.Animated, left func() float32) {
 	a := n.a
-	// TODO(mygo 1.0): .Top(n.h0 + 4) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	ui.Row().Style(style.Position(style.Absolute), style.Top(n.h0+4), style.Left(left), style.Width(notchIdleW), style.Padding(10, 20, 14, 20), style.Gap(12), style.Align(style.Center), style.Opacity(max(0, open*1.4-0.4))).Children(func() {
-		// TODO(mygo 1.0): .Background(a.pal.accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Box().Style(style.Width(36), style.Height(36), style.Radius(10), style.Background(a.pal.accent), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
-			ui.Icon(iconNote).Style(style.Width(18), style.Height(18), style.TextColor(white))
-		})
-		ui.Column().Style(style.Grow(1), style.Gap(2)).Children(func() {
-			ui.Text(mygo.App.Name()).Style(style.FontSize(14), style.FontWeight(700))
-			ui.Text("未在播放").Style(style.FontSize(12), style.TextColor(white.Alpha(0.5)))
-		})
-		b := ui.ButtonBase().Key("open").Style(style.Padding(6, 14), style.Radius(999), style.Background(white.Alpha(0.14))).FocusRing(false)
-		b.Children(func() { ui.Text("打开").Style(style.FontSize(12.5), style.FontWeight(600)) })
-		b.OnClick(func() {
-			a.showMain()
+	ui.Show(func() bool { return open.Get() > 0.02 }, func() {
+		ui.Row().Style(
+			style.Position(style.Absolute), style.Top(n.h0+4), style.Left(left), style.Width(notchIdleW),
+			style.Padding(10, 20, 14, 20), style.Gap(12), style.Align(style.Center),
+			style.Opacity(func() float32 { return max(0, open.Get()*1.4-0.4) }),
+		).Children(func() {
+			ui.Box().Style(style.Width(36), style.Height(36), style.Radius(10), style.Background(a.pal.accent), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
+				ui.Icon(iconNote).Style(style.Width(18), style.Height(18), style.TextColor(white))
+			})
+			ui.Column().Style(style.Grow(1), style.Gap(2)).Children(func() {
+				ui.Text(mygo.App.Name()).Style(style.FontSize(14), style.FontWeight(700))
+				ui.Text("未在播放").Style(style.FontSize(12), style.TextColor(white.Alpha(0.5)))
+			})
+			b := ui.ButtonBase().Key("open").Style(style.Padding(6, 14), style.Radius(999), style.Background(white.Alpha(0.14))).FocusRing(false)
+			b.Children(func() { ui.Text("打开").Style(style.FontSize(12.5), style.FontWeight(600)) })
+			b.OnClick(func() {
+				a.showMain()
+			})
 		})
 	})
 }

@@ -25,16 +25,26 @@ var (
 // commentLimit is how long a comment NetEase takes, in characters.
 const commentLimit = 140
 
-// TODO(mygo 1.0): ui.Element is gone: an ui.Element lasts as long as the element; keep it with .Ref(&el)
 // commentDraft is the comment being written, in the thread it is kept with.
 type commentDraft struct {
-	text    string
+	text    *ui.Signal[string]
 	box     ui.Element
-	sending bool
+	sending *ui.Signal[bool]
 	// armed is the comment of the listener's a first click on 删除 asked
 	// about, until when a second deletes it.
 	armed     int64
 	armedTill time.Time
+}
+
+// draftSignals makes sure the draft's signals are there, as a thread's
+// state is made anew.
+func (d *commentDraft) draftSignals() {
+	if d.text == nil {
+		d.text = ui.NewSignal("")
+	}
+	if d.sending == nil {
+		d.sending = ui.NewSignal(false)
+	}
 }
 
 // commentable reports whether tr is a song with comments at NetEase.
@@ -47,63 +57,64 @@ func commentable(tr *netease.Track) bool {
 func (a *app) commentComposer(cs *commentState) {
 	ink := a.cmInk()
 	d := &cs.draft
-	n := utf8.RuneCountInString(d.text)
-	over := n > commentLimit
-	// TODO(mygo 1.0): .Background(ink.Alpha(0.08)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Border(ink.Alpha(0.1)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderWidth(…), s.BorderColor(…), or the style s.Dynamic(func() s.Attr {…})
+	d.draftSignals()
+	n := ui.NewMemo(func() int { return utf8.RuneCountInString(d.text.Get()) })
+	over := func() bool { return n.Get() > commentLimit }
 	ui.Row().Key("compose").Style(s.Margin(4, 8, 6, 12), s.Padding(4, 4, 4, 16), s.Gap(8), s.Radius(999), s.Align(s.Center), s.Background(ink.Alpha(0.08)), s.BorderWidth(1), s.BorderColor(ink.Alpha(0.1))).Children(func() {
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if a.profile == nil {
+		ui.Show(func() bool { return a.profile == nil }, func() {
 			b := ui.ButtonBase().Key("compose-login").Style(s.Grow(1), s.Height(32), s.Align(s.Center)).FocusRing(false).Label("登录后发表评论")
 			b.Children(func() {
-				// TODO(mygo 1.0): .TextColor(ink.Alpha(0.5)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text("登录后发表评论，评论会同步到网易云音乐").Style(s.FontSize(13), s.TextColor(ink.Alpha(0.5)))
 			})
 			b.OnClick(func() {
 				a.openLogin()
 			})
-			return
-		}
-		// TODO(mygo 1.0): ui.TextInputBase takes a signal in 1.0, not a pointer: keep d.text in a *ui.Signal and pass it
-		// TODO(mygo 1.0): .TextColor(ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): Bind is gone: keep the element with .Ref(&el)
-		in := ui.TextInputBase(&d.text).
-			Placeholder("说点什么，评论会同步到网易云音乐").Key("compose-input").Ref(&d.box).Style(s.Grow(1), s.MinWidth(0), s.FontSize(13.5), s.TextColor(ink)).Label("发表评论")
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if n > 0 {
-			fg := ink.Alpha(0.4)
-			if over {
-				fg = a.pal.accent
-			}
-			// TODO(mygo 1.0): .TextColor(fg) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Textf("%d/%d", n, commentLimit).Style(s.FontSize(11), s.FontFeatures("tnum"), s.TextColor(fg))
-		}
-		ready := n > 0 && !over && !d.sending
-		bg := ink.Alpha(0.1)
-		if ready {
-			bg = a.pal.accent
-		}
-		send := ui.ButtonBase().Key("compose-send").Style(s.Height(32), s.Padding(0, 16, 0, 16), s.Radius(999), s.Align(s.Center)).FocusRing(false).Label("发送")
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-		send.Style(s.Background(send.AnimateColor("bg", bg, motionHover)))
-		send.Children(func() {
-			label := "发送"
-			if d.sending {
-				label = "发送中…"
-			}
-			fg := ink.Alpha(0.55)
-			if ready {
-				fg = white // on the accent
-			}
-			// TODO(mygo 1.0): .TextColor(fg) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Text(label).Style(s.FontSize(13), s.FontWeight(600), s.TextColor(fg))
+		}, func() {
+			in := ui.TextInputBase(d.text).Placeholder("说点什么，评论会同步到网易云音乐")
+			in.Key("compose-input")
+			in.Label("发表评论")
+			in.Style(s.Grow(1), s.MinWidth(0), s.FontSize(13.5), s.TextColor(ink))
+			in.Ref(&d.box)
+			ui.Show(func() bool { return n.Get() > 0 }, func() {
+				ui.Textf("%d/%d", n, commentLimit).Style(s.FontSize(11), s.FontFeatures("tnum"), s.TextColor(func() s.Color {
+					if over() {
+						return a.pal.accent
+					}
+					return ink.Alpha(0.4)
+				}))
+			})
+			ready := func() bool { return n.Peek() > 0 && !over() && !d.sending.Peek() }
+			send := ui.ButtonBase().Key("compose-send").Style(s.Height(32), s.Padding(0, 16, 0, 16), s.Radius(999), s.Align(s.Center), s.Background(func() s.Color {
+				if ready() {
+					return a.pal.accent
+				}
+				return ink.Alpha(0.1)
+			})).FocusRing(false).Label("发送")
+			send.Style(ui.Animate(&ui.Transition{Colors: true, Animation: motionHover}))
+			send.Children(func() {
+				ui.Text(func() string {
+					if d.sending.Get() {
+						return "发送中…"
+					}
+					return "发送"
+				}).Style(s.FontSize(13), s.FontWeight(600), s.TextColor(func() s.Color {
+					if ready() {
+						return white // on the accent
+					}
+					return ink.Alpha(0.55)
+				}))
+			})
+			send.OnClick(func() {
+				if ready() {
+					a.sendComment(cs)
+				}
+			})
+			in.OnSubmit(func() {
+				if ready() {
+					a.sendComment(cs)
+				}
+			})
 		})
-		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-		// TODO(mygo 1.0): Submitted() is gone: run the code in .OnSubmit(func() { … })
-		if (send.Clicked() || in.Submitted()) && ready {
-			a.sendComment(cs)
-		}
 	})
 }
 
@@ -111,20 +122,21 @@ func (a *app) commentComposer(cs *commentState) {
 // NetEase took it.
 func (a *app) sendComment(cs *commentState) {
 	d := &cs.draft
-	thread, text := cs.thread, d.text
-	d.sending = true
+	d.draftSignals()
+	thread, text := cs.thread, d.text.Peek()
+	d.sending.Set(true)
 	go func() {
 		cm, err := addComment(thread, text)
 		a.post(func() {
 			if cs.thread == thread {
-				d.sending = false
+				d.sending.Set(false)
 			}
 			if err != nil {
 				a.say("comment", commentFailure(err))
 				return
 			}
 			if cs.thread == thread {
-				d.text = ""
+				d.text.Set("")
 			}
 			a.say("comment", "评论已发送，已同步到网易云音乐")
 			if cs.thread != thread {
@@ -132,7 +144,7 @@ func (a *app) sendComment(cs *commentState) {
 			}
 			if cm.ID == 0 || cm.Content == "" {
 				// NetEase took it but said nothing of it: load them again.
-				*cs = commentState{track: cs.track, thread: thread}
+				cs.hot, cs.latest, cs.total, cs.more, cs.loaded, cs.err = nil, nil, 0, false, false, ""
 				a.loadComments(cs)
 				return
 			}
@@ -170,32 +182,41 @@ func (a *app) commentDelete(cs *commentState, cm *netease.Comment) {
 	}
 	d := &cs.draft
 	now := c.Now()
-	armed := d.armed == cm.ID && now.Before(d.armedTill)
-	if armed {
-		// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-		c.After(d.armedTill.Sub(now))
+	armed := ui.NewSignal(d.armed == cm.ID && now.Before(d.armedTill))
+	if armed.Peek() {
+		c.After(d.armedTill.Sub(now), func() {
+			armed.Set(false)
+			d.armed = 0
+		})
 	}
-	label, fg := "删除", ink.Alpha(0.42)
-	if armed {
-		label, fg = "确认删除", a.pal.accent
+	label := func() string {
+		if armed.Get() {
+			return "确认删除"
+		}
+		return "删除"
 	}
-	b := ui.ButtonBase().Key("delete").Style(s.Padding(3, 6), s.Margin(-3, 0), s.Radius(999)).FocusRing(false).Label(label + "评论")
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	if b.Hovered() && !armed {
-		fg = ink.Alpha(0.8)
-	}
+	b := ui.ButtonBase().Key("delete").Style(s.Padding(3, 6), s.Margin(-3, 0), s.Radius(999), s.Hover(s.TextColor(ink.Alpha(0.8)))).FocusRing(false).Label(func() string { return label() + "评论" })
 	b.Children(func() {
-		// TODO(mygo 1.0): .TextColor(fg) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Text(label).Style(s.FontSize(12), s.TextColor(fg))
+		ui.Text(label).Style(s.FontSize(12), s.TextColor(func() s.Color {
+			if armed.Get() {
+				return a.pal.accent
+			}
+			return ink.Alpha(0.42)
+		}))
 	})
-	// TODO(mygo 1.0): this handler changes d.armed, d.armedTill, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 	b.OnClick(func() {
-		if armed {
+		if armed.Peek() {
+			armed.Set(false)
 			d.armed = 0
 			a.removeComment(cs, cm.ID)
-		} else {
-			d.armed, d.armedTill = cm.ID, now.Add(4*time.Second)
+			return
 		}
+		d.armed, d.armedTill = cm.ID, now.Add(4*time.Second)
+		armed.Set(true)
+		c.After(4*time.Second, func() {
+			armed.Set(false)
+			d.armed = 0
+		})
 	})
 }
 
@@ -251,22 +272,26 @@ func (a *app) commentCountButton(tr *netease.Track, size float32, color s.Color)
 	}
 	wrap := ui.Box().Style(s.Width(countSlot(size, true)), s.Height(size+16), s.Align(s.Start))
 	wrap.Children(func() {
-		on := a.npCommentsOut()
-		tint := color
-		if on {
-			tint = white
+		on := ui.NewSignal(a.npCommentsOut())
+		tint := func() s.Color {
+			if on.Get() {
+				return white
+			}
+			return color
 		}
-		// TODO(mygo 1.0): this handler changes a.npComments, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
-		commentIcon(size, tint, n > 0).OnClick(func() {
-			if on {
+		icon := commentIcon(size, color, n > 0)
+		icon.Style(s.TextColor(tint))
+		icon.OnClick(func() {
+			if on.Peek() {
 				a.npComments = false
+				on.Set(false)
 			} else {
 				a.openNpComments()
+				on.Set(true)
 			}
 		})
 		if n > 0 {
-			// TODO(mygo 1.0): notchCount no longer takes a context: give the key to the element it makes with .Key
-			notchCount(commentBadge(n), size, tint)
+			notchCount(commentBadge(n), size, tint())
 		}
 	})
 	return wrap

@@ -40,8 +40,10 @@ func (a *app) localPage() {
 func (a *app) libraryScanText() string {
 	c := ui.Current()
 	_, done, all := a.scanningLibrary()
-	// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-	c.After(300 * time.Millisecond)
+	// The reading posts its progress from another goroutine; keep the page
+	// painting while it runs (the text itself follows once the scan's state
+	// is signals).
+	c.After(300*time.Millisecond, a.redraw)
 	if all == 0 {
 		return "正在读取文件夹…"
 	}
@@ -52,21 +54,16 @@ func (a *app) libraryScanText() string {
 func (a *app) localEmpty(title, body string) {
 	p := a.pal
 	top, bottom := a.insets()
-	// TODO(mygo 1.0): .Padding(top) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Column().Style(s.Grow(1), s.Padding(top, 0, bottom, 0), s.Align(s.Center), s.Justify(s.Center), s.Gap(14)).Children(func() {
-		// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Icon(iconFolder).Style(s.Width(56), s.Height(56), s.TextColor(p.faint))
 		ui.Text(title).Style(s.FontSize(15), s.FontWeight(600))
-		// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(body).Style(s.FontSize(12.5), s.TextColor(p.muted), s.MaxWidth(560), s.TextAlign(s.Center))
 		ui.Row().Style(s.Wrap(true), s.GapX(10), s.GapY(8)).Children(func() {
-			// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
 			pillButton(iconPlus, "添加文件夹", p.accent, p.onAccent).OnClick(func() {
 				a.pickLibraryFolder()
 			})
 			if len(a.settings.LocalFolders) > 0 {
 				a.localFoldersButton(true)
-				// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
 				pillButton(iconReload, "重新扫描", p.hover.Over(p.bg), p.text).OnClick(func() {
 					a.scanLibraryLater()
 				})
@@ -115,19 +112,16 @@ func (a *app) localHeader() {
 // localFoldersButton lists the library's folders, each to open or take out.
 // words leaves it its words, as the buttons beside it.
 func (a *app) localFoldersButton(words bool) {
-	// TODO(mygo 1.0): wordPill no longer takes a context: give the key to the element it makes with .Key
 	b := a.wordPill(iconFolder, fmt.Sprintf("文件夹 %d", len(a.settings.LocalFolders)), words)
-	// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-	if !b.Clicked() {
-		return
-	}
-	var acts []menuAction
-	for _, dir := range a.settings.LocalFolders {
-		acts = append(acts, menuAction{label: dir, title: filepath.Base(dir), note: filepath.Dir(dir), icon: iconFolder,
-			sub: [][]menuAction{{
-				{label: "打开文件夹", icon: iconExternal, do: func() { mygo.Shell.OpenPath(dir) }},
-				{label: "从本地音乐移除", icon: iconTrash, do: func() { a.removeLibraryFolder(dir) }},
-			}}})
-	}
-	a.menuBelow(b, false, [][]menuAction{acts, {{label: "添加文件夹…", icon: iconPlus, do: a.pickLibraryFolder}}}, nil)
+	b.OnClick(func() {
+		var acts []menuAction
+		for _, dir := range a.settings.LocalFolders {
+			acts = append(acts, menuAction{label: dir, title: filepath.Base(dir), note: filepath.Dir(dir), icon: iconFolder,
+				sub: [][]menuAction{{
+					{label: "打开文件夹", icon: iconExternal, do: func() { mygo.Shell.OpenPath(dir) }},
+					{label: "从本地音乐移除", icon: iconTrash, do: func() { a.removeLibraryFolder(dir) }},
+				}}})
+		}
+		a.menuBelow(b, false, [][]menuAction{acts, {{label: "添加文件夹…", icon: iconPlus, do: a.pickLibraryFolder}}}, nil)
+	})
 }
