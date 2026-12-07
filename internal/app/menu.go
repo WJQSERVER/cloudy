@@ -62,7 +62,11 @@ func (a *app) setMenu() {
 			mygo.Separator(),
 			{Label: "喜欢/取消喜欢", Accelerator: "CmdOrCtrl+D", Click: run(a.likeCurrent)},
 			mygo.Separator(),
-			{Label: "切换播放模式", Click: run(func() { a.say("mode", a.pl.CycleMode().Name()) })},
+			{Label: "切换播放模式", Click: run(func() {
+				m := a.pl.CycleMode()
+				a.setMode(m)
+				a.say("mode", m.Name())
+			})},
 			mygo.Separator(),
 			{Label: "正在播放", Accelerator: "CmdOrCtrl+L", Click: run(func() {
 				a.showMain()

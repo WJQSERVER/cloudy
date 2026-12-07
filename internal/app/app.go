@@ -180,7 +180,8 @@ type app struct {
 	podcasts    map[int64]*podcastData
 	podcastTab  *podcastTab // the podcasts tab's lists
 	trackList   *ui.ListElement[int, any]
-	heldArt     map[any]*artwork // the last cover shown for each row key, kept alive
+	heldArt     map[any]*artwork            // the last cover shown for each row key, kept alive
+	modeUI      *ui.Signal[player.PlayMode] // the play mode, which the button shows
 	trackLayout trackRowLayout
 	trackRow    []int // the row of trackList each song shown is at
 	groupRow    []int // the row of trackList each album's title is at, sorted by album
@@ -498,6 +499,7 @@ func Run() error {
 		plView:      newPlView(),
 		route:       ui.NewSignal(route{}),
 		toast:       ui.NewSignal(""),
+		modeUI:      ui.NewSignal(player.ModeOrder),
 		artistTab:   ui.NewSignal(0),
 	}
 	// The settings' pages, each with where it is scrolled.

@@ -25,6 +25,7 @@ func newTestApp() *app {
 		plView:      newPlView(),
 		route:       ui.NewSignal(route{}),
 		toast:       ui.NewSignal(""),
+		modeUI:      ui.NewSignal(player.ModeOrder),
 		artistTab:   ui.NewSignal(0),
 		// The F11 bubble showed long ago, not to count in what tests see.
 		fullHintAt: time.Unix(1, 0),

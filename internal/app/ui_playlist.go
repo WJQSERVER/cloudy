@@ -527,7 +527,7 @@ func sameSong(x, y *netease.Track) bool {
 func (a *app) playList(tracks []netease.Track, shuffled bool) {
 	if shuffled {
 		// Shuffled, from any song that plays: not always the first.
-		a.pl.SetMode(player.ModeShuffle)
+		a.setMode(player.ModeShuffle)
 		a.pl.PlayQueue(tracks, randomPlayable(tracks))
 		return
 	}

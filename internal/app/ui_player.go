@@ -565,19 +565,28 @@ func (a *app) transport(color, dim, on style.Color, size float32) {
 // play mode (noMode): it moves to the details menu then, instead of
 // squeezing the song's title. A compact bar keeps it: listeners missed
 // 单曲循环 most of what a compact bar puts away.
+// setMode sets the play mode, and what the button shows of it.
+func (a *app) setMode(m player.PlayMode) {
+	a.pl.SetMode(m)
+	a.modeUI.Set(m)
+}
+
 func (a *app) transportRow(color, dim, on style.Color, size float32, noMode bool) {
 	pl := a.pl
 	ui.Row().Style(style.Gap(size*0.5), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
 		// One button goes through the modes, lit but in order.
-		mode := pl.Mode()
-		tint := on
-		if mode == player.ModeOrder {
-			tint = dim
-		}
 		if !noMode {
-			// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
-			iconButton(modeIcon(mode), size*0.62, tint, mode.Name()).OnClick(func() {
-				a.say("mode", pl.CycleMode().Name())
+			// One button goes through the modes, lit but in order, made
+			// again as the mode changes.
+			ui.DynamicOn(a.modeUI.Get, func(mode player.PlayMode) {
+				tint := on
+				if mode == player.ModeOrder {
+					tint = dim
+				}
+				iconButton(modeIcon(mode), size*0.62, tint, mode.Name()).Key("mode").OnClick(func() {
+					a.setMode(pl.CycleMode())
+					a.say("mode", pl.Mode().Name())
+				})
 			})
 		}
 		// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
