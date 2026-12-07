@@ -50,9 +50,9 @@ func TestNowPlayingTitleFlightNoColorOrHandoverFlash(t *testing.T) {
 			}
 			tt.Frame()
 			// Open and close once so Now Playing's layout settles before measuring the flight.
-			a.nowPlaying = true
+			a.nowPlaying.Set(true)
 			settle()
-			a.nowPlaying = false
+			a.nowPlaying.Set(false)
 			settle()
 
 			measureTitle := func(img *image.RGBA, rect ui.Rect) (maxLum, sumLum, maxChroma int) {
@@ -92,7 +92,7 @@ func TestNowPlayingTitleFlightNoColorOrHandoverFlash(t *testing.T) {
 				maxChroma int
 			}
 			var samples []sample
-			a.nowPlaying = true
+			a.nowPlaying.Set(true)
 			for i := 0; i < 45; i++ {
 				if i > 0 {
 					tt.Advance(16 * time.Millisecond)

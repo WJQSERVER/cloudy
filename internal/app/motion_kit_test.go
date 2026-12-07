@@ -77,7 +77,7 @@ func TestMenuGrowsOutOfItsButton(t *testing.T) {
 	a.settings = defaultSettings()
 	a.pl.Cue([]netease.Track{{ID: 1, Name: "宝船", Duration: 200000}})
 	a.pl.SetLyrics(nil)
-	a.nowPlaying = true
+	a.nowPlaying.Set(true)
 	tt := ui.NewTester(a.view, 1200, 800)
 	tt.Advance(time.Second)
 	tt.Frame()

@@ -28,7 +28,7 @@ func TestPartitaKeepsAboveTranslation(t *testing.T) {
 				a.settings.NpCalm = false
 				a.settings.LyricTrans = true
 				a.motion = motionFull
-				a.nowPlaying = true
+				a.nowPlaying.Set(true)
 				a.npPane = paneStage
 				a.pl.Cue([]netease.Track{{ID: 1, Name: "曲", Duration: 180000}})
 				at := time.Duration(10+seed) * time.Second

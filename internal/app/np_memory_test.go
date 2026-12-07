@@ -17,7 +17,7 @@ func TestNowPlayingReleasesBackdrop(t *testing.T) {
 	a.pl.Cue([]netease.Track{{ID: 1, Name: "song", Duration: 200000}})
 	a.pl.SetLyrics(nil)
 	tt := ui.NewTester(a.view, 900, 600)
-	a.nowPlaying = true
+	a.nowPlaying.Set(true)
 	tt.Frame()
 	tt.Advance(time.Second)
 	tt.Frame()
@@ -26,7 +26,7 @@ func TestNowPlayingReleasesBackdrop(t *testing.T) {
 		t.Fatal("Now Playing did not create its backdrop")
 	}
 	old := weak.Make(a.backdropCache.canvas)
-	a.nowPlaying = false
+	a.nowPlaying.Set(false)
 	tt.Frame()
 	tt.Advance(2 * time.Second)
 	tt.Frame()
@@ -46,14 +46,14 @@ func TestNowPlayingReleasesBackdrop(t *testing.T) {
 func TestNowPlayingSettleSurvivesRedraw(t *testing.T) {
 	a := newTestApp()
 	a.pl.Cue([]netease.Track{{ID: 1}})
-	a.nowPlaying = true
+	a.nowPlaying.Set(true)
 	closed := false
 	tt := ui.NewTester(func() {
 		open, settled := a.npState()
 		closed = !open && settled
 	}, 160, 100)
 	tt.Advance(time.Second)
-	a.nowPlaying = false
+	a.nowPlaying.Set(false)
 	tt.Frame()
 	tt.Advance(100 * time.Millisecond)
 	tt.Frame()

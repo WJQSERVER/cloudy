@@ -473,7 +473,7 @@ func (n *notch) expanded(tr *netease.Track, open *ui.Animated, left func() float
 			}
 			cov.Children(func() { artImage(bitmap(art), 12) })
 			cov.OnClick(func() {
-				a.nowPlaying = true
+				a.nowPlaying.Set(true)
 				a.showMain()
 				a.redraw()
 			})
@@ -565,7 +565,7 @@ func (a *app) syncWindows() {
 	if tr := pl.Current(); tr != nil {
 		id = tr.ID
 	}
-	sig := playerSig{id, pl.Playing(), pl.Loading(), pl.Shuffle(), pl.Repeat(), a.volume, a.nowPlaying, pl.Err()}
+	sig := playerSig{id, pl.Playing(), pl.Loading(), pl.Shuffle(), pl.Repeat(), a.volume, a.nowPlaying.Get(), pl.Err()}
 	if sig != a.sig {
 		a.sig = sig
 		a.redraw()

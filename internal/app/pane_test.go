@@ -80,7 +80,7 @@ func TestMenuClosesOnPressOutside(t *testing.T) {
 	a.settings = defaultSettings()
 	a.pl.Cue([]netease.Track{{ID: 1, Name: "宝船", Duration: 200000}})
 	a.pl.SetLyrics(nil)
-	a.nowPlaying = true
+	a.nowPlaying.Set(true)
 	tt := ui.NewTester(a.view, 1200, 800)
 	tt.Advance(time.Second)
 	tt.Frame()
@@ -109,7 +109,7 @@ func TestNowPlayingGrowsFromTheBar(t *testing.T) {
 	a.pl.SetLyrics(nil)
 	tt := ui.NewTester(a.view, 1200, 800)
 	tt.Frame()
-	a.nowPlaying = true
+	a.nowPlaying.Set(true)
 	tt.Frame()
 	tt.Advance(120 * time.Millisecond)
 	tt.Frame()
@@ -121,7 +121,7 @@ func TestNowPlayingGrowsFromTheBar(t *testing.T) {
 	if a.npK != 1 {
 		t.Errorf("at rest, it is %v of the way open", a.npK)
 	}
-	a.nowPlaying = false
+	a.nowPlaying.Set(false)
 	tt.Frame()
 	tt.Advance(time.Second)
 	tt.Frame()
@@ -129,7 +129,7 @@ func TestNowPlayingGrowsFromTheBar(t *testing.T) {
 		t.Errorf("closed, it is %v of the way open", a.npK)
 	}
 	a.settings.Motion = "off"
-	a.nowPlaying = true
+	a.nowPlaying.Set(true)
 	tt.Frame()
 	tt.Frame()
 	if a.npK != 1 {
@@ -213,19 +213,19 @@ func TestOpenMotionFrames(t *testing.T) {
 	tt.Advance(100 * time.Millisecond)
 	tt.Frame()
 	// Once, for where everything lands.
-	a.nowPlaying = true
+	a.nowPlaying.Set(true)
 	tt.Frame()
 	tt.Advance(2 * time.Second)
 	tt.Frame()
-	a.nowPlaying = false
+	a.nowPlaying.Set(false)
 	tt.Frame()
 	tt.Advance(2 * time.Second)
 	tt.Frame()
-	a.nowPlaying = true
+	a.nowPlaying.Set(true)
 	var last *image.RGBA
 	for i := 0; i < 96; i++ {
 		if i == 48 {
-			a.nowPlaying = false
+			a.nowPlaying.Set(false)
 			t.Log("closing")
 		}
 		tt.Frame()

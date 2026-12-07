@@ -60,7 +60,7 @@ func BenchmarkNowPlayingTransition(b *testing.B) {
 	tt := ui.NewTester(a.view, 1200, 800)
 	tt.Frame()
 	tt.Advance(time.Second)
-	a.nowPlaying = true
+	a.nowPlaying.Set(true)
 	tt.Frame()
 	tt.Advance(120 * time.Millisecond)
 	tt.Frame()
@@ -88,11 +88,11 @@ func TestNowPlayingRestoresHiddenPlaylist(t *testing.T) {
 		t.Fatal("playlist did not scroll")
 	}
 	for _, wait := range []time.Duration{120 * time.Millisecond, time.Second} {
-		a.nowPlaying = true
+		a.nowPlaying.Set(true)
 		tt.Frame()
 		tt.Advance(wait)
 		tt.Frame()
-		a.nowPlaying = false
+		a.nowPlaying.Set(false)
 		tt.Frame()
 		tt.Advance(time.Second)
 		tt.Frame()
@@ -101,13 +101,13 @@ func TestNowPlayingRestoresHiddenPlaylist(t *testing.T) {
 		}
 	}
 	// Reverse a closing animation while the playlist is still invisible.
-	a.nowPlaying = true
+	a.nowPlaying.Set(true)
 	tt.Frame()
 	tt.Advance(time.Second)
-	a.nowPlaying = false
+	a.nowPlaying.Set(false)
 	tt.Frame()
 	tt.Advance(80 * time.Millisecond)
-	a.nowPlaying = true
+	a.nowPlaying.Set(true)
 	tt.Frame()
 	tt.Advance(time.Second)
 	// A different track and zoom rebuild the playback layout while covered.
@@ -118,7 +118,7 @@ func TestNowPlayingRestoresHiddenPlaylist(t *testing.T) {
 	tt.Advance(time.Second)
 	tt.SetZoom(1)
 	tt.Frame()
-	if a.nowPlaying {
+	if a.nowPlaying.Get() {
 		t.Fatal("Escape did not close the reversed playback view")
 	}
 	if got, _ := a.trackList.Visible(); got != first {
@@ -217,7 +217,8 @@ func TestNowPlayingFrameBudget(t *testing.T) {
 	// Its rows still, the wall asks for no more than the lyrics beside it
 	// do: it moves only as it is moved.
 	tt.SetPreferences(ui.Preferences{ReduceMotion: true})
-	a.nowPlaying, a.npPane = true, paneLyrics
+	a.nowPlaying.Set(true)
+	a.npPane = paneLyrics
 	lyricsFrames := framesAt(a, tt, 12*time.Second)
 	a.npPane = paneWall
 	if n := framesAt(a, tt, 12*time.Second); n > lyricsFrames+3 {
@@ -240,7 +241,8 @@ func TestNowPlayingFrameBudget(t *testing.T) {
 func TestStageStillFrames(t *testing.T) {
 	a, tt, _ := playingApp()
 	a.settings.StageSparks = true
-	a.nowPlaying, a.npPane = true, paneStage
+	a.nowPlaying.Set(true)
+	a.npPane = paneStage
 	tt.Frame()
 	tt.SetPreferences(ui.Preferences{ReduceMotion: true})
 	tt.Frame()

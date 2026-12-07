@@ -32,12 +32,12 @@ func TestBackAndForward(t *testing.T) {
 
 	// Back closes Now Playing before it leaves the page under it.
 	a.pl.Cue([]netease.Track{{ID: 1, Name: "一张相片"}})
-	a.nowPlaying = true
+	a.nowPlaying.Set(true)
 	tt.Frame()
 	tt.Key(0, ui.KeyBack)
 	tt.Frame()
-	if a.nowPlaying || a.route.Get() != list {
-		t.Fatalf("back with Now Playing open: open %v, page %+v", a.nowPlaying, a.route.Get())
+	if a.nowPlaying.Get() || a.route.Get() != list {
+		t.Fatalf("back with Now Playing open: open %v, page %+v", a.nowPlaying.Get(), a.route.Get())
 	}
 
 	// A new page leaves nothing to go forward to.

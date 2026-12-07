@@ -25,7 +25,7 @@ func npLaidOut(t *testing.T, w, h int) (a *app, cover, line ui.Rect) {
 		lines = append(lines, lyrics.Line{At: time.Duration(i) * 4 * time.Second, Text: fmt.Sprintf("第 %d 句歌词", i)})
 	}
 	a.pl.SetLyrics(lines)
-	a.nowPlaying = true
+	a.nowPlaying.Set(true)
 	old := npCursor
 	npCursor = func() mygo.Point { return mygo.Point{X: 10, Y: 10} }
 	t.Cleanup(func() { npCursor = old })
@@ -153,7 +153,7 @@ func TestNowPlayingGlowIsTheWholeLine(t *testing.T) {
 	}
 	a.pl.SetLyrics(lines)
 	a.pl.Seek(8*time.Second + 900*time.Millisecond) // three words sung of six
-	a.nowPlaying = true
+	a.nowPlaying.Set(true)
 	old := npCursor
 	npCursor = func() mygo.Point { return mygo.Point{X: 10, Y: 10} }
 	t.Cleanup(func() { npCursor = old })

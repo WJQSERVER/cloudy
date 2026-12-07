@@ -234,7 +234,7 @@ func TestTogetherFrames(t *testing.T) {
 			tt.Advance(time.Second)
 			tt.Frame()
 			save(tt, "together-bar-"+theme)
-			a.nowPlaying = true
+			a.nowPlaying.Set(true)
 			tt.Advance(2 * time.Second)
 			tt.Frame()
 			save(tt, "together-np-apart-"+theme)

@@ -124,7 +124,7 @@ func TestWallFindKeys(t *testing.T) {
 	a.pl.Hold(0)
 	tt.Key(ui.Cmd, ui.KeyF)
 	tt.Frame()
-	if !a.wallState.find.open || !a.nowPlaying {
+	if !a.wallState.find.open || !a.nowPlaying.Get() {
 		t.Fatal("Ctrl+F did not open the search")
 	}
 	tt.Type("歌")
@@ -135,8 +135,8 @@ func TestWallFindKeys(t *testing.T) {
 	}
 	tt.Key(0, ui.KeyEscape)
 	tt.Frame()
-	if a.wallState.find.open || !a.nowPlaying {
-		t.Fatalf("Escape: searching %v, Now Playing %v", a.wallState.find.open, a.nowPlaying)
+	if a.wallState.find.open || !a.nowPlaying.Get() {
+		t.Fatalf("Escape: searching %v, Now Playing %v", a.wallState.find.open, a.nowPlaying.Get())
 	}
 	tt.Key(ui.Cmd, ui.KeyF)
 	tt.Frame()
@@ -149,7 +149,7 @@ func TestWallFindKeys(t *testing.T) {
 	tt.Frame()
 	tt.Key(0, ui.KeyEscape)
 	tt.Frame()
-	if a.nowPlaying {
+	if a.nowPlaying.Get() {
 		t.Error("Escape kept Now Playing open")
 	}
 }

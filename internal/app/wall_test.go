@@ -29,7 +29,8 @@ func wallApp(t *testing.T, n, at int) (*app, *ui.Tester) {
 		a.pl.Jump(at)
 	}
 	a.pl.SetLyrics(nil)
-	a.nowPlaying, a.npPane = true, paneWall
+	a.nowPlaying.Set(true)
+	a.npPane = paneWall
 	tt := ui.NewTester(a.view, 1200, 800)
 	tt.Frame()
 	tt.Advance(time.Second)

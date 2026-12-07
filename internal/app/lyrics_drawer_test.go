@@ -27,7 +27,7 @@ func TestLyricsFollowTheDrawer(t *testing.T) {
 			Text: fmt.Sprintf("第 %d 句 这是一句很长很长的歌词，在窄的时候会换成两行甚至三行来显示", i)})
 	}
 	a.pl.SetLyrics(lines)
-	a.nowPlaying = true
+	a.nowPlaying.Set(true)
 	old := npCursor
 	npCursor = func() mygo.Point { return mygo.Point{} }
 	defer func() { npCursor = old }()

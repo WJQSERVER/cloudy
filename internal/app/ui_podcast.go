@@ -120,6 +120,7 @@ func (a *app) playProgram(d *podcastData, i int) {
 	}
 	if len(queue) > 0 {
 		a.pl.PlayQueue(queue, at)
+		a.redraw()
 	}
 }
 

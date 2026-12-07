@@ -95,7 +95,10 @@ func init() {
 						panes = panes[1:]
 					}
 					for _, pane := range panes {
-						step(0, func() { a.nowPlaying, a.npPane = true, pane })
+						step(0, func() {
+							a.nowPlaying.Set(true)
+							a.npPane = pane
+						})
 						for i := range 4 {
 							mark(fmt.Sprint("pane", pane, "-", i))
 							time.Sleep(5 * time.Second)
@@ -118,10 +121,13 @@ func init() {
 						}
 					}
 					mark(fmt.Sprint("open", round))
-					step(0, func() { a.nowPlaying, a.npPane = true, paneLyrics })
+					step(0, func() {
+						a.nowPlaying.Set(true)
+						a.npPane = paneLyrics
+					})
 					time.Sleep(3 * time.Second)
 					mark(fmt.Sprint("close", round))
-					step(0, func() { a.nowPlaying = false })
+					step(0, func() { a.nowPlaying.Set(false) })
 					time.Sleep(2 * time.Second)
 				}
 				for round := range 2 {
@@ -137,10 +143,13 @@ func init() {
 						}
 					}
 					mark(fmt.Sprint("stage", round))
-					step(0, func() { a.nowPlaying, a.npPane = true, paneStage })
+					step(0, func() {
+						a.nowPlaying.Set(true)
+						a.npPane = paneStage
+					})
 					time.Sleep(4 * time.Second)
 					mark(fmt.Sprint("shut", round))
-					step(0, func() { a.nowPlaying = false })
+					step(0, func() { a.nowPlaying.Set(false) })
 					time.Sleep(2 * time.Second)
 				}
 				mark("end")
@@ -259,14 +268,15 @@ func init() {
 					}
 				})
 				openNP := func() {
-					a.nowPlaying, a.npPane = true, paneLyrics
+					a.nowPlaying.Set(true)
+					a.npPane = paneLyrics
 					if window == "full" {
 						a.setNpFull(true)
 					}
 				}
 				closeNP := func() {
 					a.setNpFull(false)
-					a.nowPlaying = false
+					a.nowPlaying.Set(false)
 				}
 				memMark := func(s string) {
 					var m runtime.MemStats
@@ -425,7 +435,7 @@ func init() {
 				shot("q-daily", a.win)
 				step(0, func() { a.pl.PlayQueue(a.daily, 0); a.volume = 0.15; a.pl.SetVolume(0.15) })
 				time.Sleep(4 * time.Second)
-				step(0, func() { a.nowPlaying = true })
+				step(0, func() { a.nowPlaying.Set(true) })
 				time.Sleep(4 * time.Second)
 				shot("q-np", a.win)
 				mygo.RunOnMain(mygo.App.Quit)
@@ -460,7 +470,10 @@ func init() {
 				time.Sleep(5 * time.Second)
 				step(0, func() { a.volume = 0; a.pl.SetVolume(0); a.pl.PlayQueue(a.daily, 0) })
 				time.Sleep(3 * time.Second)
-				step(0, func() { a.nowPlaying, a.npPane = true, paneLyrics })
+				step(0, func() {
+					a.nowPlaying.Set(true)
+					a.npPane = paneLyrics
+				})
 				time.Sleep(3 * time.Second)
 				shot("a-np", a.win)
 				step(0, func() { a.openArtist(a.pl.Current().Artists[0].ID) })
@@ -512,7 +525,7 @@ func init() {
 			step(0, func() { a.notch.open.Set(true); a.notch.lastInside = time.Now().Add(time.Hour) })
 			time.Sleep(2 * time.Second)
 			shot("5-notch-open", a.notch.win)
-			step(0, func() { a.nowPlaying = true })
+			step(0, func() { a.nowPlaying.Set(true) })
 			time.Sleep(4 * time.Second)
 			shot("6-now-playing", a.win)
 			step(0, func() { a.npPane = paneQueue })

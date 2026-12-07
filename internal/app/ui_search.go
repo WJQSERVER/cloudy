@@ -58,7 +58,7 @@ func (a *app) searchFor(r route) {
 	a.rememberSearch(r.query)
 	a.dismissSuggestions()
 	if r == a.route.Get() {
-		a.nowPlaying = false
+		a.nowPlaying.Set(false)
 		a.loadSearch(r, true)
 		return
 	}

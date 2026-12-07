@@ -656,6 +656,12 @@ const (
 // page as a capsule of glass, which what scrolls under it bends through.
 func (a *app) playerBar(foreground float32) {
 	c := ui.Current()
+	// The song playing changes what the bar shows: made again with it.
+	ui.DynamicOn(a.trackRev.Get, func(int) { a.playerBarNow(c, foreground) })
+}
+
+// playerBarNow shows the player bar, as the song is now.
+func (a *app) playerBarNow(c *ui.Context, foreground float32) {
 	p := a.pal
 	pl := a.pl
 	tr := pl.Current()
@@ -789,7 +795,7 @@ func (a *app) playerBar(foreground float32) {
 				// from info: it opens Now Playing itself.
 				a.coverContext(art, tr)
 				art.OnClick(func() {
-					a.nowPlaying = true
+					a.nowPlaying.Set(true)
 				})
 				a.barSpot.cover = art.LayoutBounds()
 				a.lifted(art)
@@ -840,9 +846,9 @@ func (a *app) playerBar(foreground float32) {
 					}
 				})
 			})
-			// TODO(mygo 1.0): this handler changes a.nowPlaying, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+			// TODO(mygo 1.0): this handler changes a.nowPlaying.Get(), which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			info.OnClick(func() {
-				a.nowPlaying = true
+				a.nowPlaying.Set(true)
 			})
 			// Each in a slot of one width, so that they stand at even
 			// steps; roomy, the counts sit in notches of their icons.

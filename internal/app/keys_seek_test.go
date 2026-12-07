@@ -53,7 +53,7 @@ func TestSeekKeysEverywhere(t *testing.T) {
 		t.Fatalf("on the page, → three times moved %v", got)
 	}
 	// Now Playing, the focus on a button, then on nothing.
-	a.nowPlaying = true
+	a.nowPlaying.Set(true)
 	tt.Advance(time.Second)
 	tt.Frame()
 	if err := tt.Click("播放/暂停"); err != nil {
@@ -71,7 +71,7 @@ func TestSeekKeysEverywhere(t *testing.T) {
 	if got := at() - start; got != seekStep {
 		t.Fatalf("on Now Playing, after a click on nothing, → moved %v", got)
 	}
-	a.nowPlaying = false
+	a.nowPlaying.Set(false)
 	a.settingsView.open = true
 	tt.Advance(time.Second)
 	tt.Frame()

@@ -39,7 +39,7 @@ func TestJobProgressShown(t *testing.T) {
 	if !a.downloadProgressShown() || a.uploadProgressShown() {
 		t.Error("on the downloads page")
 	}
-	a.nowPlaying = true
+	a.nowPlaying.Set(true)
 	if a.downloadProgressShown() {
 		t.Error("under Now Playing")
 	}
@@ -47,7 +47,8 @@ func TestJobProgressShown(t *testing.T) {
 	if !a.downloadProgressShown() {
 		t.Error("in the queue's window")
 	}
-	a.nowPlaying, a.dl.view.open = false, false
+	a.nowPlaying.Set(false)
+	a.dl.view.open = false
 	a.route.Set(func() route { r := a.route.Get(); r.page = pageCloud; return r }())
 	if a.downloadProgressShown() || !a.uploadProgressShown() {
 		t.Error("on the cloud drive's page")

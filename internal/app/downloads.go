@@ -573,7 +573,7 @@ func (a *app) pumpDownload() {
 // downloadProgressShown reports whether how far the song downloading has
 // come is on screen: on the downloads page, or in the queue's window.
 func (a *app) downloadProgressShown() bool {
-	return a.dl.view.open || a.route.Get().page == pageDownloads && !a.nowPlaying
+	return a.dl.view.open || a.route.Get().page == pageDownloads && !a.nowPlaying.Get()
 }
 
 // finishDownload lists what arrived, or says why it did not, and starts the

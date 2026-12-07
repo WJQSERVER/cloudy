@@ -18,7 +18,7 @@ func TestNowPlayingClosesAsOneLayer(t *testing.T) {
 	a.pl.SetLyrics(nil)
 	tt := ui.NewTester(a.view, 1200, 800)
 	tt.SetDark(false)
-	a.nowPlaying = true
+	a.nowPlaying.Set(true)
 	tt.Frame()
 	tt.Advance(time.Second)
 	tt.Frame()
@@ -26,7 +26,7 @@ func TestNowPlayingClosesAsOneLayer(t *testing.T) {
 		t.Fatal("now playing did not open")
 	}
 	// Mid-way out, it still covers the page and the sidebar alike.
-	a.nowPlaying = false
+	a.nowPlaying.Set(false)
 	tt.Frame()
 	tt.Advance(60 * time.Millisecond)
 	tt.Frame()
@@ -80,7 +80,7 @@ func TestGlobalGlassFadesPageBehindLyrics(t *testing.T) {
 	}
 	checkTransition := func(open bool) {
 		t.Helper()
-		a.nowPlaying = open
+		a.nowPlaying.Set(open)
 		tt.Frame()
 		for elapsed := time.Duration(0); elapsed < npSettle; elapsed += 16 * time.Millisecond {
 			tt.Advance(16 * time.Millisecond)
@@ -114,7 +114,7 @@ func TestGlobalGlassNowPlayingDoesNotFlash(t *testing.T) {
 	tt.SetDark(true)
 	tt.SetVibrancy(true)
 	tt.Frame()
-	a.nowPlaying = true
+	a.nowPlaying.Set(true)
 	tt.Frame()
 	tt.Advance(600 * time.Millisecond)
 	if a.npK != 1 {
@@ -130,7 +130,7 @@ func TestGlobalGlassNowPlayingDoesNotFlash(t *testing.T) {
 	if after != before {
 		t.Errorf("the backdrop jumped as opening settled: %d to %d", before, after)
 	}
-	a.nowPlaying = false
+	a.nowPlaying.Set(false)
 	tt.Frame()
 	if first := backdrop(); first != after {
 		t.Errorf("the backdrop jumped on the first closing frame: %d to %d", after, first)
@@ -144,7 +144,8 @@ func TestQueueStaysAsATrackIsPlayed(t *testing.T) {
 		tracks = append(tracks, netease.Track{ID: int64(i + 1), Name: fmt.Sprintf("歌%02d", i), Duration: 200000})
 	}
 	a.pl.Cue(tracks)
-	a.nowPlaying, a.npPane = true, paneQueue
+	a.nowPlaying.Set(true)
+	a.npPane = paneQueue
 	tt := ui.NewTester(a.view, 1200, 800)
 	tt.Frame()
 	tt.Frame()
@@ -181,7 +182,7 @@ func TestPrevGoesBackASong(t *testing.T) {
 	a.pl.Cue([]netease.Track{{ID: 1, Name: "一", Duration: 200000}, {ID: 2, Name: "二", Duration: 200000}})
 	a.pl.SetLyrics(nil)
 	a.pl.Hold(30 * time.Second)
-	a.nowPlaying = true
+	a.nowPlaying.Set(true)
 	tt := ui.NewTester(a.view, 1200, 800)
 	tt.Frame()
 	tt.Advance(time.Second)
@@ -204,7 +205,7 @@ func TestNowPlayingHoldsStillWithoutBadge(t *testing.T) {
 	a.settings.NpCalm = false
 	a.pl.Cue([]netease.Track{{ID: 1, Name: "一", Duration: 200000}})
 	a.pl.SetLyrics(nil)
-	a.nowPlaying = true
+	a.nowPlaying.Set(true)
 	tt := ui.NewTester(a.view, 1200, 800)
 	var at []float32
 	for _, st := range []*netease.Stream{{Level: "lossless"}, nil} {
@@ -239,7 +240,7 @@ func TestCmdNumberChoosesTab(t *testing.T) {
 		a.settings = defaultSettings()
 		a.pl.Cue([]netease.Track{c.track})
 		a.pl.SetLyrics(nil)
-		a.nowPlaying = true
+		a.nowPlaying.Set(true)
 		tt := ui.NewTester(a.view, 1200, 800)
 		tt.Frame()
 		for i, n := range c.keys {
@@ -264,7 +265,7 @@ func TestNowPlayingTabsStayPut(t *testing.T) {
 	a.settings = defaultSettings()
 	a.pl.Cue([]netease.Track{{ID: 1, Name: "一", Duration: 200000}})
 	a.pl.SetLyrics(nil)
-	a.nowPlaying = true
+	a.nowPlaying.Set(true)
 	tt := ui.NewTester(a.view, 1200, 800)
 	settle := func() {
 		tt.Frame()

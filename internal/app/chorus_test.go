@@ -126,7 +126,7 @@ func TestChorusFrames(t *testing.T) {
 	a := playerBarLayoutApp()
 	a.settings.ChorusMarks = true
 	a.chorus = chorusState{spans: map[int64]netease.Chorus{7: {Start: 140 * time.Second, End: 190 * time.Second}}, asked: map[int64]bool{7: true}}
-	a.nowPlaying = true
+	a.nowPlaying.Set(true)
 	a.settings.NpCalm = false
 	tt := ui.NewTester(a.view, 1200, 780)
 	for range 4 {
@@ -257,7 +257,7 @@ func TestChorusFliesWithNowPlaying(t *testing.T) {
 	}
 	run(10, 100*time.Millisecond)
 	for _, open := range []bool{true, false} {
-		a.nowPlaying = open
+		a.nowPlaying.Set(open)
 		flew := false
 		for range 40 {
 			run(1, 16*time.Millisecond)
@@ -316,7 +316,7 @@ func TestChorusNowPlayingFrames(t *testing.T) {
 		tt.Frame()
 	}
 	for _, open := range []bool{true, false} {
-		a.nowPlaying = open
+		a.nowPlaying.Set(open)
 		name := "np-close-"
 		if open {
 			name = "np-open-"

@@ -64,7 +64,7 @@ func TestGlowIdle(t *testing.T) {
 	a.settings.NpLight = true
 	a.pl.Cue([]netease.Track{{ID: 1, Name: "chaotic", Duration: 180000}})
 	a.pl.SetLyrics([]lyrics.Line{{At: 0, Text: "Who knew"}, {At: time.Minute, Text: "that wanting"}})
-	a.nowPlaying = true
+	a.nowPlaying.Set(true)
 	tt := ui.NewTester(a.view, 1100, 760)
 	tt.Frame()
 	tt.Advance(2 * time.Second)
@@ -96,7 +96,7 @@ func TestGlowFrames(t *testing.T) {
 		{At: 80 * time.Second, Text: "后一句歌词"},
 	})
 	a.pl.Seek(73 * time.Second)
-	a.nowPlaying = true
+	a.nowPlaying.Set(true)
 	tt := ui.NewTester(a.view, 1100, 760)
 	tt.SetDark(true)
 	settle := func(name string) {

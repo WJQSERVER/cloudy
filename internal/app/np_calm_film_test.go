@@ -31,7 +31,7 @@ func calmFrames(t *testing.T, w, h int, film string) (covers, titles []ui.Rect) 
 		lines = append(lines, lyrics.Line{At: time.Duration(i) * 4 * time.Second, Text: fmt.Sprintf("第 %d 句歌词在这里", i)})
 	}
 	a.pl.SetLyrics(lines)
-	a.nowPlaying = true
+	a.nowPlaying.Set(true)
 	pointer := mygo.Point{X: 10, Y: 10}
 	old := npCursor
 	npCursor = func() mygo.Point { return pointer }
@@ -176,7 +176,7 @@ func TestNowPlayingLyricsHoldWhileResized(t *testing.T) {
 		lines = append(lines, lyrics.Line{At: time.Duration(i) * 4 * time.Second, Text: fmt.Sprintf("第 %d 句歌词在这里", i)})
 	}
 	a.pl.SetLyrics(lines)
-	a.nowPlaying = true
+	a.nowPlaying.Set(true)
 	old := npCursor
 	npCursor = func() mygo.Point { return mygo.Point{} }
 	defer func() { npCursor = old }()
@@ -212,7 +212,7 @@ func TestNowPlayingCalmHidesPointerEverywhere(t *testing.T) {
 		lines = append(lines, lyrics.Line{At: time.Duration(i) * 4 * time.Second, Text: fmt.Sprintf("第 %d 句", i)})
 	}
 	a.pl.SetLyrics(lines)
-	a.nowPlaying = true
+	a.nowPlaying.Set(true)
 	old := npCursor
 	npCursor = func() mygo.Point { return mygo.Point{} }
 	defer func() { npCursor = old }()

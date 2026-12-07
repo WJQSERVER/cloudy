@@ -156,9 +156,9 @@ func motionScene(a *app) {
 
 		if want("np") {
 			for range 4 {
-				step(0, func() { a.nowPlaying = true })
+				step(0, func() { a.nowPlaying.Set(true) })
 				time.Sleep(2500 * time.Millisecond)
-				step(0, func() { a.nowPlaying = false })
+				step(0, func() { a.nowPlaying.Set(false) })
 				time.Sleep(1500 * time.Millisecond)
 			}
 		}

@@ -176,7 +176,7 @@ func TestLyricDownloadMenuOptions(t *testing.T) {
 			a.dl.loaded = true
 			a.pl.Cue([]netease.Track{{ID: 7, Name: "song", Duration: 10000}})
 			a.pl.SetLyrics(lyrics.Build("[00:01]lyrics", "", ""))
-			a.nowPlaying = tc.nowPlaying
+			a.nowPlaying.Set(tc.nowPlaying)
 			tt := ui.NewTester(a.view, 1180, 800)
 			tt.SetScale(0.3)
 			tt.SetPreferences(ui.Preferences{ReduceMotion: true})

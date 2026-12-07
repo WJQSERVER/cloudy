@@ -334,7 +334,7 @@ func (a *app) barCommentButton(tr *netease.Track, size float32, color s.Color, c
 	}
 	wrap := ui.Box().Style(s.Width(countSlot(size, counted)), s.Height(size+16), s.Align(s.Start)).Label("播放栏评论")
 	wrap.Children(func() {
-		if !a.nowPlaying && a.songCommentsOut(tr.ID) {
+		if !a.nowPlaying.Get() && a.songCommentsOut(tr.ID) {
 			color = a.pal.text
 		}
 		button := commentIcon(size, color, shown > 0)
@@ -342,7 +342,7 @@ func (a *app) barCommentButton(tr *netease.Track, size float32, color s.Color, c
 			button.Tooltip(fmt.Sprintf("%d 条评论", n))
 		}
 		button.OnClick(func() {
-			if a.nowPlaying {
+			if a.nowPlaying.Get() {
 				a.openNpComments()
 			} else {
 				a.toggleSongComments(*tr)

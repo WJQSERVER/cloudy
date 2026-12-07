@@ -183,7 +183,8 @@ func (a *app) whatsNewDialog() {
 			if w.try && a.pl.Current() != nil {
 				settingButton(ink, "打开分析页", nil, false, false).OnClick(func() {
 					w.open = false
-					a.nowPlaying, a.npPane = true, paneAnalysis
+					a.nowPlaying.Set(true)
+					a.npPane = paneAnalysis
 				})
 			}
 			if !w.loading && w.notes == "" {

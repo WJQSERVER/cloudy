@@ -498,8 +498,8 @@ func TestPlayEpisode(t *testing.T) {
 	}
 	tt.Advance(time.Second)
 	tt.Frame()
-	if !a.nowPlaying || a.npPane != paneProgram || !tt.HasText("第一期的简介") {
-		t.Fatalf("Now Playing open %v on pane %d", a.nowPlaying, a.npPane)
+	if !a.nowPlaying.Get() || a.npPane != paneProgram || !tt.HasText("第一期的简介") {
+		t.Fatalf("Now Playing open %v on pane %d", a.nowPlaying.Get(), a.npPane)
 	}
 }
 
@@ -512,7 +512,8 @@ func TestEpisodeOpensPodcast(t *testing.T) {
 	d := a.podcasts[5]
 	a.playProgram(d, 0)
 	a.pl.SetLyrics(nil)
-	a.nowPlaying, a.npPane = true, paneProgram
+	a.nowPlaying.Set(true)
+	a.npPane = paneProgram
 	tt := ui.NewTester(a.view, 1200, 800)
 	tt.Advance(time.Second)
 	tt.Frame()
@@ -523,8 +524,8 @@ func TestEpisodeOpensPodcast(t *testing.T) {
 	}
 	tt.ClickAt(ui.Point{X: r.X + 4, Y: r.Y + r.H/2})
 	tt.Frame()
-	if a.nowPlaying || a.route.Get() != (route{page: pagePodcast, id: 5}) {
-		t.Fatalf("Now Playing open %v over %+v", a.nowPlaying, a.route.Get())
+	if a.nowPlaying.Get() || a.route.Get() != (route{page: pagePodcast, id: 5}) {
+		t.Fatalf("Now Playing open %v over %+v", a.nowPlaying.Get(), a.route.Get())
 	}
 }
 

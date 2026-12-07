@@ -81,7 +81,7 @@ func TestNowPlayingSettingsAtTheCorner(t *testing.T) {
 		a.settings.NpCalm = false
 		a.pl.Cue([]netease.Track{{ID: 1, Name: "纯音乐", Duration: 180000}})
 		a.pl.SetLyrics(nil)
-		a.nowPlaying = true
+		a.nowPlaying.Set(true)
 		a.npPane = tc.pane
 		tt := ui.NewTester(a.view, 1200, 800)
 		for i := 0; i < 4; i++ {

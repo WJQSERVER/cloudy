@@ -55,7 +55,7 @@ func (a *app) lyricDownloadDialog() {
 	s := &a.lyricDownload
 	s.signals()
 	a.dialog("download-lyrics", 0.25, &s.open, func(panel ui.Element) {
-		ink := a.inkOn(a.nowPlaying)
+		ink := a.inkOn(a.nowPlaying.Get())
 		panel.Style(style.Width(480), style.Overflow(style.Clip), style.TextColor(ink.text)).Label("下载歌词")
 		// A section shows while its option is on, fading in and out of the
 		// layout as the dialog lays it out again.
@@ -67,7 +67,7 @@ func (a *app) lyricDownloadDialog() {
 				})
 			})
 		}
-		a.dialogPane(panel, 26, a.nowPlaying)
+		a.dialogPane(panel, 26, a.nowPlaying.Get())
 		panel.Children(func() {
 			dialogHeader(ink, "下载歌词", s.song.Name, func() { s.open = false })
 			ui.Column().Key("options").Style(style.Padding(0, 28, 0, 28)).Children(func() {

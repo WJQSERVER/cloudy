@@ -184,6 +184,8 @@ type app struct {
 	modeUI      *ui.Signal[player.PlayMode] // the play mode, which the button shows
 	modeBtn     ui.Element                  // the play mode's button
 	settingsRev *ui.Signal[int]             // counts settings changes, which their page follows
+	trackRev    *ui.Signal[int]             // counts a new song, which what shows it follows
+	trackID     int64                       // the song the last count was of
 	trackLayout trackRowLayout
 	trackRow    []int // the row of trackList each song shown is at
 	groupRow    []int // the row of trackList each album's title is at, sorted by album
@@ -220,15 +222,15 @@ type app struct {
 	songRecognition recognitionView
 	recognized      recognizedSongs
 
-	nowPlaying  bool
-	npFull      bool       // Now Playing taking the whole screen
-	fullHintAt  time.Time  // when the bubble telling of F11 first showed in this run
-	sysAccent   string     // the desktop's accent as #RRGGBB, "" where it has none
-	sysOpaque   bool       // the desktop asks for opaque surfaces: Windows's transparency effects off
-	npOpen      bool       // Now Playing as it last showed: open or not
-	npChangedAt time.Time  // when it last opened or closed
-	mem         memRelease // memory given back when the app is quiet (releaseSoon)
-	npPane      int        // paneLyrics, paneQueue, paneStage, paneAnalysis, paneProgram, paneCaptions, paneWall or paneWiki
+	nowPlaying  *ui.Signal[bool] // whether Now Playing covers the app
+	npFull      bool             // Now Playing taking the whole screen
+	fullHintAt  time.Time        // when the bubble telling of F11 first showed in this run
+	sysAccent   string           // the desktop's accent as #RRGGBB, "" where it has none
+	sysOpaque   bool             // the desktop asks for opaque surfaces: Windows's transparency effects off
+	npOpen      bool             // Now Playing as it last showed: open or not
+	npChangedAt time.Time        // when it last opened or closed
+	mem         memRelease       // memory given back when the app is quiet (releaseSoon)
+	npPane      int              // paneLyrics, paneQueue, paneStage, paneAnalysis, paneProgram, paneCaptions, paneWall or paneWiki
 	// npComments is whether the comments are out, in their drawer at
 	// the right of Now Playing (ui_comment_drawer.go).
 	npComments bool
@@ -403,8 +405,25 @@ type app struct {
 
 // post runs fn on the main thread and redraws both windows. Without a
 // window, as in tests, it drops fn.
+// trackChanged counts a new song, which what shows it follows.
+func (a *app) trackChanged() {
+	var id int64
+	if tr := a.pl.Current(); tr != nil {
+		id = tr.ID
+	}
+	if a.trackRev != nil && id != a.trackID {
+		println("TRACK CHANGED", a.trackID, "->", id)
+		a.trackID = id
+		a.trackRev.Set(a.trackRev.Get() + 1)
+	}
+}
+
 func (a *app) post(fn func()) {
 	if a.win == nil {
+		// No window loop: run it now, as the old frame did.
+		fn()
+		a.syncThumbs()
+		a.redraw()
 		return
 	}
 	a.win.Update(func() {
@@ -432,6 +451,7 @@ func (a *app) postQuiet(shown func() bool) func(func()) {
 }
 
 func (a *app) redraw() {
+	a.trackChanged()
 	if a.trayPopup != nil {
 		// TODO(mygo 1.0): w.Invalidate() only repaints in 1.0, and runs no view again: keep what the view shows in signals, and set them (from a goroutine, in c.Post or w.Update)
 		a.trayPopup.Invalidate()
@@ -503,6 +523,8 @@ func Run() error {
 		toast:       ui.NewSignal(""),
 		modeUI:      ui.NewSignal(player.ModeOrder),
 		settingsRev: ui.NewSignal(0),
+		trackRev:    ui.NewSignal(0),
+		nowPlaying:  ui.NewSignal(false),
 		artistTab:   ui.NewSignal(0),
 	}
 	// The settings' pages, each with where it is scrolled.

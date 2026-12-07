@@ -198,7 +198,7 @@ func TestRoamDeselectPlayingStyle(t *testing.T) {
 	if err := tt.Click("伤感"); err != nil {
 		t.Fatal(err)
 	}
-	if a.pl.Radio() != "" || a.pl.Current().ID != 1 || len(a.pl.Queue()) != 1 || a.nowPlaying {
+	if a.pl.Radio() != "" || a.pl.Current().ID != 1 || len(a.pl.Queue()) != 1 || a.nowPlaying.Get() {
 		t.Fatal("the second click did not leave the style and retain its current song")
 	}
 }

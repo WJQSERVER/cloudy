@@ -130,7 +130,7 @@ func (a *app) rowAddTo(b ui.Element, tr netease.Track, pid int64) {
 // longer fit a short window. On Now Playing, another song's drawer would
 // come out behind it.
 func (a *app) withComments(group []menuAction, tr netease.Track) []menuAction {
-	if !commentable(&tr) || a.nowPlaying {
+	if !commentable(&tr) || a.nowPlaying.Get() {
 		return group
 	}
 	if cur := a.pl.Current(); cur != nil && cur.ID == tr.ID {

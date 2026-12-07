@@ -11,7 +11,8 @@ import (
 // choosing 流光 goes back to the classic.
 func TestStageStyleMenu(t *testing.T) {
 	a, tt, _ := playingApp()
-	a.nowPlaying, a.npPane = true, paneStage
+	a.nowPlaying.Set(true)
+	a.npPane = paneStage
 	a.pl.Seek(2 * time.Second)
 	tt.Frame()
 	tt.Advance(time.Second)
@@ -35,7 +36,8 @@ func TestStageStyleMenu(t *testing.T) {
 // the style.
 func TestStageSparksMenu(t *testing.T) {
 	a, tt, _ := playingApp()
-	a.nowPlaying, a.npPane = true, paneStage
+	a.nowPlaying.Set(true)
+	a.npPane = paneStage
 	a.settings.StageStyle = "tilt"
 	tt.Frame()
 	tt.Advance(time.Second)

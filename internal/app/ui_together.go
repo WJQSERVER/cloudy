@@ -220,7 +220,7 @@ func (a *app) togetherRoomView(ink paneInk) {
 			t.open = false
 			if a.pl.Current() != nil {
 				a.settingsView.open = false
-				a.nowPlaying = true
+				a.nowPlaying.Set(true)
 				a.npPane = paneQueue
 			}
 		})

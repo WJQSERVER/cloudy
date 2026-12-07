@@ -24,7 +24,8 @@ func TestFootTimesTick(t *testing.T) {
 			out.SetVolume(0)
 			a.pl.Attach(out)
 			defer out.Close()
-			a.nowPlaying, a.npPane = true, pane
+			a.nowPlaying.Set(true)
+			a.npPane = pane
 			tt := ui.NewTester(a.view, 1200, 800)
 			tt.SetPreferences(ui.Preferences{ReduceMotion: true})
 			tt.Frame()

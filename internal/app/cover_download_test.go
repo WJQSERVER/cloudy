@@ -140,7 +140,7 @@ func coverMenuApp(nowPlaying bool) (*app, *ui.Tester) {
 	}
 	a.pl.Cue([]netease.Track{tr})
 	a.pl.SetLyrics(nil)
-	a.nowPlaying = nowPlaying
+	a.nowPlaying.Set(nowPlaying)
 	tt := ui.NewTester(a.view, 1180, 780)
 	tt.SetPreferences(ui.Preferences{ReduceMotion: true})
 	tt.Advance(time.Second)
@@ -174,7 +174,7 @@ func TestCoverDownloadMenus(t *testing.T) {
 				t.Fatal(err)
 			}
 			tt.Frame()
-			if a.nowPlaying != tc.now || a.pl.Current().ID != 7 {
+			if a.nowPlaying.Get() != tc.now || a.pl.Current().ID != 7 {
 				t.Fatal("opening menu changed playback or view")
 			}
 			a.pl.Cue([]netease.Track{{ID: 8, Name: "另一首"}})

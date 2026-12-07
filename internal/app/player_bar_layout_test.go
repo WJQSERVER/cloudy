@@ -94,7 +94,7 @@ func TestPlayerBarKeepsReadableCredits(t *testing.T) {
 			}
 			// The credits remain a useful target, not just painted text.
 			tt.ClickAt(ui.Point{X: title.X + title.W/2, Y: title.Y + title.H/2})
-			if !a.nowPlaying {
+			if !a.nowPlaying.Get() {
 				t.Fatal("clicking the title did not open Now Playing")
 			}
 		})
@@ -189,7 +189,7 @@ func TestPlayerBarCompactActions(t *testing.T) {
 	if err := tt.Click("评论"); err != nil {
 		t.Fatal(err)
 	}
-	if a.nowPlaying || !a.songCommentsOut(7) {
+	if a.nowPlaying.Get() || !a.songCommentsOut(7) {
 		t.Fatal("comment button no longer opens comments over the page")
 	}
 }

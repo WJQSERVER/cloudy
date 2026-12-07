@@ -202,7 +202,7 @@ func (a *app) npCover(tr *netease.Track, art *artwork, size float32) {
 	// A tap, which a drag never is, closes the view, as the chevron does.
 	wrap.OnClick(func() {
 		if cs.flung == 0 && cs.swipe == 0 {
-			a.nowPlaying = false
+			a.nowPlaying.Set(false)
 		}
 	})
 

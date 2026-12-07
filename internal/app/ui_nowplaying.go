@@ -40,7 +40,7 @@ var (
 // build, before the window's content.
 func (a *app) npState() (open, settled bool) {
 	c := ui.Current()
-	open = a.nowPlaying && a.pl.Current() != nil
+	open = a.nowPlaying.Get() && a.pl.Current() != nil
 	now := c.Now()
 	if open != a.npOpen {
 		a.npOpen, a.npChangedAt = open, now
@@ -258,9 +258,9 @@ func (a *app) nowPlayingBody(tr *netease.Track, art *artwork, accent style.Color
 		}
 		strip.Children(func() {
 			reveal(ui.Box().Key("close-reveal"), pointerIn).Children(func() {
-				// TODO(mygo 1.0): this handler changes a.nowPlaying, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+				// TODO(mygo 1.0): this handler changes a.nowPlaying.Get(), which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				iconButton(iconDown, 22, white.Alpha(0.7), "关闭").OnClick(func() {
-					a.nowPlaying = false
+					a.nowPlaying.Set(false)
 				})
 			})
 		})
@@ -1463,7 +1463,7 @@ func (g *lyricGlide) step(s *ui.ScrollState) float32 {
 func (a *app) queuePane() {
 	a.queueRows(&a.queueList, &a.queueAt, queueLook{
 		text: white, head: white.Alpha(0.5), artist: white.Alpha(0.55), time: white.Alpha(0.4),
-		on: white.Alpha(0.12), hover: white.Alpha(0.08), pill: white.Alpha(0.1), dark: a.nowPlaying,
+		on: white.Alpha(0.12), hover: white.Alpha(0.08), pill: white.Alpha(0.1), dark: a.nowPlaying.Get(),
 	}, 58, 42)
 }
 

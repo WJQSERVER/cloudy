@@ -142,7 +142,7 @@ func notchCount(label string, size float32, color style.Color) ui.Element {
 
 // heartRed is the red of a liked song's heart, brighter on the dark.
 func (a *app) heartRed() style.Color {
-	if a.pal.dark || a.nowPlaying {
+	if a.pal.dark || a.nowPlaying.Get() {
 		return style.Hex("#ff3b43")
 	}
 	return style.Hex("#d92d43")

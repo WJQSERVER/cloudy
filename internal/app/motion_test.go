@@ -290,19 +290,19 @@ func TestNowPlayingCoverGoesAndComesBack(t *testing.T) {
 	}
 	settle()
 	// Once, for where it all lands.
-	a.nowPlaying = true
+	a.nowPlaying.Set(true)
 	settle()
-	a.nowPlaying = false
+	a.nowPlaying.Set(false)
 	settle()
 	s := tt.Image().Bounds().Dx() / 1100
 	rest := findMark(tt.Image(), s)
 	if rest.area == 0 {
 		t.Fatal("no cover in the bar")
 	}
-	a.nowPlaying = true
+	a.nowPlaying.Set(true)
 	for i := range 90 {
 		if i == 45 {
-			a.nowPlaying = false
+			a.nowPlaying.Set(false)
 		}
 		tt.Advance(motionFrame)
 		tt.Frame()

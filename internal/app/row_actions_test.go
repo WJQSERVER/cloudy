@@ -111,7 +111,7 @@ func TestSongMenuHasComments(t *testing.T) {
 		t.Error("the song playing has 查看评论 besides its button")
 	}
 	a.pl.Cue([]netease.Track{{ID: 8, Name: "别回头"}})
-	a.nowPlaying = true
+	a.nowPlaying.Set(true)
 	if has() {
 		t.Error("on Now Playing, another song's menu opens comments behind it")
 	}
@@ -201,7 +201,7 @@ func TestBarCommentsOverPage(t *testing.T) {
 	tt.ClickAt(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
 	tt.Advance(time.Second)
 	tt.Frame()
-	if a.nowPlaying {
+	if a.nowPlaying.Get() {
 		t.Fatal("the bar's comments button opened Now Playing")
 	}
 	if !a.songCommentsOut(9999) {

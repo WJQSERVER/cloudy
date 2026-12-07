@@ -49,7 +49,7 @@ func TestGlassBarOpensNowPlaying(t *testing.T) {
 	if err := tt.Click("打开正在播放"); err != nil {
 		t.Fatal(err)
 	}
-	if !a.nowPlaying {
+	if !a.nowPlaying.Get() {
 		t.Error("the cover on the glass did not open Now Playing")
 	}
 }
@@ -172,7 +172,7 @@ func TestGlobalGlassWindowCoverage(t *testing.T) {
 			}
 		}
 	}
-	a.nowPlaying = true
+	a.nowPlaying.Set(true)
 	coverage(true)
 }
 

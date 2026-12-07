@@ -37,7 +37,7 @@ func checkCalmKeepsProgress(t *testing.T, w, h int) {
 		lines = append(lines, lyrics.Line{At: time.Duration(i) * 4 * time.Second, Text: fmt.Sprintf("第 %d 句歌词在这里", i)})
 	}
 	a.pl.SetLyrics(lines)
-	a.nowPlaying = true
+	a.nowPlaying.Set(true)
 	old := npCursor
 	npCursor = func() mygo.Point { return mygo.Point{X: 10, Y: 10} }
 	defer func() { npCursor = old }()

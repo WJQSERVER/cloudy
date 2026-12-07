@@ -351,7 +351,7 @@ func (a *app) pageDrawer(foreground float32) {
 		cs:    &s.cs, count: s.cs.total, roll: &s.head, close: func() { s.out = false },
 		about: a.drawerAbout(),
 	})
-	if out && !a.nowPlaying && !a.menu.open && !a.batch.on {
+	if out && !a.nowPlaying.Get() && !a.menu.open && !a.batch.on {
 		ui.Shortcut(0, ui.KeyEscape, func() { s.out = false })
 	}
 }

@@ -13,7 +13,7 @@ func TestTapCoverCloses(t *testing.T) {
 	tt.Advance(60 * time.Millisecond)
 	tt.ReleaseButton(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2}, 0)
 	tt.Frame()
-	if a.nowPlaying {
+	if a.nowPlaying.Get() {
 		t.Fatal("still open after a tap on the cover")
 	}
 	if id := a.pl.Current().ID; id != 2 {
@@ -25,7 +25,7 @@ func TestTapCoverCloses(t *testing.T) {
 func TestDragCoverKeepsOpen(t *testing.T) {
 	a, tt, r := coverApp(t)
 	drag(tt, r, -r.W*0.3, 300*time.Millisecond)
-	if !a.nowPlaying {
+	if !a.nowPlaying.Get() {
 		t.Fatal("a drag closed the view")
 	}
 	if id := a.pl.Current().ID; id != 2 {

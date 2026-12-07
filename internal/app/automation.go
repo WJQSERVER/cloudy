@@ -352,7 +352,7 @@ func (a *app) automationAction(req automationRequest) error {
 			return errors.New("load a track before opening Now Playing")
 		}
 		a.settingsView.open = false
-		a.nowPlaying = true
+		a.nowPlaying.Set(true)
 		if req.Action == "open_queue" {
 			a.npPane = paneQueue
 		}
@@ -365,7 +365,7 @@ func (a *app) automationAction(req automationRequest) error {
 	case "close_song_recognition":
 		a.closeSongRecognition()
 	case "close_now_playing":
-		a.nowPlaying = false
+		a.nowPlaying.Set(false)
 	case "open_mini":
 		if a.miniWin == nil || !a.miniWin.IsVisible() {
 			a.showMini()
@@ -490,9 +490,9 @@ func (a *app) automationState() automationState {
 	}
 	queue := a.pl.Queue()
 	out := automationState{
-		Page: page, PageID: a.route.Get().id, Search: a.route.Get().query, NowPlaying: a.nowPlaying,
-		NowPlayingCalm: a.nowPlaying && a.more.npCalm.calm,
-		Settings:       a.settingsView.open, QueueOpen: a.nowPlaying && a.npPane == paneQueue, SignedIn: a.profile != nil,
+		Page: page, PageID: a.route.Get().id, Search: a.route.Get().query, NowPlaying: a.nowPlaying.Get(),
+		NowPlayingCalm: a.nowPlaying.Get() && a.more.npCalm.calm,
+		Settings:       a.settingsView.open, QueueOpen: a.nowPlaying.Get() && a.npPane == paneQueue, SignedIn: a.profile != nil,
 		SongRecognition: a.songRecognition.open, Recognizing: a.songRecognition.cancel != nil,
 		Playing: a.pl.Playing(), Loading: a.pl.Loading(), Ready: a.pl.Ready(),
 		PositionMS: a.pl.Position().Milliseconds(), DurationMS: a.pl.Duration().Milliseconds(),

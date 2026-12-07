@@ -15,6 +15,13 @@ import (
 const sidebarWidth = 232
 
 func (a *app) view() {
+	// Now Playing opening or closing changes the whole window: made again
+	// as it does.
+	ui.DynamicOn(a.nowPlaying.Get, func(bool) { a.viewNow() })
+}
+
+// viewNow makes the window, as Now Playing is now.
+func (a *app) viewNow() {
 	c := ui.Current()
 	a.mk.frame++
 	a.mk.cards = 0
@@ -339,14 +346,14 @@ func (a *app) shortcuts() {
 	// As the global key, for when those are off.
 	ui.Shortcut(ui.Cmd|ui.Alt, ui.KeyV, a.likeCurrent)
 	ui.Shortcut(ui.Cmd, ui.KeyF, func() {
-		if a.nowPlaying && a.npPane == paneWall && a.pl.Current() != nil {
+		if a.nowPlaying.Get() && a.npPane == paneWall && a.pl.Current() != nil {
 			a.openWallFind()
 			return
 		}
-		a.nowPlaying = false
+		a.nowPlaying.Set(false)
 		a.searchBox.Focus()
 	})
-	if !a.nowPlaying {
+	if !a.nowPlaying.Get() {
 		a.setNpFull(false)
 	}
 	// The keys are registered once, for the life of the view, and what they
@@ -354,18 +361,18 @@ func (a *app) shortcuts() {
 	// the view running again.
 	ui.Shortcut(0, ui.KeyEscape, func() {
 		switch {
-		case a.nowPlaying && a.wallState.find.open:
+		case a.nowPlaying.Get() && a.wallState.find.open:
 			a.closeWallFind()
-		case a.nowPlaying && a.npFull:
+		case a.nowPlaying.Get() && a.npFull:
 			a.setNpFull(false)
-		case a.nowPlaying:
-			a.nowPlaying = false
+		case a.nowPlaying.Get():
+			a.nowPlaying.Set(false)
 		case a.batch.order && !a.menu.open && !a.songDrag.moving():
 			a.cancelBatch()
 		}
 	})
 	ui.Shortcut(0, ui.KeyF11, func() {
-		if a.nowPlaying {
+		if a.nowPlaying.Get() {
 			a.setNpFull(!a.npFull)
 		}
 	})
@@ -373,7 +380,7 @@ func (a *app) shortcuts() {
 	if a.pl.Current() != nil {
 		for i, t := range a.npTabs() {
 			ui.Shortcut(ui.Cmd, ui.Key1+ui.Key(i), func() {
-				if a.nowPlaying {
+				if a.nowPlaying.Get() {
 					a.choosePane(t.pane)
 				}
 			})
@@ -384,7 +391,7 @@ func (a *app) shortcuts() {
 // go opens a page, remembering the one before for the back button, and
 // closes Now Playing over it, though it is the page open.
 func (a *app) open(r route) {
-	a.nowPlaying = false
+	a.nowPlaying.Set(false)
 	// A link in the dialog opens the page it covers.
 	a.closeSongRecognition()
 	if r == a.route.Get() {
@@ -482,8 +489,8 @@ func (a *app) load(r route) {
 // back goes to the page before, as the back button of a mouse does, or
 // closes Now Playing, which covers the pages.
 func (a *app) back() {
-	if a.nowPlaying {
-		a.nowPlaying = false
+	if a.nowPlaying.Get() {
+		a.nowPlaying.Set(false)
 		return
 	}
 	if _, open := a.albumOpen(); open && a.plView.route == a.route.Get() {
@@ -515,7 +522,7 @@ func (a *app) goForward() {
 	a.keepPage()
 	r := a.forward[len(a.forward)-1]
 	a.forward = a.forward[:len(a.forward)-1]
-	a.nowPlaying = false
+	a.nowPlaying.Set(false)
 	a.show(r)
 	a.restorePage(r)
 	a.pageDir = 1
@@ -572,7 +579,7 @@ func (a *app) sidebar(foreground float32) {
 
 func (a *app) navItem(icon *ui.SVG, label string, r route) {
 	p := a.pal
-	selected := a.route.Get().page == r.page && !a.nowPlaying
+	selected := a.route.Get().page == r.page && !a.nowPlaying.Get()
 	d := a.side()
 	b := ui.ButtonBase().Key(label).Style(s.Height(d.row), s.Radius(8), s.Hover(s.Background(p.hover)),
 		ui.Animate(&ui.Transition{Colors: true, Animation: motionHover})).FocusRing(false)
@@ -602,9 +609,9 @@ func (a *app) sidebarNowPlaying(tr *netease.Track) {
 			a.artistLinks(tr, p.muted, p.text).Style(s.FontSize(11.5), s.SingleLine(true))
 		})
 	})
-	// TODO(mygo 1.0): this handler changes a.nowPlaying, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+	// TODO(mygo 1.0): this handler changes a.nowPlaying.Get(), which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 	card.OnClick(func() {
-		a.nowPlaying = true
+		a.nowPlaying.Set(true)
 	})
 }
 

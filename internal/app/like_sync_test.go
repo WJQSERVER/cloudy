@@ -199,7 +199,7 @@ func TestRedCountFrames(t *testing.T) {
 			a.settings = defaultSettings()
 			a.pl.Cue([]netease.Track{{ID: 186016, Name: "红心人数显示预览", Artists: []netease.Artist{{Name: "Cloudy"}}, Duration: 200000}})
 			a.redCounts = map[int64]*redCountState{186016: {known: true, value: netease.RedCount{Count: 6822849, Description: "100w+"}}}
-			a.nowPlaying = expanded
+			a.nowPlaying.Set(expanded)
 			tt := ui.NewTester(a.view, 1200, 800)
 			tt.SetDark(dark)
 			tt.Frame()

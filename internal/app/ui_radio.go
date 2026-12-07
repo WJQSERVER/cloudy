@@ -222,7 +222,7 @@ func (a *app) startHeartMode() {
 		return
 	}
 	if a.pl.Radio() == heartRadio {
-		a.nowPlaying = true
+		a.nowPlaying.Set(true)
 		return
 	}
 	var seed *netease.Track

@@ -28,9 +28,9 @@ func TestFullScreenHintOnce(t *testing.T) {
 	if tt.HasText("按 F11 全屏，Esc 退出") {
 		t.Fatal("the F11 hint stayed")
 	}
-	a.nowPlaying = false
+	a.nowPlaying.Set(false)
 	tt.Advance(time.Second)
-	a.nowPlaying = true
+	a.nowPlaying.Set(true)
 	tt.Advance(time.Second)
 	if tt.HasText("按 F11 全屏，Esc 退出") {
 		t.Fatal("the F11 hint came back in the same run")
@@ -63,7 +63,7 @@ func TestChosenAccent(t *testing.T) {
 func TestClosingNowPlayingLeavesFullScreen(t *testing.T) {
 	a, tt, _ := coverApp(t)
 	a.npFull = true // as setNpFull would, with a window
-	a.nowPlaying = false
+	a.nowPlaying.Set(false)
 	tt.Frame()
 	if a.npFull {
 		t.Fatal("still full screen with Now Playing closed")

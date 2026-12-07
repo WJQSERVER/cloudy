@@ -29,11 +29,11 @@ func TestNowPlayingSpaceWithRetainedSearchFocus(t *testing.T) {
 				t.Fatal("search not focused")
 			}
 			// Equivalent to menu.go's Ctrl+L action; it does not move internal focus.
-			a.nowPlaying = !a.nowPlaying && a.pl.Current() != nil
+			a.nowPlaying.Set(!a.nowPlaying.Get() && a.pl.Current() != nil)
 			tt.Frame()
 			tt.Advance(time.Second)
 			tt.Frame()
-			if !a.nowPlaying {
+			if !a.nowPlaying.Get() {
 				t.Fatal("playback did not open")
 			}
 			tt.Key(0, ui.KeySpace)
@@ -46,16 +46,16 @@ func TestNowPlayingSpaceWithRetainedSearchFocus(t *testing.T) {
 			if !a.pl.Playing() {
 				t.Fatal("Space did not resume exactly once")
 			}
-			a.nowPlaying = false
+			a.nowPlaying.Set(false)
 			tt.Frame()
 			tt.Advance(70 * time.Millisecond)
-			a.nowPlaying = true
+			a.nowPlaying.Set(true)
 			tt.Frame()
 			tt.Advance(40 * time.Millisecond)
 			tt.Key(ui.Cmd, ui.KeyF)
 			tt.Advance(time.Second)
 			tt.Frame()
-			if a.nowPlaying || !tt.Focused("搜索") {
+			if a.nowPlaying.Get() || !tt.Focused("搜索") {
 				t.Fatal("Ctrl+F failed to restore search")
 			}
 			before := a.query
@@ -71,13 +71,13 @@ func TestNowPlayingSpaceWithRetainedSearchFocus(t *testing.T) {
 				t.Fatal("composition Space paused playback")
 			}
 			tt.Compose("", 0)
-			a.nowPlaying = true
+			a.nowPlaying.Set(true)
 			tt.Frame()
 			tt.Advance(time.Second)
 			tt.Key(0, ui.KeyEscape)
 			tt.Advance(time.Second)
 			tt.Frame()
-			if a.nowPlaying {
+			if a.nowPlaying.Get() {
 				t.Fatal("Escape failed to close")
 			}
 		})
@@ -93,7 +93,7 @@ func TestNowPlayingSpaceLeavesForegroundInput(t *testing.T) {
 	a.pl.Attach(out)
 	defer out.Close()
 	tt := ui.NewTester(a.view, 1200, 800)
-	a.nowPlaying = true
+	a.nowPlaying.Set(true)
 	tt.Frame()
 	tt.Advance(time.Second)
 	a.naming.open = true

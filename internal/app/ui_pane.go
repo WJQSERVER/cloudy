@@ -709,11 +709,13 @@ func (a *app) paneSelect(label string, selected *string, options []string, famil
 
 // paneToasts builds the window's toasts as panes, above the player.
 func (a *app) paneToasts() {
-	ink := a.inkOn(a.nowPlaying)
+	ink := a.inkOn(a.nowPlaying.Get())
 	ui.ToastViewportBase(func(viewport ui.Element) {
-		viewport.Style(style.Padding(0, 0, playerBarHeight+10, 0), style.Align(style.Center), style.Justify(style.End), style.Gap(8))
+		// At the foot, over the player bar: a strip at the top would take
+		// every press there.
+		viewport.Style(style.Position(style.Absolute), style.Left(0), style.Right(0), style.Bottom(playerBarHeight+10), style.Align(style.Center), style.Gap(8))
 	}, func(t ui.ToastParts) {
-		a.pane(t.Root, 20, a.nowPlaying)
+		a.pane(t.Root, 20, a.nowPlaying.Get())
 		t.Root.Style(
 			style.Direction(style.Horizontal), style.Padding(10, 16), style.TextColor(ink.text),
 			style.Enter(style.Opacity(0), style.Y(8)),

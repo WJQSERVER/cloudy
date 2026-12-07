@@ -470,7 +470,7 @@ func (a *app) segmentedOf(name string, selected *int, segs []segment, active boo
 	// The control's own signal follows the page's, and writes back to it
 	// as the listener chooses another segment.
 	sel := ui.NewSignal(*selected)
-	ui.Watch(sel.Get, func(prev, i int) {
+	ui.Watch(sel.Get, func(i, prev int) {
 		if i != prev {
 			*selected = i
 		}
@@ -496,7 +496,7 @@ func (a *app) segmentedAt(name string, sel *ui.Signal[int], segs []segment, acti
 	if pick != nil {
 		// Not the value it opened with: a Watch runs once as it starts.
 		first := true
-		ui.Watch(sel.Get, func(_, i int) {
+		ui.Watch(sel.Get, func(i, _ int) {
 			if first {
 				first = false
 				return
