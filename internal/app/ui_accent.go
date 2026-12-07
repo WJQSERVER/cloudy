@@ -84,7 +84,7 @@ func colorWheel(p *ui.Painter, r ui.Rect) {
 // accentPick is the color well's dialog open: the color it shows while it is
 // open, and whether it changed one not yet kept.
 type accentPick struct {
-	open  bool
+	open  *ui.Signal[bool]
 	dirty bool
 	color s.Color
 }
@@ -94,7 +94,10 @@ type accentPick struct {
 func (a *app) accentDialog() {
 	d := &a.settingsView.accentDraft
 	p := a.pal
-	a.dialog("accent", 0.35, &d.open, func(panel ui.Element) {
+	if d.open == nil {
+		d.open = ui.NewSignal(false)
+	}
+	a.dialog("accent", 0.35, d.open, func(panel ui.Element) {
 		a.pane(panel, 20, false)
 		panel.Style(s.Width(312)).Style(s.Padding(20)).Style(s.Gap(14))
 		ui.Text("自定义主题色").Style(s.FontSize(17), s.FontWeight(700))
@@ -111,11 +114,11 @@ func (a *app) accentDialog() {
 			Style(s.FontSize(11.5), s.TextColor(p.muted), s.LineHeight(1.4))
 		ui.Row().Style(s.Justify(s.End)).Children(func() {
 			pillButton(nil, "完成", p.accent, p.onAccent).OnClick(func() {
-				d.open = false
+				d.open.Set(false)
 			})
 		})
 	})
-	if !d.open && d.dirty {
+	if !d.open.Get() && d.dirty {
 		d.dirty = false
 		a.settings.save()
 	}

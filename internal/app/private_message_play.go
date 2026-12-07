@@ -23,12 +23,12 @@ func privateMediaPlayable(media netease.PrivateMessageMedia) bool {
 }
 
 func (a *app) privatePlayCurrent(req *privatePlayRequest) bool {
-	return a.profile != nil && a.dm.open && req.account == a.accountGen && req.epoch == a.dm.epoch &&
+	return a.profile != nil && a.dm.open.Get() && req.account == a.accountGen && req.epoch == a.dm.epoch &&
 		req.queue == a.pl.RadioGeneration() && req.radio == a.playGen && req.track == a.pl.Current() && req.playing == a.pl.Playing()
 }
 
 func (a *app) playPrivateMedia(media netease.PrivateMessageMedia) {
-	if !privateMediaPlayable(media) || a.profile == nil || !a.dm.open {
+	if !privateMediaPlayable(media) || a.profile == nil || !a.dm.open.Get() {
 		return
 	}
 	key := privateMediaKey{media.Kind, media.ID}

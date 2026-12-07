@@ -78,7 +78,7 @@ func (in *privateInbox) queuePending(id, after int64) {
 }
 
 func (a *app) startPrivateInbox() {
-	if !a.dm.open || a.profile == nil || a.dm.client == nil || a.dm.inbox != nil {
+	if !a.dm.open.Get() || a.profile == nil || a.dm.client == nil || a.dm.inbox != nil {
 		return
 	}
 	now := time.Now()
@@ -124,7 +124,7 @@ func (a *app) privateWindowPaused() {
 
 func (a *app) privateWindowBlur(now time.Time) {
 	in := a.dm.inbox
-	if in == nil || !a.dm.open || a.profile == nil {
+	if in == nil || !a.dm.open.Get() || a.profile == nil {
 		return
 	}
 	ws := privateWindowQuery(a)
@@ -150,7 +150,7 @@ func (a *app) privateWindowRestored(now time.Time) {
 
 func (a *app) privateWindowWake(now time.Time, focusedEvent bool) {
 	in := a.dm.inbox
-	if in == nil || !a.dm.open || a.profile == nil || a.dm.client == nil {
+	if in == nil || !a.dm.open.Get() || a.profile == nil || a.dm.client == nil {
 		return
 	}
 	ws := privateWindowQuery(a)
@@ -313,7 +313,7 @@ func (a *app) clearPrivateBackoff(now time.Time) {
 
 func (a *app) tickPrivateInbox(now time.Time) {
 	d, in := &a.dm, a.dm.inbox
-	if in == nil || !d.open || a.profile == nil {
+	if in == nil || !d.open.Get() || a.profile == nil {
 		return
 	}
 	due, runHistory, ok := a.privateInboxNext(in)
@@ -629,7 +629,7 @@ func (a *app) mergePrivateContacts(items []netease.PrivateConversation, fromHist
 
 func (a *app) privateReading(id int64) bool {
 	ws := privateWindowQuery(a)
-	return a.dm.open && a.dm.selected == id && a.dm.presentation.chat &&
+	return a.dm.open.Get() && a.dm.selected == id && a.dm.presentation.chat &&
 		ws.visible && ws.focused && !ws.minimized
 }
 

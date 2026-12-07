@@ -16,7 +16,7 @@ import (
 // start, waiting for the other member, or listening together.
 func (a *app) togetherDialog() {
 	t := &a.together
-	a.dialog("together", 0.2, &t.open, func(panel ui.Element) {
+	a.dialog("together", 0.2, t.open, func(panel ui.Element) {
 		a.dialogPane(panel, 26, false)
 		ink := a.inkOn(false)
 		panel.Style(s.Width(340)).Style(s.TextColor(ink.text))
@@ -46,7 +46,7 @@ func (a *app) togetherStartView(ink paneInk) {
 	if name != "" {
 		sub = "从《" + name + "》开始，" + sub
 	}
-	dialogHeader(ink, "一起听", sub, func() { t.open = false })
+	dialogHeader(ink, "一起听", sub, func() { t.open.Set(false) })
 	ui.Column().Key("start").Style(s.Padding(0, 14, 16, 14), s.Gap(2)).Children(func() {
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if t.clip != "" {
@@ -217,9 +217,9 @@ func (a *app) togetherRoomView(ink paneInk) {
 		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … }) (left as it is: the if has an init, an else, or leaves the function)
 		row := a.menuRow(list, false, true, ink)
 		row.OnClick(func() {
-			t.open = false
+			t.open.Set(false)
 			if a.pl.Current() != nil {
-				a.settingsView.open = false
+				a.settingsView.open.Set(false)
 				a.nowPlaying.Set(true)
 				a.npPane = paneQueue
 			}
@@ -257,7 +257,7 @@ func togetherLength(d time.Duration) string {
 // togetherEndDialog says the room ended, and how long the two listened.
 func (a *app) togetherEndDialog() {
 	t := &a.together
-	a.dialog("together-end", 0.35, &t.endOpen, func(panel ui.Element) {
+	a.dialog("together-end", 0.35, t.endOpen, func(panel ui.Element) {
 		a.dialogPane(panel, 26, false)
 		ink := a.inkOn(false)
 		e := t.end
@@ -281,7 +281,7 @@ func (a *app) togetherEndDialog() {
 			// TODO(mygo 1.0): this handler changes t.endOpen, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			// TODO(mygo 1.0): primaryButton no longer takes a context: give the key to the element it makes with .Key
 			primaryButton("好", nil, a.pal, false).AutoFocus().OnClick(func() {
-				t.endOpen = false
+				t.endOpen.Set(false)
 			})
 		})
 	})

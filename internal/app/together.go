@@ -50,7 +50,7 @@ type togetherState struct {
 	songs   int       // the songs they heard, here
 
 	// The panel.
-	open    bool
+	open    *ui.Signal[bool]
 	song    *netease.Track // the song its menu opened it on, to start from
 	pasting bool
 	linkBox ui.Element
@@ -61,7 +61,7 @@ type togetherState struct {
 	invited map[int64]bool
 
 	// The dialog that says the room ended.
-	endOpen bool
+	endOpen *ui.Signal[bool]
 	end     togetherEnd
 }
 
@@ -440,12 +440,14 @@ func (a *app) togetherTally(left bool) togetherEnd {
 func (a *app) togetherLeft(end togetherEnd) {
 	t := &a.together
 	a.togetherStop()
-	t.in, t.room, t.open, t.unstable = false, together.Room{}, false, false
+	t.in, t.room, t.unstable = false, together.Room{}, false
+	t.open.Set(false)
 	t.told, t.them = togetherTold{}, togetherTold{}
 	t.invited = nil
 	t.gen++
 	if end.songs > 0 || end.length >= time.Minute {
-		t.end, t.endOpen = end, true
+		t.end = end
+		t.endOpen.Set(true)
 	} else if end.left {
 		a.say("together", end.partner+" 离开了，一起听已结束")
 	} else {
@@ -768,7 +770,8 @@ func (a *app) openTogether(tr *netease.Track) {
 	if t.s == nil {
 		return
 	}
-	t.open, t.song, t.pasting, t.link = true, tr, false, ""
+	t.open.Set(true)
+	t.song, t.pasting, t.link = tr, false, ""
 	t.clip = ""
 	if !t.in {
 		if d, err := mygo.Clipboard.ReadFormat(transfer.Text); err == nil {

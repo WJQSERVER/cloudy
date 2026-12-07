@@ -19,7 +19,8 @@ import (
 )
 
 type lyricDownloadState struct {
-	open, saving bool
+	open         *ui.Signal[bool]
+	saving       bool
 	song         netease.Track
 	timestamps   *ui.Signal[bool]
 	translations *ui.Signal[bool]
@@ -30,6 +31,7 @@ type lyricDownloadState struct {
 // signals makes sure the dialog's signals are there.
 func (s *lyricDownloadState) signals() {
 	if s.timestamps == nil {
+		s.open = ui.NewSignal(false)
 		s.timestamps = ui.NewSignal(true)
 		s.translations = ui.NewSignal(true)
 		s.separate = ui.NewSignal(false)
@@ -44,7 +46,8 @@ func (a *app) openLyricDownload(song netease.Track) {
 		return
 	}
 	s.signals()
-	s.open, s.song = true, song
+	s.open.Set(true)
+	s.song = song
 	s.timestamps.Set(true)
 	s.translations.Set(true)
 	s.format.Set("LRC")
@@ -54,7 +57,7 @@ func (a *app) openLyricDownload(song netease.Track) {
 func (a *app) lyricDownloadDialog() {
 	s := &a.lyricDownload
 	s.signals()
-	a.dialog("download-lyrics", 0.25, &s.open, func(panel ui.Element) {
+	a.dialog("download-lyrics", 0.25, s.open, func(panel ui.Element) {
 		ink := a.inkOn(a.nowPlaying.Get())
 		panel.Style(style.Width(480), style.Overflow(style.Clip), style.TextColor(ink.text)).Label("下载歌词")
 		// A section shows while its option is on, fading in and out of the
@@ -69,7 +72,7 @@ func (a *app) lyricDownloadDialog() {
 		}
 		a.dialogPane(panel, 26, a.nowPlaying.Get())
 		panel.Children(func() {
-			dialogHeader(ink, "下载歌词", s.song.Name, func() { s.open = false })
+			dialogHeader(ink, "下载歌词", s.song.Name, func() { s.open.Set(false) })
 			ui.Column().Key("options").Style(style.Padding(0, 28, 0, 28)).Children(func() {
 				ui.Row().Key("timestamp-row").Style(style.Justify(style.SpaceBetween), style.Align(style.Center)).Children(func() {
 					ui.Text("包含时间戳").Style(style.FontSize(14))
@@ -114,7 +117,7 @@ func (a *app) lyricDownloadDialog() {
 			})
 			dialogFooter(func() {
 				settingButton(ink, "取消", nil, false, false).OnClick(func() {
-					s.open = false
+					s.open.Set(false)
 				})
 				save := primaryButton("选择保存位置", iconDownload, a.pal, false)
 				save.Disabled(func() bool { return s.saving })
@@ -127,7 +130,8 @@ func (a *app) lyricDownloadDialog() {
 						format = strings.ToLower(s.format.Peek())
 					}
 					r := a.lyricDownloadRequest(s.song, format, s.translations.Peek())
-					s.open, s.saving = false, true
+					s.open.Set(false)
+					s.saving = true
 					go func() {
 						path, err := r.save()
 						a.post(func() {

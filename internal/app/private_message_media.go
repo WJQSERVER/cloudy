@@ -29,7 +29,7 @@ func (a *app) privateMedia(media netease.PrivateMessageMedia) netease.PrivateMes
 	if a.profile == nil {
 		return media
 	}
-	if !a.dm.open {
+	if !a.dm.open.Get() {
 		return a.dm.media.cached(media) // keep resolved content throughout the exit; never start work
 	}
 	if a.dm.media == nil {

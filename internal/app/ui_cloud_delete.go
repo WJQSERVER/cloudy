@@ -15,7 +15,7 @@ var deleteCloud = netease.CloudDelete
 // cloudDelete is the dialog that asks before songs leave the cloud drive
 // for good (#75): from a song's menu on the drive's page, or its batch.
 type cloudDelete struct {
-	open   bool
+	open   *ui.Signal[bool]
 	tracks []netease.Track
 	size   int64 // the bytes of their files
 	busy   bool  // NetEase is deleting them
@@ -24,7 +24,7 @@ type cloudDelete struct {
 // confirmCloudDelete asks before the files of tracks, those of them in the
 // drive, are deleted from it.
 func (a *app) confirmCloudDelete(tracks []netease.Track) {
-	d := cloudDelete{open: true}
+	d := cloudDelete{open: ui.NewSignal(true)}
 	for _, tr := range tracks {
 		if id, size := a.cloud.drive.File(tr); id != 0 {
 			d.tracks = append(d.tracks, tr)
@@ -68,7 +68,7 @@ func (a *app) cloudDeleteConfirmed() {
 				a.redraw()
 				return
 			}
-			d.open = false
+			d.open.Set(false)
 			if a.cloud.drive == drive {
 				drive.Remove(done)
 			}
@@ -91,7 +91,10 @@ func (a *app) cloudDeleteConfirmed() {
 
 func (a *app) cloudDeleteDialog() {
 	d := &a.cloud.deletion
-	a.dialog("cloud-delete", 0.35, &d.open, func(panel ui.Element) {
+	if d.open == nil {
+		d.open = ui.NewSignal(false)
+	}
+	a.dialog("cloud-delete", 0.35, d.open, func(panel ui.Element) {
 		ink := a.inkOn(false)
 		panel.Style(s.Width(420)).Style(s.TextColor(ink.text))
 		a.dialogPane(panel, 26, false)
@@ -107,13 +110,13 @@ func (a *app) cloudDeleteDialog() {
 			body += "。"
 			dialogHeader(ink, "从云盘删除", body, func() {
 				if !d.busy {
-					d.open = false
+					d.open.Set(false)
 				}
 			})
 			dialogFooter(func() {
 				settingButton(ink, "取消", nil, d.busy, false).OnClick(func() {
 					if !d.busy {
-						d.open = false
+						d.open.Set(false)
 					}
 				})
 				label := "删除"

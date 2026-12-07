@@ -107,7 +107,7 @@ func motionScene(a *app) {
 					step(0, func() { a.settingsView.tab = cat })
 					time.Sleep(500 * time.Millisecond)
 				}
-				step(0, func() { a.settingsView.open = false })
+				step(0, func() { a.settingsView.open.Set(false) })
 				time.Sleep(900 * time.Millisecond)
 			}
 		}

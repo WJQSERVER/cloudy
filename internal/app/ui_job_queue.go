@@ -17,7 +17,7 @@ import (
 
 // queueWindow is the state of one queue's window.
 type queueWindow struct {
-	open     bool
+	open     *ui.Signal[bool]
 	selected map[string]bool // by the queue's key
 	// The view is made once: what the window shows follows these. shown is
 	// open, listed what it lists, and sel counts the changes to selected;
@@ -28,13 +28,9 @@ type queueWindow struct {
 	list   *ui.ListElement[queueRowItem, string]
 }
 
-// openSignal is whether the window shows, as the view follows it.
-func (w *queueWindow) openSignal() *ui.Signal[bool] {
-	if w.shown == nil {
-		w.shown = ui.NewSignal(w.open)
-	}
-	return w.shown
-}
+// openSignal is whether the window shows, as the view follows it: the
+// open state itself.
+func (w *queueWindow) openSignal() *ui.Signal[bool] { return w.open }
 
 // entries is what the window lists, as the view follows it.
 func (w *queueWindow) entries() *ui.Signal[[]queueEntry] {
@@ -59,7 +55,8 @@ func (w *queueWindow) changed() {
 
 // reset opens the window on entries, with nothing chosen.
 func (w *queueWindow) reset(entries []queueEntry) {
-	w.open, w.selected = true, map[string]bool{}
+	w.open.Set(true)
+	w.selected = map[string]bool{}
 	w.openSignal().Set(true)
 	w.entries().Set(entries)
 	w.changed()
@@ -67,7 +64,7 @@ func (w *queueWindow) reset(entries []queueEntry) {
 
 // setOpen opens or closes the window.
 func (w *queueWindow) setOpen(open bool) {
-	w.open = open
+	w.open.Set(open)
 	w.openSignal().Set(open)
 }
 
@@ -382,7 +379,7 @@ func (a *app) queueDialog(q *queueWindow, entries func() []queueEntry, spec queu
 		// The queue is read frame by frame while the window shows: its rows,
 		// the song arriving and how far, follow it.
 		ui.OnFrame(func(ui.Frame) bool {
-			if !q.open {
+			if !q.open.Get() {
 				open.Set(false)
 				return false
 			}
@@ -391,7 +388,10 @@ func (a *app) queueDialog(q *queueWindow, entries func() []queueEntry, spec queu
 		})
 		ink := a.inkOn(false)
 		size := c.Size()
-		a.dialog(spec.id, 0.35, &q.open, func(panel ui.Element) {
+		if q.open == nil {
+			q.open = ui.NewSignal(false)
+		}
+		a.dialog(spec.id, 0.35, q.open, func(panel ui.Element) {
 			// As tall as what it lists, up to what the window has room for:
 			// three songs are not lost in a tall empty pane.
 			panel.Style(

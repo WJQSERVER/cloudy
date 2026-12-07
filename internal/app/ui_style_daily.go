@@ -26,7 +26,7 @@ type styleState struct {
 
 	// The dialog: the categories of styles, the one shown, and the tags
 	// picked, all of one category.
-	open        bool
+	open        *ui.Signal[bool]
 	cats        []netease.StyleCategory
 	catsLoading bool
 	catsErr     string
@@ -393,7 +393,8 @@ func (a *app) stylePage() {
 // be picked if it has not.
 func (a *app) openStylePicker() {
 	s := &a.style
-	s.open, s.saveErr = true, ""
+	s.open.Set(true)
+	s.saveErr = ""
 	s.cat = s.songs.Picked.ID
 	s.picked = s.picked[:0]
 	for _, t := range s.songs.Picked.Tags {
@@ -472,7 +473,8 @@ func (a *app) saveStyles() {
 				s.saveErr = "保存失败，请稍后再试"
 				return
 			}
-			s.songs, s.loaded, s.open = songs, true, false
+			s.songs, s.loaded = songs, true
+			s.open.Set(false)
 		})
 	}()
 }
@@ -500,11 +502,14 @@ func (a *app) stylePickerDialog() {
 		}
 		picked.Set(append(slices.Clone(cur), tag))
 	}
-	a.dialog("style-picker", 0.35, &st.open, func(panel ui.Element) {
+	if st.open == nil {
+		st.open = ui.NewSignal(false)
+	}
+	a.dialog("style-picker", 0.35, st.open, func(panel ui.Element) {
 		a.dialogPane(panel, 26, false)
 		ink := a.inkOn(false)
 		panel.Style(mygostyle.Width(560), mygostyle.TextColor(ink.text))
-		dialogHeader(ink, "选择风格", "同一类里可以多选，和网易云官方客户端同步", func() { st.open = false })
+		dialogHeader(ink, "选择风格", "同一类里可以多选，和网易云官方客户端同步", func() { st.open.Set(false) })
 		ui.Column().Style(mygostyle.Padding(0, 28), mygostyle.Gap(16), mygostyle.MinHeight(250)).Children(func() {
 			ui.Show(func() bool { return st.catsLoading }, func() {
 				ui.Text("正在加载…").Style(mygostyle.FontSize(13), mygostyle.TextColor(ink.muted))
@@ -581,7 +586,7 @@ func (a *app) stylePickerDialog() {
 		dialogFooter(func() {
 			ui.Dynamic(func() {
 				settingButton(ink, "取消", nil, false, false).OnClick(func() {
-					st.open = false
+					st.open.Set(false)
 				})
 				label := "确认"
 				if st.saving {

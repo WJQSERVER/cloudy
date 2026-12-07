@@ -113,7 +113,7 @@ func (a *app) backupSettings(version string) error {
 // channelAsk is the pane that asks once, after the update that brought the
 // channels, which of them the listener takes.
 type channelAsk struct {
-	open   bool
+	open   *ui.Signal[bool]
 	asking bool   // until they answer, or close it
 	chosen string // the channel picked in it
 	check  bool   // it was answered with a channel to look on at once
@@ -140,14 +140,21 @@ func (a *app) askChannel(version string, updated bool) {
 	if !updatesEnabled() {
 		return
 	}
-	a.channel = channelAsk{open: true, asking: true, chosen: channel}
+	if a.channel.open == nil {
+		a.channel.open = ui.NewSignal(false)
+	}
+	a.channel.open.Set(true)
+	a.channel.asking, a.channel.chosen = true, channel
 }
 
 // answerChannel takes what the pane was answered with; closed without one,
 // it is the channel of the version running.
 func (a *app) answerChannel(channel string) {
 	ask := &a.channel
-	ask.open, ask.asking = false, false
+	if ask.open != nil {
+		ask.open.Set(false)
+	}
+	ask.asking = false
 	a.settings.ChannelAsked = true
 	// Not a channel they are on already: there is nothing to get yet.
 	ask.check = channel == channelPreview && !isPreview(appVersion())
@@ -166,7 +173,7 @@ func (a *app) answerChannel(channel string) {
 // waited for both.
 func (a *app) channelSettled() {
 	ask := &a.channel
-	if ask.asking && !ask.open {
+	if ask.asking && !ask.open.Get() {
 		channel := ""
 		if isPreview(appVersion()) {
 			channel = channelPreview
@@ -180,8 +187,9 @@ func (a *app) channelSettled() {
 		ask.check = false
 		a.checkForUpdates()
 	}
-	if w := &a.whatsNew; w.held && !a.update.open {
-		w.held, w.open = false, true
+	if w := &a.whatsNew; w.held && !a.update.open.Get() {
+		w.held = false
+		w.open.Set(true)
 	}
 }
 
@@ -190,10 +198,10 @@ func (a *app) channelDialog() {
 	ask := &a.channel
 	a.channelSettled()
 	ink := a.inkOn(false)
-	a.dialog("channel", 0.35, &ask.open, func(panel ui.Element) {
+	a.dialog("channel", 0.35, ask.open, func(panel ui.Element) {
 		a.dialogPane(panel, 26, false)
 		panel.Style(style.Width(440)).Style(style.TextColor(ink.text)).Label("选择发布渠道")
-		dialogHeader(ink, "选择发布渠道", "以后 Cloudy 会分两个渠道更新，选一个适合你的", func() { ask.open = false })
+		dialogHeader(ink, "选择发布渠道", "以后 Cloudy 会分两个渠道更新，选一个适合你的", func() { ask.open.Set(false) })
 		ui.Column().Style(style.Padding(0, 20), style.Gap(4)).Children(func() {
 			chosen := ui.NewSignal(ask.chosen)
 			for _, ch := range updateChannels() {

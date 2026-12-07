@@ -18,7 +18,7 @@ import (
 var iconRecognition = strokeIcon(`<path d="M3 10v4m4-8v12m5-15v18m5-15v12m4-8v4"/>`)
 
 type recognitionView struct {
-	open    bool
+	open    *ui.Signal[bool]
 	request context.Context
 	cancel  context.CancelFunc
 
@@ -57,11 +57,11 @@ func (a *app) songRecognitionButton(field ui.Element) {
 // Escape closes it from its records too.
 func (a *app) openSongRecognition() {
 	a.recognized.open, a.recognized.sure = false, false
-	a.songRecognition.open = true
+	a.songRecognition.open.Set(true)
 }
 
 func (a *app) closeSongRecognition() {
-	a.songRecognition.open = false
+	a.songRecognition.open.Set(false)
 	a.cancelSongRecognition()
 }
 
@@ -95,7 +95,7 @@ func (a *app) setRecognitionSource(mic bool) {
 
 func (a *app) startSongRecognition() {
 	s := &a.songRecognition
-	if !s.open || s.cancel != nil {
+	if !s.open.Get() || s.cancel != nil {
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), recognitionLimit)
@@ -447,7 +447,7 @@ func (a *app) songRecognitionDialog() {
 		return
 	}
 	s := &a.songRecognition
-	a.dialog("recognition", 0.25, &s.open, func(panel ui.Element) {
+	a.dialog("recognition", 0.25, s.open, func(panel ui.Element) {
 		ink := a.inkOn(false)
 		// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
 		sz := c.Size().Get()
@@ -493,19 +493,19 @@ func (a *app) songRecognitionDialog() {
 				ui.Spacer()
 				if s.cancel != nil {
 					// TODO(mygo 1.0): fillButton no longer takes a context: give the key to the element it makes with .Key
-					fillButton("取消识别", nil, ink.hover, ink.text, !s.open).OnClick(a.cancelSongRecognition)
+					fillButton("取消识别", nil, ink.hover, ink.text, !s.open.Get()).OnClick(a.cancelSongRecognition)
 				} else {
 					label := "开始识曲"
 					if s.status != "" || len(s.results) != 0 {
 						label = "再识别一次"
 					}
 					// TODO(mygo 1.0): primaryButton no longer takes a context: give the key to the element it makes with .Key
-					primaryButton(label, iconRecognition, a.pal, !s.open).OnClick(a.startSongRecognition)
+					primaryButton(label, iconRecognition, a.pal, !s.open.Get()).OnClick(a.startSongRecognition)
 				}
 			})
 		})
 	})
-	if !s.open && s.cancel != nil {
+	if !s.open.Get() && s.cancel != nil {
 		a.cancelSongRecognition()
 	}
 }

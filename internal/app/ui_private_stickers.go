@@ -403,7 +403,7 @@ func (a *app) privateStickerImage(sticker netease.PrivateSticker, size float32, 
 func (a *app) sendPrivateSticker(chat *privateChat, sticker netease.PrivateSticker, at time.Time) {
 	d := &a.dm
 	id := chat.user.UserID
-	if !d.open || d.selected != id || chat.sending {
+	if !d.open.Get() || d.selected != id || chat.sending {
 		return
 	}
 	d.stickers.open, chat.sending = false, true

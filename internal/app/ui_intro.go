@@ -19,7 +19,7 @@ var fetchArtistIntro = netease.ArtistIntro
 // TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 // introView is the dialog of an introduction.
 type introView struct {
-	open     bool
+	open     *ui.Signal[bool]
 	title    string
 	text     string
 	artist   int64 // whose whole introduction to ask for, if an artist's
@@ -60,7 +60,7 @@ func (a *app) introLine(title, text string, artist int64) {
 
 func (a *app) openIntro(title, text string, artist int64) {
 	v := &a.more.intro
-	*v = introView{open: true, title: title, text: text, artist: artist}
+	*v = introView{open: ui.NewSignal(true), title: title, text: text, artist: artist}
 	if artist == 0 {
 		return
 	}
@@ -108,14 +108,17 @@ func (v *introView) useArtistIntro(got artistIntro) {
 func (a *app) introDialog() {
 	c := ui.Current()
 	v := &a.more.intro
-	a.dialog("intro", 0.35, &v.open, func(panel ui.Element) {
+	if v.open == nil {
+		v.open = ui.NewSignal(false)
+	}
+	a.dialog("intro", 0.35, v.open, func(panel ui.Element) {
 		a.dialogPane(panel, 26, false)
 		ink := a.inkOn(false)
 		// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
 		sz := c.Size().Get()
 		_, h := sz.Width, sz.Height
 		panel.Style(style.Width(560)).Style(style.MaxHeight(max(240, h-120))).Style(style.TextColor(ink.text))
-		dialogHeader(ink, v.title, "", func() { v.open = false })
+		dialogHeader(ink, v.title, "", func() { v.open.Set(false) })
 		ui.ScrollView().Key("intro-scroll").TrackScroll(&v.scroll).Style(style.Shrink(1), style.MinHeight(0), style.Padding(0, 28, 26, 28)).Children(func() {
 			ui.Column().Style(style.Gap(18)).Children(func() {
 				introText(v.text, ink)

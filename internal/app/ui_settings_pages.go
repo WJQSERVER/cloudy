@@ -446,7 +446,7 @@ func (a *app) materialGroup(k *settingsKit) {
 				switch picked {
 				case materialGlass:
 					// Asked first, as its switch asks.
-					sv.confirmGlass = true
+					sv.confirmGlass.Set(true)
 					return
 				case materialFlat:
 					s.GlobalGlass, s.SidebarGlass, s.MainGlass, s.LiquidGlass, s.GlassPanels = false, false, false, false, false
@@ -474,7 +474,7 @@ func (a *app) materialGroup(k *settingsKit) {
 				on := ui.NewSignal(s.GlobalGlass)
 				settingSwitch(on).Key("global-glass").Label("切换全局液态玻璃").OnChange(func() {
 					if on.Get() {
-						sv.confirmGlass = true
+						sv.confirmGlass.Set(true)
 					} else {
 						s.GlobalGlass = false
 						a.changed()

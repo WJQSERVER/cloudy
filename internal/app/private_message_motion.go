@@ -142,7 +142,7 @@ func (a *app) preparePrivateContactsIn(query string, keys []privateMessageIdenti
 func (a *app) preparePrivateMessagesIn(chat *privateChat, historyReady bool) {
 	c := ui.Current()
 	in := &a.dm.messagesIn
-	if !in.pending || !a.dm.open {
+	if !in.pending || !a.dm.open.Get() {
 		return
 	}
 	if a.motion == motionOff {

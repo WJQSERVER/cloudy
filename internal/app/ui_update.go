@@ -15,7 +15,7 @@ import (
 func (a *app) updateDialog() {
 	u := &a.update
 	p, ink := a.pal, a.inkOn(false)
-	a.dialog("update", 0.35, &u.open, func(panel ui.Element) {
+	a.dialog("update", 0.35, u.open, func(panel ui.Element) {
 		a.dialogPane(panel, 26, false)
 		panel.Style(s.Width(440)).Style(s.TextColor(ink.text))
 		current := ""
@@ -42,7 +42,7 @@ func (a *app) updateDialog() {
 				sub = strings.TrimSuffix(u.up.Date.Format("2006年1月2日")+" 发布 · "+sub, " · ")
 			}
 		}
-		dialogHeader(ink, title, sub, func() { u.open = false })
+		dialogHeader(ink, title, sub, func() { u.open.Set(false) })
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if (u.downloading || u.up != nil) && !u.ready && u.err == "" {
 			ui.Column().Style(s.Padding(0, 28), s.Gap(12)).Children(func() {
@@ -71,7 +71,7 @@ func (a *app) updateDialog() {
 				// TODO(mygo 1.0): this handler changes u.open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				// TODO(mygo 1.0): settingButton no longer takes a context: give the key to the element it makes with .Key
 				settingButton(ink, label, nil, false, false).OnClick(func() {
-					u.open = false
+					u.open.Set(false)
 				})
 			}
 			switch {

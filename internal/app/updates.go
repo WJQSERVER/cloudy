@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/egoist/mygo/ui"
 	"slices"
 	"time"
 
@@ -26,7 +27,7 @@ var (
 // updateState is what the update pane shows: the check under way, the update
 // it found, and the download of it.
 type updateState struct {
-	open        bool
+	open        *ui.Signal[bool]
 	checking    bool
 	auto        bool // the check is the app's own, not the listener's
 	checked     bool // a check finished
@@ -98,14 +99,14 @@ func (a *app) startCheck(auto bool) {
 			if u.checking {
 				u.auto = false
 			}
-			u.open = true
+			u.open.Set(true)
 			a.redraw()
 		}
 		return
 	}
 	u.checking, u.auto, u.err, u.ready = true, auto, "", false
 	if !auto {
-		u.open = true
+		u.open.Set(true)
 		a.redraw()
 	}
 	// Only the listener goes back, from a preview to the release, when they
@@ -123,7 +124,7 @@ func (a *app) startCheck(auto bool) {
 				// The listener changed the channel meanwhile: what came is
 				// the other's. Waiting for it, they get the one they chose.
 				a.update.checking = false
-				if a.update.open {
+				if a.update.open.Get() {
 					a.startCheck(false)
 				}
 				a.redraw()
@@ -155,10 +156,10 @@ func (a *app) checkedUpdates(up *mygo.Update, err error) {
 		// update, for them to choose to install it now or not.
 		a.installUpdate()
 	case u.up != nil:
-		u.open = true
+		u.open.Set(true)
 	default:
 		if u.auto {
-			u.open = false
+			u.open.Set(false)
 		}
 	}
 	a.redraw()
@@ -197,7 +198,7 @@ func (a *app) installUpdate() {
 				// Said at the first launch of it.
 				a.settings.UpdateNotes = &updateNotes{Version: up.Version, Notes: up.Notes, Back: up.Older}
 				a.settings.save()
-				if !u.open {
+				if !u.open.Get() {
 					a.toast.Set("新版本已装好，下次打开软件时生效")
 				}
 			}

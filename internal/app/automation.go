@@ -333,7 +333,7 @@ func (a *app) automationAction(req automationRequest) error {
 		if err != nil {
 			return err
 		}
-		a.settingsView.open = false
+		a.settingsView.open.Set(false)
 		if r.page == pageSearch {
 			a.search(r.query)
 		} else {
@@ -346,12 +346,12 @@ func (a *app) automationAction(req automationRequest) error {
 	case "open_settings":
 		a.openSettings()
 	case "close_settings":
-		a.settingsView.open = false
+		a.settingsView.open.Set(false)
 	case "open_now_playing", "open_queue":
 		if a.pl.Current() == nil {
 			return errors.New("load a track before opening Now Playing")
 		}
-		a.settingsView.open = false
+		a.settingsView.open.Set(false)
 		a.nowPlaying.Set(true)
 		if req.Action == "open_queue" {
 			a.npPane = paneQueue
@@ -360,7 +360,7 @@ func (a *app) automationAction(req automationRequest) error {
 		if !recognition.Available {
 			return errors.New("song recognition is only on Windows")
 		}
-		a.settingsView.open = false
+		a.settingsView.open.Set(false)
 		a.openSongRecognition()
 	case "close_song_recognition":
 		a.closeSongRecognition()
@@ -398,7 +398,7 @@ func (a *app) automationAction(req automationRequest) error {
 		}
 		a.pl.Jump(*req.Index)
 	case "together_open":
-		a.settingsView.open = false
+		a.settingsView.open.Set(false)
 		a.openTogether(a.pl.Current())
 	case "together_create":
 		if a.profile == nil || a.together.in {
@@ -492,8 +492,8 @@ func (a *app) automationState() automationState {
 	out := automationState{
 		Page: page, PageID: a.route.Get().id, Search: a.route.Get().query, NowPlaying: a.nowPlaying.Get(),
 		NowPlayingCalm: a.nowPlaying.Get() && a.more.npCalm.calm,
-		Settings:       a.settingsView.open, QueueOpen: a.nowPlaying.Get() && a.npPane == paneQueue, SignedIn: a.profile != nil,
-		SongRecognition: a.songRecognition.open, Recognizing: a.songRecognition.cancel != nil,
+		Settings:       a.settingsView.open.Get(), QueueOpen: a.nowPlaying.Get() && a.npPane == paneQueue, SignedIn: a.profile != nil,
+		SongRecognition: a.songRecognition.open.Get(), Recognizing: a.songRecognition.cancel != nil,
 		Playing: a.pl.Playing(), Loading: a.pl.Loading(), Ready: a.pl.Ready(),
 		PositionMS: a.pl.Position().Milliseconds(), DurationMS: a.pl.Duration().Milliseconds(),
 		Volume: a.volume, PlaybackError: a.pl.Err(), Transition: a.pl.LastJoin(), QueueCount: len(queue), Queue: make([]automationTrack, 0, min(len(queue), 100)),
@@ -522,7 +522,7 @@ func (a *app) automationState() automationState {
 		out.Queue = append(out.Queue, describe(track))
 	}
 	if t := &a.together; t.in {
-		out.Together = &automationTogether{Room: t.room.ID, Connected: t.room.Connected, Unstable: t.unstable, PanelOpen: t.open,
+		out.Together = &automationTogether{Room: t.room.ID, Connected: t.room.Connected, Unstable: t.unstable, PanelOpen: t.open.Get(),
 			TheirSong: t.them.song, TheirMS: t.them.posAt(time.Now()).Milliseconds()}
 		if m, ok := a.togetherPartner(); ok {
 			out.Together.Partner = m.Nickname

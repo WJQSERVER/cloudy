@@ -147,7 +147,7 @@ func (a *app) measureCache() {
 		n := cache.Size()
 		a.post(func() {
 			a.cacheUsed = n
-			if a.settingsView.open {
+			if a.settingsView.open.Get() {
 				a.redraw()
 			}
 		})
@@ -176,7 +176,7 @@ func (a *app) measureOtherCache() {
 		n := disk.Size()
 		a.post(func() {
 			a.otherUsed = n
-			if a.settingsView.open {
+			if a.settingsView.open.Get() {
 				a.redraw()
 			}
 		})

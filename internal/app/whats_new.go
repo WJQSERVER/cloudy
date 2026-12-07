@@ -25,7 +25,7 @@ type updateNotes struct {
 // whatsNewState is the pane that says, at the first launch after an
 // update and only then, what the version brought.
 type whatsNewState struct {
-	open    bool
+	open    *ui.Signal[bool]
 	held    bool // opens once the listener chose a channel (channelSettled)
 	back    bool // the version is the release, from a preview
 	version string
@@ -99,7 +99,7 @@ func (a *app) noteVersion(current string) {
 	}
 	w := &a.whatsNew
 	held := a.channel.asking
-	*w = whatsNewState{open: !held, held: held, back: back, version: current, notes: notes, cover: cover, try: try}
+	*w = whatsNewState{open: ui.NewSignal(!held), held: held, back: back, version: current, notes: notes, cover: cover, try: try}
 	if notes != "" {
 		return
 	}
@@ -124,14 +124,17 @@ func (a *app) noteVersion(current string) {
 func (a *app) whatsNewDialog() {
 	w := &a.whatsNew
 	p, ink := a.pal, a.inkOn(false)
-	a.dialog("whats-new", 0.35, &w.open, func(panel ui.Element) {
+	if w.open == nil {
+		w.open = ui.NewSignal(false)
+	}
+	a.dialog("whats-new", 0.35, w.open, func(panel ui.Element) {
 		a.dialogPane(panel, 26, false)
 		panel.Style(style.Width(560)).Style(style.TextColor(ink.text)).Label("更新内容")
 		title := "已更新到 "
 		if w.back {
 			title = "已回到稳定版 "
 		}
-		dialogHeader(ink, title+strings.TrimPrefix(w.version, "v"), "本次更新内容", func() { w.open = false })
+		dialogHeader(ink, title+strings.TrimPrefix(w.version, "v"), "本次更新内容", func() { w.open.Set(false) })
 		ui.Column().Style(style.Padding(0, 28), style.Gap(12)).Children(func() {
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if w.cover {
@@ -176,13 +179,13 @@ func (a *app) whatsNewDialog() {
 		ui.Row().Style(style.Padding(16, 28, 22, 28), style.Gap(10), style.Align(style.Center)).Children(func() {
 			if w.cover || w.try {
 				settingButton(ink, "去设置", nil, false, false).OnClick(func() {
-					w.open = false
+					w.open.Set(false)
 					a.openSettingsAt(settingsAppearance)
 				})
 			}
 			if w.try && a.pl.Current() != nil {
 				settingButton(ink, "打开分析页", nil, false, false).OnClick(func() {
-					w.open = false
+					w.open.Set(false)
 					a.nowPlaying.Set(true)
 					a.npPane = paneAnalysis
 				})
@@ -193,7 +196,7 @@ func (a *app) whatsNewDialog() {
 				})
 			}
 			primaryButton("知道了", nil, p, false).OnClick(func() {
-				w.open = false
+				w.open.Set(false)
 			})
 		})
 	})

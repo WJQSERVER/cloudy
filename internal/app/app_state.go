@@ -79,7 +79,7 @@ type settingsView struct {
 	// asking again since confirmAt (settingsKit.confirm).
 	confirming string
 	confirmAt  time.Time
-	open       bool
+	open       *ui.Signal[bool]
 	// drawn is whether the pane was drawn last frame, its exit included:
 	// its switches keep the cover's color until it is gone (#97).
 	drawn  bool
@@ -93,7 +93,7 @@ type settingsView struct {
 	dirty        bool                   // a slider moved, and the settings are not kept yet
 	accentDraft  accentPick             // the color well open, and the color it shows
 	fontPick     fontPicker             // the dialog of the system's fonts
-	confirmGlass bool                   // asking before enabling global liquid glass
+	confirmGlass *ui.Signal[bool]       // asking before enabling global liquid glass
 	materialOpen bool                   // the parts of the material show, to set each
 	thumbs       map[string]*sceneThumb // the backdrops' pictures on their cards
 	preview      npPreview              // Now Playing in small, at the head of its page

@@ -79,7 +79,7 @@ func (a *app) openSettings() {
 	a.settingsView.query = ""
 	settingsQuery.Set("")
 	settingsTab.Set(a.settingsView.tab)
-	a.settingsView.open = true
+	a.settingsView.open.Set(true)
 	a.showMain()
 	a.redraw()
 }
@@ -120,7 +120,7 @@ func (a *app) changed() {
 func (a *app) settingsPanel() {
 	c := ui.Current()
 	ink := a.inkOn(false)
-	a.settingsView.drawn = a.dialogProgress("settings", 0.3, &a.settingsView.open, func(panel ui.Element, _ float32, _ bool) {
+	a.settingsView.drawn = a.dialogProgress("settings", 0.3, a.settingsView.open, func(panel ui.Element, _ float32, _ bool) {
 		// It grows from the corner of who listens, whose row opens it.
 		panel.Style(
 			style.Width(func() float32 { return min(940, c.Size().Get().Width-48) }),
@@ -135,11 +135,11 @@ func (a *app) settingsPanel() {
 					a.settingsBody()
 				})
 				ui.Box().Style(style.Position(style.Absolute), style.Top(16), style.Right(16)).Children(func() {
-					// TODO(mygo 1.0): this handler changes a.settingsView.open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+					// TODO(mygo 1.0): this handler changes a.settingsView.open.Get(), which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 					// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
 					// TODO(mygo 1.0): .Background(ink.hover) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					iconButton(iconX, 14, ink.muted, "关闭").Style(style.Background(ink.hover)).OnClick(func() {
-						a.settingsView.open = false
+						a.settingsView.open.Set(false)
 					})
 				})
 			})
@@ -149,15 +149,15 @@ func (a *app) settingsPanel() {
 
 func (a *app) globalGlassDialog() {
 	sv := &a.settingsView
-	if !sv.open {
-		sv.confirmGlass = false
+	if !sv.open.Get() {
+		sv.confirmGlass.Set(false)
 	}
-	a.dialog("confirm-global-glass", 0.25, &sv.confirmGlass, func(panel ui.Element) {
+	a.dialog("confirm-global-glass", 0.25, sv.confirmGlass, func(panel ui.Element) {
 		ink := a.inkOn(false)
 		panel.Style(style.Width(410)).Style(style.TextColor(ink.text)).Label("全局液态玻璃确认")
 		a.dialogPane(panel, 26, false)
 		panel.Children(func() {
-			dialogHeader(ink, "开启全局液态玻璃？", "", func() { sv.confirmGlass = false })
+			dialogHeader(ink, "开启全局液态玻璃？", "", func() { sv.confirmGlass.Set(false) })
 			ui.Row().Style(style.Padding(0, 28, 0, 28), style.Gap(8), style.Align(style.Start)).Children(func() {
 				ui.Icon(iconWarn).Style(style.Width(16), style.Height(16), style.NoShrink(true), style.TextColor(warnColor))
 				// TODO(mygo 1.0): .TextColor(ink.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
@@ -165,15 +165,15 @@ func (a *app) globalGlassDialog() {
 					Style(style.FontSize(13), style.LineHeight(1.4), style.TextColor(ink.muted), style.Shrink(1), style.MinWidth(0))
 			})
 			dialogFooter(func() {
-				// TODO(mygo 1.0): this handler changes sv.confirmGlass, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+				// TODO(mygo 1.0): this handler changes sv.confirmGlass.Get(), which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				// TODO(mygo 1.0): settingButton no longer takes a context: give the key to the element it makes with .Key
 				settingButton(ink, "取消", nil, false, false).OnClick(func() {
-					sv.confirmGlass = false
+					sv.confirmGlass.Set(false)
 				})
 				// TODO(mygo 1.0): this handler changes a.settings.GlobalGlass, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				// TODO(mygo 1.0): primaryButton no longer takes a context: give the key to the element it makes with .Key
 				primaryButton("确认开启", nil, a.pal, false).OnClick(func() {
-					sv.confirmGlass = false
+					sv.confirmGlass.Set(false)
 					a.settings.GlobalGlass = true
 					a.leavePowerSaver()
 					a.changed()
@@ -866,9 +866,9 @@ func (a *app) settingsAccountPage(k *settingsKit) {
 		defer a.scrobbleRow(k)
 		if a.profile == nil {
 			k.row("未登录", "登录后，每日推荐与歌单将根据你的口味生成", func() {
-				// TODO(mygo 1.0): this handler changes a.settingsView.open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+				// TODO(mygo 1.0): this handler changes a.settingsView.open.Get(), which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				ui.PrimaryButton("扫码登录").Key("login").OnClick(func() {
-					a.settingsView.open = false
+					a.settingsView.open.Set(false)
 					a.openLogin()
 				})
 			})
@@ -1136,7 +1136,7 @@ func (a *app) settingsThemeGroup(k *settingsKit) {
 					if hex := a.chosenAccent(); hex != "" {
 						draft = style.Hex(hex)
 					}
-					a.settingsView.accentDraft = accentPick{open: true, color: draft}
+					a.settingsView.accentDraft = accentPick{open: ui.NewSignal(true), color: draft}
 					a.redraw()
 				})
 			})
@@ -1438,9 +1438,9 @@ func (a *app) settingsSystemPage(k *settingsKit) {
 			}
 		})
 		k.row("迷你窗口", "用一个置顶的小窗口代替主窗口；托盘菜单里也能打开", func() {
-			// TODO(mygo 1.0): this handler changes a.settingsView.open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+			// TODO(mygo 1.0): this handler changes a.settingsView.open.Get(), which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			k.button("mini", "打开", nil, false, false).OnClick(func() {
-				a.settingsView.open = false
+				a.settingsView.open.Set(false)
 				a.showMini()
 			})
 		})

@@ -18,11 +18,11 @@ func (a *app) privateMessagesPanel() {
 	sz := c.Size().Get()
 	w, h := sz.Width, sz.Height
 	ink := a.inkOn(false)
-	mounted := a.dialogProgress("private-messages", 0.3, &open, func(panel ui.Element, k float32, dismissed bool) {
+	mounted := a.dialogProgress("private-messages", 0.3, open, func(panel ui.Element, k float32, dismissed bool) {
 		if dismissed {
 			a.requestPrivateClose()
 		}
-		p.admit(k, d.open, a.motion)
+		p.admit(k, d.open.Get(), a.motion)
 		panel.Style(s.Width(min(940, w-48))).Style(s.Height(max(h-72, 320))).Style(s.TextColor(ink.text)).Label("私信")
 		a.privateMessagePane(panel, func() {
 			if !p.contents {

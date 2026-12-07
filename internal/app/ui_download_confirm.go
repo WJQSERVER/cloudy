@@ -13,7 +13,7 @@ import (
 // chosen songs are on the disk already and how many are not, and the ones
 // that will be queued, those already downloaded left out.
 type downloadConfirm struct {
-	open bool
+	open *ui.Signal[bool]
 	// album is the name of the album it downloads, "" for a batch.
 	album string
 	// fresh is what 下载 queues: the chosen songs not downloaded, not
@@ -38,7 +38,7 @@ func (a *app) confirmDownload(chosen []netease.Track, album string) {
 		return
 	}
 	a.loadDownloads(false)
-	d := downloadConfirm{open: true, chosen: len(chosen), album: album}
+	d := downloadConfirm{open: ui.NewSignal(true), chosen: len(chosen), album: album}
 	for _, tr := range chosen {
 		switch {
 		case tr.LocalPath != "" || a.downloaded(tr.ID):
@@ -59,7 +59,7 @@ func (a *app) confirmDownload(chosen []netease.Track, album string) {
 func (a *app) downloadConfirmed() {
 	d := &a.dl.confirm
 	// What it says stays as it fades out: the next open sorts anew.
-	d.open = false
+	d.open.Set(false)
 	if d.album == "" {
 		a.batch = batchSelection{}
 	}
@@ -82,7 +82,10 @@ func downloadConfirmNote(d *downloadConfirm) string {
 
 func (a *app) downloadConfirmDialog() {
 	d := &a.dl.confirm
-	a.dialog("download-confirm", 0.35, &d.open, func(panel ui.Element) {
+	if d.open == nil {
+		d.open = ui.NewSignal(false)
+	}
+	a.dialog("download-confirm", 0.35, d.open, func(panel ui.Element) {
 		ink := a.inkOn(false)
 		panel.Style(s.Width(420)).Style(s.TextColor(ink.text))
 		a.dialogPane(panel, 26, false)
@@ -102,7 +105,7 @@ func (a *app) downloadConfirmDialog() {
 			default:
 				sub += "，都还没有下载。"
 			}
-			dialogHeader(ink, title, sub, func() { d.open = false })
+			dialogHeader(ink, title, sub, func() { d.open.Set(false) })
 			ui.Row().Style(s.Gap(10), s.Padding(0, 28, 0, 28)).Children(func() {
 				// TODO(mygo 1.0): downloadConfirmStat no longer takes a context: give the key to the element it makes with .Key
 				downloadConfirmStat(ink, "已下载", d.have, ink.muted)
@@ -118,14 +121,14 @@ func (a *app) downloadConfirmDialog() {
 				if n == 0 {
 					// TODO(mygo 1.0): primaryButton no longer takes a context: give the key to the element it makes with .Key
 					primaryButton("知道了", nil, a.pal, false).OnClick(func() {
-						d.open = false
+						d.open.Set(false)
 					})
 					return
 				}
 				// TODO(mygo 1.0): this handler changes d.open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				// TODO(mygo 1.0): settingButton no longer takes a context: give the key to the element it makes with .Key
 				settingButton(ink, "取消", nil, false, false).OnClick(func() {
-					d.open = false
+					d.open.Set(false)
 				})
 				// TODO(mygo 1.0): primaryButton no longer takes a context: give the key to the element it makes with .Key
 				primaryButton(fmt.Sprintf("下载 %d 首", n), iconDownload, a.pal, false).OnClick(func() {

@@ -339,7 +339,7 @@ func (a *app) scalingBody(fn func()) {
 // so a dialog's Enter and Exit never show: it moves by hand. The backdrop fades
 // by its color, dim at most, not its opacity: that would take the panel with
 // it, whose glass would see nothing through it until the last frame.
-func (a *app) dialog(key string, dim float32, open *bool, fn func(panel ui.Element)) {
+func (a *app) dialog(key string, dim float32, open *ui.Signal[bool], fn func(panel ui.Element)) {
 	a.dialogProgress(key, dim, open, func(panel ui.Element, _ float32, _ bool) { fn(panel) })
 }
 
@@ -347,27 +347,27 @@ func (a *app) dialog(key string, dim float32, open *bool, fn func(panel ui.Eleme
 // reports whether the panel was built, including during its exit. A dialog
 // opened from a control (growFrom with its key) flies out of it, its glass
 // growing as it goes, and back into it as it closes.
-func (a *app) dialogProgress(key string, dim float32, open *bool, fn func(panel ui.Element, progress float32, dismissed bool)) bool {
-	from, fromR, fly := a.growSource(key, *open)
+func (a *app) dialogProgress(key string, dim float32, open *ui.Signal[bool], fn func(panel ui.Element, progress float32, dismissed bool)) bool {
+	from, fromR, fly := a.growSource(key, open.Get())
 	fly = fly && a.motion == motionFull
 	var k float32
 	if fly {
-		if g := a.growKeep(key); *open && !g.laid {
+		if g := a.growKeep(key); open.Get() && !g.laid {
 			k = a.growHold(key)
 		} else {
-			k = a.growK(key, *open, growOpen)
+			k = a.growK(key, open.Get(), growOpen)
 		}
 	} else {
-		k = a.paneProgress(key, *open, a.growKeep(key).edge)
+		k = a.paneProgress(key, open.Get(), a.growKeep(key).edge)
 	}
-	if k <= 0 && !*open || fly && k <= growGone && !*open {
+	if k <= 0 && !open.Get() || fly && k <= growGone && !open.Get() {
 		return false
 	}
 	a.dialogsUp++
 	shown := ui.NewSignal(true)
 	ui.Watch(shown.Get, func(v, _ bool) {
-		if !v && *open {
-			*open = false
+		if !v && open.Get() {
+			open.Set(false)
 			a.redraw()
 		}
 	})
@@ -381,7 +381,7 @@ func (a *app) dialogProgress(key string, dim float32, open *bool, fn func(panel 
 			if panel.LayoutBounds().W > 0 {
 				a.growKeep(key).laid = true
 			}
-			flyPanel(panel, from, fromR, k, *open)
+			flyPanel(panel, from, fromR, k, open.Get())
 		} else {
 			a.stylePaneProgress(panel, k)
 		}

@@ -154,13 +154,13 @@ func (a *app) startModelDownload() {
 			shown = done
 			a.post(func() {
 				m.done, m.total = done, total
-				if a.settingsView.open {
+				if a.settingsView.open.Get() {
 					a.redraw()
 				}
 			})
 		})
 		a.post(func() {
-			if a.settingsView.open {
+			if a.settingsView.open.Get() {
 				a.redraw()
 			}
 			m.downloading, m.cancel = false, nil

@@ -27,7 +27,7 @@ var (
 
 // nameDialog asks for a playlist's name: a new one's, or one's new name.
 type nameDialog struct {
-	open   bool
+	open   *ui.Signal[bool]
 	name   string
 	rename int64           // the playlist renamed, or 0 to make one
 	add    *netease.Track  // the song to add to the playlist made, if any
@@ -37,7 +37,7 @@ type nameDialog struct {
 
 // deleteDialog asks whether to delete one of the listener's playlists.
 type deleteDialog struct {
-	open bool
+	open *ui.Signal[bool]
 	id   int64
 	name string
 }
@@ -166,21 +166,21 @@ func (a *app) newPlaylist(tr *netease.Track) {
 		a.openLogin()
 		return
 	}
-	a.naming = nameDialog{open: true, add: tr}
+	a.naming = nameDialog{open: ui.NewSignal(true), add: tr}
 }
 
 // newPlaylistOf is newPlaylist for many songs: they are added to the
 // playlist made.
 func (a *app) newPlaylistOf(tracks []netease.Track) {
 	a.newPlaylist(nil)
-	if a.naming.open {
+	if a.naming.open.Get() {
 		a.naming.addAll = tracks
 	}
 }
 
 // startRename asks for a new name for the listener's playlist pl.
 func (a *app) startRename(pl *netease.Playlist) {
-	a.naming = nameDialog{open: true, name: pl.Name, rename: pl.ID}
+	a.naming = nameDialog{open: ui.NewSignal(true), name: pl.Name, rename: pl.ID}
 }
 
 // submitName makes the playlist named, or renames one: at once in the app,
@@ -193,7 +193,7 @@ func (a *app) submitName() {
 	}
 	if d.rename != 0 {
 		id := d.rename
-		d.open = false
+		d.open.Set(false)
 		pl := a.editable(id)
 		if pl == nil || pl.Name == name {
 			return
@@ -225,14 +225,14 @@ func (a *app) submitName() {
 func (a *app) playlistCreated(gen int, pl *netease.Playlist, err error, add *netease.Track, addAll []netease.Track) {
 	a.naming.busy = false
 	if gen != a.accountGen {
-		a.naming.open = false
+		a.naming.open.Set(false)
 		return
 	}
 	if err != nil {
 		a.toast.Set("创建歌单失败，请稍后再试")
 		return
 	}
-	a.naming.open = false
+	a.naming.open.Set(false)
 	// Under the liked songs, as NetEase lists the newest.
 	at := 0
 	if len(a.mine) > 0 && a.mine[0].SpecialType == 5 {
@@ -252,7 +252,7 @@ func (a *app) playlistCreated(gen int, pl *netease.Playlist, err error, add *net
 
 // confirmDelete asks whether to delete the listener's playlist pl.
 func (a *app) confirmDelete(pl *netease.Playlist) {
-	a.deleting = deleteDialog{open: true, id: pl.ID, name: pl.Name}
+	a.deleting = deleteDialog{open: ui.NewSignal(true), id: pl.ID, name: pl.Name}
 }
 
 // deleteChosen deletes the playlist the dialog asked about: at once from
@@ -260,7 +260,7 @@ func (a *app) confirmDelete(pl *netease.Playlist) {
 // it comes back then.
 func (a *app) deleteChosen() {
 	id := a.deleting.id
-	a.deleting.open = false
+	a.deleting.open.Set(false)
 	i := slices.IndexFunc(a.mine, func(pl netease.Playlist) bool { return pl.ID == id })
 	if i < 0 || a.mine[i].SpecialType == 5 {
 		return
@@ -440,7 +440,10 @@ func (a *app) playlistActions(tr *netease.Track, pid int64) []menuAction {
 func (a *app) playlistNameDialog() {
 	p := a.pal
 	d := &a.naming
-	a.dialog("playlist-name", 0.35, &d.open, func(panel ui.Element) {
+	if d.open == nil {
+		d.open = ui.NewSignal(false)
+	}
+	a.dialog("playlist-name", 0.35, d.open, func(panel ui.Element) {
 		a.dialogPane(panel, 26, false)
 		panel.Style(style.Width(400)).Style(style.TextColor(a.inkOn(false).text))
 		title, action := "新建歌单", "创建"
@@ -451,7 +454,7 @@ func (a *app) playlistNameDialog() {
 			action = "正在创建…"
 		}
 		ink := a.inkOn(false)
-		dialogHeader(ink, title, "", func() { d.open = false })
+		dialogHeader(ink, title, "", func() { d.open.Set(false) })
 		ui.Column().Style(style.Padding(0, 28)).Children(func() {
 			name := ui.NewSignal(d.name)
 			in := ui.TextInput(name)
@@ -465,7 +468,7 @@ func (a *app) playlistNameDialog() {
 		})
 		dialogFooter(func() {
 			settingButton(ink, "取消", nil, false, false).OnClick(func() {
-				d.open = false
+				d.open.Set(false)
 			})
 			primaryButton(action, nil, p, strings.TrimSpace(d.name) == "" || d.busy).OnClick(func() {
 				a.submitName()
@@ -478,16 +481,19 @@ func (a *app) playlistNameDialog() {
 // undone.
 func (a *app) deletePlaylistDialog() {
 	d := &a.deleting
-	a.dialog("playlist-delete", 0.35, &d.open, func(panel ui.Element) {
+	if d.open == nil {
+		d.open = ui.NewSignal(false)
+	}
+	a.dialog("playlist-delete", 0.35, d.open, func(panel ui.Element) {
 		a.dialogPane(panel, 26, false)
 		ink := a.inkOn(false)
 		panel.Style(style.Width(400)).Style(style.TextColor(ink.text))
-		dialogHeader(ink, "删除歌单", "确定删除歌单“"+d.name+"”吗？删除后无法恢复。", func() { d.open = false })
+		dialogHeader(ink, "删除歌单", "确定删除歌单“"+d.name+"”吗？删除后无法恢复。", func() { d.open.Set(false) })
 		dialogFooter(func() {
 			// TODO(mygo 1.0): this handler changes d.open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			// TODO(mygo 1.0): settingButton no longer takes a context: give the key to the element it makes with .Key
 			settingButton(ink, "取消", nil, false, false).OnClick(func() {
-				d.open = false
+				d.open.Set(false)
 			})
 			// TODO(mygo 1.0): dangerButton no longer takes a context: give the key to the element it makes with .Key
 			dangerButton("删除", iconTrash, false).OnClick(func() {

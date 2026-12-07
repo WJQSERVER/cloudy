@@ -15,7 +15,7 @@ type privatePresentation struct {
 // exit. Forced closes use closePrivateMessages directly.
 func (a *app) requestPrivateClose() {
 	d := &a.dm
-	if !d.open {
+	if !d.open.Get() {
 		return
 	}
 	p, contacts, messages := d.presentation, d.contactsIn, d.messagesIn

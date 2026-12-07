@@ -52,27 +52,28 @@ type privateChat struct {
 
 // privateMessagesState is memory-only and is discarded at every account change.
 type privateMessagesState struct {
-	open, loaded, loading, more bool
-	epoch                       int
-	query, err                  string
-	contacts                    []netease.PrivateConversation
-	next, contactsOffset        int
-	selected                    int64
-	chats                       map[int64]*privateChat
-	media                       *privateMediaCache
-	play                        *privatePlayRequest
-	contactsIn, messagesIn      privateRowEntrance
-	listScroll                  *ui.ScrollState
-	searchBox, composer         ui.Element
-	stickers                    privateStickerPicker
-	client                      privateMessageBackend
-	ctx                         context.Context
-	cancel                      context.CancelFunc
-	presentation                privatePresentation
-	inbox                       *privateInbox
-	retryAt                     time.Time
-	failures                    int
-	rateLimits                  int
+	open                   *ui.Signal[bool]
+	loaded, loading, more  bool
+	epoch                  int
+	query, err             string
+	contacts               []netease.PrivateConversation
+	next, contactsOffset   int
+	selected               int64
+	chats                  map[int64]*privateChat
+	media                  *privateMediaCache
+	play                   *privatePlayRequest
+	contactsIn, messagesIn privateRowEntrance
+	listScroll             *ui.ScrollState
+	searchBox, composer    ui.Element
+	stickers               privateStickerPicker
+	client                 privateMessageBackend
+	ctx                    context.Context
+	cancel                 context.CancelFunc
+	presentation           privatePresentation
+	inbox                  *privateInbox
+	retryAt                time.Time
+	failures               int
+	rateLimits             int
 	// shown is whether the panel was built: once its exit ends, what it
 	// held is given back (releaseSoon).
 	shown bool
@@ -89,10 +90,10 @@ func (a *app) resetPrivateMessages() {
 func (a *app) closePrivateMessages() {
 	d := &a.dm
 	d.presentation = privatePresentation{}
-	if !d.open {
+	if !d.open.Get() {
 		return
 	}
-	d.open = false
+	d.open.Set(false)
 	a.stopPrivateInbox()
 	// Keep fetched sticker pages until resetPrivateMessages clears the account.
 	d.stickers = d.stickers.afterClose()
@@ -120,15 +121,15 @@ func (a *app) closePrivateMessages() {
 
 func (a *app) openPrivateMessages(user *netease.MessageUser) {
 	a.accountOpen.Set(false)
-	a.settingsView.open = false
-	if a.login.open {
-		a.login.open = false
+	a.settingsView.open.Set(false)
+	if a.login.open.Get() {
+		a.login.open.Set(false)
 		a.login.gen++
 	}
 	d := &a.dm
-	opening := !d.open
+	opening := !d.open.Get()
 	if opening {
-		d.open = true
+		d.open.Set(true)
 		d.epoch++
 		if d.listScroll == nil {
 			d.listScroll = ui.NewScrollState()
@@ -196,12 +197,12 @@ func (a *app) selectPrivateChat(user netease.MessageUser) {
 }
 
 func (a *app) privateRequestCurrent(account, epoch int) bool {
-	return a.profile != nil && a.accountGen == account && a.dm.epoch == epoch && a.dm.open
+	return a.profile != nil && a.accountGen == account && a.dm.epoch == epoch && a.dm.open.Get()
 }
 
 func (a *app) loadPrivateContacts(older bool) {
 	d := &a.dm
-	if a.profile == nil || !d.open || d.client == nil || d.loading {
+	if a.profile == nil || !d.open.Get() || d.client == nil || d.loading {
 		return
 	}
 	offset := 0
@@ -252,7 +253,7 @@ func (a *app) loadPrivateHistory(older bool) {
 func (a *app) requestPrivateHistory(older, admission bool) {
 	d := &a.dm
 	chat := d.chats[d.selected]
-	if a.profile == nil || !d.open || d.client == nil || chat == nil || chat.loading {
+	if a.profile == nil || !d.open.Get() || d.client == nil || chat == nil || chat.loading {
 		return
 	}
 	before := int64(0)
@@ -400,7 +401,7 @@ func (a *app) applyPrivateHistory(id, before int64, page netease.PrivateHistoryP
 	}
 	newUnread := 0
 	newTailIncoming := false
-	live := incremental && before == 0 && !initial && a.dm.open && a.dm.selected == id
+	live := incremental && before == 0 && !initial && a.dm.open.Get() && a.dm.selected == id
 	var arrivals []privateMessageIdentity
 	for _, msg := range page.Items {
 		key := privateMessageID(msg)
@@ -572,7 +573,7 @@ func (a *app) refreshPrivateDeletedPreview(chat *privateChat, oldTail netease.Pr
 func (a *app) sendPrivateMessage(at time.Time) {
 	d := &a.dm
 	chat := d.chats[d.selected]
-	if a.profile == nil || !d.open || d.client == nil || chat == nil || chat.sending || strings.TrimSpace(chat.draft) == "" || len([]rune(chat.draft)) > 1000 {
+	if a.profile == nil || !d.open.Get() || d.client == nil || chat == nil || chat.sending || strings.TrimSpace(chat.draft) == "" || len([]rune(chat.draft)) > 1000 {
 		return
 	}
 	chat.sending = true

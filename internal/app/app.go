@@ -124,10 +124,10 @@ type app struct {
 	accountMenuH   float32          // the account menu's full height, as last laid out
 	accountShut    time.Time        // when a press outside put the account menu away
 	dm             privateMessagesState
-	naming         nameDialog     // the name of a playlist asked for
-	deleting       deleteDialog   // whether to delete a playlist, asked
-	signingOut     bool           // whether to sign out, asked
-	liked          map[int64]bool // the songs the listener likes
+	naming         nameDialog       // the name of a playlist asked for
+	deleting       deleteDialog     // whether to delete a playlist, asked
+	signingOut     *ui.Signal[bool] // whether to sign out, asked
+	liked          map[int64]bool   // the songs the listener likes
 	likeEdits      map[int64]*likeEdit
 	likeNext       time.Time            // earliest next individual song request
 	hearts         []madeHeart          // given here lately, nil until read
@@ -499,33 +499,35 @@ func Run() error {
 		return err
 	}
 	a := &app{
-		playlists:   map[int64]*netease.Playlist{},
-		loadingPl:   map[int64]bool{},
-		plErr:       map[int64]string{},
-		artists:     map[int64]*artistData{},
-		albums:      map[int64]*albumData{},
-		users:       map[int64]*userData{},
-		podcasts:    map[int64]*podcastData{},
-		podcastTab:  &podcastTab{},
-		searches:    map[route]*searchData{},
-		lyricAt:     -1,
-		queueAt:     -1,
-		cacheUsed:   -1,
-		otherUsed:   -1,
-		pageScroll:  ui.NewScrollState(),
-		listScroll:  ui.NewScrollState(),
-		navScroll:   ui.NewScrollState(),
-		lyricScroll: ui.NewScrollState(),
-		radar:       radarState{open: ui.NewSignal(false)},
-		accountOpen: ui.NewSignal(false),
-		plView:      newPlView(),
-		route:       ui.NewSignal(route{}),
-		toast:       ui.NewSignal(""),
-		modeUI:      ui.NewSignal(player.ModeOrder),
-		settingsRev: ui.NewSignal(0),
-		trackRev:    ui.NewSignal(0),
-		nowPlaying:  ui.NewSignal(false),
-		artistTab:   ui.NewSignal(0),
+		playlists:    map[int64]*netease.Playlist{},
+		loadingPl:    map[int64]bool{},
+		plErr:        map[int64]string{},
+		artists:      map[int64]*artistData{},
+		albums:       map[int64]*albumData{},
+		users:        map[int64]*userData{},
+		podcasts:     map[int64]*podcastData{},
+		podcastTab:   &podcastTab{},
+		searches:     map[route]*searchData{},
+		lyricAt:      -1,
+		queueAt:      -1,
+		cacheUsed:    -1,
+		otherUsed:    -1,
+		pageScroll:   ui.NewScrollState(),
+		listScroll:   ui.NewScrollState(),
+		navScroll:    ui.NewScrollState(),
+		lyricScroll:  ui.NewScrollState(),
+		radar:        radarState{open: ui.NewSignal(false)},
+		accountOpen:  ui.NewSignal(false),
+		plView:       newPlView(),
+		route:        ui.NewSignal(route{}),
+		toast:        ui.NewSignal(""),
+		modeUI:       ui.NewSignal(player.ModeOrder),
+		settingsRev:  ui.NewSignal(0),
+		settingsView: settingsView{open: ui.NewSignal(false), confirmGlass: ui.NewSignal(false)},
+		trackRev:     ui.NewSignal(0),
+		nowPlaying:   ui.NewSignal(false),
+		signingOut:   ui.NewSignal(false),
+		artistTab:    ui.NewSignal(0),
 	}
 	// The settings' pages, each with where it is scrolled.
 	for i := range a.settingsView.scroll {

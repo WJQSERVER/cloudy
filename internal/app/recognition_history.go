@@ -166,7 +166,7 @@ func (a *app) recognizedFooter(ink paneInk) {
 	}
 	ui.Spacer()
 	// TODO(mygo 1.0): fillButton no longer takes a context: give the key to the element it makes with .Key
-	fillButton("返回", nil, ink.hover, ink.text, !a.songRecognition.open).OnClick(func() { r.open, r.sure = false, false })
+	fillButton("返回", nil, ink.hover, ink.text, !a.songRecognition.open.Get()).OnClick(func() { r.open, r.sure = false, false })
 }
 
 // footText is a word in a dialog's foot that is pressed, with no capsule.

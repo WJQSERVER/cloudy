@@ -15,7 +15,7 @@ import (
 
 // loginState is a QR code login under way.
 type loginState struct {
-	open     bool
+	open     *ui.Signal[bool]
 	gen      int // counts logins, to stop the polls of closed ones
 	key      string
 	code     *qr.Code
@@ -129,7 +129,7 @@ func (a *app) signedIn(prof *netease.Profile) {
 
 func (a *app) openLogin() {
 	a.closePrivateMessages()
-	a.login = loginState{open: true, gen: a.login.gen + 1}
+	a.login = loginState{open: ui.NewSignal(true), gen: a.login.gen + 1}
 	gen := a.login.gen
 	go func() {
 		key, err := netease.QRKey()
@@ -166,7 +166,7 @@ func (a *app) pollLogin(gen int, key string) {
 			done := make(chan bool, 1)
 			a.post(func() {
 				l := &a.login
-				if gen != l.gen || !l.open {
+				if gen != l.gen || !l.open.Get() {
 					done <- true
 					return
 				}
@@ -206,7 +206,7 @@ func (a *app) closeLoginSoon(gen int) {
 		time.Sleep(1200 * time.Millisecond)
 		a.post(func() {
 			if gen == a.login.gen {
-				a.login.open = false
+				a.login.open.Set(false)
 			}
 		})
 	}()
@@ -222,13 +222,16 @@ func (a *app) signOut() {
 // askSignOut asks before signing out: next to the listener's own page in the
 // account menu, it was easy to press by mistake.
 func (a *app) askSignOut() {
-	a.signingOut = true
+	a.signingOut.Set(true)
 	a.redraw()
 }
 
 // signOutDialog asks whether to sign out.
 func (a *app) signOutDialog() {
-	a.dialog("sign-out", 0.35, &a.signingOut, func(panel ui.Element) {
+	if a.signingOut == nil {
+		a.signingOut = ui.NewSignal(false)
+	}
+	a.dialog("sign-out", 0.35, a.signingOut, func(panel ui.Element) {
 		a.dialogPane(panel, 26, false)
 		ink := a.inkOn(false)
 		panel.Style(mygostyle.Width(400)).Style(mygostyle.TextColor(ink.text))
@@ -236,16 +239,16 @@ func (a *app) signOutDialog() {
 		if a.profile != nil {
 			name = "“" + a.profile.Nickname + "”"
 		}
-		dialogHeader(ink, "退出登录", "确定退出网易云账号"+name+"吗？之后需要重新扫码或登录才能使用账号功能。", func() { a.signingOut = false })
+		dialogHeader(ink, "退出登录", "确定退出网易云账号"+name+"吗？之后需要重新扫码或登录才能使用账号功能。", func() { a.signingOut.Set(false) })
 		dialogFooter(func() {
 			// TODO(mygo 1.0): this handler changes a.signingOut, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			// TODO(mygo 1.0): settingButton no longer takes a context: give the key to the element it makes with .Key
 			settingButton(ink, "取消", nil, false, false).AutoFocus().OnClick(func() {
-				a.signingOut = false
+				a.signingOut.Set(false)
 			})
 			// TODO(mygo 1.0): dangerButton no longer takes a context: give the key to the element it makes with .Key
 			dangerButton("退出登录", iconSignOut, false).OnClick(func() {
-				a.signingOut = false
+				a.signingOut.Set(false)
 				a.signOut()
 			})
 		})
@@ -256,7 +259,10 @@ func (a *app) signOutDialog() {
 func (a *app) loginDialog() {
 	p := a.pal
 	l := &a.login
-	a.dialog("login", 0.35, &l.open, func(panel ui.Element) {
+	if l.open == nil {
+		l.open = ui.NewSignal(false)
+	}
+	a.dialog("login", 0.35, l.open, func(panel ui.Element) {
 		a.dialogPane(panel, 26, false)
 		panel.Style(mygostyle.Width(340), mygostyle.Padding(28, 28, 26, 28), mygostyle.Gap(6), mygostyle.Align(mygostyle.Center))
 		if l.cookie && !l.finished {

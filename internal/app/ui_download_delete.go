@@ -11,7 +11,7 @@ import (
 )
 
 type downloadDelete struct {
-	open  bool
+	open  *ui.Signal[bool]
 	track netease.Track
 	path  string
 	items []download.Item
@@ -40,7 +40,7 @@ func (a *app) confirmDeleteDownload(tr netease.Track) {
 		a.redraw()
 		return
 	}
-	a.dl.deletion = downloadDelete{open: true, track: tr, path: path}
+	a.dl.deletion = downloadDelete{open: ui.NewSignal(true), track: tr, path: path}
 	a.redraw()
 }
 
@@ -49,7 +49,7 @@ func (a *app) confirmDeleteSelectedDownloads() {
 	if len(items) == 0 {
 		return
 	}
-	a.dl.deletion = downloadDelete{open: true, items: items}
+	a.dl.deletion = downloadDelete{open: ui.NewSignal(true), items: items}
 	a.redraw()
 }
 
@@ -60,7 +60,7 @@ func (a *app) deleteDownload() {
 		return
 	}
 	if d.path == "" {
-		d.open = false
+		d.open.Set(false)
 		return
 	}
 	if err := removeDownload(d.path); err != nil {
@@ -82,7 +82,7 @@ func (a *app) deleteDownload() {
 	} else {
 		a.toast.Set("已从本地删除：" + d.track.Name)
 	}
-	d.open = false
+	d.open.Set(false)
 	a.redraw()
 }
 
@@ -122,13 +122,16 @@ func (a *app) deleteDownloadItems(items []download.Item) {
 		a.toast.Set(fmt.Sprintf("已从本地删除 %d 首", n))
 	}
 	a.batch = batchSelection{}
-	d.open = false
+	d.open.Set(false)
 	a.redraw()
 }
 
 func (a *app) downloadDeleteDialog() {
 	d := &a.dl.deletion
-	a.dialog("download-delete", 0.35, &d.open, func(panel ui.Element) {
+	if d.open == nil {
+		d.open = ui.NewSignal(false)
+	}
+	a.dialog("download-delete", 0.35, d.open, func(panel ui.Element) {
 		ink := a.inkOn(false)
 		panel.Style(s.Width(400)).Style(s.TextColor(ink.text))
 		a.dialogPane(panel, 26, false)
@@ -137,12 +140,12 @@ func (a *app) downloadDeleteDialog() {
 			if len(d.items) > 0 {
 				body = fmt.Sprintf("确定删除选中的 %d 首本地文件吗？删除后需要重新下载。", len(d.items))
 			}
-			dialogHeader(ink, "从本地删除", body, func() { d.open = false })
+			dialogHeader(ink, "从本地删除", body, func() { d.open.Set(false) })
 			dialogFooter(func() {
 				// TODO(mygo 1.0): this handler changes d.open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				// TODO(mygo 1.0): settingButton no longer takes a context: give the key to the element it makes with .Key
 				settingButton(ink, "取消", nil, false, false).OnClick(func() {
-					d.open = false
+					d.open.Set(false)
 				})
 				// TODO(mygo 1.0): dangerButton no longer takes a context: give the key to the element it makes with .Key
 				dangerButton("删除", iconTrash, false).OnClick(func() {

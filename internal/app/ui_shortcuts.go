@@ -11,7 +11,7 @@ import (
 // action recording a key, the element that takes the keys, why the last one
 // was refused, and how far its list is scrolled.
 type shortcutEditor struct {
-	open      bool
+	open      *ui.Signal[bool]
 	recording *ui.Signal[string]
 	capture   ui.Element
 	err       *ui.Signal[string]
@@ -27,7 +27,7 @@ func (a *app) openShortcutEditor() {
 		s.recording = ui.NewSignal("")
 		s.err = ui.NewSignal("")
 	}
-	s.open = true
+	s.open.Set(true)
 	s.recording.Set("")
 	s.err.Set("")
 	s.scroll = ui.NewScrollState()
@@ -96,7 +96,10 @@ func (a *app) shortcutEditorDialog() {
 	ink := a.inkOn(false)
 	sz := c.Size().Get()
 	w, h := sz.Width, sz.Height
-	a.dialog("shortcut-editor", 0.35, &s.open, func(panel ui.Element) {
+	if s.open == nil {
+		s.open = ui.NewSignal(false)
+	}
+	a.dialog("shortcut-editor", 0.35, s.open, func(panel ui.Element) {
 		panel.Style(style.Width(min(640, w-80))).Style(style.MaxHeight(min(720, h-56))).Style(style.TextColor(ink.text))
 		a.dialogPane(panel, 26, false)
 		panel.Children(func() {
@@ -106,7 +109,7 @@ func (a *app) shortcutEditorDialog() {
 			if !a.settings.GlobalKeys {
 				hint = "全局快捷键已关闭；可以先保存组合键，开启后生效"
 			}
-			dialogHeader(ink, "自定义全局快捷键", hint, func() { s.open = false })
+			dialogHeader(ink, "自定义全局快捷键", hint, func() { s.open.Set(false) })
 			k := &settingsKit{a: a, c: c, ink: ink}
 			ui.ScrollView().Key("shortcut-list").Style(style.Grow(1), style.Shrink(1), style.Padding(0, 28, 4, 28)).TrackScroll(s.scroll).Children(func() {
 				k.card(func() {
@@ -182,7 +185,7 @@ func (a *app) shortcutEditorDialog() {
 				})
 				ui.Spacer()
 				primaryButton("完成", iconCheck, a.pal, false).OnClick(func() {
-					s.open = false
+					s.open.Set(false)
 				})
 			})
 		})

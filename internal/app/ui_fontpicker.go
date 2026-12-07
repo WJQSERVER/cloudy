@@ -15,7 +15,7 @@ import (
 // fontPicker is the dialog of the fonts beyond those on offer: every
 // family of the system's, and the files the listener imports.
 type fontPicker struct {
-	open   bool
+	open   *ui.Signal[bool]
 	query  string
 	scroll *ui.ScrollState
 	names  []string // the system's families, read as the dialog opens
@@ -33,7 +33,8 @@ const fontPickerLimit = 200
 
 func (a *app) openFontPicker(lyric bool) {
 	p := &a.settingsView.fontPick
-	p.open, p.query, p.scroll, p.lyric = true, "", ui.NewScrollState(), lyric
+	p.open.Set(true)
+	p.query, p.scroll, p.lyric = "", ui.NewScrollState(), lyric
 	p.names = systemFontNames()
 	a.redraw()
 }
@@ -60,7 +61,10 @@ func (a *app) fontPickerDialog() {
 	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
 	sz := c.Size().Get()
 	w, h := sz.Width, sz.Height
-	a.dialog("font-picker", 0.35, &p.open, func(panel ui.Element) {
+	if p.open == nil {
+		p.open = ui.NewSignal(false)
+	}
+	a.dialog("font-picker", 0.35, p.open, func(panel ui.Element) {
 		panel.Style(s.Width(min(560, w-80))).Style(s.Height(min(640, h-56))).Style(s.TextColor(ink.text))
 		a.dialogPane(panel, 26, false)
 		panel.Children(func() {
@@ -68,7 +72,7 @@ func (a *app) fontPickerDialog() {
 			if p.lyric {
 				title = "选择歌词字体"
 			}
-			dialogHeader(ink, title, "本机已安装的字体；缺少的汉字会用默认字体显示", func() { p.open = false })
+			dialogHeader(ink, title, "本机已安装的字体；缺少的汉字会用默认字体显示", func() { p.open.Set(false) })
 			field := ui.Row().Style(s.Height(34), s.Padding(0, 12, 0, 12), s.Gap(7), s.Radius(999), s.Align(s.Center), s.Margin(0, 28, 10, 28),
 				s.Background(ink.hover), s.BorderWidth(1), s.BorderColor(ink.line),
 				s.FocusWithin(s.Background(a.pal.bg), s.Shadow(s.BoxShadow{X: 0, Y: 0, Blur: 0, Spread: 3, Color: a.pal.accent.Alpha(0.25)}), s.BorderColor(a.pal.accent.Alpha(0.6))))
@@ -147,7 +151,7 @@ func (a *app) fontPickerDialog() {
 				// TODO(mygo 1.0): this handler changes p.open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				// TODO(mygo 1.0): primaryButton no longer takes a context: give the key to the element it makes with .Key
 				primaryButton("完成", iconCheck, a.pal, false).OnClick(func() {
-					p.open = false
+					p.open.Set(false)
 				})
 			})
 		})
