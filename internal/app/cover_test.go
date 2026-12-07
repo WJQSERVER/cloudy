@@ -36,7 +36,7 @@ func coverApp(t *testing.T) (*app, *ui.Tester, ui.Rect) {
 // after hold, still.
 func drag(tt *ui.Tester, r ui.Rect, dx float32, hold time.Duration) {
 	x, y := r.X+r.W/2, r.Y+r.H/2
-	tt.PressButton(ui.Point{X: x, Y: y}, 0, 1))
+	tt.PressButton(ui.Point{X: x, Y: y}, 0, 1)
 	for i := 1; i <= 6; i++ {
 		tt.Advance(16 * time.Millisecond)
 		tt.MoveTo(ui.Point{X: x+dx*float32(i)/6, Y: y})
