@@ -575,7 +575,7 @@ func (a *app) pageAddCard(ink paneInk, shift func() (float32, float32, int)) {
 		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 
 
-		card.Style(s.Hover(s.Background(ink.hover)))
+		card.Style(style.Hover(style.Background(ink.hover)))
 		card.Style(ui.Animate(&ui.Transition{Colors: true, Animation: motionHover}))
 		press := style.Transform{}
 		// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer

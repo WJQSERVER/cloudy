@@ -562,7 +562,7 @@ func (a *app) effectsFine(ink paneInk) {
 			// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 
 
-			b.Style(s.Hover(s.TextColor(ink.text)))
+			b.Style(style.Hover(style.TextColor(ink.text)))
 			// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
 			b.Style(style.TextColor(text)).Children(func() {
 				ui.Icon(iconReload).Style(style.Width(12), style.Height(12))
@@ -683,7 +683,7 @@ func (a *app) effectSlider(label string, v *float64, lo float64, width float32, 
 			s.Grow(1).Shrink(1).MinWidth(60)
 		} else {
 			// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
-			s.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Width(width)))))))))))))))))))))))))))))))))
+			s.Style(style.Width(width))
 		}
 		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 		if s.Changed() {

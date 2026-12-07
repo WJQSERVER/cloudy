@@ -46,7 +46,7 @@ func (a *app) introLine(title, text string, artist int64) {
 		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 
 
-		b.Style(s.Hover(s.TextColor(p.text)))
+		b.Style(style.Hover(style.TextColor(p.text)))
 		ui.Row().Style(style.Gap(2), style.Align(style.Center), style.NoShrink(true)).Children(func() {
 			// TODO(mygo 1.0): .TextColor(ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text("全部").Style(style.FontSize(12), style.FontWeight(600), style.TextColor(ink))

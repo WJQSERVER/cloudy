@@ -923,7 +923,7 @@ func (a *app) deskUnlockView() {
 		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 
 
-		b.Style(s.Hover(s.Background(a.miniSurface().Alpha(0.96)), s.TextColor(white)))
+		b.Style(mygostyle.Hover(mygostyle.Background(a.miniSurface().Alpha(0.96)), mygostyle.TextColor(white)))
 		b.Style(ui.Animate(&ui.Transition{Colors: true, Animation: fade}))
 		// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
@@ -1136,7 +1136,7 @@ func (a *app) deskToolsBar(look deskLook, side deskSide, on bool, k float32, sty
 			// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 
 
-			b.Style(s.Hover(s.Background(hot), s.TextColor(white)))
+			b.Style(mygostyle.Hover(mygostyle.Background(hot), mygostyle.TextColor(white)))
 			b.Style(ui.Animate(&ui.Transition{Colors: true, Animation: fade}))
 			// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
 			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state

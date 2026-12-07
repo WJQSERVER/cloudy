@@ -263,7 +263,7 @@ func (a *app) growPane(s growSpec, fill func(body ui.Element)) (shape, body ui.E
 	}
 	a.paneGrowing(shape, radius, s.onDark, min(full.W, full.H))
 	if a.motion == motionLite {
-		shape.Style(ui.LiveOpacity(clamp01(style.k)))
+		shape.Style(ui.LiveOpacity(clamp01(s.k)))
 	} else if f := smoothstep(0, 0.18, s.k); f < 1 {
 		// Out of the hover of what opened it, rather than at once.
 		shape.Style(ui.LiveOpacity(f))
@@ -275,7 +275,7 @@ func (a *app) growPane(s growSpec, fill func(body ui.Element)) (shape, body ui.E
 		// TODO(mygo 1.0): .Width(full.W) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		body = ui.Column().Key(s.key+"-body").Style(style.Position(style.Absolute), style.Left(full.X-rect.X), style.Top(full.Y-rect.Y), style.Width(full.W))
 		if s.full.H > 0 && s.rest > full.H {
-			body.Style(style.Top(full.Y + full.H - style.rest - rect.Y)).Style(style.Height(style.rest)).Justify(style.End)
+			body.Style(style.Top(full.Y + full.H - s.rest - rect.Y)).Style(style.Height(s.rest)).Justify(style.End)
 		} else if s.full.H > 0 {
 			body.Style(style.Height(full.H))
 		}

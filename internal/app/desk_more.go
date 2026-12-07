@@ -382,7 +382,7 @@ func (a *app) deskMoreHead(lamp style.Color) {
 		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 
 
-		b.Style(s.Hover(s.Background(white.Alpha(0.14)), s.TextColor(white)))
+		b.Style(style.Hover(style.Background(white.Alpha(0.14)), style.TextColor(white)))
 		b.Style(ui.Animate(&ui.Transition{Colors: true, Animation: fade}))
 		// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
@@ -420,7 +420,7 @@ func (a *app) deskToggle(key, label, note string, on *bool, fit bool, lamp style
 	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 
 
-	b.Style(s.Hover(s.Background(white.Alpha(0.05))))
+	b.Style(style.Hover(style.Background(white.Alpha(0.05))))
 	b.Style(ui.Animate(&ui.Transition{Colors: true, Animation: fade}))
 	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)

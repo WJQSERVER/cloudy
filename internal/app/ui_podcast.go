@@ -478,7 +478,7 @@ func (a *app) podcastsPage() {
 			}
 			if s := a.section(title); first {
 				// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
-				s.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Margin(0, 0, 14, 0))))))))))))))))))))))))))))))))
+				s.Style(style.Margin(0, 0, 14, 0))
 			}
 			first = false
 			// TODO(mygo 1.0): .Columns(cols) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Columns(func() … {…}), or the style s.Dynamic(func() s.Attr {…})

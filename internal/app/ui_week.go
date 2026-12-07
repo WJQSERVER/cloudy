@@ -834,7 +834,7 @@ func (a *app) weekRanks(r *weekReport, tracks []netease.Track) {
 					ui.Box().Style(style.Height(4), style.Radius(999), style.Background(p.hover)).Children(func() {
 						// TODO(mygo 1.0): .WidthPercent(100 * float32(s.Plays) / float32(top)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.WidthPercent(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 						// TODO(mygo 1.0): .Background(p.accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-						ui.Box().Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Bottom(0), style.Width(style.Percent(100*float32(style.Plays)/float32(top))), style.Radius(999), style.Background(p.accent))
+						ui.Box().Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Bottom(0), style.Width(style.Percent(100*float32(s.Plays)/float32(top))), style.Radius(999), style.Background(p.accent))
 					})
 				})
 			})
@@ -962,7 +962,7 @@ func (a *app) weekFacts(r *weekReport, now time.Time) {
 					for i, s := range shown {
 						// TODO(mygo 1.0): .Grow(float32(s.Plays)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Grow(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 						// TODO(mygo 1.0): .Background(p.accent.Alpha(alphas[i])) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-						ui.Box().Style(style.Grow(float32(style.Plays)), style.Basis(0), style.Height(10), style.Background(p.accent.Alpha(alphas[i])))
+						ui.Box().Style(style.Grow(float32(s.Plays)), style.Basis(0), style.Height(10), style.Background(p.accent.Alpha(alphas[i])))
 					}
 					if rest > 0 {
 						// TODO(mygo 1.0): .Background(p.text.Alpha(0.12)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
@@ -1203,7 +1203,7 @@ func (a *app) allRanks(l *listenState, tracks []netease.Track) {
 						ui.Box().Style(style.Height(4), style.Radius(999), style.Background(p.hover)).Children(func() {
 							// TODO(mygo 1.0): .WidthPercent(100 * float32(s.Plays) / float32(top)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.WidthPercent(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 							// TODO(mygo 1.0): .Background(p.accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-							ui.Box().Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Bottom(0), style.Width(style.Percent(100*float32(style.Plays)/float32(top))), style.Radius(999), style.Background(p.accent))
+							ui.Box().Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Bottom(0), style.Width(style.Percent(100*float32(s.Plays)/float32(top))), style.Radius(999), style.Background(p.accent))
 						})
 					})
 				})

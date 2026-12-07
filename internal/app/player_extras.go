@@ -100,7 +100,7 @@ func (a *app) speedButton() {
 	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 
 
-	b.Style(s.Hover(s.Background(white.Alpha(0.2))))
+	b.Style(style.Hover(style.Background(white.Alpha(0.2))))
 	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 	b.Style(style.Background(bg)).Children(func() {
 		ui.Text(speedLabel(cur)).Style(style.FontSize(10.5), style.FontWeight(600), style.FontFeatures("tnum"), style.TextColor(white.Alpha(0.85)))
