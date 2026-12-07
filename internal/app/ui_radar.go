@@ -134,8 +134,7 @@ func (a *app) radarSection() {
 		r := radars[i]
 		pl := a.radar.lists[r.id]
 		// TODO(mygo 1.0): coverCard no longer takes a context: give the key to the element it makes with .Key
-		if a.coverCard(r.name, pl.Cover(), 0, radarTitle(r, pl), func() { a.loadPlaylist(r.id, true) }) {
-			a.open(route{page: pagePlaylist, id: r.id})
-		}
+		a.coverCard(r.name, pl.Cover(), 0, radarTitle(r, pl),
+			func() { a.loadPlaylist(r.id, true) }, func() { a.open(route{page: pagePlaylist, id: r.id}) })
 	})
 }

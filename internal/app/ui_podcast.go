@@ -500,7 +500,6 @@ func (a *app) podcastCard(pod *netease.Podcast) {
 		sub = pod.DJ.Nickname
 	}
 	id := pod.ID
-	if a.coverCard(pod.Name, pod.PicURL, pod.PlayCount, sub, func() { a.playPodcast(id) }) {
-		a.open(route{page: pagePodcast, id: id})
-	}
+	a.coverCard(pod.Name, pod.PicURL, pod.PlayCount, sub,
+		func() { a.playPodcast(id) }, func() { a.open(route{page: pagePodcast, id: id}) })
 }

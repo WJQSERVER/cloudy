@@ -137,9 +137,8 @@ func (a *app) chartsPage() {
 // playlistCard is a square cover with the playlist's name below: it lifts
 // under the pointer, where a play button shows on it.
 func (a *app) playlistCard(pl *netease.Playlist) {
-	if a.coverCard(pl.Name, pl.Cover(), pl.PlayCount, pl.UpdateFreq, func() { a.loadPlaylist(pl.ID, true) }) {
-		a.open(route{page: pagePlaylist, id: pl.ID})
-	}
+	a.coverCard(pl.Name, pl.Cover(), pl.PlayCount, pl.UpdateFreq,
+		func() { a.loadPlaylist(pl.ID, true) }, func() { a.open(route{page: pagePlaylist, id: pl.ID}) })
 }
 
 // coverCard is a playlist's card, or a podcast's: its cover, with how many

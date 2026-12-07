@@ -21,6 +21,7 @@ func newTestApp() *app {
 		pageScroll: ui.NewScrollState(), listScroll: ui.NewScrollState(),
 		navScroll: ui.NewScrollState(), lyricScroll: ui.NewScrollState(),
 		accountOpen: ui.NewSignal(false),
+		radar:       radarState{open: ui.NewSignal(false)},
 		plView:      newPlView(),
 		route:       ui.NewSignal(route{}),
 		artistTab:   ui.NewSignal(0),

@@ -34,8 +34,9 @@ var searchKinds = []struct {
 
 // searchData is what a search found, as far as its pages have loaded.
 type searchData struct {
-	res  netease.SearchResult
-	page paged
+	pageData // the revision its page follows
+	res      netease.SearchResult
+	page     paged
 }
 
 // search searches for q, of the kind last searched for.
@@ -85,6 +86,7 @@ func (a *app) moreResults(r route, d *searchData) {
 	go func() {
 		res, err := searchResults(r.query, r.kind, searchLimit, offset)
 		a.post(func() {
+			defer d.moved()
 			d.page.loading = false
 			if err != nil {
 				d.page.err = "搜索失败，请稍后再试"
@@ -120,6 +122,15 @@ func (a *app) clearSearchHistory() {
 func (a *app) searchPage() {
 	r := a.route.Get()
 	d := a.searches[r]
+	if d == nil {
+		return
+	}
+	// Made again as the search's pages land.
+	ui.DynamicOn(d.at().Get, func(int) { a.searchPageNow(r, d) })
+}
+
+// searchPageNow shows the search, as its data is now.
+func (a *app) searchPageNow(r route, d *searchData) {
 	header := func() { a.searchHeader(d) }
 	more := func() { a.moreResults(r, d) }
 	if r.kind == netease.SearchSongs {
@@ -248,7 +259,6 @@ func (a *app) foundPlaylistCard(pl *netease.Playlist) {
 	if pl.Creator.Nickname != "" {
 		sub += " · " + pl.Creator.Nickname
 	}
-	if a.coverCard(pl.Name, pl.Cover(), pl.PlayCount, sub, func() { a.loadPlaylist(pl.ID, true) }) {
-		a.open(route{page: pagePlaylist, id: pl.ID})
-	}
+	a.coverCard(pl.Name, pl.Cover(), pl.PlayCount, sub,
+		func() { a.loadPlaylist(pl.ID, true) }, func() { a.open(route{page: pagePlaylist, id: pl.ID}) })
 }
