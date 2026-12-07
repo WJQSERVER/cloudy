@@ -136,12 +136,12 @@ func TestDeskMoreOptions(t *testing.T) {
 	if !ok {
 		t.Fatal("no opacity slider")
 	}
-	tt.ClickAt(r.X+2, r.Y+r.H/2)
+	tt.ClickAt(ui.Point{X: r.X + 2, Y: r.Y + r.H/2})
 	tt.Frame()
 	if o := a.deskOpacity(); o != deskOpacityMin {
 		t.Errorf("the slider at its start: opacity %v", o)
 	}
-	tt.ClickAt(r.X+r.W-1, r.Y+r.H/2)
+	tt.ClickAt(ui.Point{X: r.X + r.W - 1, Y: r.Y + r.H/2})
 	tt.Frame()
 	if a.settings.DeskOpacity != 0 || a.deskOpacity() != 1 {
 		t.Errorf("the slider at its end: opacity %v (%v)", a.deskOpacity(), a.settings.DeskOpacity)
@@ -166,7 +166,7 @@ func TestDeskScaleRange(t *testing.T) {
 	tt := ui.NewTester(a.deskView, deskW, a.deskLieH())
 	tt.Frame()
 	// The tools show with the pointer over the lyrics.
-	tt.Move(deskW/2, float32(a.deskLieH())/2)
+	tt.MoveTo(ui.Point{X: deskW / 2, Y: float32(a.deskLieH()) / 2})
 	tt.Advance(time.Second)
 	tt.Frame()
 	for range 12 {

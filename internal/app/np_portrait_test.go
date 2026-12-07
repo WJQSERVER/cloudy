@@ -30,7 +30,7 @@ func npLaidOut(t *testing.T, w, h int) (a *app, cover, line ui.Rect) {
 	npCursor = func() mygo.Point { return mygo.Point{X: 10, Y: 10} }
 	t.Cleanup(func() { npCursor = old })
 	tt := ui.NewTester(a.view, w, h)
-	tt.Move(float32(w)/2, float32(h)/2)
+	tt.MoveTo(ui.Point{X: float32(w) / 2, Y: float32(h) / 2})
 	for i := 0; i < 30; i++ {
 		tt.Advance(32 * time.Millisecond)
 		tt.Frame()
@@ -159,7 +159,7 @@ func TestNowPlayingGlowIsTheWholeLine(t *testing.T) {
 	t.Cleanup(func() { npCursor = old })
 	a.more.npPortrait = true
 	tt := ui.NewTester(a.view, 912, 1368)
-	tt.Move(880, 30)
+	tt.MoveTo(ui.Point{X: 880, Y: 30})
 	for i := 0; i < 20; i++ {
 		tt.Advance(32 * time.Millisecond)
 		tt.Frame()

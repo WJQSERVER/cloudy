@@ -81,14 +81,14 @@ func TestSettingsCategoryNavigation(t *testing.T) {
 		if !ok1 || !ok3 {
 			t.Fatalf("the %s control is not in this category", label)
 		}
-		tt.ClickAt(pane.X+pane.W-30-14-22, title.Y+title.H/2)
+		tt.ClickAt(ui.Point{X: pane.X+pane.W-30-14-22, Y: title.Y+title.H/2})
 		tt.Frame()
 	}
 	choose("外观", settingsAppearance)
 	wasAccent := a.settings.AccentCover
 	a.settings.AccentCover = !wasAccent
 	pane, _ := tt.Find("外观设置项")
-	tt.Scroll(pane.X+40, pane.Y+pane.H/2, 0, 320)
+	tt.Scroll(ui.Point{X: pane.X+40, Y: pane.Y+pane.H/2}, 0, 320))
 	tt.Advance(time.Second)
 	tt.Frame()
 	at := a.settingsView.scroll[settingsAppearance].Y
@@ -116,7 +116,7 @@ func TestSettingsCategoryNavigation(t *testing.T) {
 	}
 	// The software card stands above 更新: down to its button.
 	if pane, ok := tt.Find("关于设置项"); ok {
-		tt.Scroll(pane.X+40, pane.Y+pane.H/2, 0, 220)
+		tt.Scroll(ui.Point{X: pane.X+40, Y: pane.Y+pane.H/2}, 0, 220))
 		tt.Advance(time.Second)
 		tt.Frame()
 	}

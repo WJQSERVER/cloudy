@@ -110,7 +110,7 @@ func TestPrivateContactSelectionKeepsBounds(t *testing.T) {
 	// Sample only the row's empty right padding to check background coverage.
 	x, y := int(row.X+row.W-4), int(row.Y+row.H/2)
 	neutral := tt.Image().RGBAAt(x, y)
-	tt.Move(row.X+row.W/2, row.Y+row.H/2)
+	tt.MoveTo(ui.Point{X: row.X + row.W/2, Y: row.Y + row.H/2})
 	tt.Frame()
 	checkBounds()
 	hover := tt.Image().RGBAAt(x, y)
@@ -121,7 +121,7 @@ func TestPrivateContactSelectionKeepsBounds(t *testing.T) {
 		if err := tt.Click("会话：" + user.Nickname); err != nil {
 			t.Fatal(err)
 		}
-		tt.Move(0, 0)
+		tt.MoveTo(ui.Point{X: 0, Y: 0})
 		tt.Frame()
 		if a.dm.selected != user.UserID {
 			t.Fatal("contact click did not select its chat")

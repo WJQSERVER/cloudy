@@ -40,7 +40,7 @@ func TestNowPlayingTitleFlightNoColorOrHandoverFlash(t *testing.T) {
 
 			tt := ui.NewTester(a.view, 1100, 760)
 			tt.SetScale(scale)
-			tt.Move(550, 380)
+			tt.MoveTo(ui.Point{X: 550, Y: 380})
 			settle := func() {
 				for range 3 {
 					tt.Frame()

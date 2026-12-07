@@ -191,7 +191,7 @@ func TestDeskToolsTakeTheirClicks(t *testing.T) {
 		tt := ui.NewTester(a.deskView, w, h)
 		tt.Frame()
 		body := a.desk.bodyAt
-		tt.Move(body.X+body.W/2, body.Y+body.H/2)
+		tt.MoveTo(ui.Point{X: body.X + body.W/2, Y: body.Y + body.H/2})
 		for range 5 {
 			tt.Advance(16 * time.Millisecond)
 			tt.Frame()
@@ -205,7 +205,7 @@ func TestDeskToolsTakeTheirClicks(t *testing.T) {
 		}
 		// A press on the lyrics themselves is the drag's.
 		a.settings.DeskLock = false
-		tt.ClickAt(body.X+body.W/2, body.Y+body.H/2)
+		tt.ClickAt(ui.Point{X: body.X + body.W/2, Y: body.Y + body.H/2})
 		tt.Frame()
 		if a.settings.DeskLock {
 			t.Errorf("vertical %v: a click on the lyrics locked them", vertical)

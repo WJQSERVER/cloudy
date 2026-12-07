@@ -179,8 +179,8 @@ func TestPrivateStickerPickerClosesWithMotion(t *testing.T) {
 	clickAnchor()
 	assertClosing(r)
 	r = openPicker()
-	tt.Press(r.X+r.W+30, r.Y+62)
-	tt.Release(r.X+r.W+30, r.Y+62)
+	tt.PressButton(ui.Point{X: r.X+r.W+30, Y: r.Y+62}, 0, 1))
+	tt.ReleaseButton(ui.Point{X: r.X+r.W+30, Y: r.Y+62}, 0))
 	assertClosing(r)
 }
 
@@ -291,7 +291,7 @@ func TestPrivateStickerPickerAndHistory(t *testing.T) {
 		t.Fatal("a full grid paged before scrolling")
 	}
 	r := checkSize()
-	tt.Scroll(r.X+100, r.Y+120, 0, 800)
+	tt.Scroll(ui.Point{X: r.X+100, Y: r.Y+120}, 0, 800))
 	tt.Advance(400 * time.Millisecond)
 	awaitPage([2]string{sticker.Group.String(), "tail"})
 	tt.Frame()
@@ -319,13 +319,13 @@ func TestPrivateStickerPickerAndHistory(t *testing.T) {
 	if got := tt.Image().RGBAAt(int(old.X+old.W/2), int(old.Y+old.H/2)); got != ink {
 		t.Fatalf("the old thumbnail was not painted at %+v: got %v, want %v", old, got, ink)
 	}
-	tt.Press(old.X+old.W/2, old.Y+old.H/2)
-	tt.Release(old.X+old.W/2, old.Y+old.H/2)
+	tt.PressButton(ui.Point{X: old.X+old.W/2, Y: old.Y+old.H/2}, 0, 1))
+	tt.ReleaseButton(ui.Point{X: old.X+old.W/2, Y: old.Y+old.H/2}, 0))
 	if chat.sending || !a.dm.stickers.open || len(backend.sends) != 0 {
 		t.Fatal("the retained grid allowed a send during the switch")
 	}
 	oldPanel := checkSize()
-	tt.Scroll(oldPanel.X+100, oldPanel.Y+120, 0, 800)
+	tt.Scroll(ui.Point{X: oldPanel.X+100, Y: oldPanel.Y+120}, 0, 800))
 	tt.Advance(400 * time.Millisecond)
 	if a.dm.stickers.scroll.Y <= 0 {
 		t.Fatal("the retained grid did not scroll")
@@ -687,7 +687,7 @@ func TestPrivateStickerPickerWarmsFullFirstScreen(t *testing.T) {
 	tt.Frame()
 	checkGrid("3", 60)
 	panel, _ := tt.Find("选择网易云表情")
-	tt.Scroll(panel.X+100, panel.Y+120, 0, 800)
+	tt.Scroll(ui.Point{X: panel.X+100, Y: panel.Y+120}, 0, 800))
 	tt.Advance(400 * time.Millisecond)
 	awaitPage("3", "4")
 	click("一起听")

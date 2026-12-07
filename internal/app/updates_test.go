@@ -49,7 +49,7 @@ func TestUpdateSettings(t *testing.T) {
 		if !ok1 {
 			t.Fatalf("no row %s", title)
 		}
-		tt.ClickAt(560-30-14-22, top.Y+top.H/2)
+		tt.ClickAt(ui.Point{X: 560 - 30 - 14 - 22, Y: top.Y + top.H/2})
 		tt.Frame()
 	}
 	toggle("自动安装更新", "后台发现新版本时直接装好，下次打开软件时生效；手动检查仍会先问你")

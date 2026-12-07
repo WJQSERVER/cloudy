@@ -123,6 +123,6 @@ func clickSwitch(tt *ui.Tester, label string) error {
 	if !ok {
 		return fmt.Errorf("no row %q", label)
 	}
-	tt.ClickAt(570, r.Y+r.H/2)
+	tt.ClickAt(ui.Point{X: 570, Y: r.Y + r.H/2})
 	return nil
 }

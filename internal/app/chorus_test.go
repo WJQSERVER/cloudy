@@ -115,7 +115,7 @@ func TestChorusFrames(t *testing.T) {
 			if !ok {
 				t.Fatal("no progress bar")
 			}
-			tt.Move(r.X+r.W*0.66, r.Y+r.H/2)
+			tt.MoveTo(ui.Point{X: r.X + r.W*0.66, Y: r.Y + r.H/2})
 			for range 6 {
 				tt.Advance(50 * time.Millisecond)
 				tt.Frame()

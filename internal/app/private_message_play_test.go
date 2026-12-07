@@ -54,12 +54,12 @@ func TestPrivateCoverPlayInteraction(t *testing.T) {
 	}
 	before := privateViewPixels(tt, cover)
 	body, _ := tt.Find("合成分享附言")
-	tt.Move(body.X+body.W/2, body.Y+body.H/2)
+	tt.MoveTo(ui.Point{X: body.X + body.W/2, Y: body.Y + body.H/2})
 	tt.Advance(time.Second)
 	if !bytes.Equal(before, privateViewPixels(tt, cover)) || calls.Load() != 0 {
 		t.Fatal("body hover showed the play overlay or loaded playback data")
 	}
-	tt.Move(cover.X+3, cover.Y+3)
+	tt.MoveTo(ui.Point{X: cover.X + 3, Y: cover.Y + 3})
 	tt.Advance(time.Second)
 	if bytes.Equal(before, privateViewPixels(tt, cover)) {
 		t.Fatal("cover hover did not reveal the play overlay")
@@ -79,7 +79,7 @@ func TestPrivateCoverPlayInteraction(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	tt.Move(button.X+button.W/2, button.Y+button.H/2)
+	tt.MoveTo(ui.Point{X: button.X + button.W/2, Y: button.Y + button.H/2})
 	tt.Frame()
 	hover := privateViewPixels(tt, cover)
 	if err := tt.Click("播放分享专辑"); err != nil {
@@ -113,7 +113,7 @@ func TestPrivateCoverPlayInteraction(t *testing.T) {
 	if !bytes.Equal(hover, privateViewPixels(tt, cover)) {
 		t.Fatal("finishing the play request changed the hovered button")
 	}
-	tt.Move(0, 0)
+	tt.MoveTo(ui.Point{X: 0, Y: 0})
 	tt.Advance(time.Second)
 	if !bytes.Equal(before, privateViewPixels(tt, cover)) {
 		t.Fatal("play overlay did not hide on pointer exit")
@@ -144,9 +144,9 @@ func TestPrivateCoverPlayKeyboardAndMotion(t *testing.T) {
 		ui.Box().Style(s.Padding(24)).Children(func() { a.privateMediaCover(media) })
 	}, 160, 140)
 	tt.Frame()
-	tt.Move(25, 25)
+	tt.MoveTo(ui.Point{X: 25, Y: 25})
 	tt.Advance(2 * time.Second)
-	tt.Move(150, 130)
+	tt.MoveTo(ui.Point{X: 150, Y: 130})
 	tt.Advance(2 * time.Second)
 	tt.Frame()
 	if tt.FramePending() {

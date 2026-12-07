@@ -69,7 +69,7 @@ func TestQueueRowLeaves(t *testing.T) {
 	if !ok {
 		t.Fatal("no row of 第 3 首")
 	}
-	tt.Move(r.X+r.W/2, r.Y+r.H/2)
+	tt.MoveTo(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
 	tt.Frame()
 	if err := tt.Click("从待播清单移除"); err != nil {
 		t.Fatal(err)
@@ -98,7 +98,7 @@ func TestQueueRowLeaves(t *testing.T) {
 	// With motion off, nothing is left behind.
 	a.motion = motionOff
 	r, _ = tt.Find("第 5 首")
-	tt.Move(r.X+r.W/2, r.Y+r.H/2)
+	tt.MoveTo(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
 	tt.Frame()
 	tt.Click("从待播清单移除")
 	tt.Frame()
@@ -118,7 +118,7 @@ func TestQueueRowLeaveFrames(t *testing.T) {
 	a, tt := queueApp(7)
 	a.motion = motionFull
 	r, _ := tt.Find("第 3 首")
-	tt.Move(r.X+r.W/2, r.Y+r.H/2)
+	tt.MoveTo(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
 	tt.Frame()
 	tt.Click("从待播清单移除")
 	for i := range 12 {
@@ -199,7 +199,7 @@ func TestPlaylistSongLeaveFrames(t *testing.T) {
 		tt.Advance(time.Second)
 		tt.Frame()
 		r, _ := tt.Find("宝船")
-		tt.Move(r.X+r.W/2, r.Y+r.H/2)
+		tt.MoveTo(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
 		tt.Advance(200 * time.Millisecond)
 		tt.Frame()
 		a.removeFrom(10, &pl.Tracks[1])
@@ -283,7 +283,7 @@ func TestQueuePaneMenuRemoves(t *testing.T) {
 			if !ok1 || !ok2 || !a.menu.open {
 				t.Fatalf("no song menu: %q", tt.Texts())
 			}
-			tt.ClickAt(together.X+together.W/2, together.Y-(next.Y-together.Y)+together.H/2)
+			tt.ClickAt(ui.Point{X: together.X + together.W/2, Y: together.Y - (next.Y - together.Y) + together.H/2})
 			tt.Frame()
 			for _, tr := range a.pl.Queue() {
 				if tr.ID == 102 {

@@ -43,7 +43,7 @@ func confirmDelete(t *testing.T, tt *ui.Tester, it pageImageItem) {
 	if !ok {
 		t.Fatal("no card of " + it.Label)
 	}
-	tt.Move(r.X+r.W/2, r.Y+r.H/2)
+	tt.MoveTo(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
 	tt.Frame()
 	if err := tt.Click("删除 " + it.Label); err != nil {
 		t.Fatal(err)
@@ -224,7 +224,7 @@ func TestPageGalleryDeleteFrames(t *testing.T) {
 			f.Close()
 		}
 		r, _ := tt.Find("背景：" + items[1].Label)
-		tt.Move(r.X+r.W/2, r.Y+r.H/2)
+		tt.MoveTo(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
 		tt.Frame()
 		tt.Click("删除 " + items[1].Label)
 		tt.Advance(200 * time.Millisecond)

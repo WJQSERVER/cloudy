@@ -116,7 +116,7 @@ func TestPrivateOutgoingInteraction(t *testing.T) {
 		t.Fatal("failure marker did not explain uncertain result")
 	}
 	a.toast = ""
-	tt.Move(0, 0)
+	tt.MoveTo(ui.Point{X: 0, Y: 0})
 	tt.Advance(6 * time.Second)
 	chat.loading = false
 	a.loadPrivateHistory(false)

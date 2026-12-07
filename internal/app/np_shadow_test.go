@@ -75,7 +75,7 @@ func TestCoverShadowHandover(t *testing.T) {
 					_, tt, k := shadowCover(playing)
 					tt.SetScale(density)
 					if hover {
-						tt.Move(430, 270)
+						tt.MoveTo(ui.Point{X: 430, Y: 270})
 						tt.Advance(2 * time.Second)
 						tt.Frame()
 					}

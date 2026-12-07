@@ -52,7 +52,7 @@ func TestModeToastsReplaceEachOther(t *testing.T) {
 		if !ok {
 			t.Fatalf("no mode button for %s", a.pl.Mode().Name())
 		}
-		tt.ClickAt(r.X+r.W/2, r.Y+r.H/2)
+		tt.ClickAt(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
 		tt.Frame()
 		tt.Frame()
 	}

@@ -147,7 +147,7 @@ func TestLikeEpisodeRow(t *testing.T) {
 		t.Fatal("a heart shows with the pointer on no episode")
 	}
 	r, _ := tt.Find(a.podcasts[5].programs[2].Name)
-	tt.Move(r.X+r.W/2, r.Y+r.H/2)
+	tt.MoveTo(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
 	tt.Frame()
 	if err := tt.Click("喜欢"); err != nil {
 		t.Fatal(err)

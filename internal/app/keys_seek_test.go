@@ -64,7 +64,7 @@ func TestSeekKeysEverywhere(t *testing.T) {
 	if got := start - at(); got != 2*seekStep {
 		t.Fatalf("on Now Playing, a button focused, ← twice moved %v back", got)
 	}
-	tt.ClickAt(640, 200)
+	tt.ClickAt(ui.Point{X: 640, Y: 200})
 	tt.Frame()
 	start = at()
 	press(ui.KeyRight, 1)

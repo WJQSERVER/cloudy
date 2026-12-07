@@ -176,7 +176,7 @@ func TestPrivateScrolledContactReopen(t *testing.T) {
 	privateShowContents(tt)
 	tt.Advance(time.Second)
 	first, _ := tt.Find("会话：contact00")
-	tt.Scroll(first.X+20, first.Y+20, 0, 1100)
+	tt.Scroll(ui.Point{X: first.X+20, Y: first.Y+20}, 0, 1100))
 	tt.Frame()
 	tt.Advance(time.Second)
 	y := a.dm.listScroll.Y
@@ -207,7 +207,7 @@ func TestPrivateScrolledContactReopen(t *testing.T) {
 	}
 	checkPrivateContactEntrance(t, tt, a, &viewport)
 	at := a.dm.contactsIn.at
-	tt.Scroll(viewport.X+20, viewport.Y+20, 0, 100)
+	tt.Scroll(ui.Point{X: viewport.X+20, Y: viewport.Y+20}, 0, 100))
 	tt.Frame()
 	if a.dm.contactsIn.at != at {
 		t.Fatal("active scrolling restarted entrance")

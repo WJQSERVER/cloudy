@@ -88,7 +88,7 @@ func TestNowPlayingSettingsAtTheCorner(t *testing.T) {
 			settle(tt)
 		}
 		a.npPointer = true
-		tt.Move(600, 400)
+		tt.MoveTo(ui.Point{X: 600, Y: 400})
 		settle(tt)
 		gear, ok := tt.Find("设置")
 		full, fullOK := tt.Find("全屏 (F11)")

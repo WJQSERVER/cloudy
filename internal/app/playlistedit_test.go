@@ -104,7 +104,7 @@ func TestAddSongToSameNamePlaylists(t *testing.T) {
 			// The next row: rows are 38 high, a gap of 1 between them.
 			want, y = 12, y+39
 		}
-		tt.ClickAt(r.X+r.W/2, y)
+		tt.ClickAt(ui.Point{X: r.X + r.W/2, Y: y})
 		tt.Frame()
 		select {
 		case got := <-calls:
@@ -137,7 +137,7 @@ func TestMenuRowsOfOneLabel(t *testing.T) {
 	if !ok {
 		t.Fatalf("no row in %q", tt.Texts())
 	}
-	tt.ClickAt(r.X+r.W/2, r.Y+r.H/2+39)
+	tt.ClickAt(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2 + 39})
 	tt.Frame()
 	if len(chose) != 1 || chose[0] != 2 {
 		t.Errorf("chose %v, want the second row", chose)

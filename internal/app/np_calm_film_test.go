@@ -37,7 +37,7 @@ func calmFrames(t *testing.T, w, h int, film string) (covers, titles []ui.Rect) 
 	npCursor = func() mygo.Point { return pointer }
 	defer func() { npCursor = old }()
 	tt := ui.NewTester(a.view, w, h)
-	tt.Move(float32(w)/2, float32(h)/2)
+	tt.MoveTo(ui.Point{X: float32(w) / 2, Y: float32(h) / 2})
 	tt.Frame()
 	tt.Advance(time.Second)
 	tt.Frame()
@@ -61,7 +61,7 @@ func calmFrames(t *testing.T, w, h int, film string) (covers, titles []ui.Rect) 
 	step(int(npCalmStill/(32*time.Millisecond)) + 50)
 	// Moved: it wakes.
 	pointer = mygo.Point{X: 20, Y: 20}
-	tt.Move(float32(w)/2+5, float32(h)/2)
+	tt.MoveTo(ui.Point{X: float32(w)/2 + 5, Y: float32(h) / 2})
 	step(30)
 	if film != "" {
 		writeFilm(t, film, shots)
@@ -181,7 +181,7 @@ func TestNowPlayingLyricsHoldWhileResized(t *testing.T) {
 	npCursor = func() mygo.Point { return mygo.Point{} }
 	defer func() { npCursor = old }()
 	tt := ui.NewTester(a.view, 1200, 800)
-	tt.Move(600, 400)
+	tt.MoveTo(ui.Point{X: 600, Y: 400})
 	tt.Frame()
 	tt.Advance(2 * time.Second)
 	tt.Frame()
@@ -223,7 +223,7 @@ func TestNowPlayingCalmHidesPointerEverywhere(t *testing.T) {
 		t.Fatal("no line")
 	}
 	x, y := r.X+r.W/2, r.Y+r.H/2
-	tt.Move(x, y)
+	tt.MoveTo(ui.Point{X: x, Y: y})
 	tt.Frame()
 	if tt.Cursor() == style.CursorNone {
 		t.Fatal("pointer hidden while awake")
@@ -238,7 +238,7 @@ func TestNowPlayingCalmHidesPointerEverywhere(t *testing.T) {
 	if c := tt.Cursor(); c != style.CursorNone {
 		t.Fatalf("pointer over a line while calm is %v, want none", c)
 	}
-	tt.ClickAt(x, y)
+	tt.ClickAt(ui.Point{X: x, Y: y})
 	tt.Frame()
 	if a.more.npCalm.calm {
 		t.Error("a click did not wake the view")

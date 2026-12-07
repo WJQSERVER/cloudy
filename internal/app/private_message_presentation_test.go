@@ -159,8 +159,8 @@ func TestPrivateStagedPresentation(t *testing.T) {
 		t.Fatal("Lite did not finish content admission")
 	}
 	epoch = b.dm.epoch
-	u.Press(2, 2)
-	u.Release(2, 2)
+	u.PressButton(ui.Point{X: 2, Y: 2}, 0, 1))
+	u.ReleaseButton(ui.Point{X: 2, Y: 2}, 0))
 	u.Frame()
 	if b.dm.open || b.dm.epoch != epoch+1 {
 		t.Fatal("backdrop did not cancel exactly once")

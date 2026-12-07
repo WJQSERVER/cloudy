@@ -36,7 +36,7 @@ func TestListFloats(t *testing.T) {
 	if !ok {
 		t.Fatal("the song playing is out of view and no button goes to it")
 	}
-	tt.ClickAt(locate.X+locate.W/2, locate.Y+locate.H/2)
+	tt.ClickAt(ui.Point{X: locate.X + locate.W/2, Y: locate.Y + locate.H/2})
 	for range 15 {
 		tt.Advance(time.Second / 60)
 		tt.Frame()
@@ -56,7 +56,7 @@ func TestListFloats(t *testing.T) {
 		t.Fatal("scrolled down, no button back to the top")
 	}
 	before, _ := a.trackList.Visible()
-	tt.ClickAt(top.X+top.W/2, top.Y+top.H/2)
+	tt.ClickAt(ui.Point{X: top.X + top.W/2, Y: top.Y + top.H/2})
 	tt.Advance(150 * time.Millisecond)
 	tt.Frame()
 	if mid, _ := a.trackList.Visible(); mid == 0 || mid >= before {

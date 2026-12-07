@@ -39,7 +39,7 @@ func TestRowCommentsWithoutPlaying(t *testing.T) {
 	if !ok {
 		t.Fatal("no row of 宝船")
 	}
-	tt.Move(r.X+r.W/2, r.Y+r.H/2)
+	tt.MoveTo(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
 	tt.Advance(time.Second)
 	tt.Frame()
 	if err := tt.Click("查看评论"); err != nil {
@@ -165,7 +165,7 @@ func TestRowActsFrames(t *testing.T) {
 		a.open(route{page: pagePlaylist, id: 42})
 		save("rowacts-none-"+theme, tt)
 		r, _ := tt.Find("烟花落")
-		tt.Move(r.X+r.W/2, r.Y+r.H/2)
+		tt.MoveTo(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
 		save("rowacts-hover-"+theme, tt)
 		a.toggleSongComments(tracks[1])
 		page, _ := threadComments("", 0, 30)
@@ -198,7 +198,7 @@ func TestBarCommentsOverPage(t *testing.T) {
 		return r
 	}
 	r := bar()
-	tt.ClickAt(r.X+r.W/2, r.Y+r.H/2)
+	tt.ClickAt(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
 	tt.Advance(time.Second)
 	tt.Frame()
 	if a.nowPlaying {
@@ -208,7 +208,7 @@ func TestBarCommentsOverPage(t *testing.T) {
 		t.Fatalf("the playing song's comments are not out over the page (thread %q)", a.drawerThread())
 	}
 	r = bar()
-	tt.ClickAt(r.X+r.W/2, r.Y+r.H/2)
+	tt.ClickAt(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
 	tt.Frame()
 	if a.pageCommentsOut() {
 		t.Error("the bar's button again left them out")

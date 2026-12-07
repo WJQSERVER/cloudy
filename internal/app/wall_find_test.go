@@ -171,7 +171,7 @@ func TestWallFindFrames(t *testing.T) {
 			q[i].Artists = []netease.Artist{{Name: "某位歌手"}}
 			a.art.art[netease.Sized(url, 240)] = &artwork{bmp: solidBitmap(colors[i%len(colors)]), tint: colors[i%len(colors)]}
 		}
-		tt.Move(600, 600)
+		tt.MoveTo(ui.Point{X: 600, Y: 600})
 		tt.Frame()
 		tt.Advance(time.Second)
 		tt.Frame()

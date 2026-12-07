@@ -278,7 +278,7 @@ func TestFMPageFrames(t *testing.T) {
 		tt.Advance(time.Second)
 		tt.Frame()
 		if r, ok := tt.Find("放松"); ok {
-			tt.Move(r.X+r.W/2, r.Y+r.H/2)
+			tt.MoveTo(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
 		}
 		tt.Frame()
 		tt.Advance(500 * time.Millisecond)

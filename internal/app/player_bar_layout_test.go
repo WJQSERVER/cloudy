@@ -93,7 +93,7 @@ func TestPlayerBarKeepsReadableCredits(t *testing.T) {
 				t.Fatalf("overlapping or clipped bar: info=%+v title=%+v heart=%+v comments=%+v prev=%+v play=%+v next=%+v progress=%+v more=%+v", info, title, heart, comments, prev, play, next, progress, more)
 			}
 			// The credits remain a useful target, not just painted text.
-			tt.ClickAt(title.X+title.W/2, title.Y+title.H/2)
+			tt.ClickAt(ui.Point{X: title.X+title.W/2, Y: title.Y+title.H/2})
 			if !a.nowPlaying {
 				t.Fatal("clicking the title did not open Now Playing")
 			}
@@ -116,13 +116,13 @@ func TestPlayerBarCompactCounts(t *testing.T) {
 	}
 	for _, tip := range []struct{ button, text string }{{"喜欢", "230000 人喜欢"}, {"评论", "9999 条评论"}} {
 		r := barElement(t, tt, tip.button)
-		tt.Move(r.X+r.W/2, r.Y+r.H/2)
+		tt.MoveTo(ui.Point{X: r.X+r.W/2, Y: r.Y+r.H/2})
 		tt.Advance(time.Second)
 		if !tt.HasText(tip.text) {
 			t.Fatalf("hovering %s did not reveal its count: %q", tip.button, tt.Texts())
 		}
 	}
-	tt.Move(800, 100)
+	tt.MoveTo(ui.Point{X: 800, Y: 100})
 	tt.SetSize(1180, 780)
 	tt.Frame()
 	if !tt.HasText("230000 人喜欢") || !tt.HasText("999+") {
@@ -175,7 +175,7 @@ func TestPlayerBarCompactActions(t *testing.T) {
 	// scrolls to 添加到歌单, at its foot.
 	tt.Frame()
 	if r, ok := tt.Find("复制链接"); ok {
-		tt.Scroll(r.X+r.W/2, r.Y+r.H/2, 0, 600)
+		tt.Scroll(ui.Point{X: r.X+r.W/2, Y: r.Y+r.H/2}, 0, 600))
 		tt.Frame()
 	}
 	if err := chooseItem(tt, "添加到歌单", "新建歌单…"); err != nil {

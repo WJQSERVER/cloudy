@@ -42,7 +42,7 @@ func checkCalmKeepsProgress(t *testing.T, w, h int) {
 	npCursor = func() mygo.Point { return mygo.Point{X: 10, Y: 10} }
 	defer func() { npCursor = old }()
 	tt := ui.NewTester(a.view, w, h)
-	tt.Move(float32(w)/2, float32(h)/2)
+	tt.MoveTo(ui.Point{X: float32(w) / 2, Y: float32(h) / 2})
 	tt.Frame()
 	check := func(when string) {
 		for _, name := range []string{"播放进度", "Copines"} {

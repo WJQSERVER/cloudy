@@ -70,13 +70,13 @@ func dragSong(t *testing.T, tt *ui.Tester, from, to string) {
 		t.Fatalf("no rows %q, %q in %q", from, to, tt.Texts())
 	}
 	y := g.Y + g.H/2 + 8
-	tt.Press(f.X, f.Y+f.H/2)
+	tt.PressButton(ui.Point{X: f.X, Y: f.Y+f.H/2}, 0, 1))
 	for k := 1; k <= 4; k++ {
-		tt.Move(f.X, f.Y+f.H/2+(y-f.Y-f.H/2)*float32(k)/4)
+		tt.MoveTo(ui.Point{X: f.X, Y: f.Y+f.H/2+(y-f.Y-f.H/2)*float32(k)/4})
 	}
 	tt.Frame()
 	tt.Frame()
-	tt.Release(f.X, y)
+	tt.ReleaseButton(ui.Point{X: f.X, Y: y}, 0))
 	tt.Frame()
 }
 
@@ -179,14 +179,14 @@ func TestDragGivenUp(t *testing.T) {
 	tt := ui.NewTester(a.view, 1200, 900)
 	tt.Frame()
 	f, _ := tt.Find("歌曲 1")
-	tt.Press(f.X, f.Y+8)
-	tt.Move(f.X, f.Y+20)
-	tt.Move(f.X, f.Y+10)
-	tt.Release(f.X, f.Y+10)
+	tt.PressButton(ui.Point{X: f.X, Y: f.Y+8}, 0, 1))
+	tt.MoveTo(ui.Point{X: f.X, Y: f.Y+20})
+	tt.MoveTo(ui.Point{X: f.X, Y: f.Y+10})
+	tt.ReleaseButton(ui.Point{X: f.X, Y: f.Y+10}, 0))
 	tt.Frame()
-	tt.Press(f.X, f.Y+8)
-	tt.Move(f.X, f.Y+30)
-	tt.Move(f.X, f.Y+130)
+	tt.PressButton(ui.Point{X: f.X, Y: f.Y+8}, 0, 1))
+	tt.MoveTo(ui.Point{X: f.X, Y: f.Y+30})
+	tt.MoveTo(ui.Point{X: f.X, Y: f.Y+130})
 	tt.Frame()
 	tt.Frame()
 	if !a.songDrag.moving() || a.songDrag.slot != 2 {
@@ -194,7 +194,7 @@ func TestDragGivenUp(t *testing.T) {
 	}
 	tt.Key(0, ui.KeyEscape)
 	tt.Frame()
-	tt.Release(f.X, f.Y+130)
+	tt.ReleaseButton(ui.Point{X: f.X, Y: f.Y+130}, 0))
 	for range 90 {
 		tt.Advance(16 * time.Millisecond)
 		tt.Frame()
@@ -219,16 +219,16 @@ func TestDragMakesRoom(t *testing.T) {
 	}
 	tick(60)
 	f, _ := tt.Find("歌曲 2")
-	tt.Press(f.X, f.Y+8)
-	tt.Move(f.X, f.Y+20)
-	tt.Move(f.X, f.Y+8+2*songRowH)
+	tt.PressButton(ui.Point{X: f.X, Y: f.Y+8}, 0, 1))
+	tt.MoveTo(ui.Point{X: f.X, Y: f.Y+20})
+	tt.MoveTo(ui.Point{X: f.X, Y: f.Y+8+2*songRowH})
 	tick(60)
 	for i, want := range []int{0, 0, -1, -1, 0} {
 		if got := a.songDrag.part(i); got != want {
 			t.Errorf("song %d stands %d aside, want %d", i+1, got, want)
 		}
 	}
-	tt.Release(f.X, f.Y+8+2*songRowH)
+	tt.ReleaseButton(ui.Point{X: f.X, Y: f.Y+8+2*songRowH}, 0))
 	tick(2)
 	if !a.songDrag.settling {
 		t.Fatal("does not settle")

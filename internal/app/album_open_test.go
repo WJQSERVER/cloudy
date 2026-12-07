@@ -54,7 +54,7 @@ func TestAlbumOpensAndComesBack(t *testing.T) {
 	if name == "" {
 		t.Fatal("no album card in view")
 	}
-	tt.ClickAt(card.X+card.W/2, card.Y+card.W/3)
+	tt.ClickAt(ui.Point{X: card.X + card.W/2, Y: card.Y + card.W/3})
 	settle()
 	if _, ok := tt.Find("返回全部专辑"); !ok {
 		t.Fatal("the album opened without its head")

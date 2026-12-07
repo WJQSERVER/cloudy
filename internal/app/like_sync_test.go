@@ -68,7 +68,7 @@ func TestUnlikeKeepsPlaylistAndScroll(t *testing.T) {
 		if r, ok := tt.Find(fmt.Sprintf("歌曲%03d", i)); ok && r.Y > 240 && r.Y+r.H < 600 {
 			// The first virtual row can be under the sticky heading. Use a
 			// visible row's heart, beside its duration column.
-			tt.ClickAt(r.X+r.W-86, r.Y+r.H/2)
+			tt.ClickAt(ui.Point{X: r.X + r.W - 86, Y: r.Y + r.H/2})
 			clicked = true
 			break
 		}

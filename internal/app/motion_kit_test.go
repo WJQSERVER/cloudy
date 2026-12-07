@@ -93,7 +93,7 @@ func TestMenuGrowsOutOfItsButton(t *testing.T) {
 		t.Errorf("the menu grows from %v, not its button %v", f, more)
 	}
 	settle(tt)
-	tt.ClickAt(5, 5)
+	tt.ClickAt(ui.Point{X: 5, Y: 5})
 	tt.Frame()
 	if a.menu.open {
 		t.Fatal("a press outside left it open")
@@ -341,7 +341,7 @@ func TestSettingsRowOpensAsAWhole(t *testing.T) {
 	if !ok {
 		t.Fatal("no row of the calendar")
 	}
-	tt.ClickAt(name.X+4, name.Y+name.H/2)
+	tt.ClickAt(ui.Point{X: name.X + 4, Y: name.Y + name.H/2})
 	tt.Frame()
 	if !a.deckDrawer {
 		t.Fatal("a click on its name did not open the drawer")
@@ -375,7 +375,7 @@ func TestSelectLensLandsWithTheHighlight(t *testing.T) {
 		t.Fatal("open, at rest, the highlight is a lens")
 	}
 	r, _ := tt.Find("极高")
-	tt.Move(r.X+r.W/2, r.Y+r.H/2)
+	tt.MoveTo(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
 	tt.Frame()
 	tt.Advance(60 * time.Millisecond)
 	tt.Frame()

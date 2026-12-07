@@ -109,13 +109,13 @@ func TestGlowFrames(t *testing.T) {
 	settle("glow-settle")
 	settle("glow-rest")
 	r, _ := tt.Find("播放进度")
-	tt.Move(r.X+r.W*0.72, r.Y+r.H/2)
+	tt.MoveTo(ui.Point{X: r.X + r.W*0.72, Y: r.Y + r.H/2})
 	settle("glow-scrub")
 	v, _ := tt.Find("音量")
-	tt.Move(v.X+v.W*0.35, v.Y+v.H/2)
+	tt.MoveTo(ui.Point{X: v.X + v.W*0.35, Y: v.Y + v.H/2})
 	settle("glow-volume")
 	l, _ := tt.Find("谁知道这份渴望")
-	tt.Move(l.X+40, l.Y+l.H/2)
+	tt.MoveTo(ui.Point{X: l.X + 40, Y: l.Y + l.H/2})
 	settle("glow-lyric")
 }
 

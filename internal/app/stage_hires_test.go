@@ -25,7 +25,7 @@ func TestStageHiResTogglePersists(t *testing.T) {
 		t.Fatal("the high-resolution switch is not in the lyrics settings")
 	}
 	for _, want := range []bool{true, false} {
-		tester.ClickAt(pane.X+pane.W-30-14-22, title.Y+title.H/2)
+		tester.ClickAt(ui.Point{X: pane.X + pane.W - 30 - 14 - 22, Y: title.Y + title.H/2})
 		tester.Frame()
 		if got := stage.settings.StageHiRes; got != want {
 			t.Fatalf("toggling high-resolution text set %t, want %t", got, want)
