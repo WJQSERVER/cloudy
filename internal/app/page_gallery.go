@@ -494,9 +494,11 @@ func (a *app) pageCard(it pageImageItem, ink paneInk, shift func() (float32, flo
 			}
 		})
 		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-		if card.Clicked() && !chosen && !leaving {
-			a.choosePageImage(it.Path)
-		}
+		card.OnClick(func() {
+			if !chosen && !leaving {
+				a.choosePageImage(it.Path)
+			}
+		})
 		weight := 500
 		if chosen {
 			weight = 600

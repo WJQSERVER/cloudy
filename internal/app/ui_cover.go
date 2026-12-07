@@ -181,9 +181,11 @@ func (a *app) npCover(tr *netease.Track, art *artwork, size float32) {
 
 	// A tap, which a drag never is, closes the view, as the chevron does.
 	// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-	if wrap.Clicked() && cs.flung == 0 && cs.swipe == 0 {
-		a.nowPlaying = false
-	}
+	wrap.OnClick(func() {
+		if cs.flung == 0 && cs.swipe == 0 {
+			a.nowPlaying = false
+		}
+	})
 
 	// TODO(mygo 1.0): DragOffset is gone: .Draggable(offset, options) writes the offset, a *ui.Signal[ui.Point]
 	at := wrap.DragOffset()

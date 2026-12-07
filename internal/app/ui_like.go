@@ -190,7 +190,7 @@ func (a *app) heartButton(tr *netease.Track, size float32, color, likedColor s.C
 	b.Style(s.ScaleX(scale), s.ScaleY(scale))
 	// TODO(mygo 1.0): ui.Local is gone: make the state in the component with ui.NewSignal, and clean up with ui.OnCleanup
 	burst := ui.Local(wrap, "burst", func() time.Time { return time.Time{} })
-	if b.Clicked() {
+	b.OnClick(func() {
 		switch {
 		case a.profile == nil:
 		case liked:
@@ -200,7 +200,7 @@ func (a *app) heartButton(tr *netease.Track, size float32, color, likedColor s.C
 			*burst = c.Now()
 		}
 		a.toggleLike(tr)
-	}
+	})
 	if !burst.IsZero() {
 		start, accent := *burst, likedColor
 		wrap.DrawOver(func(p *ui.Painter, r ui.Rect) {

@@ -452,7 +452,7 @@ func (a *app) shuffleTile() {
 		ui.Text("随机漫游").Style(mygostyle.FontSize(13.5), mygostyle.FontWeight(500), mygostyle.TextColor(p.muted), mygostyle.SingleLine(true))
 	})
 	// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … }) (left as it is: the if has an init, an else, or leaves the function)
-	if tile.Clicked() {
+	tile.OnClick(func() {
 		style, _ := a.roamChoice()
 		var pick []string
 		for _, g := range roamGroups {
@@ -468,7 +468,7 @@ func (a *app) shuffleTile() {
 		if len(pick) > 0 {
 			a.playStyle(pick[rand.IntN(len(pick))])
 		}
-	}
+	})
 }
 
 // styleTile is a style: lit while it plays, and framed in the accent under

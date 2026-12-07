@@ -133,9 +133,11 @@ func (a *app) shortcutEditorDialog() {
 								toggle = "启用"
 							}
 							// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-							if !recording && k.button("off-"+act.id, toggle, nil, false, false).Style(style.Width(60), style.Justify(style.Center)).Clicked() {
-								a.setShortcutOff(act, !off)
-							}
+							k.button("off-"+act.id, toggle, nil, false, false).Style(style.Width(60), style.Justify(style.Center)).OnClick(func() {
+								if !recording {
+									a.setShortcutOff(act, !off)
+								}
+							})
 						})
 					}
 				})

@@ -495,7 +495,8 @@ func (a *app) menuGroups(groups [][]menuAction, slot float32, ink paneInk) {
 				seen[act.label]++
 			}
 			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … }) (left as it is: the if has an init, an else, or leaves the function)
-			if row := a.menuRowIn(act, act.sub != nil, slot, ink); row.Clicked() {
+			row := a.menuRowIn(act, act.sub != nil, slot, ink)
+			row.OnClick(func() {
 				if act.locked != "" {
 					a.toast = act.locked
 					continue
@@ -507,7 +508,7 @@ func (a *app) menuGroups(groups [][]menuAction, slot float32, ink paneInk) {
 					a.pressedFrom(row, 14)
 					act.do()
 				}
-			}
+			})
 		}
 	}
 }

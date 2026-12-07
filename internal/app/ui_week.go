@@ -579,9 +579,11 @@ func (a *app) weekPicker(weeks []time.Time, pick time.Time, r *weekReport, track
 			// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
 			prev := iconButton(iconBack, 16, p.text, "上一周").Disabled(at == 0)
 			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-			if prev.Clicked() && at > 0 {
-				a.week.pick = weeks[at-1].Unix()
-			}
+			prev.OnClick(func() {
+				if at > 0 {
+					a.week.pick = weeks[at-1].Unix()
+				}
+			})
 			ui.Column().Style(style.Gap(2)).Children(func() {
 				ui.Text(weekRange(pick)).Style(style.FontSize(22), style.FontWeight(700), style.FontFeatures("tnum"))
 				// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
@@ -590,9 +592,11 @@ func (a *app) weekPicker(weeks []time.Time, pick time.Time, r *weekReport, track
 			// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
 			next := iconButton(iconForward, 16, p.text, "下一周").Disabled(at == len(weeks)-1)
 			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-			if next.Clicked() && at < len(weeks)-1 {
-				a.week.pick = weeks[at+1].Unix()
-			}
+			next.OnClick(func() {
+				if at < len(weeks)-1 {
+					a.week.pick = weeks[at+1].Unix()
+				}
+			})
 			chip := "已结束"
 			if r.partial {
 				chip = "记录可能不完整"
@@ -873,9 +877,11 @@ func (a *app) weekRanks(r *weekReport, tracks []netease.Track) {
 						ui.Textf("%d 次 · %d 首", al.Plays, al.Songs).Style(style.FontSize(11.5), style.TextColor(p.muted), style.SingleLine(true))
 					})
 					// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-					if b.Clicked() && al.ID > 0 {
-						a.open(route{page: pageAlbum, id: al.ID})
-					}
+					b.OnClick(func() {
+						if al.ID > 0 {
+							a.open(route{page: pageAlbum, id: al.ID})
+						}
+					})
 				}
 			})
 		})

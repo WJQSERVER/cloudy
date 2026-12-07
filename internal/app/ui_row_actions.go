@@ -83,9 +83,9 @@ func (a *app) rowActs(row ui.Element, tr *netease.Track, pid int64, show bool) {
 			}
 			// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
 			add := menu(iconButton(iconRowAdd, rowActsSize, ink, "添加到歌单")).Tooltip("添加到歌单")
-			if add.Clicked() {
+			add.OnClick(func() {
 				a.rowAddTo(add, song, pid)
-			}
+			})
 		} else {
 			// Their room kept, the rows' columns stay in line.
 			ui.Box().Style(s.Width(2*(rowActsSize+12)+2), s.Height(rowActsSize+12))
@@ -97,18 +97,18 @@ func (a *app) rowActs(row ui.Element, tr *netease.Track, pid int64, show bool) {
 			if a.songCommentsOut(tr.ID) {
 				cm.Style(s.TextColor(p.text))
 			}
-			if cm.Clicked() {
+			cm.OnClick(func() {
 				a.toggleSongComments(song)
-			}
+			})
 		} else {
 			ui.Box().Style(s.Width(rowActsSize+12), s.Height(rowActsSize+12))
 		}
 		// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
 		more := menu(iconButton(iconMore, rowActsSize, ink, "更多")).Tooltip("更多")
-		if more.Clicked() {
+		more.OnClick(func() {
 			a.more.rowActs = song.ID
 			a.menuBelow(more, false, a.songActions(&song, pid), a.songHead(&song))
-		}
+		})
 	})
 }
 

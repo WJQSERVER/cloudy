@@ -228,9 +228,11 @@ func (a *app) deckSheet(pg deckPage, back bool, cover string, open func(), words
 		})
 	})
 	// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-	if open != nil && a.deckClicked(card.Clicked()) {
-		open()
-	}
+	card.OnClick(func() {
+		if open != nil && a.deckClicked() {
+			open()
+		}
+	})
 }
 
 // deckLabel is the small line over a page's title: an icon and words.
@@ -428,10 +430,12 @@ func (a *app) deckTabs(pages []deckPage) {
 				})
 			})
 			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-			if tab.Clicked() && !(pg == d.front && !d.flipping) {
-				d.target, d.targeting = pg, true
-				a.deckLearned()
-			}
+			tab.OnClick(func() {
+				if !(pg == d.front && !d.flipping) {
+					d.target, d.targeting = pg, true
+					a.deckLearned()
+				}
+			})
 		}
 		edit := ui.ButtonBase().Key("deck-edit").Style(mygostyle.Height(26), mygostyle.Width(deckTabW+dailyRadius)).FocusRing(false).Label("编辑台历")
 		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
@@ -874,9 +878,11 @@ func (a *app) fmModeRow() {
 					ui.Text(m.label).Style(mygostyle.FontSize(11.5), mygostyle.FontWeight(650), mygostyle.TextColor(ink), mygostyle.SingleLine(true))
 				})
 				// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-				if b.Clicked() && !on {
-					a.chooseFMMode(i)
-				}
+				b.OnClick(func() {
+					if !on {
+						a.chooseFMMode(i)
+					}
+				})
 			}
 		})
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic

@@ -155,9 +155,11 @@ func (a *app) dailyCard(now time.Time, back bool) {
 		})
 	})
 	// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-	if a.deckClicked(card.Clicked()) {
-		a.open(route{page: pageDaily})
-	}
+	card.OnClick(func() {
+		if a.deckClicked() {
+			a.open(route{page: pageDaily})
+		}
+	})
 }
 
 // The daily card's measures; the stack of covers is laid out by hand.

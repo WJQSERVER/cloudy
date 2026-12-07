@@ -352,9 +352,11 @@ func (a *app) wikiArtist(ar netease.WikiArtist, ws *wikiState) {
 			ui.Icon(iconForward).Style(style.Width(14), style.Height(14), style.TextColor(white.Alpha(0.45)))
 		})
 		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-		if head.Clicked() && ar.ID > 0 {
-			a.openArtist(ar.ID)
-		}
+		head.OnClick(func() {
+			if ar.ID > 0 {
+				a.openArtist(ar.ID)
+			}
+		})
 		if ar.Brief != "" {
 			if ws.artistOpen == nil {
 				ws.artistOpen = map[int64]bool{}

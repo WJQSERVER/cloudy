@@ -393,9 +393,11 @@ func (a *app) playlistHeader(pl *netease.Playlist) {
 						a.playList(pl.Tracks, true)
 					})
 					// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-					if a.savable(pl) && a.savePill(a.isSaved(pl), pl.SubscribedCount, fit).Clicked() {
-						a.toggleSaved(*pl)
-					}
+					a.savePill(a.isSaved(pl), pl.SubscribedCount, fit).OnClick(func() {
+						if a.savable(pl) {
+							a.toggleSaved(*pl)
+						}
+					})
 					switch {
 					case pl.SpecialType != 5:
 					case a.pl.Radio() == heartRadio:

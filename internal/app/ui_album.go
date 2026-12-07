@@ -119,10 +119,11 @@ func (a *app) albumHeader(d *albumData) {
 				}
 				// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … }) (left as it is: the if has an init, an else, or leaves the function)
 				// TODO(mygo 1.0): pillIcon no longer takes a context: give the key to the element it makes with .Key
-				if b := pillIcon(icon, label, p.hover.Over(p.bg), color); b.Clicked() {
+				b := pillIcon(icon, label, p.hover.Over(p.bg), color)
+				b.OnClick(func() {
 					a.growFrom("download-confirm", b, 18)
 					a.confirmAlbumDownload(al)
-				}
+				})
 			})
 		})
 	})

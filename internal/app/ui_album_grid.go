@@ -141,10 +141,12 @@ func (a *app) albumViewSwitch() {
 				ui.Icon(opt.icon).Style(s.Width(15), s.Height(15), s.TextColor(col))
 			})
 			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-			if b.Clicked() && !on {
-				sw.from, sw.at = at, c.Now()
-				a.switchView(opt.grid)
-			}
+			b.OnClick(func() {
+				if !on {
+					sw.from, sw.at = at, c.Now()
+					a.switchView(opt.grid)
+				}
+			})
 		}
 	})
 }

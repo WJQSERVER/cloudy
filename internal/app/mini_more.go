@@ -315,11 +315,13 @@ func (a *app) miniQueueRow(tr *netease.Track, i int, playing bool, lamp style.Co
 		}
 	})
 	// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-	if row.Clicked() && !playing {
-		if tr.Playable() {
-			a.pl.Jump(i)
-		} else {
-			a.playGrey([]netease.Track{*tr}, 0, func() { a.pl.Jump(i) })
+	row.OnClick(func() {
+		if !playing {
+			if tr.Playable() {
+				a.pl.Jump(i)
+			} else {
+				a.playGrey([]netease.Track{*tr}, 0, func() { a.pl.Jump(i) })
+			}
 		}
-	}
+	})
 }

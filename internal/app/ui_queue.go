@@ -175,15 +175,17 @@ func (a *app) queueRows(list *ui.ListState, at *int, look queueLook, rowH, cover
 			})
 		})
 		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-		if row.Clicked() && !playing {
-			if tr.Playable() {
-				pl.Jump(i)
-			} else {
-				// It may play now, a membership renewed: the player takes
-				// the answer by ID.
-				a.playGrey([]netease.Track{*tr}, 0, func() { pl.Jump(i) })
+		row.OnClick(func() {
+			if !playing {
+				if tr.Playable() {
+					pl.Jump(i)
+				} else {
+					// It may play now, a membership renewed: the player takes
+					// the answer by ID.
+					a.playGrey([]netease.Track{*tr}, 0, func() { pl.Jump(i) })
+				}
 			}
-		}
+		})
 	}).Key("queue").
 		Style(s.Grow(1), s.Padding(8, 0, 40, 0), s.Gap(2))
 }

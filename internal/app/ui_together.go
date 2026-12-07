@@ -211,14 +211,15 @@ func (a *app) togetherRoomView(ink paneInk) {
 		ui.Text(togetherSoFar(time.Since(t.since), t.songs)).Style(s.FontSize(12.5), s.TextColor(ink.muted), s.TextAlign(s.Center), s.Margin(0, 0, 12, 0))
 		list := menuAction{label: "共享列表", icon: iconQueue, note: fmt.Sprintf("%d 首", len(a.pl.Queue()))}
 		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … }) (left as it is: the if has an init, an else, or leaves the function)
-		if row := a.menuRow(list, false, true, ink); row.Clicked() {
+		row := a.menuRow(list, false, true, ink)
+		row.OnClick(func() {
 			t.open = false
 			if a.pl.Current() != nil {
 				a.settingsView.open = false
 				a.nowPlaying = true
 				a.npPane = paneQueue
 			}
-		}
+		})
 		// TODO(mygo 1.0): menuLine no longer takes a context: give the key to the element it makes with .Key
 		menuLine(ink)
 		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … }) (left as it is: the if has an init, an else, or leaves the function)

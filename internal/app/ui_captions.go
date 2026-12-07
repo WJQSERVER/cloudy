@@ -85,9 +85,11 @@ func (a *app) captionsNote(text, button string, act func()) {
 		ui.Text(text).Style(style.FontSize(22), style.FontWeight(700), style.TextColor(white.Alpha(0.4)))
 		// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
 		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-		if button != "" && pillButton(nil, button, white.Alpha(0.14), white).Clicked() {
-			act()
-		}
+		pillButton(nil, button, white.Alpha(0.14), white).OnClick(func() {
+			if button != "" {
+				act()
+			}
+		})
 	})
 }
 

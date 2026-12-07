@@ -215,10 +215,12 @@ func (a *app) styleCard(back bool) {
 		})
 	})
 	// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-	if a.deckClicked(card.Clicked()) {
-		a.flyFrom(cover, artAt, 14)
-		a.open(route{page: pageStyle})
-	}
+	card.OnClick(func() {
+		if a.deckClicked() {
+			a.flyFrom(cover, artAt, 14)
+			a.open(route{page: pageStyle})
+		}
+	})
 }
 
 // styleFanned is the style songs' first three covers, the first in front,
