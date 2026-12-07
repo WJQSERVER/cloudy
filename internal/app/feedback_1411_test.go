@@ -110,7 +110,10 @@ func TestBackKeepsPlaylistSearch(t *testing.T) {
 	if len(a.keeps) != 1 || a.keeps[0].route != ar {
 		t.Errorf("keeps %+v, want only the page open", a.keeps)
 	}
-	a.plView = plView{}
+	a.plView.route, a.plView.indexOpen, a.plView.indexQuery = route{}, false, ""
+	a.plView.query.Set("")
+	a.plView.sort.Set(0)
+	a.plView.album.Set("")
 	a.restorePage(pl)
 	if a.plView.query.Get() != "" {
 		t.Errorf("a page not to go back to kept its search %q", a.plView.query.Get())
