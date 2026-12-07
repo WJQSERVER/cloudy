@@ -36,7 +36,7 @@ func calmFrames(t *testing.T, w, h int, film string) (covers, titles []ui.Rect) 
 	old := npCursor
 	npCursor = func() mygo.Point { return pointer }
 	defer func() { npCursor = old }()
-	tt := ui.NewTester(a.view, w, h)
+	tt := ui.NewTester(a.view, float32(w), float32(h))
 	tt.MoveTo(ui.Point{X: float32(w) / 2, Y: float32(h) / 2})
 	tt.Frame()
 	tt.Advance(time.Second)

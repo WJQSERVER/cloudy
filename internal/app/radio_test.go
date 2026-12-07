@@ -272,7 +272,7 @@ func TestFMPageFrames(t *testing.T) {
 			a.pl.Cue([]netease.Track{{ID: 1, Name: "一", Album: netease.Album{PicURL: url}}})
 		}
 		a.pl.AttachRadio(styleRadio("欢快"), func(func([]netease.Track)) {})
-		tt := ui.NewTester(a.view, tc.w, 1120)
+		tt := ui.NewTester(a.view, float32(tc.w), 1120)
 		tt.SetDark(tc.dark)
 		tt.Frame()
 		tt.Advance(time.Second)

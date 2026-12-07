@@ -81,14 +81,14 @@ func TestSettingsCategoryNavigation(t *testing.T) {
 		if !ok1 || !ok3 {
 			t.Fatalf("the %s control is not in this category", label)
 		}
-		tt.ClickAt(ui.Point{X: pane.X+pane.W-30-14-22, Y: title.Y+title.H/2})
+		tt.ClickAt(ui.Point{X: pane.X + pane.W - 30 - 14 - 22, Y: title.Y + title.H/2})
 		tt.Frame()
 	}
 	choose("外观", settingsAppearance)
 	wasAccent := a.settings.AccentCover
 	a.settings.AccentCover = !wasAccent
 	pane, _ := tt.Find("外观设置项")
-	tt.Scroll(ui.Point{X: pane.X+40, Y: pane.Y+pane.H/2}, 0, 320))
+	tt.Scroll(ui.Point{X: pane.X + 40, Y: pane.Y + pane.H/2}, 0, 320)
 	tt.Advance(time.Second)
 	tt.Frame()
 	at := a.settingsView.scroll[settingsAppearance].Y
@@ -116,7 +116,7 @@ func TestSettingsCategoryNavigation(t *testing.T) {
 	}
 	// The software card stands above 更新: down to its button.
 	if pane, ok := tt.Find("关于设置项"); ok {
-		tt.Scroll(ui.Point{X: pane.X+40, Y: pane.Y+pane.H/2}, 0, 220))
+		tt.Scroll(ui.Point{X: pane.X + 40, Y: pane.Y + pane.H/2}, 0, 220)
 		tt.Advance(time.Second)
 		tt.Frame()
 	}
@@ -143,7 +143,7 @@ func TestSettingsCategoryFrames(t *testing.T) {
 			a.settingsView.open, a.updates = true, true
 			a.settingsView.tab = category
 			a.profile = &netease.Profile{UserID: 1, Nickname: "试听者"}
-			tt := ui.NewTester(a.view, size.w, size.h)
+			tt := ui.NewTester(a.view, float32(size.w), float32(size.h))
 			tt.SetDark(true)
 			tt.SetPreferences(ui.Preferences{ReduceMotion: true})
 			tt.Frame()

@@ -30,7 +30,7 @@ func TestPrivateMediaCardBounds(t *testing.T) {
 			name := strings.Repeat("合成标题", 8)
 			raw, _ := json.Marshal(map[string]any{"album": map[string]any{"name": name, "artists": []any{map[string]any{"name": "合成艺术家"}}}})
 			a.dm.chats[90002].messages = []netease.PrivateMessage{{ID: 1, From: netease.MessageUser{UserID: 90001}, Raw: string(raw)}}
-			tt := ui.NewTester(a.view, width, 620)
+			tt := ui.NewTester(a.view, float32(width), 620)
 			tt.SetDark(dark)
 			tt.SetPreferences(ui.Preferences{ReduceMotion: true})
 			tt.Frame()
@@ -110,7 +110,7 @@ func TestPrivateMediaFrames(t *testing.T) {
 				{ID: 2, From: netease.MessageUser{UserID: 90001}, Raw: `{"album":{"name":"合成专辑","artists":[{"name":"合成艺术家"}]}}`},
 				{ID: 3, From: chat.user, Raw: `{"playlist":{"name":"合成歌单","creator":{"nickname":"合成作者"}}}`},
 			}
-			tt := ui.NewTester(a.view, width, 780)
+			tt := ui.NewTester(a.view, float32(width), 780)
 			tt.SetDark(dark)
 			tt.SetPreferences(ui.Preferences{ReduceMotion: true})
 			tt.Frame()

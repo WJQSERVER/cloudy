@@ -122,7 +122,7 @@ func TestListHeadFrames(t *testing.T) {
 					a.art.add(c, &artwork{bmp: ui.NewBitmap(decoded), tint: s.RGB(tints[i].R, tints[i].G, tints[i].B), used: time.Now(), size: 1})
 				}
 				pg.set(a)
-				tt := ui.NewTester(a.view, width, 640)
+				tt := ui.NewTester(a.view, float32(width), 640)
 				tt.SetDark(dark)
 				tt.Advance(time.Second)
 				tt.Frame()

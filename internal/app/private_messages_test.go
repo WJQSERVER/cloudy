@@ -368,7 +368,7 @@ func TestPrivateMessagesFrames(t *testing.T) {
 		chat := a.dm.chats[90002]
 		chat.draft = "这是一份未发送的演示草稿。"
 		chat.messages = []netease.PrivateMessage{{ID: 1, Time: 1794801600000, From: chat.user, Raw: `{"type":1,"msg":"你好，这里是私信界面的离线演示。"}`}, {ID: 2, Time: 1794801660000, From: netease.MessageUser{UserID: 90001}, Raw: `{"type":1,"msg":"会话、草稿和消息仅保存在本次运行中。"}`}}
-		tt := ui.NewTester(a.view, size.w, size.h)
+		tt := ui.NewTester(a.view, float32(size.w), float32(size.h))
 		tt.SetDark(true)
 		tt.SetPreferences(ui.Preferences{ReduceMotion: true})
 		tt.Frame()

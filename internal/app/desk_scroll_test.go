@@ -48,7 +48,7 @@ func TestDeskScrollEdgesFade(t *testing.T) {
 		if m, _ := a.deskLines(); !m.scroll {
 			t.Fatalf("the line does not slide: %+v", m)
 		}
-		tt := ui.NewTester(a.deskView, deskW, a.deskLieH())
+		tt := ui.NewTester(a.deskView, deskW, float32(a.deskLieH()))
 		checked := 0
 		// Along the line, held at each place long enough for the slide to
 		// be where the singing is.
@@ -112,7 +112,7 @@ func TestDeskSwapKeepsSlide(t *testing.T) {
 	text := strings.Repeat("I wake up kind of wired and I wake up kind of cold ", 2)
 	a := deskScrollApp(text)
 	a.motion = motionFull
-	tt := ui.NewTester(a.deskView, deskW, a.deskLieH())
+	tt := ui.NewTester(a.deskView, deskW, float32(a.deskLieH()))
 	a.pl.Hold(60 * time.Second)
 	tt.Frame()
 	tt.Advance(2 * time.Second)
@@ -174,7 +174,7 @@ func TestDeskScrollFadesAsOne(t *testing.T) {
 	text := strings.Repeat("I wake up kind of wired and I wake up kind of cold ", 2)
 	a := deskScrollApp(text)
 	a.settings.DeskStyle, a.settings.DeskStill = "outline", true
-	tt := ui.NewTester(a.deskView, deskW, a.deskLieH())
+	tt := ui.NewTester(a.deskView, deskW, float32(a.deskLieH()))
 	a.pl.Hold(50 * time.Second)
 	tt.Advance(2 * time.Second)
 	tt.Frame()

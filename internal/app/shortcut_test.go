@@ -165,7 +165,7 @@ func TestShortcutEditorFrames(t *testing.T) {
 					"show": "Ctrl+Alt+M",
 				}
 				a.keys.setup.open = true
-				tt := ui.NewTester(a.view, size.w, size.h)
+				tt := ui.NewTester(a.view, float32(size.w), float32(size.h))
 				tt.SetDark(dark)
 				tt.SetPreferences(ui.Preferences{ReduceMotion: true})
 				tt.Frame()

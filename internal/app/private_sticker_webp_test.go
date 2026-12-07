@@ -95,7 +95,7 @@ func webpFixtureBitmap(bmp *ui.Bitmap) *image.RGBA {
 		c.SetTheme(theme)
 		// TODO(mygo 1.0): .Size(float32(w)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(…), s.Height(…), or the style s.Dynamic(func() s.Attr {…})
 		ui.Image(bmp).Style(s.Width(float32(w)), s.Height(float32(h)))
-	}, w, h)
+	}, float32(w), float32(h))
 	return tt.Image()
 }
 

@@ -168,7 +168,7 @@ func TestPlaylistFilterFrames(t *testing.T) {
 				// TODO(mygo 1.0): .Background(a.pal.bg) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				c.Root().Style(s.Background(a.pal.bg))
 				ui.Box().Style(s.Position(s.Absolute), s.Top(0), s.Bottom(0), s.Left(sidebarWidth), s.Right(0), s.Padding(0, pagePad)).Children(func() { a.recommendedPlaylists() })
-			}, width, 650)
+			}, float32(width), 650)
 			tt.SetDark(dark)
 			tt.SetPreferences(ui.Preferences{ReduceMotion: true})
 			tt.Frame()

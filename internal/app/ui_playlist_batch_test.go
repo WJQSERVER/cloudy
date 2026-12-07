@@ -392,7 +392,7 @@ func TestPlaylistBatchFrames(t *testing.T) {
 	a.batch.selected[2] = true
 	for _, dark := range []bool{false, true} {
 		for _, width := range []int{1180, 880} {
-			tt := ui.NewTester(a.view, width, 780)
+			tt := ui.NewTester(a.view, float32(width), 780)
 			tt.SetDark(dark)
 			tt.Advance(500 * time.Millisecond)
 			tt.Frame()

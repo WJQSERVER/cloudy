@@ -51,7 +51,7 @@ func TestPartitaKeepsAboveTranslation(t *testing.T) {
 				}
 				a.pl.SetLyrics([]lyrics.Line{l, {Text: "下一句歌词在这里", At: at + 10*time.Second, End: at + 12*time.Second}})
 				a.pl.Hold(at + 3500*time.Millisecond)
-				tt := ui.NewTester(a.view, size[0], size[1])
+				tt := ui.NewTester(a.view, float32(size)[0], float32(size)[1])
 				for range 4 {
 					tt.Frame()
 					tt.Advance(700 * time.Millisecond)

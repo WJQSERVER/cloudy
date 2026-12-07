@@ -66,7 +66,7 @@ func TestDownloadFrames(t *testing.T) {
 			a.dl.queue.done, a.dl.queue.size = 3_100_000, 8_900_000
 			a.dl.queue.waiting = []netease.Track{{ID: 5, Name: "演员"}, {ID: 6, Name: "好久不见"}}
 			a.open(route{page: pageDownloads})
-			tt := ui.NewTester(a.view, width, 780)
+			tt := ui.NewTester(a.view, float32(width), 780)
 			tt.SetDark(dark)
 			tt.Advance(time.Second)
 			tt.Frame()

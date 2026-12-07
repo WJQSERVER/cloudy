@@ -29,7 +29,7 @@ func npLaidOut(t *testing.T, w, h int) (a *app, cover, line ui.Rect) {
 	old := npCursor
 	npCursor = func() mygo.Point { return mygo.Point{X: 10, Y: 10} }
 	t.Cleanup(func() { npCursor = old })
-	tt := ui.NewTester(a.view, w, h)
+	tt := ui.NewTester(a.view, float32(w), float32(h))
 	tt.MoveTo(ui.Point{X: float32(w) / 2, Y: float32(h) / 2})
 	for i := 0; i < 30; i++ {
 		tt.Advance(32 * time.Millisecond)

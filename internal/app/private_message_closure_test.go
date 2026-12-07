@@ -124,7 +124,7 @@ func TestPrivateContactEntranceFirstScreen(t *testing.T) {
 				a.dm.contacts = append(a.dm.contacts, netease.PrivateConversation{User: netease.MessageUser{UserID: int64(90002 + i), Nickname: fmt.Sprintf("首屏联系人%02d", i+1)}, Summary: "合成会话"})
 			}
 			var viewport ui.Rect
-			tt := ui.NewTester(func() { a.view(); viewport = a.dm.listScroll.Bounds() }, 1180, height)
+			tt := ui.NewTester(func() { a.view(); viewport = a.dm.listScroll.Bounds() }, 1180, float32(height))
 			a.openPrivateMessages(nil)
 			t.Cleanup(a.closePrivateMessages)
 			tt.Frame()

@@ -67,7 +67,7 @@ func TestMiniCoverHoverAndRestore(t *testing.T) {
 			restored := 0
 			restoreFromMini = func(*app) { restored++ }
 
-			tt := ui.NewTester(a.miniView, tc.w, tc.h)
+			tt := ui.NewTester(a.miniView, float32(tc.w), float32(tc.h))
 			tt.SetPreferences(ui.Preferences{ReduceMotion: true})
 			tt.Advance(time.Second)
 			tt.Frame()

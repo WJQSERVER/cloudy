@@ -131,7 +131,7 @@ func TestDeskToolsOnEverySide(t *testing.T) {
 		shown := false
 		tt := ui.NewTester(func() {
 			a.deskTools(a.deskLookOf(a.settings.DeskStyle), shown)
-		}, w, h)
+		}, float32(w), float32(h))
 		tt.Frame()
 		shown = true
 		for range 30 {
@@ -188,7 +188,7 @@ func TestDeskToolsTakeTheirClicks(t *testing.T) {
 		if vertical {
 			w, h = deskVW, deskVH
 		}
-		tt := ui.NewTester(a.deskView, w, h)
+		tt := ui.NewTester(a.deskView, float32(w), float32(h))
 		tt.Frame()
 		body := a.desk.bodyAt
 		tt.MoveTo(ui.Point{X: body.X + body.W/2, Y: body.Y + body.H/2})

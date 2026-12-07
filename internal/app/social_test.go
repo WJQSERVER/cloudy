@@ -26,7 +26,7 @@ func socialAlbum(w int) (*app, *ui.Tester) {
 	}
 	a.albums[7] = &albumData{album: al, counts: netease.Counts{Saved: 15381, Comments: 292, Shares: 413}}
 	a.route = route{page: pageAlbum, id: 7}
-	tt := ui.NewTester(a.view, w, 800)
+	tt := ui.NewTester(a.view, float32(w), 800)
 	tt.Frame()
 	return a, tt
 }
@@ -252,7 +252,7 @@ func TestSocialFrames(t *testing.T) {
 						a.route, thread = route{page: pagePlaylist, id: 30}, "A_PL_0_30"
 					}
 					a.more.social = pageSocial{out: out, at: a.route, gen: a.accountGen, cs: comments(thread)}
-					tt := ui.NewTester(a.view, w, 800)
+					tt := ui.NewTester(a.view, float32(w), 800)
 					tt.SetDark(dark)
 					tt.Frame()
 					tt.Advance(2 * time.Second)

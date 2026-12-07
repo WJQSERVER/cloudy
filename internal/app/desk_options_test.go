@@ -23,7 +23,7 @@ func TestDeskLinesAlign(t *testing.T) {
 	for _, c := range []struct{ align, want string }{{"left", "left"}, {"", "middle"}, {"right", "right"}} {
 		a := deskTestApp("夜空中最亮的星")
 		a.settings.DeskLyrics, a.settings.DeskAlign, a.settings.DeskStill = true, c.align, true
-		tt := ui.NewTester(a.deskView, deskW, a.deskLieH())
+		tt := ui.NewTester(a.deskView, deskW, float32(a.deskLieH()))
 		tt.Frame()
 		tt.Frame()
 		r := a.deskLineAt
@@ -163,7 +163,7 @@ func TestDeskScaleRange(t *testing.T) {
 	}
 	a := deskTestApp("夜空中最亮的星")
 	a.settings.DeskLyrics = true
-	tt := ui.NewTester(a.deskView, deskW, a.deskLieH())
+	tt := ui.NewTester(a.deskView, deskW, float32(a.deskLieH()))
 	tt.Frame()
 	// The tools show with the pointer over the lyrics.
 	tt.MoveTo(ui.Point{X: deskW / 2, Y: float32(a.deskLieH()) / 2})
@@ -231,7 +231,7 @@ func TestDeskOptionsFrames(t *testing.T) {
 	}{{"left", "left", 0}, {"middle", "", 0}, {"right", "right", 0}, {"faint-50", "", 0.5}} {
 		a := deskTestApp("夜空中最亮的星")
 		a.settings.DeskLyrics, a.settings.DeskAlign, a.settings.DeskOpacity = true, c.align, c.opacity
-		tt := ui.NewTester(a.deskView, deskW, a.deskLieH())
+		tt := ui.NewTester(a.deskView, deskW, float32(a.deskLieH()))
 		tt.Frame()
 		tt.Frame()
 		save("lyrics-"+c.name+".png", onDesk(tt.Image()))
@@ -247,7 +247,7 @@ func TestDeskOptionsFrames(t *testing.T) {
 			a.pl.Cue([]netease.Track{{ID: 7, Name: "x", Duration: 200000}})
 			a.pl.SetLyrics([]lyrics.Line{{Text: "夜に駆ける君の声", Roman: "yoru ni kakeru kimi no koe", Translation: "奔向夜晚的你的声音"}, {At: 100 * time.Second, Text: "b"}})
 			w, h := a.deskSize()
-			tt := ui.NewTester(a.deskView, w, h)
+			tt := ui.NewTester(a.deskView, float32(w), float32(h))
 			tt.Frame()
 			tt.Advance(time.Second)
 			tt.Frame()
@@ -269,7 +269,7 @@ func TestDeskOptionsFrames(t *testing.T) {
 		{Text: "夜空中最亮的星", Translation: "The brightest star in the night sky"},
 		{At: 10 * time.Second, Text: "能否听清", Translation: "Can you hear"},
 	})
-	tt := ui.NewTester(a.deskView, deskW, a.deskLieH())
+	tt := ui.NewTester(a.deskView, deskW, float32(a.deskLieH()))
 	tt.Frame()
 	a.pl.Hold(10*time.Second + time.Millisecond)
 	for i := range 9 {

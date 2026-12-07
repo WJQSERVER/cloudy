@@ -60,7 +60,7 @@ func TestMiniDrags(t *testing.T) {
 	}{{"strip", 360, 64}, {"standard", miniW, miniH}, {"card", 300, 200}, {"square", 320, 320}} {
 		t.Run(l.name, func(t *testing.T) {
 			a.settings.MiniLocked = false
-			tt := ui.NewTester(a.miniView, l.w, l.h)
+			tt := ui.NewTester(a.miniView, float32(l.w), float32(l.h))
 			tt.Frame()
 			x, y, ok := miniDragSpot(tt, l.w, l.h)
 			if !ok {
@@ -207,7 +207,7 @@ func TestMiniMoreFrames(t *testing.T) {
 	}{{"strip", 420, 80}, {"standard", miniW, miniH}, {"card", 480, 220}, {"square", 300, 300}} {
 		for _, locked := range []bool{false, true} {
 			a.settings.MiniLocked = locked
-			tt := ui.NewTester(a.miniView, l.w, l.h)
+			tt := ui.NewTester(a.miniView, float32(l.w), float32(l.h))
 			tt.MoveTo(ui.Point{X: float32(l.w) - 20, Y: 20})
 			name := "mini-" + l.name
 			if locked {
