@@ -389,11 +389,11 @@ func (k *settingsKit) card(rows func()) {
 	card := ui.Column(k.c).Style(style.Background(fill))
 	if k.plain {
 		// TODO(mygo 1.0): .Radius is an attribute now: put s.Radius(…) in the element's Style, given a signal or a function of the state
-		card.Style(s.Radius(14))
+		card.Style(style.Radius(14))
 	} else {
 		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Radius is an attribute now: put s.Radius(…) in the element's Style, given a signal or a function of the state
-		card.Style(s.Radius(20)).Border(0.5, edge)
+		card.Style(style.Radius(20)).Border(0.5, edge)
 	}
 	card.Children(rows)
 	k.rows = n

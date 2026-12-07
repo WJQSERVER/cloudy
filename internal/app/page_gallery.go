@@ -318,7 +318,7 @@ func (a *app) pageGalleryPane(from ui.Rect) {
 			// Solid, not glass: it opens over the settings, a pane of their
 			// own, and a light glass over another let their rows read
 			// through it.
-			panel.Style(s.Radius(26)).Background(a.pal.bg).Padding(14, 16, 18, 16).Gap(12).TextColor(ink.text).Label("自定义背景")
+			panel.Style(style.Radius(26)).Background(a.pal.bg).Padding(14, 16, 18, 16).Gap(12).TextColor(ink.text).Label("自定义背景")
 			panel.Children(func() {
 				ui.Row().Style(style.Height(32), style.Align(style.Center), style.Padding(0, 4, 0, 4)).Children(func() {
 					ui.Text("自定义背景").Style(style.FontSize(17), style.FontWeight(700), style.LetterSpacing(-0.2), style.Grow(1))
@@ -422,7 +422,7 @@ func (a *app) pageCard(it pageImageItem, ink paneInk, shift func() (float32, flo
 		}
 		k := 1 - 0.006*heat/0.42
 		// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-		col.Style(s.ScaleX(k), s.ScaleY(k))
+		col.Style(style.ScaleX(k), style.ScaleY(k))
 	}
 	if dx != 0 || dy != 0 {
 		col.Style(style.Translate(dx, dy))

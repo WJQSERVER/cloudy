@@ -1225,7 +1225,7 @@ func (a *app) timedLines(scroll ui.Element, lines []lyrics.Line, pos time.Durati
 								words := ui.RichText(func() {}).Key("words").Style(style.FontSize(st.size), style.FontWeight(style.Weight(st.weight)), style.LineHeight(st.lineHeight), style.LetterSpacing(npLyricSpacing))
 								if st.center {
 									// TODO(mygo 1.0): .TextAlign is an attribute now: put s.TextAlign(…) in the element's Style, given a signal or a function of the state
-									words.Style(s.TextAlign(style.Center))
+									words.Style(style.TextAlign(style.Center))
 								}
 								words.Children(func() {
 									for wi, wd := range l.Words {
@@ -1244,7 +1244,7 @@ func (a *app) timedLines(scroll ui.Element, lines []lyrics.Line, pos time.Durati
 								t := ui.Text(l.Text).Style(style.FontSize(st.size), style.FontWeight(style.Weight(st.weight)), style.LineHeight(st.lineHeight), style.LetterSpacing(npLyricSpacing), style.TextColor(white))
 								if st.center {
 									// TODO(mygo 1.0): .TextAlign is an attribute now: put s.TextAlign(…) in the element's Style, given a signal or a function of the state
-									t.Style(s.TextAlign(style.Center))
+									t.Style(style.TextAlign(style.Center))
 								}
 							}
 						})
@@ -1254,7 +1254,7 @@ func (a *app) timedLines(scroll ui.Element, lines []lyrics.Line, pos time.Durati
 							t := ui.Text(l.Translation).Style(style.FontSize(17), style.FontWeight(600), style.TextColor(white.Alpha(0.7)))
 							if st.center {
 								// TODO(mygo 1.0): .TextAlign is an attribute now: put s.TextAlign(…) in the element's Style, given a signal or a function of the state
-								t.Style(s.TextAlign(style.Center))
+								t.Style(style.TextAlign(style.Center))
 							}
 						} else if l.Roman != "" && a.settings.LyricRoman {
 							// How it reads, where the translation goes (1.4.0).
@@ -1262,7 +1262,7 @@ func (a *app) timedLines(scroll ui.Element, lines []lyrics.Line, pos time.Durati
 							t := ui.Text(l.Roman).Key("roman").Style(style.FontSize(17), style.FontWeight(600), style.TextColor(white.Alpha(0.7)))
 							if st.center {
 								// TODO(mygo 1.0): .TextAlign is an attribute now: put s.TextAlign(…) in the element's Style, given a signal or a function of the state
-								t.Style(s.TextAlign(style.Center))
+								t.Style(style.TextAlign(style.Center))
 							}
 						}
 					})

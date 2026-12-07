@@ -309,12 +309,12 @@ func (a *app) trayPopupView() {
 				// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
 				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 				// TODO(mygo 1.0): .Radius is an attribute now: put s.Radius(…) in the element's Style, given a signal or a function of the state
-				card.Style(s.Radius(20)).Background(bg).Border(.5, edge)
+				card.Style(style.Radius(20)).Background(bg).Border(.5, edge)
 			}
 			// Its shadow ends within the window's margin: the panes' own, of
 			// a window with room around it, was cut off square at its edges (#22).
 			// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(…) in the element's Style, given a signal or a function of the state
-			card.Style(s.Shadow(s.BoxShadow{X: 0, Y: trayShadowY, Blur: trayShadowBlur, Spread: trayShadowSpread, Color: style.RGBA(0, 0, 0, .3)}))
+			card.Style(style.Shadow(style.BoxShadow{X: 0, Y: trayShadowY, Blur: trayShadowBlur, Spread: trayShadowSpread, Color: style.RGBA(0, 0, 0, .3)}))
 			// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
 			card.Style(style.TextColor(p.text)).Children(func() {
 				ui.ScrollView().Key("tray-commands").Style(style.Width(style.Fill), style.Height(style.Fill), style.Padding(6), style.Gap(1)).

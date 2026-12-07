@@ -248,7 +248,7 @@ func (a *app) pageLeaveCard(card ui.Element, look pageLeaveLook) {
 	switch {
 	case a.motion == motionLite || a.motion == motionFull && l != nil && !l.back && !l.burn:
 		k := 1 - 0.04*look.card
-		card.Style(s.ScaleX(k), s.ScaleY(k)).Style(ui.LiveOpacity(1 - look.card))
+		card.Style(style.ScaleX(k), style.ScaleY(k)).Style(ui.LiveOpacity(1 - look.card))
 	case look.burning && l != nil:
 		if look.card >= 1 {
 			card.Style(ui.LiveOpacity(0)) // burnt
@@ -257,7 +257,7 @@ func (a *app) pageLeaveCard(card ui.Element, look pageLeaveLook) {
 		card.Effect(burnEffect(look.burn, pageBurnFrom(l.dotW), pageCardW, pageCardH, 14, a.pal.dark))
 	case look.card > 0.001:
 		k := 1 - 0.06*look.card
-		card.Style(s.ScaleX(k), s.ScaleY(k)).Style(ui.LiveOpacity(1 - look.card)).Blur(6 * look.card)
+		card.Style(style.ScaleX(k), style.ScaleY(k)).Style(ui.LiveOpacity(1 - look.card)).Blur(6 * look.card)
 	}
 }
 

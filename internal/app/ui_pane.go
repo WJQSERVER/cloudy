@@ -33,14 +33,14 @@ func (a *app) inkOn(onDark bool) paneInk {
 // popover's or a toast's (sceneMenu). Glass lightens what shows through in
 // a light theme: a dark pane there takes more of its tint.
 func (a *app) pane(e ui.Element, radius float32, onDark bool) ui.Element {
-	e.Style(s.Shadow(s.BoxShadow{X: 0, Y: 18, Blur: 44, Spread: -12, Color: style.RGBA(0, 0, 0, 0.45)}))
+	e.Style(style.Shadow(style.BoxShadow{X: 0, Y: 18, Blur: 44, Spread: -12, Color: style.RGBA(0, 0, 0, 0.45)}))
 	return a.paneSurfaceAt(e, radius, onDark, 0, sceneMenu)
 }
 
 // dialogPane is pane for a dialog or the settings (sceneDialog), which may
 // be glazed apart from the menus.
 func (a *app) dialogPane(e ui.Element, radius float32, onDark bool) ui.Element {
-	e.Style(s.Shadow(s.BoxShadow{X: 0, Y: 18, Blur: 44, Spread: -12, Color: style.RGBA(0, 0, 0, 0.45)}))
+	e.Style(style.Shadow(style.BoxShadow{X: 0, Y: 18, Blur: 44, Spread: -12, Color: style.RGBA(0, 0, 0, 0.45)}))
 	return a.paneSurfaceAt(e, radius, onDark, 0, sceneDialog)
 }
 
@@ -48,7 +48,7 @@ func (a *app) dialogPane(e ui.Element, radius float32, onDark bool) ui.Element {
 // there is basis: its glass is the one of that size all the way, rather
 // than changing, blurring more and more, with each size on the way.
 func (a *app) paneGrowing(e ui.Element, radius float32, onDark bool, basis float32) ui.Element {
-	e.Style(s.Shadow(s.BoxShadow{X: 0, Y: 18, Blur: 44, Spread: -12, Color: style.RGBA(0, 0, 0, 0.45)}))
+	e.Style(style.Shadow(style.BoxShadow{X: 0, Y: 18, Blur: 44, Spread: -12, Color: style.RGBA(0, 0, 0, 0.45)}))
 	return a.paneSurfaceAt(e, radius, onDark, basis, sceneMenu)
 }
 
@@ -61,7 +61,7 @@ func (a *app) paneSurface(e ui.Element, radius float32, onDark bool) ui.Element 
 // side is basis, if not 0, whatever its size now, glazed as the listener
 // chose for its scene: liquid glass, by default, or frosted.
 func (a *app) paneSurfaceAt(e ui.Element, radius float32, onDark bool, basis float32, scene glassScene) ui.Element {
-	e.Style(s.Radius(radius))
+	e.Style(style.Radius(radius))
 	dark := onDark || a.pal.dark
 	switch {
 	case !a.settings.glassIn(scene):

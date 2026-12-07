@@ -208,7 +208,7 @@ func (a *app) deckSheet(pg deckPage, back bool, cover string, open func(), words
 	lift := card.AnimateTo("lift", b2f(hovered), ui.Snappy)
 	if a.deckFlat(pg) {
 		// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(…) in the element's Style, given a signal or a function of the state
-		card.Style(s.Shadow(s.BoxShadow{X: 0, Y: 14 + 8*lift, Blur: 34 + 12*lift, Spread: -14, Color: a.pal.cardShade}))
+		card.Style(mygostyle.Shadow(mygostyle.BoxShadow{X: 0, Y: 14 + 8*lift, Blur: 34 + 12*lift, Spread: -14, Color: a.pal.cardShade}))
 	}
 	sweep := float32(0)
 	if hovered && !still {
@@ -600,7 +600,7 @@ func (a *app) deckManager(ink paneInk) {
 		}
 		r.Style(mygostyle.Background(ink.hover.Mix(lifted, k)))
 		if k > 0.01 {
-			r.Style(s.Shadow(s.BoxShadow{X: 0, Y: 10, Blur: 24, Spread: -8, Color: mygostyle.RGBA(0, 0, 0, 0.3*k)}))
+			r.Style(mygostyle.Shadow(mygostyle.BoxShadow{X: 0, Y: 10, Blur: 24, Spread: -8, Color: mygostyle.RGBA(0, 0, 0, 0.3*k)}))
 		}
 	}
 	outRow := func(j int, pg deckPage) {

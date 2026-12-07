@@ -87,7 +87,7 @@ func (a *app) lineGlow(l lyrics.Line, st linesStyle) {
 		if st.center {
 			// Over the line, wrapped and centered as it is.
 			// TODO(mygo 1.0): .TextAlign is an attribute now: put s.TextAlign(…) in the element's Style, given a signal or a function of the state
-			line.Style(s.TextAlign(style.Center))
+			line.Style(style.TextAlign(style.Center))
 		}
 		return
 	}

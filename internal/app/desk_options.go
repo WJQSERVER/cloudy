@@ -174,7 +174,7 @@ func (a *app) deskPill(body ui.Element, fill style.Color, align style.Alignment)
 	const radius = 26
 	b := body.LayoutBounds()
 	if b.W <= 0 {
-		body.Style(s.Radius(radius)).Background(fill)
+		body.Style(style.Radius(radius)).Background(fill)
 		return
 	}
 	var anim ui.Animation
