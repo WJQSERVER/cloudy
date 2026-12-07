@@ -76,14 +76,17 @@ func (a *app) albumMoved(now time.Time) {
 		if v.album.Get() == "" {
 			// The albums as they show, to come back to: the first row the
 			// list counts is under the bar over it, the next at its top.
-			if first, _ := a.trackList.Visible(); first > 0 {
-				v.backRow = first + 1
-			} else {
-				v.backRow = 0
+			v.backRow = 0
+			if a.trackList != nil {
+				if first, _ := a.trackList.Visible(); first > 0 {
+					v.backRow = first + 1
+				}
 			}
 		}
 		v.album.Set(m.key)
-		a.trackList.ScrollTo(0, s.Start)
+		if a.trackList != nil {
+			a.trackList.ScrollTo(0, s.Start)
+		}
 		a.albumSlide(48, now)
 		if m.cover != "" && m.from.W > 0 && a.motion == motionFull {
 			a.flight = coverFlight{url: m.cover, from: m.from, rFrom: 14}
@@ -91,7 +94,9 @@ func (a *app) albumMoved(now time.Time) {
 	default:
 		g, open := a.albumOpen()
 		v.album.Set("")
-		a.trackList.ScrollTo(max(0, v.backRow), s.Start)
+		if a.trackList != nil {
+			a.trackList.ScrollTo(max(0, v.backRow), s.Start)
+		}
 		v.backRow = 0
 		a.albumSlide(-48, now)
 		if open && g.cover != "" && a.motion == motionFull && m.from.W > 0 {
