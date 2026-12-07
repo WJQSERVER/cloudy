@@ -440,19 +440,40 @@ func (a *app) deskToggle(key, label, note string, on *bool, fit bool, lamp style
 
 // deskSwitch is a switch, on or off, lit in lamp.
 func (a *app) deskSwitch(on bool, lamp style.Color) {
+	a.deskSwitchOf(func() bool { return on }, lamp)
+}
+
+// deskSwitchOf is deskSwitch, its state read from on as it changes: a
+// signal's Get, or a plain value held in a closure.
+func (a *app) deskSwitchOf(on func() bool, lamp style.Color) {
 	fade := ui.Animation{Duration: 180 * time.Millisecond}
-	track := ui.Box().Key("switch").Style(style.Width(38), style.Height(22), style.Radius(999), style.NoShrink(true)).PassThrough(true)
-	bg, edge, x := white.Alpha(0.12), white.Alpha(0.1), float32(0)
-	if on {
-		bg, edge, x = lamp, lamp.Mix(white, 0.3), 16
+	lit := func(yes, no style.Color) func() style.Color {
+		return func() style.Color {
+			if on() {
+				return yes
+			}
+			return no
+		}
 	}
-	// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-	track.Style(style.Background(track.AnimateColor("bg", bg, fade))).Border(1, track.AnimateColor("edge", edge, fade)).Children(func() {
-		// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-		ui.Box().Key("knob").Style(style.Width(18), style.Height(18), style.Radius(999), style.Position(style.Absolute), style.Left(1), style.Top(1), style.Background(white), style.Shadow(style.BoxShadow{X: 0, Y: 1, Blur: 4, Spread: 0, Color: style.RGBA(0, 0, 0, 0.35)})).PassThrough(true).
-			AnimatePose(style.Transform{X: x}, ui.Animation{Spring: ui.SpringOptions{Duration: 260 * time.Millisecond, Bounce: 0.22}})
+	track := ui.Box().Key("switch").Style(
+		s.Width(38), s.Height(22), s.Radius(999), s.NoShrink(true),
+		s.Background(lit(lamp, white.Alpha(0.12))),
+		s.BorderWidth(1), s.BorderColor(lit(lamp.Mix(white, 0.3), white.Alpha(0.1))),
+		ui.Animate(&ui.Transition{Colors: true, Animation: fade}),
+	).PassThrough(true)
+	track.Children(func() {
+		ui.Box().Key("knob").Style(
+			s.Width(18), s.Height(18), s.Radius(999), s.Position(s.Absolute), s.Top(1),
+			s.Left(func() float32 {
+				if on() {
+					return 17
+				}
+				return 1
+			}),
+			s.Background(white),
+			s.Shadow(s.BoxShadow{X: 0, Y: 1, Blur: 4, Color: style.RGBA(0, 0, 0, 0.35)}),
+			ui.Animate(&ui.Transition{Pose: true, Animation: ui.Animation{Spring: ui.SpringOptions{Duration: 260 * time.Millisecond, Bounce: 0.22}}}),
+		).PassThrough(true)
 	})
 }
 
