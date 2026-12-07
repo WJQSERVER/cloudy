@@ -151,7 +151,7 @@ func TestPrivateMessagesComposerKeys(t *testing.T) {
 	}
 	tt.Frame()
 	tt.Type("测试")
-	tt.TypeKey(0, ui.KeySpace, " ")
+	tt.Key(0, ui.KeySpace)
 	tt.Frame()
 	chat := a.dm.chats[90002]
 	if chat.draft != "测试 " || !a.pl.Playing() {
@@ -250,7 +250,7 @@ func TestPrivateMessagesSwitchAndSend(t *testing.T) {
 	tt.Frame()
 	click("会话：演示联系人甲")
 	click("发送")
-	a.sendPrivateMessage(tt.Now())
+	a.sendPrivateMessage(time.Now())
 	select {
 	case call := <-f.sent:
 		if call.id != 90002 || call.text != "保留的草稿" {

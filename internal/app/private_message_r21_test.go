@@ -171,7 +171,9 @@ func TestPrivateScrolledContactReopen(t *testing.T) {
 	chat.draft = "keep draft"
 	a.openPrivateMessages(&chat.user)
 	var viewport ui.Rect
-	tt := ui.NewTester(func() { a.view(); viewport = a.dm.listScroll.Bounds() }, 1180, 780)
+	tt := ui.NewTester(func() { a.view() }, 1180, 780)
+	tt.Frame()
+	viewport, _ = tt.Find("dm-contact-list")
 	tt.Frame()
 	privateShowContents(tt)
 	tt.Advance(time.Second)
@@ -179,7 +181,7 @@ func TestPrivateScrolledContactReopen(t *testing.T) {
 	tt.Scroll(ui.Point{X: first.X + 20, Y: first.Y + 20}, 0, 1100)
 	tt.Frame()
 	tt.Advance(time.Second)
-	y := a.dm.listScroll.Y
+	y := a.dm.listScroll.Y()
 	if y < 500 {
 		t.Fatalf("fixture failed to scroll: %v", y)
 	}
@@ -202,7 +204,7 @@ func TestPrivateScrolledContactReopen(t *testing.T) {
 	a.openPrivateMessages(nil)
 	tt.Frame()
 	privateShowContents(tt)
-	if a.dm.listScroll.Y != y {
+	if a.dm.listScroll.Y() != y {
 		t.Fatal("reopening did not restore the scrolled contact viewport")
 	}
 	checkPrivateContactEntrance(t, tt, a, &viewport)
@@ -223,7 +225,7 @@ func TestPrivateScrolledContactReopen(t *testing.T) {
 	a.settings.Motion = "off"
 	a.openPrivateMessages(nil)
 	tt.Frame()
-	if a.dm.listScroll.Y == 0 || len(a.dm.contactsIn.order) != 0 || a.dm.contactsIn.pending {
+	if a.dm.listScroll.Y() == 0 || len(a.dm.contactsIn.order) != 0 || a.dm.contactsIn.pending {
 		t.Fatal("no-motion reopen changed scroll or delayed display")
 	}
 }

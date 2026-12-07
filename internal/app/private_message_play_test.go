@@ -149,7 +149,7 @@ func TestPrivateCoverPlayKeyboardAndMotion(t *testing.T) {
 	tt.MoveTo(ui.Point{X: 150, Y: 130})
 	tt.Advance(2 * time.Second)
 	tt.Frame()
-	if tt.FramePending() {
+	if tt.FrameRequested() {
 		t.Fatal("cover kept requesting frames after hover ended")
 	}
 	tt.Key(0, ui.KeyTab)

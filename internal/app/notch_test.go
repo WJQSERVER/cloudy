@@ -26,7 +26,7 @@ func TestNotchGreetsOnce(t *testing.T) {
 	a.notch = n
 	a.pl.Cue([]netease.Track{{ID: 7, Name: "宝船", Duration: 200000}})
 	a.syncWindows()
-	if n.hello {
+	if n.hello.Get() {
 		t.Fatal("greeted before the song played")
 	}
 	out := audio.NewPlayer(&silence{})
@@ -34,7 +34,7 @@ func TestNotchGreetsOnce(t *testing.T) {
 	a.pl.Attach(out)
 	defer out.Close()
 	a.syncWindows()
-	if !n.hello || !a.settings.NotchGreeted {
+	if !n.hello.Get() || !a.settings.NotchGreeted {
 		t.Fatal("did not greet as the song played")
 	}
 
@@ -44,8 +44,8 @@ func TestNotchGreetsOnce(t *testing.T) {
 	if err := tt.Click("开启刘海播放器"); err != nil {
 		t.Fatal(err)
 	}
-	if !a.settings.Notch || n.hello {
-		t.Fatalf("kept: notch %v, greeting %v", a.settings.Notch, n.hello)
+	if !a.settings.Notch || n.hello.Get() {
+		t.Fatalf("kept: notch %v, greeting %v", a.settings.Notch, n.hello.Get())
 	}
 
 	// Turned off again, it does not greet the next song.
@@ -53,7 +53,7 @@ func TestNotchGreetsOnce(t *testing.T) {
 	a.pl.Cue([]netease.Track{{ID: 8, Name: "下一首", Duration: 200000}})
 	a.pl.Attach(out)
 	a.syncWindows()
-	if n.hello {
+	if n.hello.Get() {
 		t.Error("greeted twice")
 	}
 }
@@ -69,7 +69,7 @@ func TestNotchGreetingKeptUnderPointer(t *testing.T) {
 	a.notch = n
 	a.pl.Cue([]netease.Track{{ID: 7, Name: "宝船", Duration: 200000}})
 	n.greet()
-	if !n.hello {
+	if !n.hello.Get() {
 		t.Fatal("did not greet")
 	}
 
@@ -80,7 +80,7 @@ func TestNotchGreetingKeptUnderPointer(t *testing.T) {
 	n.poll()
 	n.enteredAt = n.lastInside.Add(-time.Second) // as if it had rested there
 	n.poll()
-	if n.open {
+	if n.open.Get() {
 		t.Fatal("opened the player over the greeting")
 	}
 
@@ -90,8 +90,8 @@ func TestNotchGreetingKeptUnderPointer(t *testing.T) {
 	if err := tt.Click("开启刘海播放器"); err != nil {
 		t.Fatal(err)
 	}
-	if !a.settings.Notch || n.hello {
-		t.Fatalf("kept: notch %v, greeting %v", a.settings.Notch, n.hello)
+	if !a.settings.Notch || n.hello.Get() {
+		t.Fatalf("kept: notch %v, greeting %v", a.settings.Notch, n.hello.Get())
 	}
 }
 

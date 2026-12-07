@@ -171,8 +171,8 @@ func TestSidebarLocatesSavedPlaylists(t *testing.T) {
 	}
 	tt.Advance(time.Second)
 	tt.Frame()
-	if a.route != (route{page: pageUser, id: 1}) || a.mineView.only != onlyPlaylists || a.pageScroll.Y <= 0 {
-		t.Fatalf("saved playlists opened at %+v, filter %d, scroll %v", a.route, a.mineView.only, a.pageScroll.Y)
+	if a.route != (route{page: pageUser, id: 1}) || a.mineView.only != onlyPlaylists || a.pageScroll.Y() <= 0 {
+		t.Fatalf("saved playlists opened at %+v, filter %d, scroll %v", a.route, a.mineView.only, a.pageScroll.Y())
 	}
 	card, ok := tt.Find("收藏歌单 10") // beyond the eight sidebar entries
 	if !ok || card.Y >= 1400 {
@@ -182,8 +182,8 @@ func TestSidebarLocatesSavedPlaylists(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if a.pageScroll.Y != 0 {
-		t.Fatalf("the created playlists did not return to the top: %v", a.pageScroll.Y)
+	if a.pageScroll.Y() != 0 {
+		t.Fatalf("the created playlists did not return to the top: %v", a.pageScroll.Y())
 	}
 }
 

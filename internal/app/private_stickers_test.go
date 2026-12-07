@@ -295,10 +295,10 @@ func TestPrivateStickerPickerAndHistory(t *testing.T) {
 	tt.Advance(400 * time.Millisecond)
 	awaitPage([2]string{sticker.Group.String(), "tail"})
 	tt.Frame()
-	if a.dm.stickers.scroll.Y <= 0 || !a.dm.stickers.loading || len(backend.pages) != 0 {
+	if a.dm.stickers.scroll.Y() <= 0 || !a.dm.stickers.loading || len(backend.pages) != 0 {
 		t.Fatal("scrolling failed or triggered another in-flight page")
 	}
-	a.dm.stickers.scroll.Y = 36
+	a.dm.stickers.scroll.ScrollTo(a.dm.stickers.scroll.X(), 36)
 	answerPage("tail", netease.PrivateStickerPage{Cursor: "old-next"})
 	tt.Frame()
 	if cached := a.dm.stickers.pages[sticker.Group.String()]; len(cached.Items) != 22 || cached.Cursor != "old-next" {
@@ -306,7 +306,7 @@ func TestPrivateStickerPickerAndHistory(t *testing.T) {
 	}
 	click("自定义表情")
 	awaitPage([2]string{"1", ""})
-	if a.dm.stickers.scroll.Y != 0 {
+	if a.dm.stickers.scroll.Y() != 0 {
 		t.Fatal("switching groups kept the old scroll offset")
 	}
 	if got := tt.Image().RGBAAt(int(tab.X+tab.W/2), int(tab.Y+tab.H/2)); got != ink {
@@ -327,13 +327,13 @@ func TestPrivateStickerPickerAndHistory(t *testing.T) {
 	oldPanel := checkSize()
 	tt.Scroll(ui.Point{X: oldPanel.X + 100, Y: oldPanel.Y + 120}, 0, 800)
 	tt.Advance(400 * time.Millisecond)
-	if a.dm.stickers.scroll.Y <= 0 {
+	if a.dm.stickers.scroll.Y() <= 0 {
 		t.Fatal("the retained grid did not scroll")
 	}
 	answerPage("", netease.PrivateStickerPage{Items: []netease.PrivateSticker{sticker, broken}})
 	tt.Frame()
 	checkSize()
-	if _, visible := tt.Find("表情：合成旧图"); visible || len(a.dm.stickers.page.Items) != 2 || a.dm.stickers.scroll.Y != 0 {
+	if _, visible := tt.Find("表情：合成旧图"); visible || len(a.dm.stickers.page.Items) != 2 || a.dm.stickers.scroll.Y() != 0 {
 		t.Fatal("the first page did not replace the old grid and reset its scroll")
 	}
 	if _, ok := tt.Find("图片加载失败"); !ok {
@@ -356,7 +356,7 @@ func TestPrivateStickerPickerAndHistory(t *testing.T) {
 	if a.dm.stickers.open || !chat.sending || chat.draft != "保留草稿" || len(chat.outgoing) != 0 || len(fake.sent) != 0 {
 		t.Fatal("sticker selection altered the draft, text send, or busy state")
 	}
-	a.sendPrivateSticker(chat, sticker, tt.Now())
+	a.sendPrivateSticker(chat, sticker, time.Now())
 	if len(backend.sends) != 0 {
 		t.Fatal("in-flight sticker send was repeated")
 	}
@@ -502,9 +502,9 @@ func TestPrivateStickerPickerSharesPreload(t *testing.T) {
 	}
 	click("另一个分组")
 	awaitPage("3", "")
-	a.dm.stickers.scroll.Y = 12
+	a.dm.stickers.scroll.ScrollTo(a.dm.stickers.scroll.X(), 12)
 	answer("1", nil)
-	if p := &a.dm.stickers; p.group != "3" || p.pageGroup != "2" || !p.loading || p.scroll.Y != 12 {
+	if p := &a.dm.stickers; p.group != "3" || p.pageGroup != "2" || !p.loading || p.scroll.Y() != 12 {
 		t.Fatal("a background reply changed the selected group, grid or scroll")
 	}
 	answer("3", nil)

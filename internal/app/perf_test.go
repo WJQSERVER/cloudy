@@ -30,7 +30,7 @@ func TestLyricDownloadStopsAnimating(t *testing.T) {
 		}
 		tt.Advance(time.Second)
 		tt.Frame()
-		if tt.FramePending() {
+		if tt.FrameRequested() {
 			t.Fatalf("dialog kept requesting frames after %s settled", control)
 		}
 	}
@@ -175,7 +175,7 @@ func framesAt(a *app, tt *ui.Tester, pos time.Duration) int {
 	asked := 0
 	for range 60 {
 		tt.Advance(time.Second / 60)
-		if tt.FramePending() {
+		if tt.FrameRequested() {
 			asked++
 			tt.Frame()
 		}
@@ -292,7 +292,7 @@ func TestFMCoverRestFrames(t *testing.T) {
 	tt.Frame()
 	for range 10 {
 		tt.Advance(100 * time.Millisecond)
-		if tt.FramePending() {
+		if tt.FrameRequested() {
 			t.Fatal("the resting FM stack still asks for frames")
 		}
 	}
@@ -315,7 +315,7 @@ func TestPlaylistFilterRestFrames(t *testing.T) {
 	tt.Frame()
 	for range 10 {
 		tt.Advance(100 * time.Millisecond)
-		if tt.FramePending() {
+		if tt.FrameRequested() {
 			t.Fatal("the settled category capsule still asks for frames")
 		}
 	}

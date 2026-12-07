@@ -23,7 +23,7 @@ func TestSplashPaintsOnlyAndEnds(t *testing.T) {
 	var shots []image.Image
 	for ms := 0; ms <= 2600; ms += 16 {
 		tt.Advance(16 * time.Millisecond)
-		if tt.FramePending() {
+		if tt.FrameRequested() {
 			tt.Frame()
 		}
 		if os.Getenv("SPLASH_SHOTS") != "" && (ms%200 == 0 && ms <= 1100) {
@@ -70,7 +70,7 @@ func TestSplashTakesItsTime(t *testing.T) {
 	run := func(ms int) {
 		for ; ms > 0; ms -= 16 {
 			tt.Advance(16 * time.Millisecond)
-			if tt.FramePending() {
+			if tt.FrameRequested() {
 				tt.Frame()
 			}
 		}

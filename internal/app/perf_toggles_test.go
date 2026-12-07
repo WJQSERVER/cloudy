@@ -20,7 +20,7 @@ func TestNoSplashSkipsStart(t *testing.T) {
 		t.Fatal("the start animation ran with no-splash on")
 	}
 	tt.Advance(time.Second)
-	if tt.FramePending() {
+	if tt.FrameRequested() {
 		t.Error("no-splash still asks for a frame")
 	}
 }

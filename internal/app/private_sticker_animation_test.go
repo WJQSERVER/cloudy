@@ -104,7 +104,7 @@ func TestPrivateStickerArtworkOnLoad(t *testing.T) {
 				t.Fatal("artwork did not decode")
 			}
 			tt.Frame()
-			if tt.FramePending() != animate {
+			if tt.FrameRequested() != animate {
 				t.Fatalf("unexpected fade after load, history = %t", animate)
 			}
 			room, ok := tt.Find("表情：样本")
@@ -121,7 +121,7 @@ func TestPrivateStickerArtworkOnLoad(t *testing.T) {
 			}
 			tt.Advance(artFade.Duration)
 			tt.Frame()
-			if tt.FramePending() {
+			if tt.FrameRequested() {
 				t.Fatal("settled artwork restarted its fade")
 			}
 			show = false
@@ -133,7 +133,7 @@ func TestPrivateStickerArtworkOnLoad(t *testing.T) {
 			if !ok || got != room {
 				t.Fatal("cached artwork did not return at the same bounds")
 			}
-			if tt.FramePending() {
+			if tt.FrameRequested() {
 				t.Fatal("cached artwork asked for another fade")
 			}
 		})
@@ -186,7 +186,7 @@ func TestPrivateStickerPlayback(t *testing.T) {
 	}
 	cycle := 230 * time.Millisecond
 	for _, phase := range []time.Duration{40 * time.Millisecond, 120 * time.Millisecond} {
-		elapsed := tt.Now().Sub(art.sticker.started)
+		elapsed := time.Now().Sub(art.sticker.started)
 		tt.Advance((phase - elapsed%cycle + cycle) % cycle)
 		img := tt.Image()
 		first := color.RGBA{R: 255, A: 255}

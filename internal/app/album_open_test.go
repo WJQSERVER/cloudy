@@ -37,7 +37,7 @@ func TestAlbumOpensAndComesBack(t *testing.T) {
 	if !a.albumGridShown() {
 		t.Fatal("the albums do not show as a grid")
 	}
-	tt.Wheel(700, 400, 0, 1600)
+	tt.Wheel(ui.Point{X: 700, Y: 400}, 0, 1600, false, 0)
 	settle()
 	before, _ := a.trackList.Visible()
 	if before < 2 {

@@ -144,7 +144,7 @@ func TestPrivateClosureOffscreenAvatars(t *testing.T) {
 		t.Fatalf("offscreen avatar accessed the cache: request=%t, last used=%v", a.art.busy[key], cached.used)
 	}
 
-	a.dm.listScroll.Y = a.dm.listScroll.MaxY
+	a.dm.listScroll.ScrollTo(a.dm.listScroll.X(), a.dm.listScroll.MaxY())
 	tt.Frame()
 	tt.Advance(time.Millisecond)
 	select {

@@ -501,7 +501,7 @@ func TestSongMenuClosesOnRightClickAndScroll(t *testing.T) {
 		t.Fatal("a right click after the menu closed did not open it again")
 	}
 	r, _ := tt.Find("填充3")
-	tt.Wheel(r.X+r.W/2, r.Y+r.H/2, 0, 240)
+	tt.Wheel(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2}, 0, 240, false, 0)
 	settle()
 	if a.menu.open {
 		t.Error("the menu stayed open as the list scrolled")

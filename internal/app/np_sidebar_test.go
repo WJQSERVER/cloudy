@@ -22,9 +22,9 @@ func TestNowPlayingRestoresTransparentSidebar(t *testing.T) {
 	tt := ui.NewTester(a.view, 1200, 800)
 	tt.Frame()
 	tt.Advance(time.Second)
-	a.navScroll.Y = 500
+	a.navScroll.ScrollTo(a.navScroll.X(), 500)
 	tt.Frame()
-	y := a.navScroll.Y
+	y := a.navScroll.Y()
 	if y <= 0 {
 		t.Fatal("sidebar did not scroll")
 	}
@@ -38,10 +38,10 @@ func TestNowPlayingRestoresTransparentSidebar(t *testing.T) {
 	if a.nowPlaying || !tt.Focused("搜索") {
 		t.Fatal("Cmd+F failed to close playback and focus sidebar search")
 	}
-	if a.query != "saved query" || !a.savedCollapsed || a.navScroll.Y != y {
-		t.Fatalf("lost sidebar state: query=%q collapsed=%v scroll=%v (was %v)", a.query, a.savedCollapsed, a.navScroll.Y, y)
+	if a.query != "saved query" || !a.savedCollapsed || a.navScroll.Y() != y {
+		t.Fatalf("lost sidebar state: query=%q collapsed=%v scroll=%v (was %v)", a.query, a.savedCollapsed, a.navScroll.Y(), y)
 	}
-	a.navScroll.Y = 0
+	a.navScroll.ScrollTo(a.navScroll.X(), 0)
 	tt.Frame()
 	if err := tt.Click("最近播放"); err != nil {
 		t.Fatal(err)

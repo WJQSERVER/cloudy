@@ -34,7 +34,7 @@ func TestThemeRevealGrowsFromTheControl(t *testing.T) {
 		t.Fatal("the window as it was is not kept")
 	}
 	// What post would run, with a window.
-	r.applied = tt.Now()
+	r.applied = time.Now()
 	r.apply()
 	tt.Frame()
 	if r.start.IsZero() {

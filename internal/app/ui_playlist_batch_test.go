@@ -131,7 +131,8 @@ func TestPlaylistBatchShiftRange(t *testing.T) {
 	settle(tt)
 	click := func(mods ui.Modifiers, name string) {
 		t.Helper()
-		if err := tt.ClickWith(mods, name); err != nil {
+		tt.HoldModifiers(mods)
+		if err := tt.Click(name); err != nil {
 			t.Fatal(err)
 		}
 		tt.Frame()

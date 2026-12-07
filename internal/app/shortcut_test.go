@@ -17,21 +17,21 @@ import (
 // A recorded key is written the way the system's shortcut registry reads it.
 func TestShortcutFromEvent(t *testing.T) {
 	cases := []struct {
-		ev   ui.InputEvent
+		ev   ui.KeyEvent
 		want string
 		ok   bool
 	}{
-		{ui.InputEvent{Kind: ui.InputKeyDown, Key: ui.KeyP, Mods: ui.Ctrl | ui.Alt}, "Ctrl+Alt+P", true},
-		{ui.InputEvent{Kind: ui.InputKeyDown, Key: ui.KeyF5}, "F5", true},
-		{ui.InputEvent{Kind: ui.InputKeyDown, Key: ui.KeyRight, Mods: ui.Ctrl | ui.Shift}, "Ctrl+Shift+Right", true},
-		{ui.InputEvent{Kind: ui.InputKeyDown, Key: ui.KeyP, Mods: ui.Shift}, "", false},
-		{ui.InputEvent{Kind: ui.InputKeyDown, Key: ui.KeyP}, "", false},
-		{ui.InputEvent{Kind: ui.InputKeyDown, Key: ui.KeyUnknown, Mods: ui.Ctrl}, "", false},
+		{ui.KeyEvent{Key: ui.KeyP, Mods: ui.Ctrl | ui.Alt}, "Ctrl+Alt+P", true},
+		{ui.KeyEvent{Key: ui.KeyF5}, "F5", true},
+		{ui.KeyEvent{Key: ui.KeyRight, Mods: ui.Ctrl | ui.Shift}, "Ctrl+Shift+Right", true},
+		{ui.KeyEvent{Key: ui.KeyP, Mods: ui.Shift}, "", false},
+		{ui.KeyEvent{Key: ui.KeyP}, "", false},
+		{ui.KeyEvent{Key: ui.KeyUnknown, Mods: ui.Ctrl}, "", false},
 		// The keypad's keys are their own (#93).
-		{ui.InputEvent{Kind: ui.InputKeyDown, Key: ui.Key1, Mods: ui.Ctrl | ui.Alt}, "Ctrl+Alt+1", true},
-		{ui.InputEvent{Kind: ui.InputKeyDown, Key: ui.Key1, Keypad: true, Mods: ui.Ctrl | ui.Alt}, "Ctrl+Alt+Num1", true},
-		{ui.InputEvent{Kind: ui.InputKeyDown, Key: ui.KeyEqual, Keypad: true, Mods: ui.Ctrl}, "Ctrl+NumAdd", true},
-		{ui.InputEvent{Kind: ui.InputKeyDown, Key: ui.KeySlash, Keypad: true, Mods: ui.Alt}, "Alt+NumDiv", true},
+		{ui.KeyEvent{Key: ui.Key1, Mods: ui.Ctrl | ui.Alt}, "Ctrl+Alt+1", true},
+		{ui.KeyEvent{Key: ui.Key1, Code: ui.CodeNumpad1, Mods: ui.Ctrl | ui.Alt}, "Ctrl+Alt+Num1", true},
+		{ui.KeyEvent{Key: ui.KeyEqual, Code: ui.CodeNumpadEqual, Mods: ui.Ctrl}, "Ctrl+NumAdd", true},
+		{ui.KeyEvent{Key: ui.KeySlash, Code: ui.CodeNumpadDivide, Mods: ui.Alt}, "Alt+NumDiv", true},
 	}
 	for _, c := range cases {
 		got, ok := shortcutFromEvent(c.ev)
@@ -55,8 +55,8 @@ func TestShortcutEditorRecords(t *testing.T) {
 	unregisterShortcut = func(string) {}
 	defer func() { registerShortcut, unregisterShortcut = oldRegister, oldUnregister }()
 	a.applyGlobalKeys()
-	a.keys.setup.recording = "play"
-	if !a.recordShortcut(ui.InputEvent{Kind: ui.InputKeyDown, Key: ui.KeyK, Mods: ui.Ctrl | ui.Alt}) {
+	a.keys.setup.recording.Set("play")
+	if !a.recordShortcut(ui.KeyEvent{Key: ui.KeyK, Mods: ui.Ctrl | ui.Alt}) {
 		t.Fatal("the key was not taken")
 	}
 	if got := a.settings.Shortcuts["play"]; got != "Ctrl+Alt+K" {
@@ -65,7 +65,7 @@ func TestShortcutEditorRecords(t *testing.T) {
 	if got := a.keys.bound["play"]; got != "Ctrl+Alt+K" {
 		t.Fatalf("registered %q, all %v", got, registered)
 	}
-	if a.keys.setup.recording != "" {
+	if a.keys.setup.recording.Get() != "" {
 		t.Fatal("still recording")
 	}
 }
@@ -74,9 +74,9 @@ func TestShortcutEditorRecords(t *testing.T) {
 func TestShortcutRecordingRejectsALetterAlone(t *testing.T) {
 	a := newTestApp()
 	a.settings = defaultSettings()
-	a.keys.setup.recording = "play"
-	a.recordShortcut(ui.InputEvent{Kind: ui.InputKeyDown, Key: ui.KeyP})
-	if a.settings.Shortcuts["play"] != "" || a.keys.setup.err == "" {
+	a.keys.setup.recording.Set("play")
+	a.recordShortcut(ui.KeyEvent{Key: ui.KeyP})
+	if a.settings.Shortcuts["play"] != "" || a.keys.setup.err.Get() == "" {
 		t.Fatalf("saved %q, err %q", a.settings.Shortcuts["play"], a.keys.setup.err)
 	}
 }
@@ -86,12 +86,12 @@ func TestShortcutRecordingRejectsDuplicate(t *testing.T) {
 	a := newTestApp()
 	a.settings = defaultSettings()
 	a.settings.Shortcuts = map[string]string{"play": "Ctrl+Alt+K"}
-	a.keys.setup.recording = "next"
-	a.recordShortcut(ui.InputEvent{Kind: ui.InputKeyDown, Key: ui.KeyK, Mods: ui.Ctrl | ui.Alt})
-	if a.settings.Shortcuts["next"] != "" || !strings.Contains(a.keys.setup.err, "播放/暂停") {
+	a.keys.setup.recording.Set("next")
+	a.recordShortcut(ui.KeyEvent{Key: ui.KeyK, Mods: ui.Ctrl | ui.Alt})
+	if a.settings.Shortcuts["next"] != "" || !strings.Contains(a.keys.setup.err.Get(), "播放/暂停") {
 		t.Fatalf("saved %q, err %q", a.settings.Shortcuts["next"], a.keys.setup.err)
 	}
-	if a.keys.setup.recording != "next" {
+	if a.keys.setup.recording.Get() != "next" {
 		t.Fatal("the action stopped recording")
 	}
 }

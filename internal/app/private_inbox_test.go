@@ -713,7 +713,7 @@ func TestPrivateIncomingUI(t *testing.T) {
 		t.Fatal("merged tail did not construct its new row on the next frame")
 	}
 	tt.Advance(80 * time.Millisecond)
-	if entrance.at.IsZero() || entrance.done || !tt.FramePending() {
+	if entrance.at.IsZero() || entrance.done || !tt.FrameRequested() {
 		t.Fatal("incoming entrance did not run on visible frames")
 	}
 	tt.Advance(time.Second)
@@ -812,7 +812,7 @@ func TestPrivateOutgoingFirstVisible(t *testing.T) {
 	tt.Advance(time.Second)
 	for i := range 3 {
 		chat.draft = fmt.Sprintf("合成连续发送 %d", i)
-		clickClock := tt.Now().Add(-2 * time.Second)
+		clickClock := time.Now().Add(-2 * time.Second)
 		a.sendPrivateMessage(clickClock)
 		select {
 		case <-backend.sent:
@@ -822,7 +822,7 @@ func TestPrivateOutgoingFirstVisible(t *testing.T) {
 		out := chat.activeOutgoing
 		tt.Frame()
 		tt.Advance(40 * time.Millisecond)
-		if out.entrance.at.Before(tt.Now().Add(-80*time.Millisecond)) || out.entrance.done || !tt.FramePending() {
+		if out.entrance.at.Before(time.Now().Add(-80*time.Millisecond)) || out.entrance.done || !tt.FrameRequested() {
 			t.Fatal("delayed first paint consumed the local entrance")
 		}
 		tt.Advance(privateBubbleDuration)

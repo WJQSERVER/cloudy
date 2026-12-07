@@ -22,7 +22,7 @@ func sweepWords(texts ...string) []lyrics.Word {
 // row by row, never back, over a line wrapped to two rows.
 func TestSweepMovesOn(t *testing.T) {
 	words := sweepWords("Why ", "do ", "the ", "stars ", "shine ", "so ", "bright ", "tonight")
-	l := layoutSweep(words, ui.Font{Size: 40, Weight: 800, LineHeight: 1.25}, 260, npLyricSpacing, false)
+	l := layoutSweep(words, ui.Font{Size: 40, Weight: 800}, 260, npLyricSpacing, false, 0)
 	if len(l.rows) < 2 {
 		t.Fatalf("want the line wrapped, got %d rows", len(l.rows))
 	}
@@ -45,10 +45,10 @@ func TestSweepMovesOn(t *testing.T) {
 // ends, not a space's width before.
 func TestSweepLeavesSpaces(t *testing.T) {
 	words := sweepWords("hello ", "world")
-	l := layoutSweep(words, ui.Font{Size: 40, Weight: 800, LineHeight: 1.25}, 0, npLyricSpacing, false)
+	l := layoutSweep(words, ui.Font{Size: 40, Weight: 800}, 0, npLyricSpacing, false, 0)
 	_, end := l.sweepTo(0, 1)
 	_, start := l.sweepTo(1, 0)
-	alone := layoutSweep(sweepWords("hello"), ui.Font{Size: 40, Weight: 800, LineHeight: 1.25}, 0, npLyricSpacing, false)
+	alone := layoutSweep(sweepWords("hello"), ui.Font{Size: 40, Weight: 800}, 0, npLyricSpacing, false, 0)
 	if abs32(end-alone.w) > 1 {
 		t.Errorf("hello sung through at x %.1f, its letters end at %.1f", end, alone.w)
 	}

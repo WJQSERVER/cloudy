@@ -81,7 +81,7 @@ func TestBackKeepsPlaylistSearch(t *testing.T) {
 	ar := route{page: pageArtist, id: 42}
 	a.route = pl
 	a.plView = plView{route: pl, query: "周杰伦", sort: 2}
-	a.pageScroll.Y = 120
+	a.pageScroll.ScrollTo(a.pageScroll.X(), 120)
 	a.pushHistory(a.route)
 	a.keepPage()
 	a.route = ar

@@ -70,7 +70,7 @@ func TestGlowIdle(t *testing.T) {
 	tt.Advance(2 * time.Second)
 	tt.Frame()
 	tt.Advance(2 * time.Second)
-	if tt.FramePending() {
+	if tt.FrameRequested() {
 		t.Error("the glow keeps drawing while nothing changes")
 	}
 }

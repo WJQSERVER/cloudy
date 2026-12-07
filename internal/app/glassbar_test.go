@@ -63,7 +63,7 @@ func TestGlassBarIdle(t *testing.T) {
 	tt := ui.NewTester(a.view, 1100, 700)
 	tt.Frame()
 	tt.Advance(2 * time.Second)
-	if tt.FramePending() {
+	if tt.FrameRequested() {
 		t.Error("the bar of glass keeps drawing while nothing changes")
 	}
 }
@@ -211,7 +211,7 @@ func TestGlassBackgroundRests(t *testing.T) {
 	tt.Frame()
 	for range 10 {
 		tt.Advance(100 * time.Millisecond)
-		if tt.FramePending() {
+		if tt.FrameRequested() {
 			t.Fatal("static cover background is still asking for frames")
 		}
 	}

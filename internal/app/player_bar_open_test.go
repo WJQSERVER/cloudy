@@ -1,6 +1,9 @@
 package app
 
-import "testing"
+import (
+	"github.com/egoist/mygo/ui"
+	"testing"
+)
 
 // A click anywhere on what plays opens Now Playing: on the cover too,
 // which also answers a right click with its menu.

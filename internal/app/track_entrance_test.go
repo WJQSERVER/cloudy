@@ -78,7 +78,7 @@ func TestTrackVisibleEntranceLifecycle(t *testing.T) {
 	if logs[1].pending || logs[1].count <= 14 || logs[1].shown != 0 {
 		t.Fatalf("frame 1 should lock > 14 visible songs starting at 0: %+v", logs[1])
 	}
-	if !tt.FramePending() {
+	if !tt.FrameRequested() {
 		t.Fatal("active entrance should keep requesting frames")
 	}
 
@@ -113,15 +113,15 @@ func TestTrackVisibleEntranceLifecycle(t *testing.T) {
 	if a.rowsPending || a.rowsCount != 0 {
 		t.Fatalf("entrance did not settle: pending=%v count=%d", a.rowsPending, a.rowsCount)
 	}
-	if tt.FramePending() {
+	if tt.FrameRequested() {
 		t.Fatal("settled list kept requesting frames")
 	}
 	a.trackList.ScrollTo(30, style.Start)
 	tt.Frame()
 	a.trackList.ScrollTo(0, style.Start)
 	tt.Frame()
-	if a.rowsPending || a.rowsCount != 0 || tt.FramePending() {
-		t.Fatalf("scrolling replayed entrance: pending=%v count=%d framePending=%v", a.rowsPending, a.rowsCount, tt.FramePending())
+	if a.rowsPending || a.rowsCount != 0 || tt.FrameRequested() {
+		t.Fatalf("scrolling replayed entrance: pending=%v count=%d framePending=%v", a.rowsPending, a.rowsCount, tt.FrameRequested())
 	}
 
 	// Empty-list layout on a new route must not consume the entrance before

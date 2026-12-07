@@ -208,9 +208,10 @@ func TestSearchSongSuggestionChoice(t *testing.T) {
 			tt.Frame()
 			// Finish the debounce without the network; show one suggestion.
 			a.dismissSuggestions()
-			a.suggestions = suggestState{query: query, items: suggestionList(netease.Suggestions{
+			a.suggestions = suggestState{query: query}
+			a.suggestions.items.Set(suggestionList(netease.Suggestions{
 				Songs: []netease.Track{{ID: 8, Name: song}},
-			})}
+			}))
 			settle(tt)
 			want := song
 			switch method {
@@ -323,7 +324,7 @@ func TestSearchSuggestionStaleResponse(t *testing.T) {
 	first := a.suggestions.gen
 	a.dismissSuggestions()
 	a.suggestions.receive(first, netease.Suggestions{Artists: []netease.Artist{{ID: 1}}}, nil)
-	if len(a.suggestions.items) != 0 {
+	if len(a.suggestions.items.Get()) != 0 {
 		t.Fatal("a dismissed search accepted its response")
 	}
 	a.suggest(query)
@@ -331,7 +332,7 @@ func TestSearchSuggestionStaleResponse(t *testing.T) {
 	current := a.suggestions.gen
 	a.suggestions.receive(current, netease.Suggestions{Artists: []netease.Artist{{ID: 2}}}, nil)
 	a.suggestions.receive(first, netease.Suggestions{Artists: []netease.Artist{{ID: 1}}}, nil)
-	if got := a.suggestions.items; len(got) != 1 || got[0].route.id != 2 {
+	if got := a.suggestions.items.Get(); len(got) != 1 || got[0].route.id != 2 {
 		t.Fatalf("the old response replaced the current artist: %+v", got)
 	}
 }
@@ -370,10 +371,10 @@ func TestSuggestionOpensPage(t *testing.T) {
 	}
 	// As they land, which post drops without a window.
 	a.suggestions.loading = false
-	a.suggestions.items = suggestionList(netease.Suggestions{
+	a.suggestions.items.Set(suggestionList(netease.Suggestions{
 		Albums: []netease.AlbumProfile{{Album: netease.Album{ID: 8, Name: "迷跡波"}, Artists: []netease.Artist{{Name: "MyGO!!!!!"}}}},
 		Order:  []string{"albums"},
-	})
+	}))
 	settle(tt)
 	if err := tt.Click("专辑：迷跡波"); err != nil {
 		t.Fatal(err)
@@ -743,7 +744,7 @@ func TestCatalogFrameBudget(t *testing.T) {
 		tt.Advance(time.Second)
 		tt.Frame()
 		tt.Advance(time.Second)
-		if tt.FramePending() {
+		if tt.FrameRequested() {
 			t.Errorf("%s asks for frames while idle", s.name)
 		}
 	}

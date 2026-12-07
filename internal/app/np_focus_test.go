@@ -59,13 +59,13 @@ func TestNowPlayingSpaceWithRetainedSearchFocus(t *testing.T) {
 				t.Fatal("Ctrl+F failed to restore search")
 			}
 			before := a.query
-			tt.TypeKey(0, ui.KeySpace, " ")
+			tt.Key(0, ui.KeySpace)
 			tt.Frame()
 			if a.query != before+" " || !a.pl.Playing() {
 				t.Fatal("visible search Space was intercepted")
 			}
 			tt.Compose("输入法", 2)
-			tt.TypeKey(0, ui.KeySpace, " ")
+			tt.Key(0, ui.KeySpace)
 			tt.Frame()
 			if !a.pl.Playing() {
 				t.Fatal("composition Space paused playback")
@@ -104,7 +104,7 @@ func TestNowPlayingSpaceLeavesForegroundInput(t *testing.T) {
 		t.Fatal("dialog input not focused")
 	}
 	before := a.naming.name
-	tt.TypeKey(0, ui.KeySpace, " ")
+	tt.Key(0, ui.KeySpace)
 	tt.Frame()
 	if a.naming.name != before+" " || !a.pl.Playing() {
 		t.Fatal("dialog Space was intercepted")
@@ -113,7 +113,7 @@ func TestNowPlayingSpaceLeavesForegroundInput(t *testing.T) {
 	tt.Frame()
 	tt.Advance(time.Second)
 	a.keys.setup.open = true
-	a.keys.setup.recording = "play"
+	a.keys.setup.recording.Set("play")
 	tt.Frame()
 	tt.Advance(time.Second)
 	tt.Key(0, ui.KeySpace)

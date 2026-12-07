@@ -199,7 +199,7 @@ func TestMenuFollowsWindowResize(t *testing.T) {
 	if !ok {
 		t.Fatal("the details menu did not open")
 	}
-	tt.SetSize(1500, 900)
+	tt.Resize(1500, 900)
 	tt.Frame()
 	after, ok := tt.Find("复制歌名")
 	if !ok {

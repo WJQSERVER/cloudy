@@ -50,7 +50,7 @@ func TestLyricPerspectiveSeeksAfterReflow(t *testing.T) {
 	}
 	checkFocus("第一句歌词", 760)
 	seek("最后一句歌词", 10*time.Second)
-	tt.SetSize(1300, 860)
+	tt.Resize(1300, 860)
 	checkFocus("最后一句歌词", 860)
 	seek("第二句歌词", 5*time.Second)
 	a.settings.LyricScale = 1.5
@@ -146,7 +146,7 @@ func TestLyricToolsWheelValues(t *testing.T) {
 			if notches < 0 {
 				dy = 100
 			}
-			tt.Wheel(r.X+r.W/2, r.Y+r.H/2, 0, dy)
+			tt.Wheel(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2}, 0, dy, false, 0)
 		}
 		tt.Frame()
 		during := loadSettingsFrom(a.settings.path)

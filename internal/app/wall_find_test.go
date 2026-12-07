@@ -128,7 +128,7 @@ func TestWallFindKeys(t *testing.T) {
 		t.Fatal("Ctrl+F did not open the search")
 	}
 	tt.Type("歌")
-	tt.TypeKey(0, ui.KeySpace, " ")
+	tt.Key(0, ui.KeySpace)
 	tt.Frame()
 	if a.wallState.find.query != "歌 " || !a.pl.Playing() {
 		t.Errorf("typed %q, playing %v", a.wallState.find.query, a.pl.Playing())
@@ -162,7 +162,7 @@ func TestWallFindFrames(t *testing.T) {
 	}
 	for _, width := range []int{1100, 1600} {
 		a, tt := wallApp(t, 300, 40)
-		tt.SetSize(width, 800)
+		tt.Resize(float32(width), 800)
 		colors := []style.Color{style.RGB(220, 120, 160), style.RGB(90, 140, 220), style.RGB(240, 200, 110), style.RGB(120, 200, 170), style.RGB(170, 120, 230)}
 		q := a.pl.Queue()
 		for i := range q {

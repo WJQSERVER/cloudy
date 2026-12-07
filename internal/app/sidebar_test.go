@@ -101,11 +101,9 @@ func TestSidebarPlaylistDragScrolls(t *testing.T) {
 	a.settings.SidebarAll = true
 	a.motion = motionOff
 	var viewport ui.Rect
-	tt := ui.NewTester(func() {
-		a.view()
-		viewport = a.navScroll.Bounds()
-	}, 1100, 760)
+	tt := ui.NewTester(func() { a.view() }, 1100, 760)
 	tt.Frame()
+	viewport, _ = tt.Find("nav")
 	handle, ok := tt.Find("拖动排序 歌单 2")
 	if !ok || handle.Y+handle.H > viewport.Y+viewport.H {
 		t.Fatalf("first movable playlist is outside %v: %v", viewport, handle)
@@ -124,7 +122,7 @@ func TestSidebarPlaylistDragScrolls(t *testing.T) {
 	tt.ReleaseButton(ui.Point{X: x, Y: edge}, 0)
 	tt.Frame()
 	if got := playlistIDs(a.orderedMine(a.mine)); got[0] != 100 || got[len(got)-1] != 101 {
-		t.Fatalf("drag did not reach the end of the list, order %v, scroll %v", got, a.navScroll.Y)
+		t.Fatalf("drag did not reach the end of the list, order %v, scroll %v", got, a.navScroll.Y())
 	}
 }
 

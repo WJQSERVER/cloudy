@@ -109,7 +109,7 @@ func TestPlayerBarCompactCounts(t *testing.T) {
 	if !tt.HasText("230000 人喜欢") || !tt.HasText("999+") {
 		t.Fatalf("wide bar lost counts: %q", tt.Texts())
 	}
-	tt.SetSize(880, 780)
+	tt.Resize(880, 780)
 	tt.Frame()
 	if tt.HasText("230000 人喜欢") || tt.HasText("999+") {
 		t.Fatal("narrow bar still spends space on badges")
@@ -123,7 +123,7 @@ func TestPlayerBarCompactCounts(t *testing.T) {
 		}
 	}
 	tt.MoveTo(ui.Point{X: 800, Y: 100})
-	tt.SetSize(1180, 780)
+	tt.Resize(1180, 780)
 	tt.Frame()
 	if !tt.HasText("230000 人喜欢") || !tt.HasText("999+") {
 		t.Fatal("widening did not restore counts")

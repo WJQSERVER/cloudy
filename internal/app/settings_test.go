@@ -91,16 +91,16 @@ func TestSettingsCategoryNavigation(t *testing.T) {
 	tt.Scroll(ui.Point{X: pane.X + 40, Y: pane.Y + pane.H/2}, 0, 320)
 	tt.Advance(time.Second)
 	tt.Frame()
-	at := a.settingsView.scroll[settingsAppearance].Y
+	at := a.settingsView.scroll[settingsAppearance].Y()
 	if at <= 0 {
 		t.Fatal("the effects category did not scroll")
 	}
 	choose("账号", settingsAccount)
-	if a.settingsView.scroll[settingsAccount].Y != 0 || a.settings.AccentCover == wasAccent {
+	if a.settingsView.scroll[settingsAccount].Y() != 0 || a.settings.AccentCover == wasAccent {
 		t.Fatal("switching categories lost the edit or shared the scroll position")
 	}
 	choose("外观", settingsAppearance)
-	if math.Abs(float64(a.settingsView.scroll[settingsAppearance].Y-at)) > 1 {
+	if math.Abs(float64(a.settingsView.scroll[settingsAppearance].Y()-at)) > 1 {
 		t.Fatal("returning to effects lost its scroll position")
 	}
 	choose("播放", settingsPlayback)

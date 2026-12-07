@@ -265,14 +265,14 @@ func TestLyricDownloadTranslationToggle(t *testing.T) {
 	if err := tt.Click("切换歌词翻译"); err != nil {
 		t.Fatal(err)
 	}
-	if a.lyricDownload.translations {
+	if a.lyricDownload.translations.Get() {
 		t.Fatal("translation switch did not turn off")
 	}
-	request := a.lyricDownloadRequest(song, "txt", a.lyricDownload.translations)
+	request := a.lyricDownloadRequest(song, "txt", a.lyricDownload.translations.Get())
 	if err := tt.Click("切换歌词翻译"); err != nil {
 		t.Fatal(err)
 	}
-	if !a.lyricDownload.translations {
+	if !a.lyricDownload.translations.Get() {
 		t.Fatal("translation switch did not turn on")
 	}
 	old := chooseLyricPath
@@ -318,7 +318,7 @@ func TestLyricDownloadConditionalOptions(t *testing.T) {
 		if err := tt.Click("切换歌词时间戳"); err != nil {
 			t.Fatal(err)
 		}
-		if _, ok := tt.Find("歌词文件格式"); !ok || a.lyricDownload.format != "SRT" {
+		if _, ok := tt.Find("歌词文件格式"); !ok || a.lyricDownload.format.Get() != "SRT" {
 			t.Fatal("reopening the format picker lost the selection")
 		}
 	}
@@ -334,7 +334,7 @@ func TestLyricDownloadConditionalOptions(t *testing.T) {
 	if _, ok := tt.Find("切换分离翻译"); ok {
 		t.Fatal("separation switch remained interactive without translations")
 	}
-	request := a.lyricDownloadRequest(song, "srt", a.lyricDownload.translations)
+	request := a.lyricDownloadRequest(song, "srt", a.lyricDownload.translations.Get())
 	if request.separate || request.translations {
 		t.Fatal("a hidden separation option enabled translated output")
 	}
@@ -478,7 +478,8 @@ func TestLyricDownloadDuringResize(t *testing.T) {
 	a.pl.Cue([]netease.Track{song})
 	a.pl.SetLyrics(lyrics.Build("[00:01]original", "[00:01]translation", ""))
 	a.openLyricDownload(song)
-	a.lyricDownload.timestamps, a.lyricDownload.translations = false, false
+	a.lyricDownload.timestamps.Set(false)
+	a.lyricDownload.translations.Set(false)
 	tt := ui.NewTester(func() {
 		c := ui.Current()
 		a.pal = paletteFor(c.Theme())
@@ -505,7 +506,7 @@ func TestLyricDownloadDuringResize(t *testing.T) {
 	}
 	select {
 	case directory := <-chosen:
-		if !directory || !a.lyricDownload.separate || a.lyricDownload.format != "SRT" {
+		if !directory || !a.lyricDownload.separate.Get() || a.lyricDownload.format.Get() != "SRT" {
 			t.Fatal("resizing lost an export option")
 		}
 	case <-time.After(3 * time.Second):

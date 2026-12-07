@@ -64,7 +64,7 @@ func TestPrivateStagedPresentation(t *testing.T) {
 		t.Fatal(err)
 	}
 	before, _ := tt.Find("私信")
-	out := chat.addOutgoing("合成入场", tt.Now(), 90001)
+	out := chat.addOutgoing("合成入场", time.Now(), 90001)
 	started := out.at
 	a.requestPrivateClose()
 	epoch = a.dm.epoch
@@ -139,7 +139,7 @@ func TestPrivateStagedPresentation(t *testing.T) {
 	u.Advance(35 * time.Millisecond)
 	if b.dm.messagesIn.pending {
 		first, last := c.history.Visible()
-		t.Fatalf("first history failed to enter after pending state: pending=%v bottom=%v range=%d..%d end=%v age=%v", b.dm.messagesIn.pending, c.bottom, first, last, c.history.AtEnd(), u.Now().Sub(b.dm.messagesIn.at))
+		t.Fatalf("first history failed to enter after pending state: pending=%v bottom=%v range=%d..%d end=%v age=%v", b.dm.messagesIn.pending, c.bottom, first, last, c.history.AtEnd(), time.Now().Sub(b.dm.messagesIn.at))
 	}
 	u.SetPreferences(ui.Preferences{ReduceMotion: true})
 	b.closePrivateMessages()

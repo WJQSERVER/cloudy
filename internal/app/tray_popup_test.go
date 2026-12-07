@@ -407,12 +407,12 @@ func TestTrayPopupEnterMotion(t *testing.T) {
 		t.Helper()
 		a.toggleTrayPopup()
 		tt.Frame()
-		if !tt.FramePending() {
+		if !tt.FrameRequested() {
 			t.Fatalf("%s: enter animation did not start on frame 1", name)
 		}
 		tt.Advance(motionPane.Duration + 20*time.Millisecond)
 		tt.Frame()
-		if tt.FramePending() {
+		if tt.FrameRequested() {
 			t.Fatalf("%s: enter animation kept requesting frames after %v", name, motionPane.Duration)
 		}
 	}
@@ -435,7 +435,7 @@ func TestTrayPopupEnterMotion(t *testing.T) {
 	a.settings.Motion = "off"
 	a.toggleTrayPopup()
 	tt.Frame()
-	if tt.FramePending() {
+	if tt.FrameRequested() {
 		t.Fatal("motion off must not schedule enter frames")
 	}
 	a.closeTrayPopup()

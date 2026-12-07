@@ -60,7 +60,7 @@ func TestPrivateOutgoingInteraction(t *testing.T) {
 	}
 	out := chat.outgoing[0]
 	at := out.at
-	if at != tt.Now() {
+	if at != time.Now() {
 		t.Fatal("send animation did not start at click clock")
 	}
 	chat.prepareHistoryRows()
@@ -72,7 +72,7 @@ func TestPrivateOutgoingInteraction(t *testing.T) {
 	}
 	tt.Advance(80 * time.Millisecond)
 	save("02-rise-80ms")
-	if !tt.FramePending() {
+	if !tt.FrameRequested() {
 		t.Fatal("unfinished local entrance stopped drawing")
 	}
 	tt.Advance(200 * time.Millisecond)
@@ -87,13 +87,13 @@ func TestPrivateOutgoingInteraction(t *testing.T) {
 	}
 	a.privateSendAnswered(a.accountGen, a.dm.epoch, 90002, out.key, context.DeadlineExceeded)
 	tt.Frame()
-	if out.failedAt != tt.Now() || out.at != at {
+	if out.failedAt != time.Now() || out.at != at {
 		t.Fatal("failure restarted send animation or lacks transition clock")
 	}
 	failedAt := out.failedAt
 	tt.Advance(80 * time.Millisecond)
 	save("04-failure-enter-80ms")
-	if !tt.FramePending() {
+	if !tt.FrameRequested() {
 		t.Fatal("failure transition stopped drawing")
 	}
 	tt.Advance(200 * time.Millisecond)
@@ -160,7 +160,7 @@ func TestPrivateOutgoingInteraction(t *testing.T) {
 	}
 	tt.SetPreferences(ui.Preferences{ReduceMotion: true})
 	chat.draft = "合成即时失败"
-	a.sendPrivateMessage(tt.Now())
+	a.sendPrivateMessage(time.Now())
 	select {
 	case <-backend.sent:
 	case <-time.After(3 * time.Second):
@@ -173,11 +173,11 @@ func TestPrivateOutgoingInteraction(t *testing.T) {
 	if _, ok := tt.Find("发送失败说明"); !ok {
 		t.Fatal("ReduceMotion delayed failure")
 	}
-	if out.failedAt != tt.Now() || !out.failed {
+	if out.failedAt != time.Now() || !out.failed {
 		t.Fatal("immediate failure state lost")
 	}
 	chat.draft = "合成下一条"
-	a.sendPrivateMessage(tt.Now())
+	a.sendPrivateMessage(time.Now())
 	tt.Frame()
 	below, ok := tt.Find("合成下一条")
 	caption, _ = tt.Find("尚未送达")
@@ -286,7 +286,7 @@ func TestPrivateOutgoingVirtualAnchor(t *testing.T) {
 	tt := ui.NewTester(a.view, 1180, 780)
 	tt.Frame()
 	chat.draft = "虚拟尾部发送"
-	a.sendPrivateMessage(tt.Now())
+	a.sendPrivateMessage(time.Now())
 	select {
 	case <-backend.sent:
 	case <-time.After(3 * time.Second):

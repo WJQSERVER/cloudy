@@ -137,7 +137,7 @@ func TestPrivatePanelTransitionLayout(t *testing.T) {
 	if !strings.Contains(chat.draft, "R15") || len(chat.messages) != 80 {
 		t.Fatal("quick reopen changed data or draft")
 	}
-	tt.SetSize(1020, 740)
+	tt.Resize(1020, 740)
 	tt.Advance(time.Second)
 	if _, ok := tt.Find(tail); !ok || !chat.history.AtEnd() {
 		t.Fatal("resize lost tail following")

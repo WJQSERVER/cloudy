@@ -189,7 +189,7 @@ func TestNowPlayingLyricsHoldWhileResized(t *testing.T) {
 	w, h := 1200, 800
 	for i := 0; i < 90; i++ {
 		w, h = w-5, h-4
-		tt.SetSize(w, h)
+		tt.Resize(float32(w), float32(h))
 		tt.Advance(16 * time.Millisecond)
 		tt.Frame()
 		r, _ := tt.Find("第 0 句歌词在这里")

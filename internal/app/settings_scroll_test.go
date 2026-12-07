@@ -25,7 +25,7 @@ func TestSettingsScrollKeepsDirectText(t *testing.T) {
 	tt.Scroll(ui.Point{X: pane.X + 50, Y: pane.Y + pane.H/2}, 0, 320)
 	tt.Advance(time.Second)
 	tt.Frame()
-	if a.settingsView.scroll[settingsAppearance].Y <= 24 {
+	if a.settingsView.scroll[settingsAppearance].Y() <= 24 {
 		t.Fatal("settings did not scroll past the edge fade")
 	}
 	// The pinned Tester's display list exposes whether the middle of the
@@ -53,7 +53,7 @@ func TestSettingsScrollKeepsDirectText(t *testing.T) {
 	tt.Scroll(ui.Point{X: pane.X + 50, Y: pane.Y + pane.H/2}, 0, -1000)
 	tt.Advance(time.Second)
 	tt.Frame()
-	if a.settingsView.scroll[settingsAppearance].Y != 0 {
+	if a.settingsView.scroll[settingsAppearance].Y() != 0 {
 		t.Fatal("settings failed to return to top")
 	}
 }

@@ -165,7 +165,7 @@ func TestCoverShadowConstantPixels(t *testing.T) {
 func TestCoverShadowSpinningHandover(t *testing.T) {
 	a, tt, k := shadowCover(true)
 	a.settings.BarSpin = true
-	a.spin = discState{angle: 137, since: tt.Now()}
+	a.spin = discState{angle: 137, since: time.Now()}
 	end := tt.Image()
 	for _, progress := range []float32{.999, .9995, .9999, 1} {
 		*k = progress
