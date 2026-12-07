@@ -86,7 +86,7 @@ func (a *app) viewNow() {
 	root.Children(func() {
 		page := ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Stretch), s.Opacity(background))
 		page.Children(func() {
-			if npOpen && (npSettled || a.npK == 1) {
+			if npOpen {
 				// Covered by Now Playing: not built, which would cost each
 				// of its frames as much again as the stage itself. Where
 				// it is scrolled is the app's (pageScroll, navScroll,

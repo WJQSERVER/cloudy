@@ -18,6 +18,9 @@ func TestNowPlayingHasFullScreenButton(t *testing.T) {
 func TestFullScreenHintOnce(t *testing.T) {
 	a, tt, _ := coverApp(t)
 	a.fullHintAt = time.Time{} // a run that has not shown it yet
+	a.nowPlaying.Set(false)
+	tt.Frame()
+	a.nowPlaying.Set(true) // opened again, in that run
 	tt.Frame()
 	tt.Advance(500 * time.Millisecond)
 	if !tt.HasText("按 F11 全屏，Esc 退出") {
