@@ -84,12 +84,12 @@ type settingsView struct {
 	// its switches keep the cover's color until it is gone (#97).
 	drawn  bool
 	tab    settingsCategory
-	scroll [settingsCategoryCount]ui.ScrollState
+	scroll [settingsCategoryCount]*ui.ScrollState
 	// query is what is searched in the settings, searchBox its field, and
 	// searchScroll how far what it found is scrolled.
 	query        string
 	searchBox    ui.Element
-	searchScroll ui.ScrollState
+	searchScroll *ui.ScrollState
 	dirty        bool                   // a slider moved, and the settings are not kept yet
 	accentDraft  accentPick             // the color well open, and the color it shows
 	fontPick     fontPicker             // the dialog of the system's fonts

@@ -238,12 +238,11 @@ func (a *app) npCover(tr *netease.Track, art *artwork, size float32) {
 	ui.Watch(cs.shine.Get, func(v, _ float32) { a.npSpot.shine = v })
 	ui.Watch(func() ui.Size { return wrap.Size().Get() }, func(ui.Size, ui.Size) { a.npSpot.cover = wrap.Bounds() })
 	// Flying off, it fades.
-	wrap.Style(s.Dynamic(func() s.Attr {
-		f := abs32(cs.off.Get().X) / far
-		if f <= 0.01 {
-			return s.Attr{}
+	wrap.Style(ui.LiveOpacity(func() float32 {
+		if f := abs32(cs.off.Get().X) / far; f > 0.01 {
+			return 1 - 0.85*min(f, 1)
 		}
-		return ui.LiveOpacity(1 - 0.85*min(f, 1))
+		return 1
 	}))
 
 	wrap.Children(func() {

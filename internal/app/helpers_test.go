@@ -25,6 +25,10 @@ func newTestApp() *app {
 		// The F11 bubble showed long ago, not to count in what tests see.
 		fullHintAt: time.Unix(1, 0),
 	}
+	for i := range a.settingsView.scroll {
+		a.settingsView.scroll[i] = ui.NewScrollState()
+	}
+	a.settingsView.searchScroll = ui.NewScrollState()
 	a.art = newArtCache(func(func()) {})
 	albumCounts = func(int64) (netease.Counts, error) { return netease.Counts{}, os.ErrNotExist }
 	// No chorus is asked of NetEase.

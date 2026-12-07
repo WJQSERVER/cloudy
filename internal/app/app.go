@@ -497,6 +497,11 @@ func Run() error {
 		accountOpen: ui.NewSignal(false),
 		plView:      newPlView(),
 	}
+	// The settings' pages, each with where it is scrolled.
+	for i := range a.settingsView.scroll {
+		a.settingsView.scroll[i] = ui.NewScrollState()
+	}
+	a.settingsView.searchScroll = ui.NewScrollState()
 	// One Cloudy at a time: launched again, it shows the window of the one
 	// running, from the tray too, and goes. An update starts the new
 	// version after the old one let go of the lock.

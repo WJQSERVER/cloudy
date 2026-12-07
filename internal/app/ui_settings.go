@@ -69,19 +69,6 @@ var (
 	settingsTab   = ui.NewSignal(settingsCategory(0))
 )
 
-// scrollStates are the app's scroll states once made: a zero ui.ScrollState
-// cannot be tracked, and the app keeps them as plain fields.
-var scrollStates = map[*ui.ScrollState]bool{}
-
-// readyScroll makes sure st is a scroll state, keeping what it scrolled to.
-func readyScroll(st *ui.ScrollState) *ui.ScrollState {
-	if !scrollStates[st] {
-		*st = *ui.NewScrollState()
-		scrollStates[st] = true
-	}
-	return st
-}
-
 // openSettings shows the settings over the main window, where its glass has
 // the app to show through: a window of its own would have nothing under it.
 func (a *app) openSettings() {
@@ -213,7 +200,6 @@ func (a *app) settingsSidebar() {
 			in.Label("搜索设置")
 			in.OnChange(func() {
 				a.settingsView.query = settingsQuery.Peek()
-				a.settingsView.searchScroll = *ui.NewScrollState()
 			})
 			ui.Show(func() bool { return settingsQuery.Get() != "" }, func() {
 				iconButton(iconX, 11, ink.muted, "清除搜索").Style(style.Width(22), style.Height(22)).OnClick(func() {
@@ -782,9 +768,9 @@ func (a *app) settingsBody() {
 			a.settingsView.tab = settingsTab.Get()
 			k := &settingsKit{a: a, c: c, ink: a.inkOn(false), plain: true, query: strings.ToLower(strings.TrimSpace(a.settingsView.query))}
 			k.searching = k.query != ""
-			key, scroll, label := any(a.settingsView.tab), &a.settingsView.scroll[a.settingsView.tab], settingsCategories[a.settingsView.tab].label
+			key, scroll, label := any(a.settingsView.tab), a.settingsView.scroll[a.settingsView.tab], settingsCategories[a.settingsView.tab].label
 			if k.query != "" {
-				key, scroll, label = "search", &a.settingsView.searchScroll, "搜索"
+				key, scroll, label = "search", a.settingsView.searchScroll, "搜索"
 			}
 			page := ui.ScrollView().Key(key).Label(label+"设置项").TrackScroll(scroll).Style(style.Width(style.Fill), style.Height(style.Fill), style.Padding(4, 30, 12, 26))
 			if a.motion != motionOff {
