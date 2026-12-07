@@ -87,8 +87,8 @@ func (a *app) volumeBar(key string, width float32, color, track, digits style.Co
 			thick, knob = 6, 1
 		}
 		// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-		thick = s.AnimateTo("thick", thick, ui.Snappy)
-		knob = s.AnimateTo("knob", knob, ui.Snappy)
+		thick = ui.NewAnimated(thick, ui.Snappy)
+		knob = ui.NewAnimated(knob, ui.Snappy)
 		v := float32(a.volume)
 		lamp := a.settings.NpLight
 		s.Draw(func(p *ui.Painter, r ui.Rect) {
@@ -125,13 +125,13 @@ func (a *app) volumeBar(key string, width float32, color, track, digits style.Co
 			// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
 			// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
 			// TODO(mygo 1.0): .Left is an attribute now: put s.Left(…) in the element's Style, given a signal or a function of the state
-			label.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Left(width/2-22)))))))))))))))))))))))))))))))).Width(44).Padding(1, 0).Radius(8).Background(back)
+			label.Style(s.Left(width/2-22), s.Width(44), s.Padding(1, 0), s.Radius(8), s.Background(back))
 		} else {
 			// TODO(mygo 1.0): .Right is an attribute now: put s.Right(…) in the element's Style, given a signal or a function of the state
 			// TODO(mygo 1.0): .Left is an attribute now: put s.Left(…) in the element's Style, given a signal or a function of the state
-			label.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Left(0)))))))))))))))))))))))))))))))).Right(0)
+			label.Style(s.Left(0), s.Right(0))
 		}
 		// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
-		label.Style(ui.LiveOpacity(label.AnimateTo("shown", fade, ui.Animation{Duration: 220 * time.Millisecond})))
+		label.Style(ui.LiveOpacity(label)= ui.NewAnimated(fade, ui.Animation{Duration: 220 * time.Millisecond})
 	})
 }
