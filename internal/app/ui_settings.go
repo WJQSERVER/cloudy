@@ -94,6 +94,10 @@ func (a *app) openSettingsAt(category settingsCategory) {
 // changed applies the settings everywhere and keeps them.
 func (a *app) changed() {
 	a.settings.save()
+	// What shows a setting is made again.
+	if a.settingsRev != nil {
+		a.settingsRev.Set(a.settingsRev.Get() + 1)
+	}
 	// Every window, the floating ones too, from their next frame.
 	// TODO(mygo 1.0): ui.SetIgnoreReduceMotion is not in 1.0: see docs/ui/migration.md
 	ui.SetIgnoreReduceMotion(a.settings.IgnoreSystemMotion)
@@ -786,43 +790,46 @@ func (a *app) settingsBody() {
 				a.enterAfterPaint(page, style.Transform{}, motionSwap)
 			}
 			page.Children(func() {
-				if k.query == "" {
-					cat := settingsCategories[a.settingsView.tab]
-					col := ui.Column().Key(a.settingsView.tab)
-					if swap {
-						// What it holds rises, only moved: a move the renderer
-						// folds into where it draws.
-						a.enterAfterPaint(col, style.Transform{Y: 8}, motionSwap)
-					}
-					col.Children(func() {
-						ui.Text(cat.label).Style(style.FontSize(26), style.FontWeight(700), style.Margin(0, 40, 0, 4))
-						a.settingsPage(k, a.settingsView.tab)
-					})
-					return
-				}
-				ui.Text("搜索结果").Style(style.FontSize(26), style.FontWeight(700), style.Margin(0, 40, 0, 4))
-				found := false
-				for cat := settingsCategory(0); cat < settingsCategoryCount; cat++ {
-					if k.count(func() { a.settingsPage(k, cat) }) == 0 {
-						continue
-					}
-					found = true
-					ui.Column().Key(cat).Children(func() {
-						ui.Row().Style(style.Gap(8), style.Align(style.Center), style.Margin(22, 0, -10, 4)).Children(func() {
-							ui.Box().Style(style.Width(22), style.Height(22), style.Radius(8), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true), style.Background(k.ink.hover)).Children(func() {
-								ui.Icon(settingsCategories[cat].icon).Style(style.Width(14), style.Height(14), style.TextColor(k.ink.muted))
-							})
-							ui.Text(settingsCategories[cat].label).Style(style.FontSize(16), style.FontWeight(700))
+				// A setting turned changes what the page shows of it.
+				ui.DynamicOn(a.settingsRev.Get, func(int) {
+					if k.query == "" {
+						cat := settingsCategories[a.settingsView.tab]
+						col := ui.Column().Key(a.settingsView.tab)
+						if swap {
+							// What it holds rises, only moved: a move the renderer
+							// folds into where it draws.
+							a.enterAfterPaint(col, style.Transform{Y: 8}, motionSwap)
+						}
+						col.Children(func() {
+							ui.Text(cat.label).Style(style.FontSize(26), style.FontWeight(700), style.Margin(0, 40, 0, 4))
+							a.settingsPage(k, a.settingsView.tab)
 						})
-						a.settingsPage(k, cat)
-					})
-				}
-				if !found {
-					ui.Column().Style(style.Padding(80, 0), style.Gap(8), style.Align(style.Center)).Children(func() {
-						ui.Icon(iconSearch).Style(style.Width(28), style.Height(28), style.TextColor(k.ink.faint))
-						ui.Text("没有找到「"+strings.TrimSpace(a.settingsView.query)+"」相关的设置").Style(style.FontSize(14), style.TextColor(k.ink.muted))
-					})
-				}
+						return
+					}
+					ui.Text("搜索结果").Style(style.FontSize(26), style.FontWeight(700), style.Margin(0, 40, 0, 4))
+					found := false
+					for cat := settingsCategory(0); cat < settingsCategoryCount; cat++ {
+						if k.count(func() { a.settingsPage(k, cat) }) == 0 {
+							continue
+						}
+						found = true
+						ui.Column().Key(cat).Children(func() {
+							ui.Row().Style(style.Gap(8), style.Align(style.Center), style.Margin(22, 0, -10, 4)).Children(func() {
+								ui.Box().Style(style.Width(22), style.Height(22), style.Radius(8), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true), style.Background(k.ink.hover)).Children(func() {
+									ui.Icon(settingsCategories[cat].icon).Style(style.Width(14), style.Height(14), style.TextColor(k.ink.muted))
+								})
+								ui.Text(settingsCategories[cat].label).Style(style.FontSize(16), style.FontWeight(700))
+							})
+							a.settingsPage(k, cat)
+						})
+					}
+					if !found {
+						ui.Column().Style(style.Padding(80, 0), style.Gap(8), style.Align(style.Center)).Children(func() {
+							ui.Icon(iconSearch).Style(style.Width(28), style.Height(28), style.TextColor(k.ink.faint))
+							ui.Text("没有找到「"+strings.TrimSpace(a.settingsView.query)+"」相关的设置").Style(style.FontSize(14), style.TextColor(k.ink.muted))
+						})
+					}
+				})
 			})
 		})
 	})
