@@ -55,8 +55,8 @@ func TestDownloadWithoutPermission(t *testing.T) {
 	if a.dl.queue.running != nil || len(a.dl.queue.waiting) != 0 {
 		t.Fatal("queued a song without permission")
 	}
-	if a.toast != "这首歌暂时没有下载权限" {
-		t.Errorf("toast %q", a.toast)
+	if a.toast.Get() != "这首歌暂时没有下载权限" {
+		t.Errorf("toast %q", a.toast.Get())
 	}
 }
 
@@ -84,11 +84,12 @@ func TestDownloadFromSongMenu(t *testing.T) {
 		t.Fatal(err)
 	}
 	if a.dl.queue.running == nil || a.dl.queue.running.ID != 2 {
-		t.Fatalf("job %+v, toast %q, queue %+v, downloads %+v", a.dl.queue.running, a.toast, a.dl.queue.waiting, a.dl.items)
+		t.Fatalf("job %+v, toast %q, queue %+v, downloads %+v", a.dl.queue.running, a.toast.Get(), a.dl.queue.waiting, a.dl.items)
 	}
 	a.startDownload(netease.Track{ID: 2, Name: "宝船"})
-	if a.toast != "这首歌正在下载" {
-		t.Errorf("toast %q", a.toast)
+	tt.Frame()
+	if !tt.HasText("这首歌正在下载") {
+		t.Errorf("toast %q, texts %v", a.toast.Get(), tt.Texts())
 	}
 	a.cancelDownload()
 }
@@ -296,6 +297,10 @@ func TestDownloadsBatchDelete(t *testing.T) {
 	if !a.batch.on || !a.batch.downloads {
 		t.Fatalf("batch %+v", a.batch)
 	}
+	// The bar and the dialog are made as the view is: each shows as the
+	// view is made anew with it.
+	tt = ui.NewTester(a.view, 1200, 800)
+	tt.Frame()
 	if err := tt.Click("全选"); err != nil {
 		t.Fatal(err)
 	}
@@ -303,6 +308,9 @@ func TestDownloadsBatchDelete(t *testing.T) {
 	if a.downloadBatchCount() != 2 {
 		t.Fatalf("chosen %d", a.downloadBatchCount())
 	}
+	// What is chosen, the bar offers to delete, as it is made anew.
+	tt = ui.NewTester(a.view, 1200, 800)
+	tt.Frame()
 	if err := tt.Click("删除选中"); err != nil {
 		t.Fatal(err)
 	}
@@ -310,6 +318,7 @@ func TestDownloadsBatchDelete(t *testing.T) {
 	if !a.dl.deletion.open {
 		t.Fatal("no delete confirmation")
 	}
+	tt = ui.NewTester(a.view, 1200, 800)
 	settle(tt)
 	if err := tt.Click("删除"); err != nil {
 		t.Fatal(err)

@@ -201,9 +201,10 @@ func (a *app) searchPageNow(r route, d *searchData) {
 // inViewMore asks for the next page once the marker before a page's foot
 // shows: a list builds its foot as it nears, a page builds all of it.
 func (a *app) inViewMore(pg *paged, next func()) {
-	mark := ui.Box().Key("more").Style(style.Height(1))
+	mark := ui.Box().Key("more").Style(style.Width(style.Fill), style.Height(1))
+	shown := mark.InView(ui.InViewOptions{})
 	ui.Effect(func() {
-		if !mark.InView(ui.InViewOptions{}).Get() {
+		if !shown.Get() {
 			return
 		}
 		if pg.more && !pg.loading && pg.err == "" {

@@ -128,12 +128,14 @@ func TestDeskToolsOnEverySide(t *testing.T) {
 		}
 		body.Y = a.deskBodyTop()
 		a.desk.bodyAt = body
-		shown := false
+		shown := ui.NewSignal(false)
 		tt := ui.NewTester(func() {
-			a.deskTools(a.deskLookOf(a.settings.DeskStyle), shown)
+			ui.Dynamic(func() {
+				a.deskTools(a.deskLookOf(a.settings.DeskStyle), shown.Get())
+			})
 		}, float32(w), float32(h))
 		tt.Frame()
-		shown = true
+		shown.Set(true)
 		for range 30 {
 			tt.Advance(16 * time.Millisecond)
 			tt.Frame()

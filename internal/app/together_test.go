@@ -94,8 +94,8 @@ func TestTogetherFollowsTheOther(t *testing.T) {
 	if a.pl.Playing() || a.pl.Position() != 30*time.Second {
 		t.Fatalf("playing %v at %v, want paused at 30 s", a.pl.Playing(), a.pl.Position())
 	}
-	if !strings.Contains(a.toast, "阿梨 暂停了") {
-		t.Fatalf("said %q, want who paused", a.toast)
+	if !strings.Contains(a.toast.Get(), "阿梨 暂停了") {
+		t.Fatalf("said %q, want who paused", a.toast.Get())
 	}
 	a.togetherNoteLocal()
 	if got := reports(a); len(got) != 0 {
@@ -105,8 +105,8 @@ func TestTogetherFollowsTheOther(t *testing.T) {
 	// The first state of a room is taken quietly.
 	a.toast.Set("")
 	a.togetherPlay(&together.Follow{Command: true, Song: 3, Playing: true}, nil, true)
-	if a.pl.Current().ID != 3 || a.toast != "" {
-		t.Fatalf("playing %d, said %q; want 3, nothing said", a.pl.Current().ID, a.toast)
+	if a.pl.Current().ID != 3 || a.toast.Get() != "" {
+		t.Fatalf("playing %d, said %q; want 3, nothing said", a.pl.Current().ID, a.toast.Get())
 	}
 }
 

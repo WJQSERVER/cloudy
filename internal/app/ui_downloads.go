@@ -86,10 +86,13 @@ func (a *app) downloadsHeader() {
 		kind: "下载", title: "下载歌曲", meta: meta,
 		cover: a.downloadArtURL(), covers: a.downloadCovers(), tracks: tracks,
 		buttons: func(words bool) {
-			count := a.downloadQueueCount() + len(a.dl.queue.failed)
-			// TODO(mygo 1.0): countPill no longer takes a context: give the key to the element it makes with .Key
-			a.countPill(iconQueue, "下载队列", count, words).OnClick(func() {
-				a.openDownloadQueue()
+			// The count follows the queue, which changes while the page shows.
+			rev := a.dl.queue.revision()
+			ui.DynamicOn(rev.Get, func(int) {
+				count := a.downloadQueueCount() + len(a.dl.queue.failed)
+				a.countPill(iconQueue, "下载队列", count, words).Key("queue").OnClick(func() {
+					a.openDownloadQueue()
+				})
 			})
 		},
 		more: func() [][]menuAction {
@@ -118,50 +121,44 @@ func (a *app) downloadsHeader() {
 }
 
 // downloadProgress shows the song arriving, how far it has come, and what
-// waits behind it.
+// waits behind it, made again as the queue changes.
 func (a *app) downloadProgress() {
 	p := a.pal
 	q := &a.dl.queue
-	tr, ok := q.current()
-	if !ok {
-		return
-	}
-	share := float32(0)
-	if q.size > 0 {
-		share = min(float32(q.done)/float32(q.size), 1)
-	}
-	ui.Column().Style(s.Gap(5), s.Margin(6, 0, 0, 0)).Children(func() {
-		ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
-			// TODO(mygo 1.0): .TextColor(p.accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Icon(iconDownload).Style(s.Width(13), s.Height(13), s.TextColor(p.accent))
-			// TODO(mygo 1.0): .TextColor(p.text) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Text("正在下载 · "+tr.Name).Style(s.FontSize(12), s.FontWeight(600), s.TextColor(p.text), s.SingleLine(true), s.Grow(1), s.Shrink(1), s.MinWidth(0))
-			// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
-			pillButton(nil, "取消", p.hover.Over(p.bg), p.text).OnClick(func() {
-				a.cancelDownload()
+	rev := q.revision()
+	ui.DynamicOn(rev.Get, func(int) {
+		tr, ok := q.current()
+		if !ok {
+			return
+		}
+		share := float32(0)
+		if q.size > 0 {
+			share = min(float32(q.done)/float32(q.size), 1)
+		}
+		ui.Column().Style(s.Gap(5), s.Margin(6, 0, 0, 0)).Children(func() {
+			ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
+				ui.Icon(iconDownload).Style(s.Width(13), s.Height(13), s.TextColor(p.accent))
+				ui.Text("正在下载 · "+tr.Name).Style(s.FontSize(12), s.FontWeight(600), s.TextColor(p.text), s.SingleLine(true), s.Grow(1), s.Shrink(1), s.MinWidth(0))
+				pillButton(nil, "取消", p.hover.Over(p.bg), p.text).Key("cancel").OnClick(func() {
+					a.cancelDownload()
+				})
 			})
-		})
-		ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
-			// TODO(mygo 1.0): .Background(p.press) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			bar := ui.Box().Style(s.Grow(1), s.MinWidth(40), s.Height(5), s.Radius(3), s.Background(p.press))
-			bar.Draw(func(pt *ui.Painter, r ui.Rect) {
-				if share > 0 {
-					pt.Fill(ui.Rect{X: r.X, Y: r.Y, W: r.W * share, H: r.H}, p.accent, 3)
+			ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
+				bar := ui.Box().Style(s.Grow(1), s.MinWidth(40), s.Height(5), s.Radius(3), s.Background(p.press))
+				bar.Draw(func(pt *ui.Painter, r ui.Rect) {
+					if share > 0 {
+						pt.Fill(ui.Rect{X: r.X, Y: r.Y, W: r.W * share, H: r.H}, p.accent, 3)
+					}
+				})
+				if q.size > 0 {
+					ui.Textf("%s / %s", sizeText(q.done), sizeText(q.size)).Style(s.FontSize(10.5), s.FontFeatures("tnum"), s.TextColor(p.muted))
+				} else {
+					ui.Text(sizeText(q.done)).Style(s.FontSize(10.5), s.FontFeatures("tnum"), s.TextColor(p.muted))
+				}
+				if len(q.waiting) > 0 {
+					ui.Textf("还有 %d 首", len(q.waiting)).Style(s.FontSize(10.5), s.TextColor(p.faint))
 				}
 			})
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if q.size > 0 {
-				// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				ui.Textf("%s / %s", sizeText(q.done), sizeText(q.size)).Style(s.FontSize(10.5), s.FontFeatures("tnum"), s.TextColor(p.muted))
-			} else {
-				// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				ui.Text(sizeText(q.done)).Style(s.FontSize(10.5), s.FontFeatures("tnum"), s.TextColor(p.muted))
-			}
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if len(a.dl.queue.waiting) > 0 {
-				// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				ui.Textf("还有 %d 首", len(a.dl.queue.waiting)).Style(s.FontSize(10.5), s.TextColor(p.faint))
-			}
 		})
 	})
 }

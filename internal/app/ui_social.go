@@ -294,8 +294,9 @@ func (a *app) pageRoomNow(w float32) float32 {
 // changes as the drawer starts, not somewhere on its way.
 func (a *app) pageWidth() float32 {
 	c := ui.Current()
-	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-	sz := c.Size().Get()
+	// Read once, as the page is made: what is made from it does not
+	// follow the window's size.
+	sz := c.Size().Peek()
 	w, _ := sz.Width, sz.Height
 	w -= a.sideWidth(w)
 	return w - pageRoom(w, b2f(a.pageCommentsOut()))
@@ -310,8 +311,7 @@ func (a *app) stackFits() bool {
 	if to < playlistStack {
 		return false
 	}
-	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-	sz := c.Size().Get()
+	sz := c.Size().Peek()
 	w, _ := sz.Width, sz.Height
 	w -= a.sideWidth(w)
 	kept := s.stackOf == a.route.Get() && s.stackFrame+1 >= a.mk.frame
@@ -341,8 +341,8 @@ func (a *app) pageDrawer(foreground float32) {
 		return
 	}
 	out := a.pageCommentsOut()
-	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-	sz := c.Size().Get()
+	// Read once, as the drawer is made.
+	sz := c.Size().Peek()
 	w, _ := sz.Width, sz.Height
 	a.drawComments(commentDrawerLook{
 		key: "page-comments", k: s.k, opacity: foreground, out: out,
@@ -373,7 +373,6 @@ func (a *app) socialPill(key string, icon *ui.SVG, label string, n int, what str
 		st = &rollState{n: n}
 		s.rolls[key] = st
 	}
-	// TODO(mygo 1.0): pillBase no longer takes a context: give the key to the element it makes with .Key
 	b := pillBase(bg, fg).Label(label)
 	b.Style(style.PaddingX(fit.pad))
 	b.Children(func() {
@@ -382,12 +381,11 @@ func (a *app) socialPill(key string, icon *ui.SVG, label string, n int, what str
 		if n > 0 {
 			text = count(n)
 		}
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if a.motion != motionFull {
+		ui.Show(func() bool { return a.motion != motionFull }, func() {
 			ui.Text(text).Style(style.FontSize(14), style.FontWeight(600), style.FontFeatures("tnum"), style.SingleLine(true))
-			return
-		}
-		rollText(st, n, text, fg, 14)
+		}, func() {
+			rollText(st, n, text, fg, 14)
+		})
 	})
 	if n > 0 {
 		b.Tooltip(grouped(n) + " " + what)

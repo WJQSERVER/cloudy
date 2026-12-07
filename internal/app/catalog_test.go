@@ -208,7 +208,7 @@ func TestSearchSongSuggestionChoice(t *testing.T) {
 			tt.Frame()
 			// Finish the debounce without the network; show one suggestion.
 			a.dismissSuggestions()
-			a.suggestions = suggestState{query: query}
+			a.suggestions.query = query
 			a.suggestions.items.Set(suggestionList(netease.Suggestions{
 				Songs: []netease.Track{{ID: 8, Name: song}},
 			}))

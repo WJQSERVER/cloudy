@@ -272,7 +272,7 @@ func TestPrivatePlayRejectedReplies(t *testing.T) {
 			if a.pl.Current() != current || len(a.pl.Queue()) != 1 {
 				t.Fatal("rejected result took over playback")
 			}
-			if (change == "network" || change == "empty" || change == "rights") && (a.toast == "" || a.toast == errString(err)) {
+			if (change == "network" || change == "empty" || change == "rights") && (a.toast.Get() == "" || a.toast.Get() == errString(err)) {
 				t.Fatal("failure was silent or exposed the raw error")
 			}
 		})

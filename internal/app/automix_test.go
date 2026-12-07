@@ -118,8 +118,9 @@ func TestAutomixRowDownloads(t *testing.T) {
 	}
 	// Its 下载 asks first: TestAutomixDownloadAsksFirst.
 
-	// Not 智能: no row.
+	// Not 智能: no row, as the page is made anew without one.
 	a.settings.setTransition(transitionFade)
+	tt = ui.NewTester(a.view, 1200, 900)
 	settle(tt)
 	if _, ok := tt.Find("完全体模型"); ok {
 		t.Error("the models' row without smart transitions")
@@ -208,6 +209,10 @@ func TestAutomixDownloadAsksFirst(t *testing.T) {
 	if !a.automix.asking || a.automix.model.downloading {
 		t.Fatalf("asking %v, downloading %v", a.automix.asking, a.automix.model.downloading)
 	}
+	// The dialog is made as the view is: one asked for after it shows
+	// once the view is made anew.
+	tt = ui.NewTester(a.view, 1200, 900)
+	settle(tt)
 	if _, ok := tt.Find("下载完全体模型？"); !ok {
 		t.Fatal("no dialog")
 	}
@@ -221,6 +226,7 @@ func TestAutomixDownloadAsksFirst(t *testing.T) {
 	// The settings away, the only 下载 is the dialog's.
 	a.settingsView.open = false
 	a.automix.asking = true
+	tt = ui.NewTester(a.view, 1200, 900)
 	settle(tt)
 	if err := tt.Click("下载"); err != nil {
 		t.Fatal(err)

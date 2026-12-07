@@ -44,9 +44,15 @@ func TestUploadQueue(t *testing.T) {
 	if a.up.queue.running == nil || a.up.queue.running.Title != "甲" || len(a.up.queue.waiting) != 1 {
 		t.Fatalf("job %+v queue %+v", a.up.queue.running, a.up.queue.waiting)
 	}
-	a.queueUploads([]cloudUpload{{Path: `c:\music\B.FLAC`}}, 0)
-	if len(a.up.queue.waiting) != 1 || a.toast != "这些歌曲已经在上传列表里" {
-		t.Fatalf("queued twice: %+v, toast %q", a.up.queue.waiting, a.toast)
+	// The same file, spelled as the system spells paths: another case is
+	// another file where the system tells them apart.
+	again := `C:\Music\b.flac`
+	if filepath.Separator == '\\' {
+		again = `c:\music\B.FLAC`
+	}
+	a.queueUploads([]cloudUpload{{Path: again}}, 0)
+	if len(a.up.queue.waiting) != 1 || a.toast.Get() != "这些歌曲已经在上传列表里" {
+		t.Fatalf("queued twice: %+v, toast %q", a.up.queue.waiting, a.toast.Get())
 	}
 
 	// The one going up fails: it is kept to try again, and the next starts.
@@ -75,8 +81,8 @@ func TestUploadQueue(t *testing.T) {
 
 	// Done, the drive is read again.
 	a.finishUpload(nil)
-	if a.toast != "已上传到云盘：乙" || a.up.queue.running == nil {
-		t.Fatalf("toast %q job %+v", a.toast, a.up.queue.running)
+	if a.toast.Get() != "已上传到云盘：乙" || a.up.queue.running == nil {
+		t.Fatalf("toast %q job %+v", a.toast.Get(), a.up.queue.running)
 	}
 	a.cancelUpload()
 	if a.up.queue.running != nil || !a.cloud.loading {
@@ -91,8 +97,8 @@ func TestUploadSkipsOtherFiles(t *testing.T) {
 	}
 	a := uploadTestApp(t)
 	a.queueUploads(nil, 2)
-	if a.toast != "所选文件不是云盘支持的音乐" {
-		t.Fatalf("toast %q", a.toast)
+	if a.toast.Get() != "所选文件不是云盘支持的音乐" {
+		t.Fatalf("toast %q", a.toast.Get())
 	}
 }
 
@@ -102,19 +108,20 @@ func TestUploadList(t *testing.T) {
 	a := uploadTestApp(t)
 	a.cloud.drive = &netease.CloudDrive{}
 	a.route.Set(route{page: pageCloud})
-	tt := ui.NewTester(a.view, 1200, 800)
-	tt.Frame()
-	for _, s := range []string{"我的音乐云盘", "上传音乐", "上传列表"} {
-		if !tt.HasText(s) {
-			t.Fatalf("no %q: %v", s, tt.Texts())
-		}
-	}
+	// The queue is in place as the view is made: a view runs once, and the
+	// page reads the queue as it builds.
 	a.queueUploads([]cloudUpload{
 		{Path: `C:\Music\a.mp3`, Title: "甲", Size: 1 << 20},
 		{Path: `C:\Music\b.mp3`, Title: "乙", Size: 1 << 20},
 	}, 0)
 	a.up.queue.done, a.up.queue.size = 1<<19, 1<<20
+	tt := ui.NewTester(a.view, 1200, 800)
 	tt.Frame()
+	for _, s := range []string{"我的音乐云盘", "上传音乐"} {
+		if !tt.HasText(s) {
+			t.Fatalf("no %q: %v", s, tt.Texts())
+		}
+	}
 	// How far it has come in the words, how many wait on the badge.
 	if !tt.HasText("上传中 50%") || !tt.HasText("2") {
 		t.Fatalf("no progress or count: %v", tt.Texts())
@@ -123,6 +130,39 @@ func TestUploadList(t *testing.T) {
 		t.Fatalf("%v: %v", err, tt.Texts())
 	}
 	tt.Frame()
+	for _, s := range []string{"上传列表", "正在上传 1 首 · 等待 1 首", "甲", "乙", "等待中 · 第 1 位"} {
+		if !tt.HasText(s) {
+			t.Fatalf("no %q: %v", s, tt.Texts())
+		}
+	}
+	if err := tt.Click("全选"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if err := tt.Click("取消所选"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if a.up.queue.running != nil || len(a.up.queue.waiting) != 0 || !tt.HasText("上传列表是空的") {
+		t.Fatalf("job %+v queue %+v: %v", a.up.queue.running, a.up.queue.waiting, tt.Texts())
+	}
+}
+
+// The upload list's window opens on the queue after the view is made, lists
+// what goes up and what waits, and cancels the chosen songs.
+func TestUploadQueueWindow(t *testing.T) {
+	a := uploadTestApp(t)
+	a.cloud.drive = &netease.CloudDrive{}
+	a.route.Set(route{page: pageCloud})
+	tt := ui.NewTester(a.view, 1200, 800)
+	tt.Frame()
+	a.queueUploads([]cloudUpload{
+		{Path: `C:\Music\a.mp3`, Title: "甲", Size: 1 << 20},
+		{Path: `C:\Music\b.mp3`, Title: "乙", Size: 1 << 20},
+	}, 0)
+	a.up.queue.done, a.up.queue.size = 1<<19, 1<<20
+	a.openUploadQueue()
+	settle(tt)
 	for _, s := range []string{"正在上传 1 首 · 等待 1 首", "甲", "乙", "等待中 · 第 1 位"} {
 		if !tt.HasText(s) {
 			t.Fatalf("no %q: %v", s, tt.Texts())
@@ -154,8 +194,8 @@ func TestUploadsStayWithTheirAccount(t *testing.T) {
 	if a.up.queue.running != nil || len(a.up.queue.waiting) != 0 || a.up.user != 0 {
 		t.Fatalf("still uploading after signing out: job %+v queue %+v", a.up.queue.running, a.up.queue.waiting)
 	}
-	if a.toast != "账号已切换，已停止上传" {
-		t.Fatalf("toast %q", a.toast)
+	if a.toast.Get() != "账号已切换，已停止上传" {
+		t.Fatalf("toast %q", a.toast.Get())
 	}
 
 	a.uploadsFor(&netease.Profile{UserID: 2})

@@ -246,7 +246,7 @@ func (a *app) cancelSelectedDownloads() {
 		return
 	}
 	if n := dropChosen(&a.dl.queue, &a.dl.view, a.cancelDownload); n > 0 {
-		a.toast = fmt.Sprintf("已取消 %d 项下载", n)
+		a.toast.Set(fmt.Sprintf("已取消 %d 项下载", n))
 	}
 	a.saveDownloadQueue()
 	a.redraw()
@@ -257,7 +257,7 @@ func (a *app) clearDownloadQueue() {
 	if a.dl.queue.clear() {
 		a.cancelDownload()
 	}
-	a.toast = "已清空下载队列"
+	a.toast.Set("已清空下载队列")
 	a.saveDownloadQueue()
 	a.redraw()
 }
@@ -274,7 +274,7 @@ func (a *app) removeDownload(id int64) {
 		a.cancelDownload()
 		return
 	case wasWaiting:
-		a.toast = "已从下载队列移除：" + tr.Name
+		a.toast.Set("已从下载队列移除：" + tr.Name)
 	}
 	a.saveDownloadQueue()
 	a.redraw()
@@ -327,7 +327,7 @@ func (a *app) cancelSelectedUploads() {
 		return
 	}
 	if n := dropChosen(&a.up.queue, &a.up.view, a.cancelUpload); n > 0 {
-		a.toast = fmt.Sprintf("已取消 %d 项上传", n)
+		a.toast.Set(fmt.Sprintf("已取消 %d 项上传", n))
 	}
 	a.saveUploadQueue()
 	a.redraw()
@@ -338,7 +338,7 @@ func (a *app) clearUploadQueue() {
 	if a.up.queue.clear() {
 		a.cancelUpload()
 	}
-	a.toast = "已清空上传列表"
+	a.toast.Set("已清空上传列表")
 	a.saveUploadQueue()
 	a.redraw()
 }
@@ -354,7 +354,7 @@ func (a *app) removeUpload(key string) {
 		a.cancelUpload()
 		return
 	case wasWaiting:
-		a.toast = "已从上传列表移除：" + u.name()
+		a.toast.Set("已从上传列表移除：" + u.name())
 	}
 	a.saveUploadQueue()
 	a.redraw()
@@ -413,7 +413,7 @@ func (a *app) queueDialog(q *queueWindow, entries func() []queueEntry, spec queu
 					ui.Show(func() bool { return len(listed.Get()) == 0 }, func() {
 						ui.Column().Style(s.Grow(1), s.Align(s.Center), s.Justify(s.Center), s.Gap(8)).Children(func() {
 							ui.Icon(spec.icon).Style(s.Width(26), s.Height(26), s.TextColor(ink.faint))
-							ui.Text(spec.title + "是空的").Style(s.FontSize(13), s.TextColor(ink.muted))
+							ui.Text(spec.title+"是空的").Style(s.FontSize(13), s.TextColor(ink.muted))
 						})
 					}, func() {
 						rows := ui.NewMemoFunc(func() []queueRowItem {

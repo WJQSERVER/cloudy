@@ -113,19 +113,19 @@ func TestDeskSwapKeepsSlide(t *testing.T) {
 	a := deskScrollApp(text)
 	a.motion = motionFull
 	tt := ui.NewTester(a.deskView, deskW, float32(a.deskLieH()))
-	a.pl.Hold(60 * time.Second)
+	// The line at its end, settled: what it slid can be read exactly.
+	a.pl.Hold(90 * time.Second)
 	tt.Frame()
-	tt.Advance(2 * time.Second)
-	tt.Frame()
-	tt.Frame()
+	tt.Advance(5 * time.Second)
 	slid := a.deskSlider.off
 	if slid < 50 {
 		t.Fatalf("the line has slid only %v", slid)
 	}
 	a.pl.Hold(100*time.Second + time.Millisecond)
-	tt.Frame()
+	// The lyrics' timer, due at the next line, makes the view again.
+	tt.Advance(time.Second)
 	s := a.desk.swap
-	if s.at.IsZero() || s.old.text != text {
+	if s.old.text != text || s.lastMain.text == text {
 		t.Fatalf("not swapping from the long line: %q at %v", s.old.text, s.at)
 	}
 	if s.oldOff != slid {
@@ -216,6 +216,7 @@ func TestDeskStandingLatinShows(t *testing.T) {
 	for _, scale := range []float64{1, 1.5} {
 		a := newTestApp()
 		a.settings = defaultSettings()
+		a.pal = paletteFor(&ui.Theme{})
 		a.settings.DeskLyrics, a.settings.DeskVertical, a.settings.DeskTrans = true, true, true
 		a.settings.DeskScale = scale
 		a.motion = motionOff

@@ -28,13 +28,13 @@ func TestFixLikeReplyAfterLogout(t *testing.T) {
 	a.profile, a.liked, a.likedPrograms = nil, nil, nil
 	err := errors.New("offline")
 	a.likeAnswered(gen, 7, false, err)
-	if a.liked != nil || a.toast != "" {
+	if a.liked != nil || a.toast.Get() != "" {
 		t.Fatal("a signed-out reply changed hearts or toast")
 	}
 	a.profile = &netease.Profile{UserID: 1} // the same account can sign in again
 	a.likeAnswered(gen, 7, false, err)
 	a.programLikeAnswered(gen, 9, false, err)
-	if a.liked != nil || a.likedPrograms != nil || a.toast != "" {
+	if a.liked != nil || a.likedPrograms != nil || a.toast.Get() != "" {
 		t.Fatal("an earlier login's reply changed the current one")
 	}
 	a.likeAnswered(a.accountGen, 7, false, err)

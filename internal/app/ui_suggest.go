@@ -170,7 +170,7 @@ func (a *app) searchField() {
 					iconButton(iconTrash, 14, p.muted, "清空搜索历史").KeepFocus().OnClick(func() {
 						a.clearSearchHistory()
 					})
-				})
+				})(panel)
 			})
 		})
 		searchNow := func() {

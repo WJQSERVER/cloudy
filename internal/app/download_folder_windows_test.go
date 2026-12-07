@@ -32,8 +32,8 @@ func TestDownloadFolderRetriesAfterSettingsUnlock(t *testing.T) {
 	func() {
 		defer windows.CloseHandle(lock)
 		a.setDownloadFolder(after)
-		if a.downloadFolder() != before || a.dl.pathDraft != before || a.dl.scanGen != gen || a.toast == "" {
-			t.Fatalf("failed save: active %q, displayed %q, scan %d, message %q", a.downloadFolder(), a.dl.pathDraft, a.dl.scanGen, a.toast)
+		if a.downloadFolder() != before || a.dl.pathDraft != before || a.dl.scanGen != gen || a.toast.Get() == "" {
+			t.Fatalf("failed save: active %q, displayed %q, scan %d, message %q", a.downloadFolder(), a.dl.pathDraft, a.dl.scanGen, a.toast.Get())
 		}
 		if s := loadSettingsFrom(path); s.DownloadFolder != before {
 			t.Fatalf("old setting lost: %q", s.DownloadFolder)

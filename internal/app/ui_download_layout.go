@@ -35,6 +35,10 @@ var downloadLayoutSample = netease.Track{
 // a preset or a template of the listener's own (#83).
 func (a *app) downloadLayoutRows(k *settingsKit) {
 	ink, s, v := k.ink, &a.settings, &a.dlLayout
+	// custom is which of the two templates the listener writes, as the rows
+	// follow it: the page is not made anew as a choice changes.
+	custom := ui.NewSignal([2]bool{v.customFolder, v.customName})
+	mark := func() { custom.Set([2]bool{v.customFolder, v.customName}) }
 	chosen := func(value string, presets, labels []string, custom bool) string {
 		if i := slices.Index(presets, value); i >= 0 && !custom {
 			return labels[i]
@@ -51,6 +55,7 @@ func (a *app) downloadLayoutRows(k *settingsKit) {
 			if !v.customFolder {
 				s.DownloadDirs = download.FolderPresets[i]
 			}
+			mark()
 			a.changed()
 		})
 	})
@@ -63,6 +68,7 @@ func (a *app) downloadLayoutRows(k *settingsKit) {
 					s.DownloadName = ""
 				}
 			}
+			mark()
 			a.changed()
 		})
 	})
@@ -78,11 +84,17 @@ func (a *app) downloadLayoutRows(k *settingsKit) {
 			})
 		})
 	}
-	k.sub("文件夹模板", "用 / 分出下一层文件夹", v.customFolder, func() {
-		field("download-folder-template", "文件夹模板", "{artist}/{album}", &s.DownloadDirs)
-	})
-	k.sub("文件名模板", "可用 {title} 歌名、{artist} 歌手、{album} 专辑、{track} 曲目号、{disc} 碟号", v.customName, func() {
-		field("download-name-template", "文件名模板", download.DefaultName, &s.DownloadName)
+	ui.DynamicOn(custom.Get, func(c [2]bool) {
+		if c[0] || k.searching {
+			k.sub("文件夹模板", "用 / 分出下一层文件夹", true, func() {
+				field("download-folder-template", "文件夹模板", "{artist}/{album}", &s.DownloadDirs)
+			})
+		}
+		if c[1] || k.searching {
+			k.sub("文件名模板", "可用 {title} 歌名、{artist} 歌手、{album} 专辑、{track} 曲目号、{disc} 碟号", true, func() {
+				field("download-name-template", "文件名模板", download.DefaultName, &s.DownloadName)
+			})
+		}
 	})
 }
 

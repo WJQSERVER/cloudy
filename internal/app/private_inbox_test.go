@@ -271,7 +271,7 @@ func TestPrivateInboxScheduleAndWindowLifecycle(t *testing.T) {
 	a.privateContactsAnswered(a.accountGen, a.dm.epoch, 0, netease.PrivateConversationPage{Items: []netease.PrivateConversation{first, other}, More: true, Next: 2}, nil)
 	a.privateHistoryAnswered(a.accountGen, a.dm.epoch, 90002, a.dm.chats[90002].gen, 0,
 		netease.PrivateHistoryPage{Items: []netease.PrivateMessage{{ID: 1, Time: 1000, From: first.User}}}, nil)
-	if a.toast != "" {
+	if a.toast.Get() != "" {
 		t.Fatal("cold open fired an incoming Toast")
 	}
 	// Manual pagination (offset > 0) merges contacts without overwriting the offset=0 contactAt.
@@ -298,8 +298,8 @@ func TestPrivateInboxScheduleAndWindowLifecycle(t *testing.T) {
 	a.privateInboxAnswered(in, a.accountGen, in.gen, privateInboxChange{},
 		netease.PrivateConversationPage{Items: []netease.PrivateConversation{other, first}},
 		netease.PrivateHistoryPage{}, nil, now)
-	if a.toast != "收到新私信" || a.toastAs != "private-inbox" {
-		t.Fatalf("foreground non-selected unread increase did not show Toast: %q (%q)", a.toast, a.toastAs)
+	if a.toast.Get() != "收到新私信" || a.toastAs != "private-inbox" {
+		t.Fatalf("foreground non-selected unread increase did not show Toast: %q (%q)", a.toast.Get(), a.toastAs)
 	}
 	if in.pending != nil {
 		t.Fatal("non-selected peer change queued History")
@@ -320,7 +320,7 @@ func TestPrivateInboxScheduleAndWindowLifecycle(t *testing.T) {
 	a.privateInboxAnswered(in, a.accountGen, in.gen, privateInboxChange{},
 		netease.PrivateConversationPage{Items: []netease.PrivateConversation{other, first}},
 		netease.PrivateHistoryPage{}, nil, now)
-	if a.toast != "" {
+	if a.toast.Get() != "" {
 		t.Fatal("unfocused window fired an incoming Toast")
 	}
 
@@ -609,7 +609,7 @@ func TestPrivateInboxLifecycleAndBaseline(t *testing.T) {
 	chat := a.dm.chats[90002]
 	chat.loaded = false
 	answer(privateInboxChange{}, netease.PrivateConversationPage{Items: []netease.PrivateConversation{{User: user, Time: 1000, Summary: "基线"}}}, netease.PrivateHistoryPage{})
-	if a.dm.chats[90002].unread != 0 || a.dm.chats[90003].unread != 0 || a.toast != "" || in.pending != nil {
+	if a.dm.chats[90002].unread != 0 || a.dm.chats[90003].unread != 0 || a.toast.Get() != "" || in.pending != nil {
 		t.Fatal("initial baseline alerted on existing messages or queued redundant History")
 	}
 	// Identical poll queues nothing.
@@ -629,7 +629,7 @@ func TestPrivateInboxLifecycleAndBaseline(t *testing.T) {
 	}
 	msg1 := netease.PrivateMessage{ID: 1, Time: 2000, From: chat.user, Raw: `{"msg":"合成来信一"}`}
 	answer(req1, netease.PrivateConversationPage{}, netease.PrivateHistoryPage{Items: []netease.PrivateMessage{msg1}})
-	if in.pending != nil || chat.unread != 1 || len(chat.messages) != 1 || a.toast != "" {
+	if in.pending != nil || chat.unread != 1 || len(chat.messages) != 1 || a.toast.Get() != "" {
 		t.Fatal("first selected History did not merge and consume target cleanly")
 	}
 	// Replaying the same page does not duplicate messages or unread.
@@ -706,7 +706,7 @@ func TestPrivateIncomingUI(t *testing.T) {
 	in := a.dm.inbox
 	a.privateInboxAnswered(in, a.accountGen, in.gen, privateInboxChange{id: 90002, after: 1059}, netease.PrivateConversationPage{}, netease.PrivateHistoryPage{Items: []netease.PrivateMessage{newMessage}}, nil, time.Now())
 	entrance := chat.arriving[privateMessageID(newMessage)]
-	if entrance == nil || !entrance.at.IsZero() || chat.unread != 0 || a.toast != "" {
+	if entrance == nil || !entrance.at.IsZero() || chat.unread != 0 || a.toast.Get() != "" {
 		t.Fatal("active reader was notified or incoming entrance was not prepared")
 	}
 	tt.Frame()

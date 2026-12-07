@@ -30,6 +30,7 @@ const programsPage = 30
 // podcastData is what the app has of a podcast: what it is, and its
 // episodes, the newest first, as far as they have loaded.
 type podcastData struct {
+	pageData    // the revision its page follows
 	podcast     *netease.Podcast
 	loading     bool
 	err         string
@@ -61,6 +62,7 @@ func (a *app) loadPodcast(id int64) {
 	go func() {
 		pod, err := podcastDetail(id)
 		a.post(func() {
+			defer d.moved()
 			d.loading = false
 			if err != nil {
 				d.err, d.play = "播客加载失败", nil
@@ -83,6 +85,7 @@ func (a *app) loadPrograms(id int64) {
 	go func() {
 		programs, more, err := podcastPrograms(id, programsPage, offset)
 		a.post(func() {
+			defer d.moved()
 			d.page.loading = false
 			if err != nil {
 				d.page.err, d.play = "节目加载失败", nil
@@ -166,6 +169,7 @@ func (a *app) toggleSubscribe(d *podcastData) {
 	go func() {
 		err := subscribePodcast(pod.ID, sub)
 		a.post(func() {
+			defer d.moved()
 			d.subscribing = false
 			switch {
 			case err != nil:
@@ -178,9 +182,11 @@ func (a *app) toggleSubscribe(d *podcastData) {
 				a.toast.Set("操作失败，请稍后再试")
 			case sub:
 				tab.subscribed(pod)
+				tab.moved()
 				a.say("subscribe", "已订阅")
 			default:
 				tab.unsubscribed(pod.ID)
+				tab.moved()
 				a.say("subscribe", "已取消订阅")
 			}
 		})
@@ -188,9 +194,18 @@ func (a *app) toggleSubscribe(d *podcastData) {
 }
 
 func (a *app) podcastPage() {
-	p := a.pal
 	id := a.route.Get().id
 	d := a.podcasts[id]
+	if d == nil {
+		return // loadPodcast makes it as the page opens
+	}
+	// Made again as what it loads lands.
+	ui.DynamicOn(d.at().Get, func(int) { a.podcastPageNow(id, d) })
+}
+
+// podcastPageNow shows a podcast, as its data is now.
+func (a *app) podcastPageNow(id int64, d *podcastData) {
+	p := a.pal
 	if d.podcast == nil {
 		if !d.loading {
 			a.centered(d.err, func() { a.loadPodcast(id) })
@@ -250,6 +265,7 @@ func (a *app) podcastPage() {
 			// TODO(mygo 1.0): programRow no longer takes a context: give the key to the element it makes with .Key
 			a.programRow(d, i, cur)
 		}
+		a.inViewMore(&d.page, func() { a.loadPrograms(id) })
 		a.pageFoot(&d.page, func() { a.loadPrograms(id) })
 		if d.page.loaded && len(d.programs) == 0 {
 			a.empty("暂无节目")
@@ -346,14 +362,15 @@ func (a *app) programPane(tr *netease.Track) {
 // subscribes to, NetEase's picks, and the most popular, as far as they have
 // loaded.
 type podcastTab struct {
-	mine    []netease.Podcast // those the listener made
-	subs    []netease.Podcast // the latest subscribed first
-	picks   []netease.Podcast
-	hot     []netease.Podcast
-	hotPage paged
-	hotAt   int // how far into NetEase's list the next page starts
-	loading bool
-	err     string
+	pageData                   // the revision its page follows
+	mine     []netease.Podcast // those the listener made
+	subs     []netease.Podcast // the latest subscribed first
+	picks    []netease.Podcast
+	hot      []netease.Podcast
+	hotPage  paged
+	hotAt    int // how far into NetEase's list the next page starts
+	loading  bool
+	err      string
 }
 
 func (a *app) loadPodcastTab() {
@@ -376,6 +393,7 @@ func (a *app) loadPodcastTab() {
 		picks, err1 := recommendedPodcasts()
 		hot, more, err2 := hotPodcasts(programsPage, 0)
 		a.post(func() {
+			defer t.moved()
 			t.loading = false
 			if err1 != nil && err2 != nil {
 				t.err = "无法连接网易云音乐，请检查网络"
@@ -402,6 +420,7 @@ func (a *app) loadHotPodcasts() {
 	go func() {
 		hot, more, err := hotPodcasts(programsPage, offset)
 		a.post(func() {
+			defer t.moved()
 			t.hotPage.loading = false
 			if err != nil {
 				t.hotPage.err = "热门播客加载失败"
@@ -442,6 +461,12 @@ func (t *podcastTab) unsubscribed(id int64) {
 
 func (a *app) podcastsPage() {
 	t := a.podcastTab
+	// Made again as what it loads lands.
+	ui.DynamicOn(t.at().Get, func(int) { a.podcastsPageNow(t) })
+}
+
+// podcastsPageNow shows the podcasts tab, as its data is now.
+func (a *app) podcastsPageNow(t *podcastTab) {
 	if !t.hotPage.loaded && !t.loading {
 		a.centered(t.err, a.loadPodcastTab)
 		return

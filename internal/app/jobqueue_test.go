@@ -93,8 +93,8 @@ func TestDownloadQueueFailAndRetry(t *testing.T) {
 		t.Fatalf("running %v %v, waiting %v", tr.ID, ok, dlWaiting(a))
 	}
 	a.finishDownload(download.Item{}, errors.New("断网了"))
-	if dlFailed(a)[1] != "断网了" || a.toast != "下载失败：断网了" {
-		t.Fatalf("failed %v, toast %q", dlFailed(a), a.toast)
+	if dlFailed(a)[1] != "断网了" || a.toast.Get() != "下载失败：断网了" {
+		t.Fatalf("failed %v, toast %q", dlFailed(a), a.toast.Get())
 	}
 	if tr, _ := dlRunning(a); tr.ID != 2 || !sameIDs(dlWaiting(a), []int64{3}) {
 		t.Fatalf("next not started: running %d waiting %v", tr.ID, dlWaiting(a))
@@ -105,8 +105,8 @@ func TestDownloadQueueFailAndRetry(t *testing.T) {
 	}
 
 	a.retryDownloads(1)
-	if len(dlFailed(a)) != 1 || !sameIDs(dlWaiting(a), []int64{1}) || a.toast != "重新下载 1 首" {
-		t.Fatalf("retry one: failed %v waiting %v toast %q", dlFailed(a), dlWaiting(a), a.toast)
+	if len(dlFailed(a)) != 1 || !sameIDs(dlWaiting(a), []int64{1}) || a.toast.Get() != "重新下载 1 首" {
+		t.Fatalf("retry one: failed %v waiting %v toast %q", dlFailed(a), dlWaiting(a), a.toast.Get())
 	}
 	a.retryDownloads()
 	if len(dlFailed(a)) != 0 || !sameIDs(dlWaiting(a), []int64{1, 2}) {
@@ -131,20 +131,20 @@ func TestDownloadQueueRemove(t *testing.T) {
 	}
 	a.finishDownload(download.Item{}, errors.New("x")) // 1 fails, 2 starts
 	a.removeDownload(3)
-	if !sameIDs(dlWaiting(a), []int64{4}) || a.toast != "已从下载队列移除：三" {
-		t.Fatalf("waiting %v toast %q", dlWaiting(a), a.toast)
+	if !sameIDs(dlWaiting(a), []int64{4}) || a.toast.Get() != "已从下载队列移除：三" {
+		t.Fatalf("waiting %v toast %q", dlWaiting(a), a.toast.Get())
 	}
 	a.removeDownload(2)
-	if tr, _ := dlRunning(a); tr.ID != 4 || a.toast != "已取消下载" {
-		t.Fatalf("running %d toast %q", tr.ID, a.toast)
+	if tr, _ := dlRunning(a); tr.ID != 4 || a.toast.Get() != "已取消下载" {
+		t.Fatalf("running %d toast %q", tr.ID, a.toast.Get())
 	}
 	a.removeDownload(1)
 	if len(dlFailed(a)) != 0 {
 		t.Fatalf("failed %v", dlFailed(a))
 	}
 	a.clearDownloadQueue()
-	if _, ok := dlRunning(a); ok || len(dlWaiting(a)) != 0 || a.toast != "已清空下载队列" {
-		t.Fatalf("not cleared: waiting %v toast %q", dlWaiting(a), a.toast)
+	if _, ok := dlRunning(a); ok || len(dlWaiting(a)) != 0 || a.toast.Get() != "已清空下载队列" {
+		t.Fatalf("not cleared: waiting %v toast %q", dlWaiting(a), a.toast.Get())
 	}
 }
 
@@ -187,8 +187,8 @@ func TestDownloadQueueFile(t *testing.T) {
 	if tr, ok := dlRunning(c); !ok || tr.ID != 7 || !sameIDs(dlWaiting(c), []int64{8}) || dlFailed(c)[9] != "没有下载权限" {
 		t.Fatalf("restored running %d waiting %v failed %v", tr.ID, dlWaiting(c), dlFailed(c))
 	}
-	if c.toast != "继续下载上次没完成的歌曲" {
-		t.Fatalf("toast %q", c.toast)
+	if c.toast.Get() != "继续下载上次没完成的歌曲" {
+		t.Fatalf("toast %q", c.toast.Get())
 	}
 	c.restoreDownloadQueue()
 	if !sameIDs(dlWaiting(c), []int64{8}) {
@@ -245,18 +245,18 @@ func TestUploadQueueRemove(t *testing.T) {
 	}, 0)
 	a.finishUpload(errors.New("x")) // 甲 fails, 乙 starts
 	a.removeUpload(uploadKey(`C:\Music\C.MP3`))
-	if w := upWaiting(a); len(w) != 1 || w[0] != "丁" || a.toast != "已从上传列表移除：丙" {
-		t.Fatalf("waiting %v toast %q", w, a.toast)
+	if w := upWaiting(a); len(w) != 1 || w[0] != "丁" || a.toast.Get() != "已从上传列表移除.Get()：丙" {
+		t.Fatalf("waiting %v toast %q", w, a.toast.Get())
 	}
 	a.removeUpload(uploadKey(`C:\Music\b.mp3`))
-	if u, _ := upRunning(a); u.Title != "丁" || a.toast != "已取消上传" {
-		t.Fatalf("running %+v toast %q", u, a.toast)
+	if u, _ := upRunning(a); u.Title != "丁" || a.toast.Get() != "已取消上传" {
+		t.Fatalf("running %+v toast %q", u, a.toast.Get())
 	}
 	a.openUploadQueue()
 	a.up.view.selected[uploadKey(`C:\Music\a.mp3`)] = true
 	a.up.view.selected[uploadKey(`C:\Music\d.mp3`)] = true
 	a.cancelSelectedUploads()
-	if _, ok := upRunning(a); ok || len(upFailed(a)) != 0 || a.toast != "已取消 2 项上传" {
-		t.Fatalf("failed %v toast %q", upFailed(a), a.toast)
+	if _, ok := upRunning(a); ok || len(upFailed(a)) != 0 || a.toast.Get() != "已取消 2 项上传" {
+		t.Fatalf("failed %v toast %q", upFailed(a), a.toast.Get())
 	}
 }

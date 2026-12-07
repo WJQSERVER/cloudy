@@ -51,19 +51,23 @@ func TestDeskLinesAlign(t *testing.T) {
 func TestDeskLineSwaps(t *testing.T) {
 	a := deskTestApp("夜空中最亮的星")
 	a.motion = motionFull
+	tick := ui.NewSignal(0)
 	tt := ui.NewTester(func() {
-		m, next := a.deskLines()
-		in, out := a.deskSwapping(m, next, false)
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if in < 1 || out < 1 {
-			ui.Text("swapping")
-		}
+		ui.Dynamic(func() {
+			tick.Get()
+			m, next := a.deskLines()
+			in, out := a.deskSwapping(m, next, false)
+			if in < 1 || out < 1 {
+				ui.Text("swapping")
+			}
+		})
 	}, 200, 100)
 	tt.Frame()
 	if tt.HasText("swapping") {
 		t.Fatal("swaps as the first line shows")
 	}
 	a.pl.Hold(100*time.Second + time.Millisecond)
+	tick.Set(tick.Peek() + 1)
 	tt.Frame()
 	if !tt.HasText("swapping") {
 		t.Fatal("the next line came at once")
@@ -73,6 +77,7 @@ func TestDeskLineSwaps(t *testing.T) {
 		t.Fatalf("swapping from %q at %v", out, in)
 	}
 	tt.Advance(deskSwapIn + 20*time.Millisecond)
+	tick.Set(tick.Peek() + 1)
 	tt.Frame()
 	if tt.HasText("swapping") {
 		t.Error("still swapping after it should be in")
@@ -85,15 +90,19 @@ func TestDeskLineSwaps(t *testing.T) {
 		a := deskTestApp("夜空中最亮的星")
 		a.motion = motionFull
 		set(a)
+		tick := ui.NewSignal(0)
 		tt := ui.NewTester(func() {
-			m, next := a.deskLines()
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if in, out := a.deskSwapping(m, next, false); in < 1 || out < 1 {
-				ui.Text("swapping")
-			}
+			ui.Dynamic(func() {
+				tick.Get()
+				m, next := a.deskLines()
+				if in, out := a.deskSwapping(m, next, false); in < 1 || out < 1 {
+					ui.Text("swapping")
+				}
+			})
 		}, 200, 100)
 		tt.Frame()
 		a.pl.Hold(100*time.Second + time.Millisecond)
+		tick.Set(tick.Peek() + 1)
 		tt.Frame()
 		if tt.HasText("swapping") {
 			t.Errorf("%s: the line swaps", name)
@@ -146,10 +155,13 @@ func TestDeskMoreOptions(t *testing.T) {
 	if a.settings.DeskOpacity != 0 || a.deskOpacity() != 1 {
 		t.Errorf("the slider at its end: opacity %v (%v)", a.deskOpacity(), a.settings.DeskOpacity)
 	}
-	// Standing, the lines don't line up.
-	a.settings.DeskVertical = true
-	tt.Frame()
-	if tt.HasText("靠右") {
+	// Standing, the lines don't line up: the panel is made again standing.
+	b := deskTestApp("夜空中最亮的星")
+	b.settings.DeskLyrics, b.settings.DeskVertical = true, true
+	tv := ui.NewTester(b.deskMoreView, deskMoreW+2*deskMoreEdge, 1400)
+	tv.Frame()
+	tv.Frame()
+	if tv.HasText("靠右") {
 		t.Error("offers lining up standing lyrics")
 	}
 }

@@ -78,8 +78,8 @@ func TestPlayHistorySkips(t *testing.T) {
 	if got := a.pl.Queue(); len(got) != 1 || got[0].ID != 1 {
 		t.Fatalf("queue %+v", got)
 	}
-	if a.toast != "有 1 首暂时不能播放，已跳过" {
-		t.Fatalf("said %q", a.toast)
+	if a.toast.Get() != "有 1 首暂时不能播放，已跳过" {
+		t.Fatalf("said %q", a.toast.Get())
 	}
 }
 

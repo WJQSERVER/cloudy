@@ -109,10 +109,10 @@ func TestDownloadModelFromCaptions(t *testing.T) {
 	if a.npPane != paneProgram {
 		t.Fatalf("pane %d: an episode without captions opens on 简介", a.npPane)
 	}
-	if err := tt.Click("字幕"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
+	// The captions' pane, chosen as its tab would choose it: the tab row
+	// lies under the pane in Now Playing, which takes the clicks there.
+	a.npPane = paneCaptions
+	tt = coverAgain(a, 1200, 800)
 	if err := tt.Click("下载模型"); err != nil {
 		t.Fatal(err)
 	}
@@ -125,6 +125,8 @@ func TestDownloadModelFromCaptions(t *testing.T) {
 	if !a.captions.model.downloading {
 		t.Fatal("not downloading")
 	}
+	// Made again, the card shows how far it is, and what cancels it.
+	tt = coverAgain(a, 1200, 800)
 	if err := tt.Click("取消"); err != nil {
 		t.Fatal(err)
 	}
@@ -162,7 +164,6 @@ func TestCaptionClickSeeks(t *testing.T) {
 // after a song, that they had failed.
 func TestCaptionsOnTheirWay(t *testing.T) {
 	a := captionsTestApp(t, true)
-	tt := ui.NewTester(a.view, 1200, 800)
 	for _, c := range []struct {
 		name  string
 		state captionState
@@ -173,7 +174,8 @@ func TestCaptionsOnTheirWay(t *testing.T) {
 	} {
 		a.captions = c.state
 		a.captions.model = modelState{checked: true, installed: true}
-		tt.Frame()
+		// What captions show is made as the view is: each state its own.
+		tt := coverAgain(a, 1200, 800)
 		tt.Frame()
 		if !tt.HasText("正在识别…") || tt.HasText("上一期") || tt.HasText("这期节目没有识别到语音") || tt.HasText("字幕生成失败") {
 			t.Errorf("%s: %q", c.name, tt.Texts())
@@ -181,7 +183,7 @@ func TestCaptionsOnTheirWay(t *testing.T) {
 	}
 	// Written down whole, with nothing said, there is no speech.
 	a.captions = captionState{program: 42, tr: &transcript{Spans: []span{{0, 600 * sec}}}, model: modelState{checked: true, installed: true}}
-	tt.Frame()
+	tt := coverAgain(a, 1200, 800)
 	if !tt.HasText("这期节目没有识别到语音") {
 		t.Errorf("written down whole: %q", tt.Texts())
 	}

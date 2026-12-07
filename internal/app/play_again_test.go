@@ -22,7 +22,7 @@ func TestPlayAgainInTheMenus(t *testing.T) {
 		t.Fatalf("the song playing offers %v", acts)
 	}
 	acts[0].do()
-	if !a.pl.Again() || a.toast == "" {
+	if !a.pl.Again() || a.toast.Get() == "" {
 		t.Fatal("再听一遍 did not ask the player")
 	}
 	if acts = a.nextActions(cur); !acts[0].checked {

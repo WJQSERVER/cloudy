@@ -21,8 +21,9 @@ var (
 // Playing shows, or those of what a page is about (ui_social.go): the hot
 // ones, and the latest, loaded a page at a time as they scroll.
 type commentState struct {
-	track   int64  // the song, for Now Playing's
-	thread  string // whose comments they are, as NetEase names it
+	rev     *ui.Signal[int] // counts the comments' changes, which their pane follows
+	track   int64           // the song, for Now Playing's
+	thread  string          // whose comments they are, as NetEase names it
 	hot     []netease.Comment
 	latest  []netease.Comment
 	total   int
@@ -39,6 +40,18 @@ type commentState struct {
 	scrollNew *ui.ScrollState // where the latest are scrolled to
 }
 
+// at is the revision signal of the comments, made as first asked for: a
+// commentState may be made without one.
+func (cs *commentState) at() *ui.Signal[int] {
+	if cs.rev == nil {
+		cs.rev = ui.NewSignal(0)
+	}
+	return cs.rev
+}
+
+// moved counts a change of the comments, their pane made again.
+func (cs *commentState) moved() { cs.at().Set(cs.at().Get() + 1) }
+
 // commentViews are the drawer's two lists of comments.
 var commentViews = []string{"精彩", "最新"}
 
@@ -52,6 +65,7 @@ func (cs *commentState) choosable() bool { return len(cs.hot) > 0 }
 func (cs *commentState) showNewest(on bool) {
 	if cs.newest != on {
 		cs.newest, cs.swapped = on, true
+		cs.moved()
 	}
 }
 
@@ -64,7 +78,10 @@ const commentPage = 30
 func (a *app) commentsFor(tr *netease.Track) *commentState {
 	cs := &a.comments
 	if cs.track != tr.ID {
-		*cs = commentState{track: tr.ID, thread: tr.Thread(), scroll: ui.NewScrollState(), scrollNew: ui.NewScrollState()}
+		// The revision stays: what follows the comments runs again for
+		// the new song's, which start empty.
+		rev := cs.rev
+		*cs = commentState{track: tr.ID, thread: tr.Thread(), scroll: ui.NewScrollState(), scrollNew: ui.NewScrollState(), rev: rev}
 		a.loadComments(cs)
 	}
 	return cs
@@ -83,6 +100,7 @@ func (a *app) loadComments(cs *commentState) {
 			if cs.thread != thread {
 				return
 			}
+			defer cs.moved()
 			cs.loading = false
 			if err != nil {
 				cs.err = "评论加载失败"
@@ -164,20 +182,26 @@ func rollText(st *rollState, n int, text string, fg style.Color, size float32) {
 		dir = -1
 	}
 	chars := []rune(text)
+	// Slots go by their place from the right, as the wheels of a counter
+	// do: the units are always the last.
+	type slotItem struct {
+		k  int
+		ch rune
+	}
+	slots := make([]slotItem, len(chars))
+	for i, ch := range chars {
+		slots[i] = slotItem{k: len(chars) - 1 - i, ch: ch}
+	}
 	// Clipped to its line, a character leaves out of sight.
 	ui.Row().Style(style.Overflow(style.ClipY)).Children(func() {
-		// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		for i, ch := range chars {
-			// Slots go by their place from the right, as the wheels of a
-			// counter do: the units are always the last.
-			k := len(chars) - 1 - i
-			roll := ui.Animation{Spring: ui.SpringOptions{Duration: 420 * time.Millisecond, Bounce: 0.15}, Delay: time.Duration(k) * 30 * time.Millisecond}
-			slot := ui.Box().Key(k).Style(appear(roll, false, &motion{Y: dir * rollLine, Collapse: true}, &motion{Collapse: true})...)
+		ui.For(slots, func(sl slotItem) int { return sl.k }, func(sl slotItem) {
+			roll := ui.Animation{Spring: ui.SpringOptions{Duration: 420 * time.Millisecond, Bounce: 0.15}, Delay: time.Duration(sl.k) * 30 * time.Millisecond}
+			slot := ui.Box().Style(appear(roll, false, &motion{Y: dir * rollLine, Collapse: true}, &motion{Collapse: true})...)
 			slot.Children(func() {
-				ui.Text(string(ch)).Key(ch).Style(style.FontSize(size), style.FontWeight(600), style.FontFeatures("tnum"), style.TextColor(fg)).
+				ui.Text(string(sl.ch)).Style(style.FontSize(size), style.FontWeight(600), style.FontFeatures("tnum"), style.TextColor(fg)).
 					Style(appear(roll, true, &motion{Y: dir * rollLine}, st.exit)...)
 			})
-		}
+		})
 	})
 }
 
@@ -199,10 +223,16 @@ type commentKey struct {
 // It is on the drawer, a pane that takes the theme (the user, 1.3.7-test.6),
 // in the drawer's ink.
 func (a *app) commentsPane(cs *commentState) {
+	a.commentComposer(cs)
+	// Made again as the comments change: a page loaded, a like, or the
+	// best chosen instead of the latest.
+	ui.DynamicOn(cs.at().Get, func(int) { a.commentsPaneNow(cs) })
+}
+
+// commentsPaneNow lists the comments of cs as they are now.
+func (a *app) commentsPaneNow(cs *commentState) {
 	c := ui.Current()
 	ink := a.cmInk()
-	a.commentComposer(cs)
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if len(cs.hot) == 0 && len(cs.latest) == 0 {
 		if cs.loading || !cs.loaded && cs.err == "" {
 			a.mk.comments = time.Now() // what comes in place of the skeleton fades in
@@ -244,10 +274,8 @@ func (a *app) commentsPane(cs *commentState) {
 	}
 	scroll := ui.ScrollView().Key(key).Style(style.Grow(1), style.Padding(4, 8, 48, 0)).TrackScroll(at)
 	if cs.swapped {
-		// TODO(mygo 1.0): style.Transform has no Fade: fade with s.Opacity(1 - fade) (Fade 1 was left out)
 		a.enterAfterPaint(scroll, style.Transform{}, motionSwap)
 	}
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if !newest {
 		scroll.Children(func() {
 			col := ui.Column().Style(style.Gap(2))
@@ -299,7 +327,6 @@ func (a *app) commentsPane(cs *commentState) {
 					a.commentRow(cs, &cm, now)
 				}
 			}
-			// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			for r := range len(latest) + len(leaving) {
 				i, gone := leaveRow(leaving, r)
 				if gone != nil {
@@ -325,7 +352,6 @@ func (a *app) commentsPane(cs *commentState) {
 				commentSkeleton(a.cmShimmer(), 2)
 			}
 			ui.Row().Key("foot").Style(style.Height(56), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
-				// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				switch {
 				case cs.loading:
 				case cs.err != "":
@@ -375,7 +401,6 @@ func (a *app) commentRow(cs *commentState, cm *netease.Comment, now time.Time) {
 				a.commentLike(cs, cm)
 			})
 			ui.Text(cm.Content).Style(style.FontSize(15), style.LineHeight(1.55), style.TextColor(ink.Alpha(0.92)))
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if len(cm.BeReplied) > 0 {
 				r := cm.BeReplied[0]
 				if r.Content == "" {
@@ -417,7 +442,6 @@ func (a *app) commentLike(cs *commentState, cm *netease.Comment) {
 			icon = iconThumbFill
 		}
 		ui.Icon(icon).Style(style.Width(13), style.Height(13))
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if cm.LikedCount > 0 {
 			ui.Text(count(cm.LikedCount)).Style(style.FontSize(12), style.FontFeatures("tnum"))
 		}
@@ -466,6 +490,7 @@ func (cs *commentState) find(id int64) *netease.Comment {
 // setLiked marks the comment id liked, or not, counting the listener in or
 // out, both where it is hot and where it is latest.
 func (cs *commentState) setLiked(id int64, like bool) {
+	changed := false
 	for _, list := range [][]netease.Comment{cs.hot, cs.latest} {
 		for i := range list {
 			if cm := &list[i]; cm.ID == id && cm.Liked != like {
@@ -475,8 +500,12 @@ func (cs *commentState) setLiked(id int64, like bool) {
 				} else {
 					cm.LikedCount = max(cm.LikedCount-1, 0)
 				}
+				changed = true
 			}
 		}
+	}
+	if changed {
+		cs.moved()
 	}
 }
 

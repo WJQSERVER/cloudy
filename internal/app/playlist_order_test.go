@@ -282,8 +282,8 @@ func TestMoveRefused(t *testing.T) {
 	if got := listed(a); !slices.Equal(got, []int64{1, 2, 3, 4, 5}) {
 		t.Fatalf("listed %v", got)
 	}
-	if a.toast == "" || !a.loadingPl[10] || a.orderEdits[10] != nil {
-		t.Errorf("toast %q, asked again %v", a.toast, a.loadingPl[10])
+	if a.toast.Get() == "" || !a.loadingPl[10] || a.orderEdits[10] != nil {
+		t.Errorf("toast %q, asked again %v", a.toast.Get(), a.loadingPl[10])
 	}
 	select {
 	case m := <-calls:

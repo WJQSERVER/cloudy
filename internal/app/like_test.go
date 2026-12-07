@@ -476,12 +476,12 @@ func TestLikeCurrent(t *testing.T) {
 	a.pl.Cue([]netease.Track{{ID: 7, Name: "宝船"}})
 	a.profile = &netease.Profile{UserID: 1}
 	a.likeCurrent()
-	if !a.liked[7] || a.toast != "已添加到我喜欢的音乐" {
-		t.Fatalf("liked %v, toast %q", a.liked[7], a.toast)
+	if !a.liked[7] || a.toast.Get() != "已添加到我喜欢的音乐" {
+		t.Fatalf("liked %v, toast %q", a.liked[7], a.toast.Get())
 	}
 	a.likeCurrent()
-	if a.liked[7] || a.toast != "已取消喜欢" {
-		t.Fatalf("unliked: liked %v, toast %q", a.liked[7], a.toast)
+	if a.liked[7] || a.toast.Get() != "已取消喜欢" {
+		t.Fatalf("unliked: liked %v, toast %q", a.liked[7], a.toast.Get())
 	}
 	// An episode playing: the episode, not its audio.
 	likeProgram = func(int64, bool) error { return nil }

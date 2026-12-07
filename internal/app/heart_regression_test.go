@@ -90,14 +90,14 @@ func TestLikeRefusalSaysWhy(t *testing.T) {
 	delete(a.liked, tr.ID)
 	a.toggleLike(&tr)
 	a.likeAnswered(a.accountGen, tr.ID, true, &netease.RefusedError{Op: "like", Code: 400, Msg: "歌单已满"})
-	if a.liked[tr.ID] || a.toast != "操作失败：歌单已满" {
-		t.Fatalf("liked %t, toast %q", a.liked[tr.ID], a.toast)
+	if a.liked[tr.ID] || a.toast.Get() != "操作失败：歌单已满" {
+		t.Fatalf("liked %t, toast %q", a.liked[tr.ID], a.toast.Get())
 	}
 	a.likeEdits = nil
 	a.toggleLike(&tr)
 	a.likeAnswered(a.accountGen, tr.ID, true, errors.New("timeout"))
-	if a.toast != "操作失败，已恢复原状态，请稍后重试" {
-		t.Fatalf("toast %q", a.toast)
+	if a.toast.Get() != "操作失败，已恢复原状态，请稍后重试" {
+		t.Fatalf("toast %q", a.toast.Get())
 	}
 }
 
