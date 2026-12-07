@@ -144,7 +144,6 @@ func roundButton(size float32, color style.Color, label string) ui.Element {
 	bg := style.Transparent
 	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 
-
 	b.Style(style.Hover(style.Background(style.RGBA(128, 128, 128, 0.14))))
 	b.Style(ui.Animate(&ui.Transition{Colors: true, Animation: motionHover}))
 	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
@@ -185,7 +184,6 @@ func pillBase(bg, fg style.Color) ui.Element {
 	b := ui.ButtonBase().Style(style.Height(36), style.Padding(0, 18, 0, 18), style.Gap(8), style.Radius(999), style.Align(style.Center), style.TextColor(fg))
 	fill := bg
 	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-
 
 	b.Style(style.Hover(style.Background(bg.Mix(style.RGB(255, 255, 255), 0.12))))
 	b.Style(ui.Animate(&ui.Transition{Colors: true, Animation: motionHover}))

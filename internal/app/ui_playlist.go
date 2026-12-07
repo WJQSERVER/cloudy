@@ -686,7 +686,6 @@ func (a *app) listTools(tracks, shown []netease.Track) {
 		bg := p.hover
 		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 
-
 		sort.Style(mygostyle.Hover(mygostyle.Background(p.press)))
 		sort.Style(ui.Animate(&ui.Transition{Colors: true, Animation: ui.Animation{Duration: 100 * time.Millisecond}}))
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state

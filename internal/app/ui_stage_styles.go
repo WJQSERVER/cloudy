@@ -39,7 +39,6 @@ func (a *app) stageStyleButton() {
 	bg, fg := mygostyle.Transparent, white.Alpha(0.55)
 	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 
-
 	b.Style(mygostyle.Hover(mygostyle.Background(white.Alpha(0.06)), mygostyle.TextColor(white.Alpha(0.8))))
 	b.Style(ui.Animate(&ui.Transition{Colors: true, Animation: motionHover}))
 	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state

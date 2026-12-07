@@ -289,7 +289,6 @@ func (a *app) homeManager(ink paneInk) {
 				fg := a.pal.accent
 				// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 
-
 				reset.Style(s.Hover(s.TextColor(fg.Mix(ink.text, 0.25))))
 				reset.Style(ui.Animate(&ui.Transition{Colors: true, Animation: motionHover}))
 				// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state

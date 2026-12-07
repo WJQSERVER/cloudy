@@ -311,7 +311,6 @@ func (a *app) togetherAvatars(size float32, color s.Color, ring s.Color) ui.Elem
 	bg := s.Transparent
 	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 
-
 	b.Style(s.Hover(s.Background(color.Alpha(0.1))))
 	b.Style(ui.Animate(&ui.Transition{Colors: true, Animation: motionHover}))
 	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state

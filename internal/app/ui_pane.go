@@ -804,7 +804,7 @@ func (a *app) plainPane(e ui.Element, onDark bool) ui.Element {
 // menuPage is how a page of a menu comes and goes: the menu itself from
 // and to the left (side -1), a list of it from and to the right (side 1),
 // sliding a little as it fades, over the pane's own time.
-func menuPage(side float32) []s.Attr {
+func menuPage(side float32) []style.Attr {
 	return appear(motionPane, false, &motion{X: 36 * side, Opacity: 1}, &motion{X: 36 * side})
 }
 

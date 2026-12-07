@@ -371,7 +371,6 @@ func (a *app) dailyPlayButton(songs []netease.Track, ours, playing bool) {
 	fill := white
 	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 
-
 	b.Style(style.Hover(style.Background(style.Hex("#f2f2f4"))))
 	b.Style(ui.Animate(&ui.Transition{Colors: true, Animation: motionHover}))
 	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state

@@ -284,7 +284,6 @@ func (a *app) queueEmpty(ink paneInk) {
 				bg := ink.hover.Alpha(0)
 				// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 
-
 				b.Style(s.Hover(s.Background(ink.hover)))
 				b.Style(ui.Animate(&ui.Transition{Colors: true, Animation: ui.Animation{Duration: 100 * time.Millisecond}}))
 				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
@@ -351,7 +350,6 @@ func (a *app) queueAddDrawer(look queueLook) {
 					FocusRing(false).Label("加入播放列表 " + name)
 				bg := look.hover.Alpha(0)
 				// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-
 
 				b.Style(s.Hover(s.Background(look.hover)))
 				b.Style(ui.Animate(&ui.Transition{Colors: true, Animation: ui.Animation{Duration: 100 * time.Millisecond}}))

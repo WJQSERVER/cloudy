@@ -824,7 +824,6 @@ func (a *app) radioChip(name string) {
 	bg, fg, cross := style.Transparent, white.Alpha(0.6), float32(0.5)
 	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 
-
 	chip.Style(style.Hover(style.Background(white.Alpha(0.12)), style.TextColor(white.Alpha(0.85)), style.Opacity(1)))
 	chip.Style(ui.Animate(&ui.Transition{Colors: true, Animation: motionHover}))
 	// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state

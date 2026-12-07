@@ -608,7 +608,6 @@ func (a *app) sidebarNowPlaying(tr *netease.Track) {
 	bg := p.hover
 	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 
-
 	card.Style(s.Hover(s.Background(p.press)))
 	card.Style(ui.Animate(&ui.Transition{Colors: true, Animation: motionHover}))
 	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state

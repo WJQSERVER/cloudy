@@ -381,7 +381,6 @@ func (a *app) deskMoreHead(lamp style.Color) {
 		bg, fg := white.Alpha(0.06), white.Alpha(0.7)
 		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 
-
 		b.Style(style.Hover(style.Background(white.Alpha(0.14)), style.TextColor(white)))
 		b.Style(ui.Animate(&ui.Transition{Colors: true, Animation: fade}))
 		// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
@@ -418,7 +417,6 @@ func (a *app) deskToggle(key, label, note string, on *bool, fit bool, lamp style
 	b := ui.ButtonBase().Key(key).Style(style.Padding(9, 10), style.Gap(12), style.Radius(14), style.Align(style.Center)).FocusRing(false).Label(label)
 	bg := style.Transparent
 	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-
 
 	b.Style(style.Hover(style.Background(white.Alpha(0.05))))
 	b.Style(ui.Animate(&ui.Transition{Colors: true, Animation: fade}))
@@ -458,22 +456,22 @@ func (a *app) deskSwitchOf(on func() bool, lamp style.Color) {
 		}
 	}
 	track := ui.Box().Key("switch").Style(
-		s.Width(38), s.Height(22), s.Radius(999), s.NoShrink(true),
-		s.Background(lit(lamp, white.Alpha(0.12))),
-		s.BorderWidth(1), s.BorderColor(lit(lamp.Mix(white, 0.3), white.Alpha(0.1))),
+		style.Width(38), style.Height(22), style.Radius(999), style.NoShrink(true),
+		style.Background(lit(lamp, white.Alpha(0.12))),
+		style.BorderWidth(1), style.BorderColor(lit(lamp.Mix(white, 0.3), white.Alpha(0.1))),
 		ui.Animate(&ui.Transition{Colors: true, Animation: fade}),
 	).PassThrough(true)
 	track.Children(func() {
 		ui.Box().Key("knob").Style(
-			s.Width(18), s.Height(18), s.Radius(999), s.Position(s.Absolute), s.Top(1),
-			s.Left(func() float32 {
+			style.Width(18), style.Height(18), style.Radius(999), style.Position(style.Absolute), style.Top(1),
+			style.Left(func() float32 {
 				if on() {
 					return 17
 				}
 				return 1
 			}),
-			s.Background(white),
-			s.Shadow(s.BoxShadow{X: 0, Y: 1, Blur: 4, Color: style.RGBA(0, 0, 0, 0.35)}),
+			style.Background(white),
+			style.Shadow(style.BoxShadow{X: 0, Y: 1, Blur: 4, Color: style.RGBA(0, 0, 0, 0.35)}),
 			ui.Animate(&ui.Transition{Pose: true, Animation: ui.Animation{Spring: ui.SpringOptions{Duration: 260 * time.Millisecond, Bounce: 0.22}}}),
 		).PassThrough(true)
 	})
