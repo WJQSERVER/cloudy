@@ -3,6 +3,9 @@ package app
 import (
 	"testing"
 
+	"github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+
 	"netease-music-mygo/internal/download"
 	"netease-music-mygo/internal/netease"
 )
@@ -87,7 +90,18 @@ func TestBackKeepsPlaylistSearch(t *testing.T) {
 		v.sort.Set(2)
 		return v
 	}()
+	// Where it scrolls is read back from a laid out container.
+	tt := ui.NewTester(func() {
+		ui.ScrollView().TrackScroll(a.pageScroll).Children(func() {
+			ui.Box().Style(style.Height(2000))
+		})
+	}, 400, 300)
+	tt.Frame()
 	a.pageScroll.ScrollTo(a.pageScroll.X(), 120)
+	tt.Frame()
+	if a.pageScroll.Y() != 120 {
+		t.Fatalf("scrolled to %v, want 120", a.pageScroll.Y())
+	}
 	a.pushHistory(a.route.Get())
 	a.keepPage()
 	a.route.Set(ar)

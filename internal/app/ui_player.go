@@ -576,17 +576,25 @@ func (a *app) transportRow(color, dim, on style.Color, size float32, noMode bool
 	ui.Row().Style(style.Gap(size*0.5), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
 		// One button goes through the modes, lit but in order.
 		if !noMode {
-			// One button goes through the modes, lit but in order, made
-			// again as the mode changes.
-			ui.DynamicOn(a.modeUI.Get, func(mode player.PlayMode) {
-				tint := on
-				if mode == player.ModeOrder {
-					tint = dim
+			// One button goes through the modes, lit but in order: its icon,
+			// name and tint follow the mode, so it stays the one button.
+			b := roundButton(size*0.62, on, "").Key("mode")
+			a.modeBtn = b
+			b.Label(func() string { return a.modeUI.Get().Name() })
+			b.Style(style.TextColor(func() style.Color {
+				if a.modeUI.Get() == player.ModeOrder {
+					return dim
 				}
-				iconButton(modeIcon(mode), size*0.62, tint, mode.Name()).Key("mode").OnClick(func() {
-					a.setMode(pl.CycleMode())
-					a.say("mode", pl.Mode().Name())
+				return on
+			}))
+			b.Children(func() {
+				ui.DynamicOn(a.modeUI.Get, func(mode player.PlayMode) {
+					ui.Icon(modeIcon(mode)).Style(style.Width(size*0.62), style.Height(size*0.62))
 				})
+			})
+			b.OnClick(func() {
+				a.setMode(pl.CycleMode())
+				a.say("mode", pl.Mode().Name())
 			})
 		}
 		// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key

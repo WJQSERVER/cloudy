@@ -48,8 +48,9 @@ func TestModeToastsReplaceEachOther(t *testing.T) {
 	tt := ui.NewTester(a.view, 1180, 780)
 	tt.Frame()
 	for range 2 {
-		r, ok := tt.Find(a.pl.Mode().Name())
-		if !ok {
+		// The button itself, not the toast that says its name too.
+		r := a.modeBtn.Bounds()
+		if r.W <= 0 {
 			t.Fatalf("no mode button for %s", a.pl.Mode().Name())
 		}
 		tt.ClickAt(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})

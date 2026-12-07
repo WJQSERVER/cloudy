@@ -164,7 +164,10 @@ func (a *app) searchField() {
 				cb.Empty(func() {})
 				a.suggestList(q, s.items, func(key, value, label string) ui.Element {
 					it := cb.Item(value).Label(label)
-					it.OnClick(func() { a.choose(key, q.Peek()) })
+					// The query as the row was made: choosing it sets the
+					// field to its value before this runs.
+					typed := strings.TrimSpace(q.Peek())
+					it.OnClick(func() { a.choose(key, typed) })
 					return it
 				}, func() {
 					iconButton(iconTrash, 14, p.muted, "清空搜索历史").KeepFocus().OnClick(func() {

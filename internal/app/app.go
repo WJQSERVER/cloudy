@@ -182,6 +182,7 @@ type app struct {
 	trackList   *ui.ListElement[int, any]
 	heldArt     map[any]*artwork            // the last cover shown for each row key, kept alive
 	modeUI      *ui.Signal[player.PlayMode] // the play mode, which the button shows
+	modeBtn     ui.Element                  // the play mode's button
 	trackLayout trackRowLayout
 	trackRow    []int // the row of trackList each song shown is at
 	groupRow    []int // the row of trackList each album's title is at, sorted by album
