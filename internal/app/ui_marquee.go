@@ -83,7 +83,7 @@ func (a *app) marqueeLine(key, text string, size float32, weight int, spacing fl
 	}
 	box.Children(func() {
 		// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-		label = ui.Text(text).Style(style.FontSize(size), style.FontWeight(style.Weight(weight)), style.LetterSpacing(spacing), style.NoWrap(true)).Translate(-off, 0)
+		label = ui.Text(text).Style(style.FontSize(size), style.FontWeight(style.Weight(weight)), style.LetterSpacing(spacing), style.NoWrap(true)).Style(s.Translate(-off, 0))
 	})
 	return box, label
 }

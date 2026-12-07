@@ -511,7 +511,7 @@ func (a *app) homeDeck(now time.Time) {
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if shown > 0.005 {
 			// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
-			hint.Style(ui.LiveOpacity(shown)).Translate(0, -6*(1-shown))
+			hint.Style(ui.LiveOpacity(shown)).Style(s.Translate(0, -6*(1-shown)))
 			hint.Children(func() {
 				ui.Row().Style(s.Height(30), s.Padding(0, 14, 0, 14), s.Gap(6), s.Radius(999), s.Align(s.Center), s.Background(s.RGBA(24, 24, 28, 0.9)), s.TextColor(white), s.Shadow(s.BoxShadow{X: 0, Y: 8, Blur: 20, Spread: -8, Color: s.RGBA(0, 0, 0, 0.4)})).Children(func() {
 					ui.Icon(iconUp).Style(s.Width(13), s.Height(13))

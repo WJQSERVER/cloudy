@@ -305,7 +305,7 @@ func (a *app) queueDialog(q *queueWindow, entries []queueEntry, waiting, failed 
 		// As tall as what it lists, up to what the window has room for:
 		// three songs are not lost in a tall empty pane.
 		tall := min(560, h-80)
-		panel.Style(s.Width(min(680, w-80))).Height(min(tall, max(300, 170+float32(len(entries))*66))).TextColor(ink.text)
+		panel.Style(s.Width(min(680, w-80))).Style(s.Height(min(tall, max(300, 170+float32(len(entries))*66)))).Style(s.TextColor(ink.text))
 		a.dialogPane(panel, 26, false)
 		panel.Children(func() {
 			dialogHeader(ink, spec.title, sub, func() { q.open = false })

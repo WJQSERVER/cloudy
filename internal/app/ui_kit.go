@@ -133,7 +133,7 @@ func playPause(b ui.Element, playing bool, size float32) {
 			s := 0.4 + 0.6*icon.shown
 			// TODO(mygo 1.0): .Opacity(min(icon.shown, 1)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Opacity(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-			ui.Icon(icon.svg).Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Width(size), style.Height(size), style.Opacity(min(icon.shown, 1))).Scale(s, s)
+			ui.Icon(icon.svg).Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Width(size), style.Height(size), style.Opacity(min(icon.shown, 1))).Style(s.ScaleX(s), s.ScaleY(s))
 		}
 	})
 }
@@ -557,7 +557,7 @@ func (a *app) segmentedOf(name string, selected *int, segs []segment, active boo
 			// TODO(mygo 1.0): .Center is an attribute now: put s.Align(s.Center), s.Justify(s.Center) in the element's Style, given a signal or a function of the state
 			// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
 			// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
-			seg := parts.Segment().Width(width).Height(height - 2*inset).Center().Radius(999).Label(s.label)
+			seg := parts.Segment().Style(s.Width(width)).Style(s.Height(height - 2*inset)).Center().Radius(999).Label(s.label)
 			if s.icon != nil {
 				seg.Tooltip(s.label)
 			} else if s.tip != "" {

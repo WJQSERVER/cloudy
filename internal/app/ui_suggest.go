@@ -126,11 +126,11 @@ func (a *app) searchField() {
 		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		field.Style(style.Background(p.bg)).Shadow(0, 0, 0, 3, p.accent.Alpha(0.25)).Border(1, p.accent.Alpha(0.6))
+		field.Style(style.Background(p.bg)).Style(style.Shadow(style.BoxShadow{X: 0, Y: 0, Blur: 0, Spread: 3, Color: p.accent.Alpha(0.25)})).Style(style.BorderWidth(1), style.BorderColor(p.accent.Alpha(0.6)))
 	} else {
 		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		field.Style(style.Background(p.hover)).Border(1, p.hairline)
+		field.Style(style.Background(p.hover)).Style(style.BorderWidth(1), style.BorderColor(p.hairline))
 	}
 	field.Children(func() {
 		// TODO(mygo 1.0): searchButton no longer takes a context: give the key to the element it makes with .Key

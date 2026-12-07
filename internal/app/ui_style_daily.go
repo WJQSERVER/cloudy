@@ -474,7 +474,7 @@ func (a *app) stylePickerDialog() {
 	a.dialog("style-picker", 0.35, &s.open, func(panel ui.Element) {
 		a.dialogPane(panel, 26, false)
 		ink := a.inkOn(false)
-		panel.Style(s.Width(560)).TextColor(ink.text)
+		panel.Style(s.Width(560)).Style(s.TextColor(ink.text))
 		dialogHeader(ink, "选择风格", "同一类里可以多选，和网易云官方客户端同步", func() { s.open = false })
 		ui.Column().Style(mygostyle.Padding(0, 28), mygostyle.Gap(16), mygostyle.MinHeight(250)).Children(func() {
 			// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic

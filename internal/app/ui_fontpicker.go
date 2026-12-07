@@ -64,7 +64,7 @@ func (a *app) fontPickerDialog() {
 	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
 	w, h := c.Size()
 	a.dialog("font-picker", 0.35, &p.open, func(panel ui.Element) {
-		panel.Style(s.Width(min(560, w-80))).Height(min(640, h-56)).TextColor(ink.text)
+		panel.Style(s.Width(min(560, w-80))).Style(s.Height(min(640, h-56))).Style(s.TextColor(ink.text))
 		a.dialogPane(panel, 26, false)
 		panel.Children(func() {
 			title := "选择界面字体"
@@ -78,11 +78,11 @@ func (a *app) fontPickerDialog() {
 				// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
 				// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(…) in the element's Style, given a signal or a function of the state
 				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-				field.Style(s.Background(a.pal.bg)).Shadow(0, 0, 0, 3, a.pal.accent.Alpha(0.25)).Border(1, a.pal.accent.Alpha(0.6))
+				field.Style(s.Background(a.pal.bg)).Style(s.Shadow(s.BoxShadow{X: 0, Y: 0, Blur: 0, Spread: 3, Color: a.pal.accent.Alpha(0.25)})).Style(s.BorderWidth(1), s.BorderColor(a.pal.accent.Alpha(0.6)))
 			} else {
 				// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
 				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-				field.Style(s.Background(ink.hover)).Border(1, ink.line)
+				field.Style(s.Background(ink.hover)).Style(s.BorderWidth(1), s.BorderColor(ink.line))
 			}
 			field.Children(func() {
 				// TODO(mygo 1.0): .TextColor(ink.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})

@@ -84,7 +84,7 @@ func (a *app) downloadConfirmDialog() {
 	d := &a.dl.confirm
 	a.dialog("download-confirm", 0.35, &d.open, func(panel ui.Element) {
 		ink := a.inkOn(false)
-		panel.Style(s.Width(420)).TextColor(ink.text)
+		panel.Style(s.Width(420)).Style(s.TextColor(ink.text))
 		a.dialogPane(panel, 26, false)
 		panel.Children(func() {
 			n := len(d.fresh)

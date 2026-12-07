@@ -386,7 +386,7 @@ func (a *app) deskMoreHead(lamp style.Color) {
 		// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-		b.Style(style.Background(b.AnimateColor("bg", bg, fade))).TextColor(b.AnimateColor("fg", fg, fade)).Children(func() {
+		b.Style(style.Background(b.AnimateColor("bg", bg, fade))).Style(style.TextColor(b.AnimateColor("fg", fg, fade))).Children(func() {
 			ui.Icon(iconX).Style(style.Width(11), style.Height(11))
 		})
 		b.OnClick(func() {

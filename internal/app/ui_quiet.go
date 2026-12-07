@@ -127,7 +127,9 @@ func quietUnder(e ui.Element, dim float32) ui.Element {
 // quietCard shows the hot comment kept, top down the pane, as far in as
 // dim.
 func (a *app) quietCard(dim, top float32) {
-	a.hotCard(dim, 22, func(card ui.Element) { card.Style(s.Position(s.Absolute)).Top(top).Left(0).Right(24) })
+	a.hotCard(dim, 22, func(card ui.Element) {
+		card.Style(s.Position(s.Absolute)).Style(s.Top(top)).Style(s.Left(0)).Style(s.Right(24))
+	})
 }
 
 // stageQuiet shows the hot comment kept in the middle of the stage, w
@@ -162,7 +164,7 @@ func (a *app) hotCard(dim, size float32, place func(ui.Element)) {
 	in := card.AnimateTo("in", 1, ui.Animation{Spring: ui.SpringOptions{Duration: 700 * time.Millisecond, Bounce: 0.1}})
 	// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
 	// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
-	card.Style(ui.LiveOpacity(min(dim, max(0, in)))).Translate(0, (1-in)*16)
+	card.Style(ui.LiveOpacity(min(dim, max(0, in)))).Style(s.Translate(0, (1-in)*16))
 	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	if card.Hovered() {
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state

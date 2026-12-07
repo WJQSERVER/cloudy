@@ -271,7 +271,7 @@ func (a *app) trayPopupView() {
 		ui.ButtonBase().Key("dismiss").Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0)).
 			Label("关闭托盘菜单").FocusRing(false).OnClick(a.closeTrayPopup)
 		inset := func(e ui.Element) ui.Element {
-			return e.Style(style.Position(style.Absolute)).Top(trayPopupMargin).Left(trayPopupMargin).Right(trayPopupMargin).Bottom(trayPopupMargin)
+			return e.Style(style.Position(style.Absolute)).Style(style.Top(trayPopupMargin)).Style(style.Left(trayPopupMargin)).Style(style.Right(trayPopupMargin)).Style(style.Bottom(trayPopupMargin))
 		}
 		// Match the panes' enter curve and scale using Jump+AnimateTo: a brand-new
 		// flyout window has no prior-frame parent, so ElementTransition.Enter does
@@ -309,7 +309,7 @@ func (a *app) trayPopupView() {
 				// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
 				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 				// TODO(mygo 1.0): .Radius is an attribute now: put s.Radius(…) in the element's Style, given a signal or a function of the state
-				card.Style(style.Radius(20)).Background(bg).Border(.5, edge)
+				card.Style(style.Radius(20)).Style(style.Background(bg)).Style(style.BorderWidth(.5), style.BorderColor(edge))
 			}
 			// Its shadow ends within the window's margin: the panes' own, of
 			// a window with room around it, was cut off square at its edges (#22).

@@ -109,7 +109,7 @@ func (a *app) settingsPanel() {
 	ink := a.inkOn(false)
 	a.settingsView.drawn = a.dialogProgress("settings", 0.3, &a.settingsView.open, func(panel ui.Element, _ float32, _ bool) {
 		// It grows from the corner of who listens, whose row opens it.
-		panel.Style(style.Width(min(940, w-48))).Height(max(h-72, 320)).TextColor(ink.text).Label("设置")
+		panel.Style(style.Width(min(940, w-48))).Style(style.Height(max(h-72, 320))).Style(style.TextColor(ink.text)).Label("设置")
 		a.dialogPane(panel, 26, false)
 		panel.Children(func() {
 			a.scalingBody(func() {
@@ -137,7 +137,7 @@ func (a *app) globalGlassDialog() {
 	}
 	a.dialog("confirm-global-glass", 0.25, &sv.confirmGlass, func(panel ui.Element) {
 		ink := a.inkOn(false)
-		panel.Style(style.Width(410)).TextColor(ink.text).Label("全局液态玻璃确认")
+		panel.Style(style.Width(410)).Style(style.TextColor(ink.text)).Label("全局液态玻璃确认")
 		a.dialogPane(panel, 26, false)
 		panel.Children(func() {
 			dialogHeader(ink, "开启全局液态玻璃？", "", func() { sv.confirmGlass = false })
@@ -216,7 +216,7 @@ func (a *app) settingsNavItems(ink paneInk, searching bool) {
 			// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 			// TODO(mygo 1.0): .Radius is an attribute now: put s.Radius(…) in the element's Style, given a signal or a function of the state
 			// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
-			button.Style(style.Padding(8, 10)).Radius(14).Margin(0, 0, 12, 0)
+			button.Style(style.Padding(8, 10)).Style(style.Radius(14)).Style(style.Margin(0, 0, 12, 0))
 		} else {
 			// TODO(mygo 1.0): .Radius is an attribute now: put s.Radius(…) in the element's Style, given a signal or a function of the state
 			// TODO(mygo 1.0): .PaddingX is an attribute now: put s.PaddingX(…) in the element's Style, given a signal or a function of the state
@@ -237,7 +237,7 @@ func (a *app) settingsNavItems(ink paneInk, searching bool) {
 		// At once, as the page it names changes at once.
 		// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		button.Style(style.Background(bg)).TextColor(ink.text)
+		button.Style(style.Background(bg)).Style(style.TextColor(ink.text))
 		button.Children(func() {
 			if account {
 				name, sub := "未登录", "登录网易云账号"
@@ -393,7 +393,7 @@ func (k *settingsKit) card(rows func()) {
 	} else {
 		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Radius is an attribute now: put s.Radius(…) in the element's Style, given a signal or a function of the state
-		card.Style(style.Radius(20)).Border(0.5, edge)
+		card.Style(style.Radius(20)).Style(style.BorderWidth(0.5), style.BorderColor(edge))
 	}
 	card.Children(rows)
 	k.rows = n
@@ -443,7 +443,7 @@ func (k *settingsKit) rowOf(r settingRow, control func()) {
 	// TODO(mygo 1.0): .AlignItems is an attribute now: put s.Align(…) in the element's Style, given a signal or a function of the state
 	// TODO(mygo 1.0): .Gap is an attribute now: put s.Gap(…) in the element's Style, given a signal or a function of the state
 	// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
-	row.Style(style.Padding(11, 20, 11, left)).Gap(20).AlignItems(style.Center).MinHeight(62).
+	row.Style(style.Padding(11, 20, 11, left)).Style(style.Gap(20)).AlignItems(style.Center).MinHeight(62).
 		Draw(func(p *ui.Painter, b ui.Rect) {
 			rowLit(p, b, r.opens)
 			if !first {
@@ -502,7 +502,7 @@ func (k *settingsKit) plainRow(r settingRow, first bool, control func()) {
 	// TODO(mygo 1.0): .AlignItems is an attribute now: put s.Align(…) in the element's Style, given a signal or a function of the state
 	// TODO(mygo 1.0): .Gap is an attribute now: put s.Gap(…) in the element's Style, given a signal or a function of the state
 	// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
-	row.Style(style.Padding(4, 12, 4, 16)).Gap(16).AlignItems(style.Center).MinHeight(48).
+	row.Style(style.Padding(4, 12, 4, 16)).Style(style.Gap(16)).AlignItems(style.Center).MinHeight(48).
 		Draw(func(p *ui.Painter, b ui.Rect) {
 			rowLit(p, b, r.opens)
 			if !first {
@@ -605,7 +605,7 @@ func settingAction(ink paneInk, accent style.Color, label string, icon *ui.SVG, 
 	// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
 	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-	b.Style(style.Background(b.AnimateColor("bg", bg, motionHover))).TextColor(b.AnimateColor("fg", fg, motionHover))
+	b.Style(style.Background(b.AnimateColor("bg", bg, motionHover))).Style(style.TextColor(b.AnimateColor("fg", fg, motionHover)))
 	if disabled {
 		// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
 		b.Style(ui.LiveOpacity(0.4))
@@ -704,7 +704,7 @@ func (k *settingsKit) addRow(key, label string, run func()) {
 		if !first {
 			p.Fill(ui.Rect{X: r.X + 16, Y: r.Y, W: r.W - 16, H: 1}, line, 0)
 		}
-	}).TextColor(accent).Children(func() {
+	}).Style(style.TextColor(accent)).Children(func() {
 		ui.Icon(c, iconPlus).Style(style.Width(14), style.Height(14), style.NoShrink(true))
 		ui.Text(c, label).Style(style.FontSize(14), style.FontWeight(500))
 	})
@@ -728,7 +728,7 @@ func settingButton(ink paneInk, label string, icon *ui.SVG, disabled, danger boo
 	// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
 	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-	b.Style(style.Background(b.AnimateColor("bg", bg, motionHover))).Border(0.5, ink.line).TextColor(fg)
+	b.Style(style.Background(b.AnimateColor("bg", bg, motionHover))).Style(style.BorderWidth(0.5), style.BorderColor(ink.line)).Style(style.TextColor(fg))
 	if disabled {
 		// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
 		b.Style(ui.LiveOpacity(0.45))

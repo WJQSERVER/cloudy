@@ -220,7 +220,7 @@ func (a *app) signOutDialog() {
 	a.dialog("sign-out", 0.35, &a.signingOut, func(panel ui.Element) {
 		a.dialogPane(panel, 26, false)
 		ink := a.inkOn(false)
-		panel.Style(mygostyle.Width(400)).TextColor(ink.text)
+		panel.Style(mygostyle.Width(400)).Style(mygostyle.TextColor(ink.text))
 		name := ""
 		if a.profile != nil {
 			name = "“" + a.profile.Nickname + "”"
@@ -247,7 +247,7 @@ func (a *app) loginDialog() {
 	l := &a.login
 	a.dialog("login", 0.35, &l.open, func(panel ui.Element) {
 		a.dialogPane(panel, 26, false)
-		panel.Style(mygostyle.Width(340)).Padding(28, 28, 26, 28).Gap(6).AlignItems(mygostyle.Center)
+		panel.Style(mygostyle.Width(340)).Style(mygostyle.Padding(28, 28, 26, 28)).Style(mygostyle.Gap(6)).AlignItems(mygostyle.Center)
 		if l.cookie && !l.finished {
 			a.cookieLogin(panel)
 			return
@@ -581,7 +581,7 @@ func (a *app) myPlaylists(title string, lists []netease.Playlist, mine bool, col
 			// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
 			// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-			ui.Icon(iconDown).Style(mygostyle.Width(12), mygostyle.Height(12), mygostyle.TextColor(p.faint)).Rotate(b.AnimateTo("turn", turn, motionFast))
+			ui.Icon(iconDown).Style(mygostyle.Width(12), mygostyle.Height(12), mygostyle.TextColor(p.faint)).Style(mygostyle.Rotate(b.AnimateTo("turn", turn, motionFast)))
 		})
 		// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
 		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })

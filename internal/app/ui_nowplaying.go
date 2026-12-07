@@ -114,7 +114,7 @@ func (a *app) nowPlayingLayer(open, settled bool) {
 		// TODO(mygo 1.0): .Right is an attribute now: put s.Right(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Left is an attribute now: put s.Left(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Top is an attribute now: put s.Top(…) in the element's Style, given a signal or a function of the state
-		layer.Style(style.Top(0)).Left(0).Right(0).Bottom(0).Invisible()
+		layer.Style(style.Top(0)).Style(style.Left(0)).Style(style.Right(0)).Style(style.Bottom(0)).Invisible()
 		a.queueAt, a.wallState.track, a.wallState.find = -1, 0, wallFind{}
 		a.npK = 0
 		return
@@ -132,7 +132,7 @@ func (a *app) nowPlayingLayer(open, settled bool) {
 	// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
 	// TODO(mygo 1.0): .Top is an attribute now: put s.Top(…) in the element's Style, given a signal or a function of the state
 	// TODO(mygo 1.0): .Left is an attribute now: put s.Left(…) in the element's Style, given a signal or a function of the state
-	layer.Style(style.Left(r.X)).Top(r.Y).Width(r.W).Height(r.H)
+	layer.Style(style.Left(r.X)).Style(style.Top(r.Y)).Style(style.Width(r.W)).Style(style.Height(r.H))
 	if k < 1 {
 		// TODO(mygo 1.0): .Clip is an attribute now: put s.Overflow(s.Clip) in the element's Style, given a signal or a function of the state
 		layer.Clip()
@@ -431,9 +431,9 @@ func (a *app) nowPlayingBody(tr *netease.Track, art *artwork, accent style.Color
 						// it: it fades out beside the cover, and in under it.
 						infoEl = ui.Column().Key("np-info").Style(style.Position(style.Absolute), style.Gap(4))
 						if k < 0.5 {
-							infoEl.Style(style.Left(cover + 16)).Top((max(cover, infoH) - infoH) / 2).Width(max(40, inner-cover-16)).Style(ui.LiveOpacity(1 - k*2))
+							infoEl.Style(style.Left(cover + 16)).Style(style.Top((max(cover, infoH) - infoH) / 2)).Style(style.Width(max(40, inner-cover-16))).Style(ui.LiveOpacity(1 - k*2))
 						} else {
-							infoEl.Style(style.Left(0)).Top(cover + npTitleGap).Width(inner).Style(ui.LiveOpacity(k*2 - 1))
+							infoEl.Style(style.Left(0)).Style(style.Top(cover + npTitleGap)).Style(style.Width(inner)).Style(ui.LiveOpacity(k*2 - 1))
 						}
 						infoEl.Children(info)
 					})
@@ -827,7 +827,7 @@ func (a *app) radioChip(name string) {
 	// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
 	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-	chip.Style(style.Background(chip.AnimateColor("bg", bg, motionHover))).TextColor(fg)
+	chip.Style(style.Background(chip.AnimateColor("bg", bg, motionHover))).Style(style.TextColor(fg))
 	chip.Children(func() {
 		ui.Icon(icon).Style(style.Width(12), style.Height(12))
 		ui.Text(radioLabel(name)).Style(style.FontSize(11.5), style.FontWeight(700), style.LetterSpacing(0.3))
@@ -1120,7 +1120,7 @@ func (a *app) timedLines(scroll ui.Element, lines []lyrics.Line, pos time.Durati
 	view := scroll.LayoutBounds()
 	scroll.Children(func() {
 		// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-		ui.Column().Style(style.Gap(6)).Translate(0, -lag).Children(func() {
+		ui.Column().Style(style.Gap(6)).Style(style.Translate(0, -lag)).Children(func() {
 			for i, l := range lines {
 				l = a.npLine(l)
 				align := style.Start
@@ -1184,14 +1184,14 @@ func (a *app) timedLines(scroll ui.Element, lines []lyrics.Line, pos time.Durati
 					dy = max(-0.8*r, min(0.8*r, dy))
 					dx := float32(math.Sqrt(float64(r*r - dy*dy)))
 					angle := float32(math.Atan2(float64(dy), float64(dx))) * (0.45 * 180 / math.Pi)
-					line.Style(style.Rotate(angle*st.tilt)).Translate(max(0, st.arcInset-(r-dx))*st.tilt, 0)
+					line.Style(style.Rotate(angle * st.tilt)).Style(style.Translate(max(0, st.arcInset-(r-dx))*st.tilt, 0))
 				}
 				if bounds := line.LayoutBounds(); st.drumR > 0 && bounds.H > 0 {
 					d := npDrumAt(bounds.Y+bounds.H/2-st.arcY, st.drumR)
 					// Its light follows the drum frame by frame, not on the
 					// fade's curve, which would lag behind it turning.
 					// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
-					line.Style(style.Translate(0, d.shift)).Scale(d.scale, d.scale*d.squash).Style(ui.LiveOpacity(d.light * edge))
+					line.Style(style.Translate(0, d.shift)).Style(style.ScaleX(d.scale), style.ScaleY(d.scale*d.squash)).Style(ui.LiveOpacity(d.light * edge))
 				}
 				line.AnimatePose(style.Transform{Scale: scale}, a.npLineMotion())
 				glows := on && a.settings.NpLight && !st.quiet

@@ -77,11 +77,11 @@ func (a *app) paneSurfaceAt(e ui.Element, radius float32, onDark bool, basis flo
 func (a *app) frostPane(e ui.Element, onDark bool, basis float32) ui.Element {
 	switch {
 	case a.pal.dark:
-		return e.Material(glass.Glass{Tint: style.RGBA(14, 14, 18, 0.62), Basis: basis}).Border(0.5, white.Alpha(0.14))
+		return e.Material(glass.Glass{Tint: style.RGBA(14, 14, 18, 0.62), Basis: basis}).Style(style.BorderWidth(0.5), style.BorderColor(white.Alpha(0.14)))
 	case onDark:
-		return e.Material(glass.Glass{Tint: style.RGBA(14, 14, 18, 0.86), Basis: basis}).Border(0.5, white.Alpha(0.14))
+		return e.Material(glass.Glass{Tint: style.RGBA(14, 14, 18, 0.86), Basis: basis}).Style(style.BorderWidth(0.5), style.BorderColor(white.Alpha(0.14)))
 	}
-	return e.Material(glass.Glass{Tint: style.RGBA(250, 250, 252, 0.58), Basis: basis}).Border(0.5, style.RGBA(0, 0, 0, 0.1))
+	return e.Material(glass.Glass{Tint: style.RGBA(250, 250, 252, 0.58), Basis: basis}).Style(style.BorderWidth(0.5), style.BorderColor(style.RGBA(0, 0, 0, 0.1)))
 }
 
 // A menuAction is a row of a menu: what it does, or more rows it opens.
@@ -388,7 +388,7 @@ func (a *app) menuOverlay() {
 			spec.rest = h // its pages rest on its bottom, by its button
 		}
 		shape, _ := a.growPane(spec, func(panel ui.Element) {
-			panel.Style(style.Padding(6)).Gap(1).TextColor(ink.text).Role(ui.RoleMenu).FocusGroup(ui.Vertical).Label("菜单")
+			panel.Style(style.Padding(6)).Style(style.Gap(1)).Style(style.TextColor(ink.text)).Role(ui.RoleMenu).FocusGroup(ui.Vertical).Label("菜单")
 			panel.Children(func() {
 				// The menu and a list of it are pages: the list comes in from the
 				// right as the menu goes out to the left, and back the other way.
@@ -679,7 +679,7 @@ func (a *app) paneSelect(label string, selected *string, options []string, famil
 			needsTag(*selected)
 			// TODO(mygo 1.0): .TextColor(ink.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-			ui.Icon(iconDown).Style(style.Width(12), style.Height(12), style.NoShrink(true), style.TextColor(ink.faint)).Rotate(sel.Trigger.AnimateTo("turn", turn, motionHover))
+			ui.Icon(iconDown).Style(style.Width(12), style.Height(12), style.NoShrink(true), style.TextColor(ink.faint)).Style(style.Rotate(sel.Trigger.AnimateTo("turn", turn, motionHover)))
 		})
 	} else {
 		bg := ink.hover
@@ -704,10 +704,10 @@ func (a *app) paneSelect(label string, selected *string, options []string, famil
 	from := sel.Trigger.Bounds()
 	list := func(item func(o string) ui.Element, after func()) func(body ui.Element) {
 		return func(body ui.Element) {
-			body.Style(style.Padding(pad)).Gap(rowGap)
+			body.Style(style.Padding(pad)).Style(style.Gap(rowGap))
 			body.Children(func() {
 				for _, o := range options {
-					row := item(o).Height(rowH).PaddingX(10).Gap(8).Radius(14).AlignItems(style.Center)
+					row := item(o).Style(style.Height(rowH)).PaddingX(10).Gap(8).Radius(14).AlignItems(style.Center)
 					row.Children(func() {
 						font(ui.Text(o).Style(style.FontSize(13), style.SingleLine(true), style.Grow(1), style.Shrink(1), style.MinWidth(0)), o)
 						needsTag(o)
@@ -724,7 +724,7 @@ func (a *app) paneSelect(label string, selected *string, options []string, famil
 		}
 	}
 	sel.Popup(func(panel ui.Element) {
-		panel.Style(style.Width(190)).Margin(6, 0, 0, 0).TextColor(ink.text)
+		panel.Style(style.Width(190)).Style(style.Margin(6, 0, 0, 0)).Style(style.TextColor(ink.text))
 		a.growInside(panel, key, grown, true, from, 16, 20, 190, 0, func(body ui.Element) {
 			// The highlight slides from row to row under the pointer,
 			// rising into a lens of liquid glass on its way, or as its row
@@ -794,9 +794,9 @@ func (a *app) paneToasts() {
 // plainPane paints e as a pane with no glass: solid, with a hairline.
 func (a *app) plainPane(e ui.Element, onDark bool) ui.Element {
 	if onDark || a.pal.dark {
-		return e.Style(style.Background(style.Hex("#232327"))).Border(0.5, white.Alpha(0.12))
+		return e.Style(style.Background(style.Hex("#232327"))).Style(style.BorderWidth(0.5), style.BorderColor(white.Alpha(0.12)))
 	}
-	return e.Style(style.Background(style.Hex("#f6f6f8"))).Border(0.5, style.RGBA(0, 0, 0, 0.12))
+	return e.Style(style.Background(style.Hex("#f6f6f8"))).Style(style.BorderWidth(0.5), style.BorderColor(style.RGBA(0, 0, 0, 0.12)))
 }
 
 // TODO(mygo 1.0): an element's transition is the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…) in 1.0: as the old one, name Position, Size, Colors and Shadow where it named nothing, and give it Animation: ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.EaseOut} where it had no Duration (see docs/ui/migration.md#animation)

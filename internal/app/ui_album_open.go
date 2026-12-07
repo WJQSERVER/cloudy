@@ -130,7 +130,7 @@ func (a *app) albumHead(g albumGroup, tracks []netease.Track) {
 		back.Children(func() {
 			// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-			ui.Icon(iconDown).Style(s.Width(14), s.Height(14), s.TextColor(p.muted)).Rotate(90)
+			ui.Icon(iconDown).Style(s.Width(14), s.Height(14), s.TextColor(p.muted)).Style(s.Rotate(90))
 			// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text("全部专辑").Style(s.FontSize(12.5), s.TextColor(p.muted))
 		})

@@ -722,7 +722,7 @@ func (a *app) playerBar(foreground float32) {
 		// TODO(mygo 1.0): .Bottom is an attribute now: put s.Bottom(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Right is an attribute now: put s.Right(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Left is an attribute now: put s.Left(…) in the element's Style, given a signal or a function of the state
-		bar.Style(style.Left(glassBarSide)).Right(glassBarSide).Bottom(glassBarFoot).Height(glassH).Padding(0, 20, 0, glassBarInset).
+		bar.Style(style.Left(glassBarSide)).Style(style.Right(glassBarSide)).Style(style.Bottom(glassBarFoot)).Style(style.Height(glassH)).Style(style.Padding(0, 20, 0, glassBarInset)).
 			Radius(glassH/2).Shadow(0, 6, 24, -6, style.RGBA(0, 0, 0, 0.3))
 		if liquid {
 			bar.Material(a.barMaterial(p.dark))
@@ -735,7 +735,7 @@ func (a *app) playerBar(foreground float32) {
 		// TODO(mygo 1.0): .Bottom is an attribute now: put s.Bottom(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Right is an attribute now: put s.Right(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Left is an attribute now: put s.Left(…) in the element's Style, given a signal or a function of the state
-		bar.Style(style.Left(0)).Right(0).Bottom(0).Height(playerBarHeight).PaddingX(20)
+		bar.Style(style.Left(0)).Style(style.Right(0)).Style(style.Bottom(0)).Style(style.Height(playerBarHeight)).PaddingX(20)
 	}
 	bar.Children(func() {
 		// What plays, with the heart and the comments.
@@ -784,7 +784,7 @@ func (a *app) playerBar(foreground float32) {
 					if hovered {
 						ui.Box().Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0), style.Radius(cover), style.Align(style.Center), style.Justify(style.Center), style.Background(style.RGBA(0, 0, 0, 0.35)), style.TextColor(style.RGB(255, 255, 255))).Children(func() {
 							// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-							ui.Icon(iconDown).Style(style.Width(18), style.Height(18)).Rotate(180)
+							ui.Icon(iconDown).Style(style.Width(18), style.Height(18)).Style(style.Rotate(180))
 						})
 					}
 				})

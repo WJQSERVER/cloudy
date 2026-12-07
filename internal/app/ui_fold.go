@@ -37,7 +37,7 @@ func (a *app) foldButton(open bool, n int) bool {
 		// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
 		// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-		ui.Icon(iconDown).Style(s.Width(12), s.Height(12), s.TextColor(p.muted)).Rotate(b.AnimateTo("turn", turn, motionFast))
+		ui.Icon(iconDown).Style(s.Width(12), s.Height(12), s.TextColor(p.muted)).Style(s.Rotate(b.AnimateTo("turn", turn, motionFast)))
 	})
 	// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 	return b.Clicked()

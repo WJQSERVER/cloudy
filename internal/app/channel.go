@@ -186,7 +186,7 @@ func (a *app) channelDialog() {
 	ink := a.inkOn(false)
 	a.dialog("channel", 0.35, &ask.open, func(panel ui.Element) {
 		a.dialogPane(panel, 26, false)
-		panel.Style(style.Width(440)).TextColor(ink.text).Label("选择发布渠道")
+		panel.Style(style.Width(440)).Style(style.TextColor(ink.text)).Label("选择发布渠道")
 		dialogHeader(ink, "选择发布渠道", "以后 Cloudy 会分两个渠道更新，选一个适合你的", func() { ask.open = false })
 		ui.Column().Style(style.Padding(0, 20), style.Gap(4)).Children(func() {
 			// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic

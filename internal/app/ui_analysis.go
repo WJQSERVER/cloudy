@@ -723,9 +723,9 @@ func (a *app) anSurface(e ui.Element, s, basis float32) bool {
 	if !a.settings.glassIn(sceneAnalysis) {
 		return false
 	}
-	e.Style(s.Radius(34*s)).Shadow(0, 18*s, 48*s, 0, style.RGBA(0, 0, 0, 0.22))
+	e.Style(s.Radius(34 * s)).Style(s.Shadow(s.BoxShadow{X: 0, Y: 18 * s, Blur: 48 * s, Spread: 0, Color: style.RGBA(0, 0, 0, 0.22)}))
 	if a.settings.frosted(sceneAnalysis) {
-		e.Material(glass.Glass{Tint: style.RGBA(255, 255, 255, 0.07), Basis: basis}).Border(1, white.Alpha(0.14))
+		e.Material(glass.Glass{Tint: style.RGBA(255, 255, 255, 0.07), Basis: basis}).Style(s.BorderWidth(1), s.BorderColor(white.Alpha(0.14)))
 	} else {
 		e.Material(a.paneGlass(true, basis, sceneAnalysis))
 	}

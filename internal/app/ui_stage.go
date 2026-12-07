@@ -361,7 +361,7 @@ func (a *app) stageWord(word lyrics.Word, s wordShape, pos time.Duration, f floa
 
 	// TODO(mygo 1.0): .MarginEnd(s.margin) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.MarginEnd(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-	box := ui.Box().Style(style.MarginEnd(s.margin), style.Opacity(opacity)).Translate(x, y).Rotate(rotate).Scale(scale, scale)
+	box := ui.Box().Style(style.MarginEnd(style.margin), style.Opacity(opacity)).Style(style.Translate(x, y)).Style(style.Rotate(rotate)).Style(style.ScaleX(scale), style.ScaleY(scale))
 	box.Children(func() {
 		// TODO(mygo 1.0): stageWordBody no longer takes a context: give the key to the element it makes with .Key
 		a.stageWordBody(word.Text, f, s.scale, blur, color)
@@ -438,7 +438,7 @@ func (a *app) interlude(pos, from, to time.Duration, still bool) {
 			lit := clamp01(progress*3 - float32(i))
 			// TODO(mygo 1.0): .Background(white.Alpha(0.2 + 0.7*lit)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-			ui.Box().Key(i).Style(style.Width(16), style.Height(16), style.Radius(8), style.Background(white.Alpha(0.2+0.7*lit))).Scale(breath, breath)
+			ui.Box().Key(i).Style(style.Width(16), style.Height(16), style.Radius(8), style.Background(white.Alpha(0.2+0.7*lit))).Style(style.ScaleX(breath), style.ScaleY(breath))
 		}
 	})
 }

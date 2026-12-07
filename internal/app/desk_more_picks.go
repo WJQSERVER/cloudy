@@ -305,7 +305,7 @@ func (a *app) deskFontSelect(lamp style.Color) {
 		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-		b.Style(style.Background(b.AnimateColor("bg", bg, fade))).Border(1, white.Alpha(0.08)).Children(func() {
+		b.Style(style.Background(b.AnimateColor("bg", bg, fade))).Style(s.BorderWidth(1), s.BorderColor(white.Alpha(0.08))).Children(func() {
 			// TODO(mygo 1.0): .Font(family) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Font(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text("Aa").Style(style.Font(family), style.FontSize(15), style.FontWeight(700), style.TextColor(lamp), style.Width(26))
 			// TODO(mygo 1.0): .Font(family) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Font(func() … {…}), or the style s.Dynamic(func() s.Attr {…})

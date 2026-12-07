@@ -275,7 +275,7 @@ func (a *app) growPane(s growSpec, fill func(body ui.Element)) (shape, body ui.E
 		// TODO(mygo 1.0): .Width(full.W) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		body = ui.Column().Key(s.key+"-body").Style(style.Position(style.Absolute), style.Left(full.X-rect.X), style.Top(full.Y-rect.Y), style.Width(full.W))
 		if s.full.H > 0 && s.rest > full.H {
-			body.Style(style.Top(full.Y + full.H - style.rest - rect.Y)).Height(s.rest).Justify(style.End)
+			body.Style(style.Top(full.Y + full.H - style.rest - rect.Y)).Style(style.Height(style.rest)).Justify(style.End)
 		} else if s.full.H > 0 {
 			body.Style(style.Height(full.H))
 		}
@@ -399,14 +399,14 @@ func (a *app) indexOrPlay(row ui.Element, n int, hovered bool, ink, faint style.
 		if h < 1 {
 			s := 1 - 0.3*h
 			// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-			ui.Row().Key("n").Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0), style.Justify(style.Center), style.Align(style.Center), style.Opacity(1-h)).Scale(s, s).Children(func() {
+			ui.Row().Key("n").Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0), style.Justify(style.Center), style.Align(style.Center), style.Opacity(1-h)).Style(style.ScaleX(s), style.ScaleY(s)).Children(func() {
 				ui.Textf("%d", n).Style(style.FontSize(13), style.FontFeatures("tnum"), style.TextColor(faint))
 			})
 		}
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if h > 0 {
 			s := 0.6 + 0.4*h
-			ui.Row().Key("play").Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0), style.Justify(style.Center), style.Align(style.Center), style.Opacity(h)).Scale(s, s).Children(func() {
+			ui.Row().Key("play").Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0), style.Justify(style.Center), style.Align(style.Center), style.Opacity(h)).Style(style.ScaleX(s), style.ScaleY(s)).Children(func() {
 				ui.Icon(iconPlay).Style(style.Width(13), style.Height(13), style.TextColor(ink))
 			})
 		}
@@ -468,7 +468,7 @@ func (a *app) growInside(panel ui.Element, key string, k float32, open bool, fro
 		// TODO(mygo 1.0): .Top is an attribute now: put s.Top(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Left is an attribute now: put s.Left(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Absolute is an attribute now: put s.Position(s.Absolute) in the element's Style, given a signal or a function of the state
-		shape.Style(style.Position(style.Absolute)).Left(dx).Top(dy).Width(lerp(from.W, width, k)).Height(lerp(from.H, fullH, k)).Clip()
+		shape.Style(style.Position(style.Absolute)).Style(style.Left(dx)).Style(style.Top(dy)).Style(style.Width(lerp(from.W, width, k))).Style(style.Height(lerp(from.H, fullH, k))).Clip()
 		a.paneGrowing(shape, lerp(fromR, radius, clamp01(k)), false, min(width, fullH))
 		if f := smoothstep(0, 0.18, k); f < 1 {
 			// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
@@ -499,7 +499,7 @@ func (a *app) growInside(panel ui.Element, key string, k float32, open bool, fro
 				// TODO(mygo 1.0): .Top is an attribute now: put s.Top(…) in the element's Style, given a signal or a function of the state
 				// TODO(mygo 1.0): .Left is an attribute now: put s.Left(…) in the element's Style, given a signal or a function of the state
 				// TODO(mygo 1.0): .Absolute is an attribute now: put s.Position(s.Absolute) in the element's Style, given a signal or a function of the state
-				body.Style(style.Position(style.Absolute)).Left(-dx).Top(-dy)
+				body.Style(style.Position(style.Absolute)).Style(style.Left(-dx)).Style(style.Top(-dy))
 			}
 			shown := accountShown(k, open)
 			if shown < 1 {

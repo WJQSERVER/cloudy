@@ -193,7 +193,7 @@ func (a *app) weekTop(r *weekReport, tracks []netease.Track, ours bool) {
 			up := b.AnimateTo("up", b2f(b.Hovered()), ui.Snappy)
 			b.Children(func() {
 				// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-				ui.Box().Style(style.Width(84), style.Height(84), style.Radius(14), style.Shadow(style.BoxShadow{X: 0, Y: 8, Blur: 18, Spread: -6, Color: style.RGBA(0, 0, 0, 0.45)})).Translate(0, -3*up).Children(func() {
+				ui.Box().Style(style.Width(84), style.Height(84), style.Radius(14), style.Shadow(style.BoxShadow{X: 0, Y: 8, Blur: 18, Spread: -6, Color: style.RGBA(0, 0, 0, 0.45)})).Style(style.Translate(0, -3*up)).Children(func() {
 					a.coverFill(s.Track.Album.PicURL, 200, 14)
 					ui.Box().Style(style.Position(style.Absolute), style.Top(6), style.Left(6), style.Width(22), style.Height(22), style.Radius(999), style.Align(style.Center), style.Justify(style.Center), style.Background(style.RGBA(0, 0, 0, 0.55))).Children(func() {
 						ui.Text(fmt.Sprint(i+1)).Style(style.FontSize(11.5), style.FontWeight(800), style.TextColor(white))
@@ -542,7 +542,7 @@ func (a *app) weekStrip(weeks []time.Time, pick time.Time) {
 						// TODO(mygo 1.0): .BorderStyle is an attribute now: put s.BorderStyle(…) in the element's Style, given a signal or a function of the state
 						// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
 						// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-						bar.Style(style.Background(fill.Alpha(0.25))).Border(1, fill).BorderStyle(style.Dashed)
+						bar.Style(style.Background(fill.Alpha(0.25))).Style(style.BorderWidth(1), style.BorderColor(fill)).BorderStyle(style.Dashed)
 					}
 					label := ui.Textf("%d.%02d", w.Month(), w.Day()).Style(style.FontSize(11), style.FontFeatures("tnum"), style.TextAlign(style.Center), style.SingleLine(true))
 					if on {
@@ -869,7 +869,7 @@ func (a *app) weekRanks(r *weekReport, tracks []netease.Track) {
 					b.Children(func() {
 						// TODO(mygo 1.0): .Shadow(p.cardShade) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Shadow(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 						// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-						ui.Box().Style(style.Width(style.Fill), style.AspectRatio(1), style.Radius(14), style.Overflow(style.ClipY), style.Shadow(style.BoxShadow{X: 0, Y: 6, Blur: 14, Spread: -6, Color: p.cardShade})).Translate(0, -2*up).Children(func() {
+						ui.Box().Style(style.Width(style.Fill), style.AspectRatio(1), style.Radius(14), style.Overflow(style.ClipY), style.Shadow(style.BoxShadow{X: 0, Y: 6, Blur: 14, Spread: -6, Color: p.cardShade})).Style(style.Translate(0, -2*up)).Children(func() {
 							a.coverFill(al.Cover, 200, 12)
 						})
 						ui.Text(al.Name).Style(style.FontSize(12.5), style.FontWeight(600), style.SingleLine(true))
@@ -1143,7 +1143,7 @@ func (a *app) allCalendar(days map[int64]int, since int64, now time.Time) {
 						case day.After(today):
 						case day.Before(sinceDay) && s == 0:
 							// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-							cell.Style(s.BorderWidth(1), s.BorderColor(p.hairline))
+							cell.Style(style.BorderWidth(1), style.BorderColor(p.hairline))
 							tip = fmt.Sprintf("%d.%02d · 还没开始记录", day.Month(), day.Day())
 						case s == 0:
 							// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state

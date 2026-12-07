@@ -132,24 +132,24 @@ func (a *app) deskSwapOld(look deskLook, scale float32, align style.Alignment, p
 	// As wide as it was, not the new line: it reaches past it, toward the
 	// side the lines grow to.
 	// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-	was := ui.Column().Key("was").Style(style.Position(style.Absolute), style.Top(0), style.Gap(3), style.Align(align), style.Opacity(alpha)).Translate(0, y).PassThrough(true)
+	was := ui.Column().Key("was").Style(style.Position(style.Absolute), style.Top(0), style.Gap(3), style.Align(align), style.Opacity(alpha)).Style(style.Translate(0, y)).PassThrough(true)
 	switch align {
 	case style.Start:
 		// TODO(mygo 1.0): .Right is an attribute now: put s.Right(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Left is an attribute now: put s.Left(…) in the element's Style, given a signal or a function of the state
-		was.Left(0).Right(-deskW)
+		was.Style(style.Left(0)).Style(style.Right(-deskW))
 	case style.End:
 		// TODO(mygo 1.0): .Right is an attribute now: put s.Right(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Left is an attribute now: put s.Left(…) in the element's Style, given a signal or a function of the state
-		was.Left(-deskW).Right(0)
+		was.Style(style.Left(-deskW)).Style(style.Right(0))
 	default:
 		// TODO(mygo 1.0): .Right is an attribute now: put s.Right(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Left is an attribute now: put s.Left(…) in the element's Style, given a signal or a function of the state
-		was.Left(-deskW).Right(-deskW)
+		was.Style(style.Left(-deskW)).Style(style.Right(-deskW))
 	}
 	if pill {
 		// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
-		was.Padding(10, 28)
+		was.Style(style.Padding(10, 28))
 	}
 	was.Children(func() {
 		if m.reading != "" {
@@ -174,7 +174,7 @@ func (a *app) deskPill(body ui.Element, fill style.Color, align style.Alignment)
 	const radius = 26
 	b := body.LayoutBounds()
 	if b.W <= 0 {
-		body.Style(style.Radius(radius)).Background(fill)
+		body.Style(style.Radius(radius)).Style(style.Background(fill))
 		return
 	}
 	var anim ui.Animation

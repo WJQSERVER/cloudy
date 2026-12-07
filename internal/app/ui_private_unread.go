@@ -13,7 +13,7 @@ func countBadge(n int, bg, ink s.Color) ui.Element {
 	box := ui.Box().Style(s.MinWidth(15), s.Height(15), s.Padding(0, 4, 0, 4), s.NoShrink(true), s.Radius(999), s.Background(bg), s.Align(s.Center), s.Justify(s.Center)).PassThrough(true)
 	box.Children(func() {
 		// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-		ui.Text(countText(n)).Style(s.FontSize(10.5), s.FontWeight(600), s.LineHeight(1), s.TextAlign(s.Center), s.TextColor(ink), s.SingleLine(true)).Translate(0, -0.5)
+		ui.Text(countText(n)).Style(s.FontSize(10.5), s.FontWeight(600), s.LineHeight(1), s.TextAlign(s.Center), s.TextColor(ink), s.SingleLine(true)).Style(s.Translate(0, -0.5))
 	})
 	return box
 }
@@ -47,6 +47,6 @@ func privateUnreadBadge(count int, label string) {
 		// Digits have no descenders: optically center their ink rather than
 		// the font's line box, which reserves space below the baseline.
 		// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-		ui.Text(text).Style(s.FontSize(10.5), s.FontWeight(600), s.LineHeight(1), s.TextAlign(s.Center), s.TextColor(s.RGB(255, 255, 255)), s.SingleLine(true)).Translate(0, -0.5)
+		ui.Text(text).Style(s.FontSize(10.5), s.FontWeight(600), s.LineHeight(1), s.TextAlign(s.Center), s.TextColor(s.RGB(255, 255, 255)), s.SingleLine(true)).Style(s.Translate(0, -0.5))
 	})
 }

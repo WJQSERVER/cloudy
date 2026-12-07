@@ -19,7 +19,7 @@ func (a *app) togetherDialog() {
 	a.dialog("together", 0.2, &t.open, func(panel ui.Element) {
 		a.dialogPane(panel, 26, false)
 		ink := a.inkOn(false)
-		panel.Style(s.Width(340)).TextColor(ink.text)
+		panel.Style(s.Width(340)).Style(s.TextColor(ink.text))
 		switch {
 		case !t.in:
 			a.togetherStartView(ink)
@@ -258,7 +258,7 @@ func (a *app) togetherEndDialog() {
 		a.dialogPane(panel, 26, false)
 		ink := a.inkOn(false)
 		e := t.end
-		panel.Style(s.Width(340)).TextColor(ink.text)
+		panel.Style(s.Width(340)).Style(s.TextColor(ink.text))
 		title := "一起听结束了"
 		if e.left {
 			title = e.partner + " 离开了"

@@ -729,7 +729,7 @@ func (k *settingsKit) opens(key, name, label, desc string, open bool, toggle fun
 			// TODO(mygo 1.0): .TextColor(k.ink.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
 			// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-			ui.Icon(c, iconDown).Style(mygostyle.Width(15), mygostyle.Height(15), mygostyle.TextColor(k.ink.muted)).Rotate(chevron.AnimateTo("turn", -90*(1-b2f(open)), motionFast))
+			ui.Icon(c, iconDown).Style(mygostyle.Width(15), mygostyle.Height(15), mygostyle.TextColor(k.ink.muted)).Style(mygostyle.Rotate(chevron.AnimateTo("turn", -90*(1-b2f(open)), motionFast)))
 		})
 	})
 }

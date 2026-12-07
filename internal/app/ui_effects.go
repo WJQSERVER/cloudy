@@ -341,7 +341,7 @@ func (a *app) effectsNow(ink paneInk) {
 		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-		b.Style(style.Background(b.AnimateColor("bg", bg, motionHover))).Border(0.5, ink.line).TextColor(ink.muted)
+		b.Style(style.Background(b.AnimateColor("bg", bg, motionHover))).Style(style.BorderWidth(0.5), style.BorderColor(ink.line)).Style(style.TextColor(ink.muted))
 		if !e.On {
 			// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
 			b.Style(ui.LiveOpacity(0.5))

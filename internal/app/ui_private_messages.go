@@ -23,7 +23,7 @@ func (a *app) privateMessagesPanel() {
 			a.requestPrivateClose()
 		}
 		p.admit(k, d.open, a.motion)
-		panel.Style(s.Width(min(940, w-48))).Height(max(h-72, 320)).TextColor(ink.text).Label("私信")
+		panel.Style(s.Width(min(940, w-48))).Style(s.Height(max(h-72, 320))).Style(s.TextColor(ink.text)).Label("私信")
 		a.privateMessagePane(panel, func() {
 			if !p.contents {
 				return

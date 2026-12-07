@@ -107,45 +107,45 @@ func (a *app) miniGrips() {
 			// TODO(mygo 1.0): .Right is an attribute now: put s.Right(…) in the element's Style, given a signal or a function of the state
 			// TODO(mygo 1.0): .Left is an attribute now: put s.Left(…) in the element's Style, given a signal or a function of the state
 			// TODO(mygo 1.0): .Top is an attribute now: put s.Top(…) in the element's Style, given a signal or a function of the state
-			b.Style(s.Top(0)).Left(miniCorner).Right(miniCorner).Height(miniGrip)
+			b.Style(s.Top(0)).Style(s.Left(miniCorner)).Style(s.Right(miniCorner)).Style(s.Height(miniGrip))
 		case "s":
 			// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
 			// TODO(mygo 1.0): .Right is an attribute now: put s.Right(…) in the element's Style, given a signal or a function of the state
 			// TODO(mygo 1.0): .Left is an attribute now: put s.Left(…) in the element's Style, given a signal or a function of the state
 			// TODO(mygo 1.0): .Bottom is an attribute now: put s.Bottom(…) in the element's Style, given a signal or a function of the state
-			b.Style(s.Bottom(0)).Left(miniCorner).Right(miniCorner).Height(miniGrip)
+			b.Style(s.Bottom(0)).Style(s.Left(miniCorner)).Style(s.Right(miniCorner)).Style(s.Height(miniGrip))
 		case "w":
 			// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
 			// TODO(mygo 1.0): .Bottom is an attribute now: put s.Bottom(…) in the element's Style, given a signal or a function of the state
 			// TODO(mygo 1.0): .Top is an attribute now: put s.Top(…) in the element's Style, given a signal or a function of the state
 			// TODO(mygo 1.0): .Left is an attribute now: put s.Left(…) in the element's Style, given a signal or a function of the state
-			b.Style(s.Left(0)).Top(miniCorner).Bottom(miniCorner).Width(miniGrip)
+			b.Style(s.Left(0)).Style(s.Top(miniCorner)).Style(s.Bottom(miniCorner)).Style(s.Width(miniGrip))
 		case "e":
 			// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
 			// TODO(mygo 1.0): .Bottom is an attribute now: put s.Bottom(…) in the element's Style, given a signal or a function of the state
 			// TODO(mygo 1.0): .Top is an attribute now: put s.Top(…) in the element's Style, given a signal or a function of the state
 			// TODO(mygo 1.0): .Right is an attribute now: put s.Right(…) in the element's Style, given a signal or a function of the state
-			b.Style(s.Right(0)).Top(miniCorner).Bottom(miniCorner).Width(miniGrip)
+			b.Style(s.Right(0)).Style(s.Top(miniCorner)).Style(s.Bottom(miniCorner)).Style(s.Width(miniGrip))
 		case "nw":
 			// TODO(mygo 1.0): .Size is an attribute now: put s.Width(…), s.Height(…) in the element's Style, given a signal or a function of the state
 			// TODO(mygo 1.0): .Left is an attribute now: put s.Left(…) in the element's Style, given a signal or a function of the state
 			// TODO(mygo 1.0): .Top is an attribute now: put s.Top(…) in the element's Style, given a signal or a function of the state
-			b.Style(s.Top(0)).Left(0).Size(miniCorner, miniCorner)
+			b.Style(s.Top(0)).Style(s.Left(0)).Size(miniCorner, miniCorner)
 		case "se":
 			// TODO(mygo 1.0): .Size is an attribute now: put s.Width(…), s.Height(…) in the element's Style, given a signal or a function of the state
 			// TODO(mygo 1.0): .Right is an attribute now: put s.Right(…) in the element's Style, given a signal or a function of the state
 			// TODO(mygo 1.0): .Bottom is an attribute now: put s.Bottom(…) in the element's Style, given a signal or a function of the state
-			b.Style(s.Bottom(0)).Right(0).Size(miniCorner, miniCorner)
+			b.Style(s.Bottom(0)).Style(s.Right(0)).Size(miniCorner, miniCorner)
 		case "ne":
 			// TODO(mygo 1.0): .Size is an attribute now: put s.Width(…), s.Height(…) in the element's Style, given a signal or a function of the state
 			// TODO(mygo 1.0): .Right is an attribute now: put s.Right(…) in the element's Style, given a signal or a function of the state
 			// TODO(mygo 1.0): .Top is an attribute now: put s.Top(…) in the element's Style, given a signal or a function of the state
-			b.Style(s.Top(0)).Right(0).Size(miniCorner, miniCorner)
+			b.Style(s.Top(0)).Style(s.Right(0)).Size(miniCorner, miniCorner)
 		case "sw":
 			// TODO(mygo 1.0): .Size is an attribute now: put s.Width(…), s.Height(…) in the element's Style, given a signal or a function of the state
 			// TODO(mygo 1.0): .Left is an attribute now: put s.Left(…) in the element's Style, given a signal or a function of the state
 			// TODO(mygo 1.0): .Bottom is an attribute now: put s.Bottom(…) in the element's Style, given a signal or a function of the state
-			b.Style(s.Bottom(0)).Left(0).Size(miniCorner, miniCorner)
+			b.Style(s.Bottom(0)).Style(s.Left(0)).Size(miniCorner, miniCorner)
 		}
 		// TODO(mygo 1.0): DoubleClicked() is gone: use .OnPointer and the event's click count
 		if b.DoubleClicked() {
@@ -679,7 +679,7 @@ func (a *app) miniSquareView(tr *netease.Track, w, h float32, over bool) {
 		ui.Row().Style(s.Position(s.Absolute), s.Top(10), s.Right(10), s.Opacity(rest)).Children(func() { a.miniBack(true, true, true) })
 		// TODO(mygo 1.0): .Opacity(rest) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Opacity(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-		ui.Column().Key("square-foot").Style(s.Position(s.Absolute), s.Left(18), s.Right(18), s.Bottom(14), s.Gap(6), s.Align(s.Stretch), s.Opacity(rest)).Translate(0, 10*k).Children(func() {
+		ui.Column().Key("square-foot").Style(s.Position(s.Absolute), s.Left(18), s.Right(18), s.Bottom(14), s.Gap(6), s.Align(s.Stretch), s.Opacity(rest)).Style(s.Translate(0, 10*k)).Children(func() {
 			a.miniTitle(tr, 17*scale, false)
 			if h >= 260 {
 				a.miniLyric(tr, 14*scale, false)
@@ -701,7 +701,7 @@ func (a *app) miniSquareView(tr *netease.Track, w, h float32, over bool) {
 		// place as the rest goes, straight on the cover, with nothing under
 		// them.
 		// TODO(mygo 1.0): .Opacity(k) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Opacity(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Column().Key("square-lyric").Style(s.Position(s.Absolute), s.Left(22), s.Right(22), s.Bottom(h*0.1+8), s.Align(s.Center), s.Opacity(k)).Translate(0, 14*(1-k)).PassThrough(true).Children(func() {
+		ui.Column().Key("square-lyric").Style(s.Position(s.Absolute), s.Left(22), s.Right(22), s.Bottom(h*0.1+8), s.Align(s.Center), s.Opacity(k)).Style(s.Translate(0, 14*(1-k))).PassThrough(true).Children(func() {
 			a.miniLyric(tr, 19*scale, true)
 		})
 	}

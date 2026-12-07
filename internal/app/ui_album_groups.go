@@ -99,7 +99,7 @@ func (a *app) albumIndexButton(v *plView) {
 	ink := a.inkOn(false)
 	fill := func(live bool) func(body ui.Element) {
 		return func(body ui.Element) {
-			body.Style(s.Padding(6)).Gap(4).TextColor(ink.text)
+			body.Style(s.Padding(6)).Style(s.Gap(4)).Style(s.TextColor(ink.text))
 			body.Children(func() {
 				// TODO(mygo 1.0): .Background(ink.hover) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				field := ui.Row().Style(s.Height(32), s.Padding(0, 10, 0, 10), s.Gap(7), s.Radius(14), s.Align(s.Center), s.Background(ink.hover))

@@ -86,7 +86,7 @@ func (a *app) privateStickerButton(chat *privateChat, ink paneInk) {
 			panel.Label("选择网易云表情")
 		}
 		a.growInside(panel, key, k, p.open, from, 14, 20, privateStickerPanelWidth, 310, func(body ui.Element) {
-			body.Style(s.Padding(privateStickerPanelPadding)).Gap(8)
+			body.Style(s.Padding(privateStickerPanelPadding)).Style(s.Gap(8))
 			body.Children(func() {
 				title := p.title()
 				ui.Text(title).Key("sticker-title").Style(s.FontSize(16), s.FontWeight(600), s.NoShrink(true), s.SingleLine(true)).Label("表情分组：" + title)
@@ -377,7 +377,7 @@ func (a *app) privateStickerImage(sticker netease.PrivateSticker, size float32, 
 		}
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Radius is an attribute now: put s.Radius(…) in the element's Style, given a signal or a function of the state
-		box.Style(s.Radius(8)).Background(a.pal.hover)
+		box.Style(s.Radius(8)).Style(s.Background(a.pal.hover))
 		if art != nil && art.failed {
 			box.Role(ui.RoleGroup).Label("图片加载失败").Children(func() {
 				// TODO(mygo 1.0): .TextColor(a.pal.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
@@ -396,7 +396,7 @@ func (a *app) privateStickerImage(sticker netease.PrivateSticker, size float32, 
 	if in < 1 {
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Radius is an attribute now: put s.Radius(…) in the element's Style, given a signal or a function of the state
-		box.Style(s.Radius(8)).Background(a.pal.hover.Alpha(1 - in))
+		box.Style(s.Radius(8)).Style(s.Background(a.pal.hover.Alpha(1 - in)))
 	}
 	if in == 0 {
 		return src

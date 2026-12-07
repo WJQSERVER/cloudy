@@ -78,7 +78,7 @@ func (a *app) listFloats(bottom float32, grid bool) {
 			b.Style(appear(motionPane, false, &motion{Scale: 0.6}, &motion{Scale: 0.6})...)
 			b.Children(func() {
 				// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-				ui.Icon(icon).Style(s.Width(16), s.Height(16)).Rotate(turn)
+				ui.Icon(icon).Style(s.Width(16), s.Height(16)).Style(s.Rotate(turn))
 			})
 			return b
 		}

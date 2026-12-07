@@ -172,7 +172,7 @@ func (a *app) deskScrollDraw(m deskMain, l deskScrollLaid, off float32, look des
 						col = l.colors[g.from]
 					}
 					return deskFaded(col, fade(g))
-				}).Absolute().Left(0).Top(0)
+				}).Style(style.Position(style.Absolute)).Style(style.Left(0)).Style(style.Top(0))
 			})
 		})
 	})

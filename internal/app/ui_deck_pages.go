@@ -371,7 +371,7 @@ func (a *app) radarSheet(back bool) {
 					up := b.AnimateTo("up", b2f(b.Hovered()), ui.Snappy)
 					b.Children(func() {
 						// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-						ui.Box().Style(mygostyle.Width(72), mygostyle.Height(72), mygostyle.Radius(14), mygostyle.Shadow(mygostyle.BoxShadow{X: 0, Y: 8, Blur: 18, Spread: -6, Color: mygostyle.RGBA(0, 0, 0, 0.4)})).Translate(0, -3*up).Children(func() {
+						ui.Box().Style(mygostyle.Width(72), mygostyle.Height(72), mygostyle.Radius(14), mygostyle.Shadow(mygostyle.BoxShadow{X: 0, Y: 8, Blur: 18, Spread: -6, Color: mygostyle.RGBA(0, 0, 0, 0.4)})).Style(mygostyle.Translate(0, -3*up)).Children(func() {
 							if url := opl.Cover(); url != "" {
 								a.coverFill(url, 200, 14)
 							} else {
@@ -813,7 +813,7 @@ func (a *app) deckEditPane(from ui.Element) {
 	ui.Overlay(func() {
 		spec := growSpec{key: "deck-edit", k: k, open: d.editing, from: r, fromRadius: 8, full: full, guess: h, radius: 20}
 		shape, _ := a.growPane(spec, func(panel ui.Element) {
-			panel.Style(mygostyle.Padding(10, 8, 12, 8)).TextColor(ink.text).Label("编辑台历")
+			panel.Style(mygostyle.Padding(10, 8, 12, 8)).Style(mygostyle.TextColor(ink.text)).Label("编辑台历")
 			panel.Children(func() {
 				ui.Row().Style(mygostyle.Padding(0, 10, 0, 10), mygostyle.Height(30), mygostyle.Align(mygostyle.Center)).Children(func() {
 					ui.Text("编辑台历").Style(mygostyle.FontSize(15), mygostyle.FontWeight(700), mygostyle.Grow(1))

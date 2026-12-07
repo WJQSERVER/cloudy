@@ -52,7 +52,7 @@ func (a *app) lyricDownloadDialog() {
 			}
 			if shown || k > 0 {
 				group.Disabled(!shown).Children(func() {
-					content := build().Margin(18, 0, 0, 0).Shrink(0)
+					content := build().Style(s.Margin(18, 0, 0, 0)).Shrink(0)
 					if measured := content.LayoutBounds().H; measured > 0 {
 						height = measured
 					}

@@ -318,7 +318,7 @@ func (a *app) pageGalleryPane(from ui.Rect) {
 			// Solid, not glass: it opens over the settings, a pane of their
 			// own, and a light glass over another let their rows read
 			// through it.
-			panel.Style(style.Radius(26)).Background(a.pal.bg).Padding(14, 16, 18, 16).Gap(12).TextColor(ink.text).Label("自定义背景")
+			panel.Style(style.Radius(26)).Style(style.Background(a.pal.bg)).Style(style.Padding(14, 16, 18, 16)).Style(style.Gap(12)).Style(style.TextColor(ink.text)).Label("自定义背景")
 			panel.Children(func() {
 				ui.Row().Style(style.Height(32), style.Align(style.Center), style.Padding(0, 4, 0, 4)).Children(func() {
 					ui.Text("自定义背景").Style(style.FontSize(17), style.FontWeight(700), style.LetterSpacing(-0.2), style.Grow(1))
@@ -333,7 +333,7 @@ func (a *app) pageGalleryPane(from ui.Rect) {
 					if offered > 0.01 {
 						// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 						// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
-						undo.Style(ui.LiveOpacity(offered)).Margin(0, 4, 0, 0).Children(func() {
+						undo.Style(ui.LiveOpacity(offered)).Style(style.Margin(0, 4, 0, 0)).Children(func() {
 							// TODO(mygo 1.0): settingAction no longer takes a context: give the key to the element it makes with .Key
 							b := settingAction(ink, a.pal.accent, "撤销删除", nil, g.undo == nil, false)
 							b.OnClick(func() {

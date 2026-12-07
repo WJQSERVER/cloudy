@@ -227,7 +227,7 @@ func (a *app) queueButton(color s.Color, size float32) {
 	ui.Overlay(func() {
 		spec := growSpec{key: "queue", k: k, open: q.open, from: r, fromRadius: min(r.H/2, 14), full: full, radius: 20}
 		shape, _ := a.growPane(spec, func(panel ui.Element) {
-			panel.Style(s.Padding(10, 8, 0, 8)).TextColor(ink.text).Label("播放列表")
+			panel.Style(s.Padding(10, 8, 0, 8)).Style(s.TextColor(ink.text)).Label("播放列表")
 			panel.Children(func() {
 				ui.Row().Style(s.Padding(0, 10, 0, 10), s.Height(30), s.Align(s.Center)).Children(func() {
 					ui.Text("播放列表").Style(s.FontSize(15), s.FontWeight(700), s.Grow(1))
@@ -356,7 +356,7 @@ func (a *app) queueAddDrawer(look queueLook) {
 				// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
 				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 				// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-				b.Style(s.Background(b.AnimateColor("bg", bg, ui.Animation{Duration: 100 * time.Millisecond}))).TextColor(look.text)
+				b.Style(s.Background(b.AnimateColor("bg", bg, ui.Animation{Duration: 100 * time.Millisecond}))).Style(s.TextColor(look.text))
 				b.Children(func() {
 					ui.Box().Style(s.Width(28), s.Height(28), s.Radius(8), s.NoShrink(true)).Children(func() { a.coverFill(pl.Cover(), 80, 8) })
 					ui.Text(name).Style(s.FontSize(13.5), s.SingleLine(true), s.Shrink(1), s.MinWidth(0))

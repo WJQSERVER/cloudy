@@ -286,7 +286,7 @@ func (a *app) lyricTools(id int64, at ui.Rect, set lyricToolSet) {
 			// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
 			b.Style(s.Background(b.AnimateColor("bg", bg, fade)))
 			fg = b.AnimateColor("fg", fg, fade)
-			b.Children(func() { label(fg).FontWeight(600).SingleLine() })
+			b.Children(func() { label(fg).Style(s.FontWeight(600)).SingleLine() })
 			b.OnClick(func() {
 				a.pressedFrom(b, 13)
 				do()

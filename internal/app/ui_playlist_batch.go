@@ -415,7 +415,7 @@ func (a *app) batchCheck(selected bool) {
 	if selected {
 		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		box.Style(s.Background(pal.accent)).Border(1.5, pal.accent).Children(func() {
+		box.Style(s.Background(pal.accent)).Style(s.BorderWidth(1.5), s.BorderColor(pal.accent)).Children(func() {
 			// TODO(mygo 1.0): .TextColor(pal.onAccent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Icon(iconCheck).Style(s.Width(12), s.Height(12), s.TextColor(pal.onAccent))
 		})
@@ -565,7 +565,7 @@ func (a *app) floatBar() ui.Element {
 	// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(…) in the element's Style, given a signal or a function of the state
 	// TODO(mygo 1.0): .Radius is an attribute now: put s.Radius(…) in the element's Style, given a signal or a function of the state
 	// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
-	return bar.Style(s.Padding(0, 20, 0, glassBarInset+6)).Radius(h/2).Shadow(0, 6, 24, -6, s.RGBA(0, 0, 0, 0.3)).
+	return bar.Style(s.Padding(0, 20, 0, glassBarInset+6)).Style(s.Radius(h / 2)).Style(s.Shadow(s.BoxShadow{X: 0, Y: 6, Blur: 24, Spread: -6, Color: s.RGBA(0, 0, 0, 0.3)})).
 		Material(a.barMaterial(p.dark))
 }
 
