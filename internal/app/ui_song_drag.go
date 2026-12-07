@@ -57,7 +57,7 @@ func (a *app) followSongDrag(pl *netease.Playlist, lowest float32) {
 	if pl == nil {
 		return
 	}
-	if !d.watching {
+	if !d.watching && a.trackList != nil {
 		// The list drags its rows itself in 1.0 (ListElement.Reorder), drawing
 		// the row that follows the pointer and the line where it goes: the app
 		// keeps what goes on and where the rows are, for what else asks.
