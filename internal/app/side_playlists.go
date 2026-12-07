@@ -52,12 +52,12 @@ func (a *app) sideRowShift(row ui.Element, top, part float32, order uint64, foll
 	if a.mineSidebar.drag != 0 {
 		anim = motionLand
 	}
-	shift := row.AnimateTo("side-shift", part, anim)
+	shift := ui.NewAnimated(part, anim)
 	if place.order != order && place.top != top {
 		row.Jump("side-shift", shift+place.top-top)
-		shift = row.AnimateTo("side-shift", part, motionLand)
+		shift = ui.NewAnimated(part, motionLand)
 	}
-	return shift
+	return shift.Get()
 }
 
 // sideOrderPrint tells one order of playlists from another.

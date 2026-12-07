@@ -70,7 +70,7 @@ func (a *app) dailyCard(now time.Time, back bool) {
 	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 	card.Style(style.Background(deep))
 	// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-	lift := card.AnimateTo("lift", b2f(hovered), ui.Snappy)
+	lift := ui.NewAnimated(b2f(hovered), ui.Snappy)
 	if a.deckFlat(deckDaily) {
 		// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(…) in the element's Style, given a signal or a function of the state
 		card.Style(style.Shadow(style.BoxShadow{X: 0, Y: 14 + 8*lift, Blur: 34 + 12*lift, Spread: -14, Color: a.pal.cardShade}))
@@ -78,7 +78,7 @@ func (a *app) dailyCard(now time.Time, back bool) {
 	// A sheen sweeps across once as the pointer comes in.
 	sweep := float32(0)
 	if hovered && !still {
-		sweep = card.AnimateTo("sweep", 1, ui.Animation{Duration: 1100 * time.Millisecond, Ease: ui.EaseInOut})
+		sweep = ui.NewAnimated(1, ui.Animation{Duration: 1100 * time.Millisecond, Ease: ui.EaseInOut})
 	} else {
 		// TODO(mygo 1.0): animations keyed on an element are gone: Jump, Velocity and Settled are methods of the *ui.Animated made once (see docs/ui/migration.md#animation)
 		card.Jump("sweep", 0)
@@ -93,7 +93,7 @@ func (a *app) dailyCard(now time.Time, back bool) {
 	case hovered:
 		out = 0.6
 	}
-	out = card.AnimateTo("out", out, ui.Animation{Spring: ui.SpringOptions{Duration: 700 * time.Millisecond, Bounce: 0.25}})
+	out = ui.NewAnimated(out, ui.Animation{Spring: ui.SpringOptions{Duration: 700 * time.Millisecond, Bounce: 0.25}})
 	turn := 0.0
 	switch {
 	case still, back:
@@ -206,7 +206,7 @@ func (a *app) queueIs(songs []netease.Track) bool {
 func (a *app) pickMark(num string, numColor style.Color, size float32, hovered, current, playing bool) {
 	box := ui.Box().Style(style.Width(size), style.Height(size), style.NoShrink(true), style.Align(style.Center), style.Justify(style.Center), style.Radius(999))
 	// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-	on := box.AnimateTo("on", b2f(current), ui.Snappy)
+	on := ui.NewAnimated(b2f(current), ui.Snappy)
 	if on > 0.005 {
 		lit := float32(0.2)
 		if hovered {

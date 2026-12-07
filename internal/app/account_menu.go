@@ -38,11 +38,11 @@ func (a *app) accountMenuK(row ui.Element) float32 {
 	if a.motion == motionLite {
 		anim = accountLite
 	}
-	k := row.AnimateTo("account-menu", target, anim)
+	k := ui.NewAnimated(target, anim)
 	if a.motion == motionOff {
 		return target
 	}
-	return k
+	return k.Get()
 }
 
 // accountFull is where the open account menu is, h tall, over row: its foot

@@ -45,7 +45,7 @@ func (a *app) rowActs(row ui.Element, tr *netease.Track, pid int64, show bool) {
 	p := a.pal
 	k := b2f(show)
 	if a.motion != motionOff {
-		k = row.AnimateTo("acts", k, motionHover)
+		k = ui.NewAnimated(k, motionHover)
 	}
 	acts := ui.Row().Key("acts").Style(s.Width(rowActsW), s.NoShrink(true), s.Margin(0, 10, 0, 0), s.Gap(2), s.Align(s.Center), s.Justify(s.End))
 	if k < 0.999 {

@@ -155,14 +155,14 @@ func (a *app) styleCard(back bool) {
 	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 	card.Style(s.Background(deep))
 	// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-	lift := card.AnimateTo("lift", b2f(hovered), ui.Snappy)
+	lift := ui.NewAnimated(b2f(hovered), ui.Snappy)
 	if a.deckFlat(deckStyle) {
 		// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(…) in the element's Style, given a signal or a function of the state
 		card.Style(s.Shadow(s.BoxShadow{X: 0, Y: 14 + 8*lift, Blur: 34 + 12*lift, Spread: -14, Color: a.pal.cardShade}))
 	}
 	sweep := float32(0)
 	if hovered && !still {
-		sweep = card.AnimateTo("sweep", 1, ui.Animation{Duration: 1100 * time.Millisecond, Ease: ui.EaseInOut})
+		sweep = ui.NewAnimated(1, ui.Animation{Duration: 1100 * time.Millisecond, Ease: ui.EaseInOut})
 	} else {
 		// TODO(mygo 1.0): animations keyed on an element are gone: Jump, Velocity and Settled are methods of the *ui.Animated made once (see docs/ui/migration.md#animation)
 		card.Jump("sweep", 0)
@@ -179,7 +179,7 @@ func (a *app) styleCard(back bool) {
 		if showFan {
 			cx = r.X + r.W - dailyPadX - styleFanWidth/2
 		}
-		drawStyleBackdrop(p, r, blurred, deep, rich, glow, true, cx, r.Y+r.H/2, lift, sweep)
+		drawStyleBackdrop(p, r, blurred, deep, rich, glow, true, cx, r.Y+r.H/2, lift.Get(), sweep)
 	})
 	card.Children(func() {
 		ui.Row().Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Top(0), mygostyle.Left(0), mygostyle.Right(0), mygostyle.Bottom(0), mygostyle.Padding(0, dailyPadX), mygostyle.Gap(28), mygostyle.Align(mygostyle.Center)).Children(func() {

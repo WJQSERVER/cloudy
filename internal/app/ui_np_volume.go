@@ -132,6 +132,7 @@ func (a *app) volumeBar(key string, width float32, color, track, digits style.Co
 			label.Style(s.Left(0), s.Right(0))
 		}
 		// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
-		label.Style(ui.LiveOpacity(label)= ui.NewAnimated(fade, ui.Animation{Duration: 220 * time.Millisecond})
+		shown := ui.NewAnimated(fade, ui.Animation{Duration: 220 * time.Millisecond})
+		label.Style(s.Opacity(shown))
 	})
 }

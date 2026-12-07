@@ -64,7 +64,7 @@ func songGrip(p palette, held bool) {
 	}
 	grip := ui.Box().Key("grip").Style(s.Width(16), s.Height(20), s.NoShrink(true))
 	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-	ink = grip.AnimateColor("ink", ink, motionHover)
+	ink = ui.NewAnimatedColor(ink, motionHover)
 	grip.Draw(func(pt *ui.Painter, b ui.Rect) {
 		for x := range 2 {
 			for y := range 3 {

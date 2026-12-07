@@ -183,8 +183,8 @@ func (a *app) songCard(pl *netease.Playlist, top, bottom float32, cells func(car
 				card.Jump("settle", d.y-home)
 			}
 			// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-			off := card.AnimateTo("settle", 0, motionLand)
-			y, away = home+off, float32(math.Abs(float64(off)))
+			off := ui.NewAnimated(0, motionLand)
+			y, away = home+off, float32(math.Abs(float64(off.Get())))
 		} else {
 			shown = d.slot
 		}

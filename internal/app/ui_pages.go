@@ -735,7 +735,7 @@ func (a *app) trackRowsGrouped(tracks []netease.Track, groups []albumGroup, cove
 			along := b2f(d.goesAlong(tr.ID))
 			if a.motion != motionOff {
 				// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-				along = row.AnimateTo("along", along, motionHover)
+				along = ui.NewAnimated(along, motionHover)
 			}
 			shown *= 1 - 0.65*along
 		}

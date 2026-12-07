@@ -386,10 +386,10 @@ func (a *app) equalizer(ink paneInk) {
 				g = 0
 			}
 			// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-			shown[i] = row.AnimateTo("g"+strconv.Itoa(i), float32(g), glide)
+			shown[i] = ui.NewAnimated(float32(g), glide)
 		}
 		// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-		color = row.AnimateColor("curve", color, motionHover)
+		color = ui.NewAnimatedColor(color, motionHover)
 		row.Draw(func(p *ui.Painter, r ui.Rect) {
 			top := r.Y + knobEQ/2
 			span := float32(eqHeight - knobEQ)
@@ -473,7 +473,7 @@ func (a *app) bandSlider(i int, g float32, color style.Color, ink paneInk) {
 			shown = 1
 		}
 		// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-		tag := s.AnimateTo("tag", shown, motionHover)
+		tag := ui.NewAnimated(shown, motionHover)
 		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 		if s.Changed() {
 			a.shaped()
@@ -492,7 +492,7 @@ func (a *app) bandSlider(i int, g float32, color style.Color, ink paneInk) {
 		if hot {
 			size += 3
 		}
-		size = s.AnimateTo("size", size, ui.Snappy)
+		size = ui.NewAnimated(size, ui.Snappy)
 		s.Draw(func(p *ui.Painter, r ui.Rect) {
 			top, foot := r.Y+knobEQ/2, r.Y+r.H-knobEQ/2
 			f := (g + player.EffectRange) / (2 * player.EffectRange)
@@ -704,7 +704,7 @@ func (a *app) effectSlider(label string, v *float64, lo float64, width float32, 
 			thick = 4
 		}
 		// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-		thick = s.AnimateTo("thick", thick, ui.Snappy)
+		thick = ui.NewAnimated(thick, ui.Snappy)
 		accent := ink.faint
 		if on {
 			accent = a.pal.accent

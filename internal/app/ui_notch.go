@@ -362,8 +362,8 @@ func (n *notch) view() {
 	if n.open {
 		opened = 1
 	}
-	open := stage.AnimateTo("open", opened, spring)
-	hello := stage.AnimateTo("hello", b2f(n.hello), spring)
+	open := ui.NewAnimated(opened, spring)
+	hello := ui.NewAnimated(b2f(n.hello), spring)
 	foot := 10 + 18*open
 	flare := 6 + 8*open
 	cx := n.winW / 2
@@ -385,7 +385,7 @@ func (n *notch) view() {
 		body := ui.Box().Style(style.Position(style.Absolute), style.Top(0), style.Left(cx-w/2), style.Width(w), style.Height(h), style.Overflow(style.Clip), style.TextColor(white), style.Radius(0, 0, foot, foot))
 		body.Children(func() {
 			if tr == nil {
-				n.idle(open, (w-notchIdleW)/2)
+				n.idle(open.Get(), (w-notchIdleW)/2)
 				return
 			}
 			if a.settings.NotchActivity || !a.settings.Notch {
@@ -393,7 +393,7 @@ func (n *notch) view() {
 			}
 			n.helloRow(hello*(1-open), (w-notchHelloW)/2)
 			if open > 0.02 {
-				n.expanded(tr, open, (w-notchOpenW)/2)
+				n.expanded(tr, open.Get(), (w-notchOpenW)/2)
 			}
 		})
 	})

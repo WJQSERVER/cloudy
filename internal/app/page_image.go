@@ -198,7 +198,7 @@ func (a *app) imagePageBackdrop(page ui.Element) {
 		g, show = &a.pageImgOut, 0
 	}
 	// It comes in as it loads, and goes out as another comes.
-	show = page.AnimateTo("page-image", show, ui.Animation{Duration: backdropFade})
+	show = ui.NewAnimated(show, ui.Animation{Duration: backdropFade})
 	if g == &a.pageImgOut && (show < 0.005 || a.motion == motionOff) {
 		a.pageImgOut = pageImageState{}
 	}

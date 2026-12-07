@@ -659,7 +659,7 @@ func (a *app) miniSquareView(tr *netease.Track, w, h float32, over bool) {
 		dur = 220 * time.Millisecond // back at once for the pointer
 	}
 	// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-	k := anim.AnimateTo("k", target, ui.Animation{Duration: dur, Ease: ui.EaseInOut})
+	k := ui.NewAnimated(target, ui.Animation{Duration: dur, Ease: ui.EaseInOut})
 
 	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if tr != nil {
@@ -669,7 +669,7 @@ func (a *app) miniSquareView(tr *netease.Track, w, h float32, over bool) {
 		a.more.miniCoverAt, a.more.miniCoverRound = ui.Rect{X: 0, Y: 0, W: w, H: h}, 26
 	}
 	ui.Box().Key("square-shade").Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0), s.Radius(26)).PassThrough(true).
-		Draw(func(p *ui.Painter, r ui.Rect) { drawSquareShade(p, r, k) })
+		Draw(func(p *ui.Painter, r ui.Rect) { drawSquareShade(p, r, k.Get()) })
 
 	scale := min(1.3, max(1, w/300))
 	rest := 1 - k

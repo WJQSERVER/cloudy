@@ -103,11 +103,11 @@ func (a *app) quietShown(el ui.Element, tr *netease.Track, lines []lyrics.Line, 
 	if cm != nil {
 		to = 1
 	}
-	dim := el.AnimateTo("quiet", to, ui.Animation{Duration: 600 * time.Millisecond})
+	dim := ui.NewAnimated(to, ui.Animation{Duration: 600 * time.Millisecond})
 	if cm != nil {
 		a.quiet.cm = cm
 	}
-	return dim, cm != nil
+	return dim.Get(), cm != nil
 }
 
 // quietFaded is how much of the lyrics shows under a hot comment.
@@ -161,10 +161,10 @@ func (a *app) hotCard(dim, size float32, place func(ui.Element)) {
 		card.Jump("in", 0)
 	}
 	// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-	in := card.AnimateTo("in", 1, ui.Animation{Spring: ui.SpringOptions{Duration: 700 * time.Millisecond, Bounce: 0.1}})
+	in := ui.NewAnimated(1, ui.Animation{Spring: ui.SpringOptions{Duration: 700 * time.Millisecond, Bounce: 0.1}})
 	// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
 	// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
-	card.Style(ui.LiveOpacity(min(dim, max(0, in)))).Style(s.Translate(0, (1-in)*16))
+	card.Style(ui.LiveOpacity(min(dim, max(0, in.Get())))).Style(s.Translate(0, (1-in)*16))
 	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	if card.Hovered() {
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state

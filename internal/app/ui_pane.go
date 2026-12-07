@@ -370,7 +370,7 @@ func (a *app) menuOverlay() {
 				hv.Jump("h", m.natural)
 			}
 			// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-			fullH = hv.AnimateTo("h", m.natural, motionPane)
+			fullH = ui.NewAnimated(m.natural, motionPane)
 			if m.open {
 				// Placed by the height on its way, not the page's: risen
 				// from its button, its top would jump to where a page
@@ -755,7 +755,7 @@ func (a *app) paneSelect(label string, selected *string, options []string, famil
 				if !liquid || hl < 0 {
 					return
 				}
-				pos = body.AnimateTo("hl", float32(hl), lensSlide)
+				pos = ui.NewAnimated(float32(hl), lensSlide)
 				lift = lensLift(body, pos, float32(hl), held)
 				if lift > 0.01 {
 					a.liquidLens("hl-lens", ui.Rect{X: pad, Y: pad + pos*(rowH+rowGap), W: 190 - 2*pad, H: rowH}, lift, 0.04, 0.2)
@@ -818,7 +818,7 @@ func (m *paneMenu) pageIn(page ui.Element, name string) {
 		m.page = name
 		page.Jump("in", 0)
 	}
-	if f := page.AnimateTo("in", 1, menuPageIn); f < 1 {
+	if f := ui.NewAnimated(1, menuPageIn); f < 1 {
 		page.Style(ui.LiveOpacity(f))
 	}
 }

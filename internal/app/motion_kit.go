@@ -178,11 +178,11 @@ func (a *app) growK(key string, open bool, opening ui.Animation) float32 {
 		anim = motionFade
 	}
 	// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-	k := stage.AnimateTo("k", target, anim)
+	k := ui.NewAnimated(target, anim)
 	if a.motion == motionOff {
 		return target
 	}
-	return k
+	return k.Get()
 }
 
 // growHold keeps the pane key where it starts, put away, and asks for the

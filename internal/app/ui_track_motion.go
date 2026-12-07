@@ -75,15 +75,15 @@ func (a *app) trackRowShift(row ui.Element, top, part float32) float32 {
 	if a.songDrag.on {
 		anim = motionLand
 	}
-	shift := row.AnimateTo("song-shift", part, anim)
+	shift := ui.NewAnimated(part, anim)
 	// Songs leaving move the rows after them themselves (track_leave.go).
 	if a.motion == motionFull && place.revision != a.likeRevision+a.orderRevision && place.top != top && !a.tracksLeaving {
 		row.Jump("song-shift", shift+place.top-top)
-		shift = row.AnimateTo("song-shift", part, anim)
+		shift = ui.NewAnimated(part, anim)
 	} else if a.motion != motionFull {
 		row.Jump("song-shift", part)
 		shift = part
 	}
 	*place = trackRowPlace{top, a.likeRevision + a.orderRevision}
-	return shift
+	return shift.Get()
 }

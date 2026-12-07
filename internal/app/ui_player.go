@@ -96,7 +96,7 @@ func (a *app) scrubber(st *scrubState, track, fill style.Color, height float32, 
 		thick = 6
 	}
 	// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-	thick = s.AnimateTo("thick", thick, ui.Snappy)
+	thick = ui.NewAnimated(thick, ui.Snappy)
 	knob := float32(0)
 	if hot {
 		knob = 1
@@ -106,16 +106,16 @@ func (a *app) scrubber(st *scrubState, track, fill style.Color, height float32, 
 		if pressed {
 			knob = 1.25
 		}
-		knob = s.AnimateTo("knob", knob, ui.Animation{Spring: ui.SpringOptions{Duration: 340 * time.Millisecond, Bounce: 0.3}})
+		knob = ui.NewAnimated(knob, ui.Animation{Spring: ui.SpringOptions{Duration: 340 * time.Millisecond, Bounce: 0.3}})
 	} else {
-		knob = s.AnimateTo("knob", knob, ui.Snappy)
+		knob = ui.NewAnimated(knob, ui.Snappy)
 	}
 	// The smoke settles away as the music pauses, and while dragging.
 	smoking := float32(0)
 	if smoke.A > 0 && a.settings.Smoke && pl.Playing() && !pl.Loading() && !st.active {
 		smoking = 1
 	}
-	smoking = s.AnimateTo("smoke", smoking, ui.Animation{Duration: 600 * time.Millisecond})
+	smoking = ui.NewAnimated(smoking, ui.Animation{Duration: 600 * time.Millisecond})
 	// Where the choruses are, coming in as they are known, each named
 	// while the pointer is over it (#94).
 	choruses, chorusSince := a.choruses(c.Now())
@@ -129,9 +129,9 @@ func (a *app) scrubber(st *scrubState, track, fill style.Color, height float32, 
 			}
 		}
 	}
-	named = s.AnimateTo("chorus-name", named, ui.Animation{Duration: 120 * time.Millisecond})
+	named = ui.NewAnimated(named, ui.Animation{Duration: 120 * time.Millisecond})
 	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	near := s.AnimateTo("chorus-near", b2f(s.Hovered() || pressed), motionHover)
+	near := ui.NewAnimated(b2f(s.Hovered() || pressed), motionHover)
 	chorusIn := chorusColor(fill, smoke)
 	s.Draw(func(p *ui.Painter, r ui.Rect) {
 		at := st.v
@@ -166,7 +166,7 @@ func (a *app) scrubber(st *scrubState, track, fill style.Color, height float32, 
 			}
 			for _, ch := range choruses {
 				if x0, x1, ok := chorusSpan(ch, r.X, r.W, dur); ok {
-					hot := near * 0.5
+					hot := near.Get() * 0.5
 					if ch == st.chorusNamed {
 						hot = max(hot, named)
 					}

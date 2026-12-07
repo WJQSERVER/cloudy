@@ -111,7 +111,7 @@ func (a *app) view() {
 				}
 			case a.settings.PowerSaver || !c.Vibrancy() || mainGlass:
 				// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-				a.sideColor = side.AnimateColor("tint", a.sidebarColor(), ui.Animation{Duration: 700 * time.Millisecond})
+				a.sideColor = ui.NewAnimatedColor(a.sidebarColor(), ui.Animation{Duration: 700 * time.Millisecond})
 				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 				side.Style(s.Background(a.sideColor))
 			case a.chosenAccent() != "":
@@ -119,7 +119,7 @@ func (a *app) view() {
 				// no color of its own: lay the color over it, thin enough
 				// that the material still shows, so the color covers the
 				// sidebar too.
-				a.sideColor = side.AnimateColor("tint", a.sidebarColor(), ui.Animation{Duration: 700 * time.Millisecond})
+				a.sideColor = ui.NewAnimatedColor(a.sidebarColor(), ui.Animation{Duration: 700 * time.Millisecond})
 				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 				side.Style(s.Background(a.sideColor.Alpha(0.55)))
 			}
@@ -251,7 +251,7 @@ func (a *app) glassPageBackdrop(page ui.Element) {
 	if light {
 		tint = liftTint(tint)
 	}
-	tint = page.AnimateColor("glass-tint", tint, ui.Animation{Duration: backdropFade})
+	tint = ui.NewAnimatedColor(tint, ui.Animation{Duration: backdropFade})
 	at, still := g.at, a.motion == motionOff
 	if still || time.Since(at) >= backdropFade {
 		g.before = nil
@@ -586,7 +586,7 @@ func (a *app) navItem(icon *ui.SVG, label string, r route) {
 	}
 	// The icon takes its color as the pill slides to it, in step, rather
 	// than before it gets there.
-	color = b.AnimateColor("ink", color, navMotion(a.motion))
+	color = ui.NewAnimatedColor(color, navMotion(a.motion))
 	a.navRowContent(b, selected, 10, func() {
 		// TODO(mygo 1.0): .Size(d.icon) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(…), s.Height(…), or the style s.Dynamic(func() s.Attr {…})
 		// TODO(mygo 1.0): .TextColor(color) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})

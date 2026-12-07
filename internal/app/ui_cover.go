@@ -218,17 +218,17 @@ func (a *app) npCover(tr *netease.Track, art *artwork, size float32) {
 	}
 	tilt := ui.Animation{Spring: ui.SpringOptions{Duration: 500 * time.Millisecond, Bounce: 0.2}}
 	// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-	ry := wrap.AnimateTo("ry", tx*7+swing, tilt)
-	rx := wrap.AnimateTo("rx", -ty*7, tilt)
-	a.npSpot.tilt = ui.Point{X: rx, Y: ry}
+	ry := ui.NewAnimated(tx*7+swing, tilt)
+	rx := ui.NewAnimated(-ty*7, tilt)
+	a.npSpot.tilt = ui.Point{X: rx.Get(), Y: ry.Get()}
 	shine := float32(0)
 	if over {
 		shine = 1
 	}
-	shine = wrap.AnimateTo("shine", shine, ui.Animation{Duration: 300 * time.Millisecond})
-	gx := wrap.AnimateTo("gx", px, tilt)
-	gy := wrap.AnimateTo("gy", py, tilt)
-	a.npSpot.glare, a.npSpot.shine = ui.Point{X: gx, Y: gy}, shine
+	shine = ui.NewAnimated(shine, ui.Animation{Duration: 300 * time.Millisecond})
+	gx := ui.NewAnimated(px, tilt)
+	gy := ui.NewAnimated(py, tilt)
+	a.npSpot.glare, a.npSpot.shine = ui.Point{X: gx.Get(), Y: gy.Get()}, shine
 	// TODO(mygo 1.0): Dragging() is gone: use .OnDragging(func(bool) { … })
 	if over || wrap.Dragging() {
 		// TODO(mygo 1.0): .Cursor is an attribute now: put s.Cursor(…) in the element's Style, given a signal or a function of the state
@@ -261,7 +261,7 @@ func (a *app) npCover(tr *netease.Track, art *artwork, size float32) {
 			// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(…) in the element's Style, given a signal or a function of the state
 			box.Style(s.Shadow(s.BoxShadow{X: 0, Y: 30, Blur: 60, Spread: -12, Color: s.RGBA(0, 0, 0, 0.55)}))
 		}
-		if math.Abs(float64(rx))+math.Abs(float64(ry)) > 0.05 {
+		if math.Abs(float64(rx.Get()))+math.Abs(float64(ry.Get())) > 0.05 {
 			// In depth only while tilted: flat, it draws as an image does.
 			// TODO(mygo 1.0): 3D transforms are attributes in 1.0 (s.Perspective)
 			// TODO(mygo 1.0): 3D transforms are attributes in 1.0 (s.RotateY), with s.Perspective
@@ -284,7 +284,7 @@ func (a *app) npCover(tr *netease.Track, art *artwork, size float32) {
 			}
 			artImage(bitmap(art), 14, in)
 			if shine > 0.01 {
-				drawCoverGlare(gx, gy, 14, shine)
+				drawCoverGlare(gx.Get(), gy.Get(), 14, shine)
 			}
 		})
 	})

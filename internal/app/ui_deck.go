@@ -358,7 +358,7 @@ func (a *app) homeDeck(now time.Time) {
 				up = d.raised
 			}
 			// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-			up = sheet.AnimateTo("up", up, ui.Animation{Duration: 120 * time.Millisecond})
+			up = ui.NewAnimated(up, ui.Animation{Duration: 120 * time.Millisecond})
 			y := float32(depth) * deckPeek
 			y -= deckPeek * up
 			show := float32(1)
@@ -367,7 +367,7 @@ func (a *app) homeDeck(now time.Time) {
 					sheet.Jump("show", 0)
 					d.arrived = true
 				}
-				show = sheet.AnimateTo("show", 1, ui.Animation{Duration: 240 * time.Millisecond, Ease: ui.EaseOut})
+				show = ui.NewAnimated(1, ui.Animation{Duration: 240 * time.Millisecond, Ease: ui.EaseOut})
 				y += 10 * (1 - show)
 				if show > 0.999 {
 					d.arrives = false
@@ -408,7 +408,7 @@ func (a *app) homeDeck(now time.Time) {
 			case d.nudging:
 				to = deckNudge
 			}
-			lift = sheet.AnimateTo("lift", to, settle)
+			lift = ui.NewAnimated(to, settle)
 		}
 		frontLift = lift
 		d.raised = lift
@@ -467,9 +467,9 @@ func (a *app) homeDeck(now time.Time) {
 			strip.OnClick(func() {
 				d.flipNow = true
 			})
-			ink := strip.AnimateTo("ink", 0.62+0.38*b2f(d.stripHover), ui.Animation{Duration: 140 * time.Millisecond})
+			ink := ui.NewAnimated(0.62+0.38*b2f(d.stripHover), ui.Animation{Duration: 140 * time.Millisecond})
 			at := slices.Index(pages, order[0]) + 1
-			strip.Children(func() { deckStrip(order, at, ink) })
+			strip.Children(func() { deckStrip(order, at, ink.Get()) })
 		}
 
 		// The page flipping away, over the rest: up and out around its
@@ -507,7 +507,7 @@ func (a *app) homeDeck(now time.Time) {
 
 		// The word on how to flip, under the calendar.
 		hint := ui.Box().Key("deck-hint").Style(s.Position(s.Absolute), s.Top(tall+10), s.Left(0), s.Right(deckTabW), s.Align(s.Center)).PassThrough(true)
-		shown := hint.AnimateTo("shown", b2f(d.hint && n > 1), ui.Animation{Duration: 260 * time.Millisecond, Ease: ui.EaseOut})
+		shown := ui.NewAnimated(b2f(d.hint && n > 1), ui.Animation{Duration: 260 * time.Millisecond, Ease: ui.EaseOut})
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if shown > 0.005 {
 			// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state

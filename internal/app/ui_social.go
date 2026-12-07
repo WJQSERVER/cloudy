@@ -199,7 +199,7 @@ func (a *app) countPill(icon *ui.SVG, label string, n int, words bool) ui.Elemen
 	k := b2f(words)
 	if a.motion == motionFull {
 		// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-		k = b.AnimateTo("words", k, npDrawerMove)
+		k = ui.NewAnimated(k, npDrawerMove)
 	}
 	// TODO(mygo 1.0): .PaddingX is an attribute now: put s.PaddingX(…) in the element's Style, given a signal or a function of the state
 	b.PaddingX(lerp(11, 18, k))
@@ -339,9 +339,9 @@ func (a *app) pageDrawerStep(main ui.Element) {
 	case motionOff:
 		s.k = to
 	case motionLite:
-		s.k = main.AnimateTo("page-comments", to, motionFade)
+		s.k = ui.NewAnimated(to, motionFade)
 	default:
-		s.k = main.AnimateTo("page-comments", to, npDrawerMove)
+		s.k = ui.NewAnimated(to, npDrawerMove)
 	}
 	if to == 0 && s.k < 0.001 {
 		s.k = 0
@@ -349,7 +349,7 @@ func (a *app) pageDrawerStep(main ui.Element) {
 	// Above the bar of a batch, too.
 	s.lift = b2f(a.batch.on) * 60
 	if a.motion == motionFull {
-		s.lift = main.AnimateTo("page-comments-lift", s.lift, motionPane)
+		s.lift = ui.NewAnimated(s.lift, motionPane)
 	}
 }
 

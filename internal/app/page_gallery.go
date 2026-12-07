@@ -325,7 +325,7 @@ func (a *app) pageGalleryPane(from ui.Rect) {
 					// The picture last deleted can be put back for a while.
 					undo := ui.Box().Key("page-undo-room")
 					// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-					offered := undo.AnimateTo("in", b2f(g.undo != nil), motionFast)
+					offered := ui.NewAnimated(b2f(g.undo != nil), motionFast)
 					if g.undo != nil {
 						// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
 						c.After(time.Until(g.undo.at.Add(pageUndoFor)))
@@ -434,14 +434,14 @@ func (a *app) pageCard(it pageImageItem, ink paneInk, shift func() (float32, flo
 		hot := card.Hovered() && !leaving
 		// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
 		// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
-		lift := card.AnimateTo("lift", b2f(hot && !card.Pressed()), motionFast)
+		lift := ui.NewAnimated(b2f(hot && !card.Pressed()), motionFast)
 		press := style.Transform{}
 		// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
 		if card.Pressed() && !leaving {
 			press.Scale = 0.97
 		}
 		card.AnimatePose(press, ui.Snappy)
-		ring := card.AnimateTo("ring", b2f(chosen), motionFast)
+		ring := ui.NewAnimated(b2f(chosen), motionFast)
 		if leaving {
 			a.pageLeaveCard(card, look)
 		}
@@ -462,7 +462,7 @@ func (a *app) pageCard(it pageImageItem, ink paneInk, shift func() (float32, flo
 			p.Border(r, text.Alpha(0.08), 1, 14)
 			if ring > 0.01 {
 				o := ui.Rect{X: r.X - 3, Y: r.Y - 3, W: r.W + 6, H: r.H + 6}
-				p.Border(o, accent.Alpha(ring), 2, 17)
+				p.Border(o, accent.Alpha(ring.Get()), 2, 17)
 			}
 		})
 		card.Children(func() {

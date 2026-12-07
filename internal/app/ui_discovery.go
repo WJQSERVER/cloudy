@@ -45,8 +45,8 @@ func (a *app) playlistFilterMenu() {
 		if a.motion == motionFull {
 			move := ui.Animation{Spring: ui.SpringOptions{Duration: 320 * time.Millisecond}}
 			// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-			x = row.AnimateTo("pill-x", x, move)
-			width = row.AnimateTo("pill-width", width, move)
+			x = ui.NewAnimated(x, move)
+			width = ui.NewAnimated(width, move)
 		}
 		tint := s.RGBA(255, 255, 255, 0.82)
 		if p.dark {

@@ -218,7 +218,7 @@ func (a *app) nowPlayingView() {
 		a.npComments = false
 	}
 	// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-	a.npDrawer = root.AnimateTo("comments", b2f(a.npCommentsOut()), npDrawerMove)
+	a.npDrawer = ui.NewAnimated(b2f(a.npCommentsOut()), npDrawerMove)
 	root.Children(func() {
 		a.backdrop(shown, tint, artOpacity)
 

@@ -205,21 +205,21 @@ func (a *app) deckSheet(pg deckPage, back bool, cover string, open func(), words
 	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 	card.Style(mygostyle.Background(deep))
 	// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-	lift := card.AnimateTo("lift", b2f(hovered), ui.Snappy)
+	lift := ui.NewAnimated(b2f(hovered), ui.Snappy)
 	if a.deckFlat(pg) {
 		// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(…) in the element's Style, given a signal or a function of the state
 		card.Style(mygostyle.Shadow(mygostyle.BoxShadow{X: 0, Y: 14 + 8*lift, Blur: 34 + 12*lift, Spread: -14, Color: a.pal.cardShade}))
 	}
 	sweep := float32(0)
 	if hovered && !still {
-		sweep = card.AnimateTo("sweep", 1, ui.Animation{Duration: 1100 * time.Millisecond, Ease: ui.EaseInOut})
+		sweep = ui.NewAnimated(1, ui.Animation{Duration: 1100 * time.Millisecond, Ease: ui.EaseInOut})
 	} else {
 		// TODO(mygo 1.0): animations keyed on an element are gone: Jump, Velocity and Settled are methods of the *ui.Animated made once (see docs/ui/migration.md#animation)
 		card.Jump("sweep", 0)
 	}
 	blurred := backdrop(art)
 	card.Draw(func(p *ui.Painter, r ui.Rect) {
-		drawStyleBackdrop(p, r, blurred, deep, rich, glow, glows, r.X+r.W-glowAt, r.Y+r.H/2, lift, sweep)
+		drawStyleBackdrop(p, r, blurred, deep, rich, glow, glows, r.X+r.W-glowAt, r.Y+r.H/2, lift.Get(), sweep)
 	})
 	card.Children(func() {
 		ui.Row().Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Top(0), mygostyle.Left(0), mygostyle.Right(0), mygostyle.Bottom(0), mygostyle.Padding(0, dailyPadX), mygostyle.Gap(28), mygostyle.Align(mygostyle.Center)).Children(func() {
@@ -368,7 +368,7 @@ func (a *app) radarSheet(back bool) {
 					b := ui.ButtonBase().Key(o.id).Style(mygostyle.Direction(mygostyle.Vertical), mygostyle.Width(72), mygostyle.Gap(6), mygostyle.Align(mygostyle.Center)).FocusRing(false).Label(o.name)
 					// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
 					// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-					up := b.AnimateTo("up", b2f(b.Hovered()), ui.Snappy)
+					up := ui.NewAnimated(b2f(b.Hovered()), ui.Snappy)
 					b.Children(func() {
 						// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
 						ui.Box().Style(mygostyle.Width(72), mygostyle.Height(72), mygostyle.Radius(14), mygostyle.Shadow(mygostyle.BoxShadow{X: 0, Y: 8, Blur: 18, Spread: -6, Color: mygostyle.RGBA(0, 0, 0, 0.4)})).Style(mygostyle.Translate(0, -3*up)).Children(func() {
@@ -409,10 +409,10 @@ func (a *app) deckTabs(pages []deckPage) {
 			// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 			hovered := tab.Hovered()
 			// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-			out := tab.AnimateTo("out", b2f(front)*4+b2f(hovered)*3, ui.Snappy)
-			lit := tab.AnimateTo("lit", 0.55+0.45*b2f(front || hovered), ui.Animation{Duration: 160 * time.Millisecond})
+			out := ui.NewAnimated(b2f(front)*4+b2f(hovered)*3, ui.Snappy)
+			lit := ui.NewAnimated(0.55+0.45*b2f(front || hovered), ui.Animation{Duration: 160 * time.Millisecond})
 			// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-			tint := tab.AnimateColor("tint", a.deckTint(pg), ui.Animation{Duration: 600 * time.Millisecond})
+			tint := ui.NewAnimatedColor(a.deckTint(pg), ui.Animation{Duration: 600 * time.Millisecond})
 			tab.Children(func() {
 				// TODO(mygo 1.0): .Right(4 - out) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Right(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				// TODO(mygo 1.0): .Background(tint.Mix(mygostyle.RGB(0, 0, 0), 0.35*(1-lit))) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
@@ -440,7 +440,7 @@ func (a *app) deckTabs(pages []deckPage) {
 		edit := ui.ButtonBase().Key("deck-edit").Style(mygostyle.Height(26), mygostyle.Width(deckTabW+dailyRadius)).FocusRing(false).Label("编辑台历")
 		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 		hovered := edit.Hovered()
-		out := edit.AnimateTo("out", b2f(hovered || d.editing)*3, ui.Snappy)
+		out := ui.NewAnimated(b2f(hovered || d.editing)*3, ui.Snappy)
 		edit.Children(func() {
 			// TODO(mygo 1.0): .Right(4 - out) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Right(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			// TODO(mygo 1.0): .Background(a.pal.faint.Alpha(0.6 + 0.4*b2f(hovered || d.editing))) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
@@ -472,19 +472,19 @@ func deckDesc(pg deckPage) string {
 func drawer(key string, open bool, fn func()) {
 	box := ui.Column().Key(key).Style(mygostyle.NoShrink(true))
 	// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-	p := box.AnimateTo("open", b2f(open), ui.Animation{Duration: 240 * time.Millisecond, Ease: ui.EaseOut})
+	p := ui.NewAnimated(b2f(open), ui.Animation{Duration: 240 * time.Millisecond, Ease: ui.EaseOut})
 	if p < 0.001 {
 		return
 	}
 	var inner ui.Element
 	box.Children(func() {
 		inner = ui.Column().Style(mygostyle.NoShrink(true))
-		inner.Style(ui.LiveOpacity(min(1, p*1.4))).Children(fn)
+		inner.Style(ui.LiveOpacity(min(1, p.Get()*1.4))).Children(fn)
 	})
 	if p < 1 {
 		// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .ClipY is an attribute now: put s.Overflow(s.ClipY) in the element's Style, given a signal or a function of the state
-		box.ClipY().Height(p * inner.Bounds().H)
+		box.ClipY().Height(p.Get() * inner.Bounds().H)
 	}
 }
 
@@ -596,7 +596,7 @@ func (a *app) deckManager(ink paneInk) {
 			// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
 			c.After(deckSwapRide - c.Now().Sub(swap.at))
 		} else {
-			k = r.AnimateTo("lift", 0, motionFade)
+			k = ui.NewAnimated(0, motionFade)
 		}
 		r.Style(mygostyle.Background(ink.hover.Mix(lifted, k)))
 		if k > 0.01 {

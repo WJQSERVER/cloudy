@@ -190,7 +190,7 @@ func (a *app) weekTop(r *weekReport, tracks []netease.Track, ours bool) {
 			b := ui.ButtonBase().Key(playKey(&s.Track)).Style(style.Direction(style.Vertical), style.Width(84), style.Gap(6)).FocusRing(false).Label(label)
 			// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
 			// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-			up := b.AnimateTo("up", b2f(b.Hovered()), ui.Snappy)
+			up := ui.NewAnimated(b2f(b.Hovered()), ui.Snappy)
 			b.Children(func() {
 				// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
 				ui.Box().Style(style.Width(84), style.Height(84), style.Radius(14), style.Shadow(style.BoxShadow{X: 0, Y: 8, Blur: 18, Spread: -6, Color: style.RGBA(0, 0, 0, 0.45)})).Style(style.Translate(0, -3*up)).Children(func() {
@@ -278,7 +278,7 @@ func weekPlayMark(hovered, current, playing bool) {
 	shown := ui.Box().Key("mark").Style(style.Position(style.Absolute), style.Right(6), style.Bottom(6), style.Width(size), style.Height(size), style.Radius(999), style.Align(style.Center), style.Justify(style.Center), style.Background(white), style.Shadow(style.BoxShadow{X: 0, Y: 4, Blur: 10, Spread: -2, Color: style.RGBA(0, 0, 0, 0.35)})).PassThrough(true)
 
 	// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-	on := shown.AnimateTo("on", b2f(hovered || current), ui.Snappy)
+	on := ui.NewAnimated(b2f(hovered || current), ui.Snappy)
 	// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
 	// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
 	shown.Style(ui.LiveOpacity(on)).AnimatePose(style.Transform{Scale: 0.7 + 0.3*on}, ui.Snappy)
@@ -865,7 +865,7 @@ func (a *app) weekRanks(r *weekReport, tracks []netease.Track) {
 					b := ui.ButtonBase().Key(i).Style(style.Direction(style.Vertical), style.Gap(6), style.MinWidth(0)).Label(al.Name)
 					// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
 					// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-					up := b.AnimateTo("up", b2f(b.Hovered()), ui.Snappy)
+					up := ui.NewAnimated(b2f(b.Hovered()), ui.Snappy)
 					b.Children(func() {
 						// TODO(mygo 1.0): .Shadow(p.cardShade) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Shadow(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 						// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did

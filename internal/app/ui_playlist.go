@@ -728,7 +728,7 @@ func (a *app) playlistTop() {
 	k := b2f(a.headGone > 250)
 	if a.motion != motionOff {
 		// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-		k = bar.AnimateTo("in", k, motionPane)
+		k = ui.NewAnimated(k, motionPane)
 	}
 	if k <= 0 {
 		return

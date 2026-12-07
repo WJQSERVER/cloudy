@@ -37,7 +37,7 @@ func (a *app) choiceCards(key, what string, labels []string, chosen, perRow int,
 					card := ui.ButtonBase().Key(i).Style(mygostyle.Grow(1), mygostyle.Basis(0), mygostyle.MinWidth(0), mygostyle.Padding(4), mygostyle.Radius(14), mygostyle.Background(mygostyle.Transparent)).FocusRing(false).
 						Label(what + "：" + l).Selected(on)
 					// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-					ring := card.AnimateTo("ring", b2f(on), ui.Snappy)
+					ring := ui.NewAnimated(b2f(on), ui.Snappy)
 					pose := mygostyle.Transform{}
 					// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
 					// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
@@ -55,7 +55,7 @@ func (a *app) choiceCards(key, what string, labels []string, chosen, perRow int,
 							// round: the card's padding of 4 is the gap and the
 							// ring, inside its edge, and its corners are the
 							// picture's, 8, as far out.
-							p.Border(ui.Rect{X: r.X, Y: r.Y, W: r.W, H: thumbHeight + 8}, accent.Alpha(ring), 2, 8+4)
+							p.Border(ui.Rect{X: r.X, Y: r.Y, W: r.W, H: thumbHeight + 8}, accent.Alpha(ring.Get()), 2, 8+4)
 						}
 					})
 					card.Children(func() {
@@ -87,7 +87,7 @@ func settingSwitch(on *bool) ui.Element {
 	t := c.Theme()
 	sw := ui.SwitchBase(on).Style(mygostyle.Width(44), mygostyle.Height(26), mygostyle.Radius(13), mygostyle.NoShrink(true)).FocusRing(false)
 	// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-	pos := sw.AnimateTo("knob", b2f(*on), ui.Snappy)
+	pos := ui.NewAnimated(b2f(*on), ui.Snappy)
 	// Held, the knob stretches toward the side it would go to, as iOS's.
 	held := float32(0)
 	// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
@@ -100,11 +100,11 @@ func settingSwitch(on *bool) ui.Element {
 		off = mygostyle.RGBA(120, 120, 128, 0.42)
 	}
 	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-	sw.Style(mygostyle.Background(off.Mix(t.Accent, min(max(pos, 0), 1))))
+	sw.Style(mygostyle.Background(off.Mix(t.Accent, min(max(pos.Get(), 0), 1))))
 	sw.Draw(func(p *ui.Painter, r ui.Rect) {
 		const in = 2
 		d := r.H - 2*in
-		knob := switchKnob(r, in, pos, stretch)
+		knob := switchKnob(r, in, pos.Get(), stretch)
 		p.Shadow(knob, d/2, 0, 1.5, 4, 0, mygostyle.RGBA(0, 0, 0, 0.28))
 		p.Fill(knob, white, d/2)
 	})
@@ -756,7 +756,7 @@ func (k *settingsKit) rowOpening(o *rowOpens) ui.Element {
 		lit = k.ink.hover
 	}
 	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-	o.lit = row.AnimateColor("lit", lit, motionHover)
+	o.lit = ui.NewAnimatedColor(lit, motionHover)
 	return row
 }
 

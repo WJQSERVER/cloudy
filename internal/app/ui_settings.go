@@ -1171,7 +1171,7 @@ func (a *app) accentSwatch(key any, ink paneInk, label string, on bool, fill fun
 	const box, dot = 30, 22
 	b := ui.ButtonBase().Key(key).Style(style.Width(box), style.Height(box), style.Radius(999), style.Align(style.Center), style.Justify(style.Center)).FocusRing(false).Label(label).Tooltip(label)
 	// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-	ring := b.AnimateTo("ring", b2f(on), motionHover)
+	ring := ui.NewAnimated(b2f(on), motionHover)
 	pose := style.Transform{}
 	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	if b.Hovered() && !on {
@@ -1183,7 +1183,7 @@ func (a *app) accentSwatch(key any, ink paneInk, label string, on bool, fill fun
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if ring > 0.01 {
 			// TODO(mygo 1.0): .Border(ink.text.Alpha(ring)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderWidth(…), s.BorderColor(…), or the style s.Dynamic(func() s.Attr {…})
-			ui.Box().Key("ring").Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0), style.Radius(999), style.BorderWidth(2), style.BorderColor(ink.text.Alpha(ring))).PassThrough(true)
+			ui.Box().Key("ring").Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0), style.Radius(999), style.BorderWidth(2), style.BorderColor(ink.text.Alpha(ring.Get()))).PassThrough(true)
 		}
 		// TODO(mygo 1.0): .Border(ink.line) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderWidth(…), s.BorderColor(…), or the style s.Dynamic(func() s.Attr {…})
 		d := ui.Box().Key("dot").Style(style.Width(dot), style.Height(dot), style.Radius(999), style.BorderWidth(0.5), style.BorderColor(ink.line))
@@ -1597,7 +1597,7 @@ func (a *app) settingSlider(label string, v *float64, on bool, ink paneInk) {
 			thick = 5
 		}
 		// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-		thick = s.AnimateTo("thick", thick, ui.Snappy)
+		thick = ui.NewAnimated(thick, ui.Snappy)
 		at, accent := float32(*v), a.pal.accent
 		s.Draw(func(p *ui.Painter, r ui.Rect) {
 			y := r.Y + (r.H-thick)/2

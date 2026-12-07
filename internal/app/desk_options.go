@@ -184,8 +184,8 @@ func (a *app) deskPill(body ui.Element, fill style.Color, align style.Alignment)
 	case a.motion == motionLite && !a.settings.DeskStill:
 		anim = ui.Animation{Duration: deskSwapLiteIn}
 	}
-	w := body.AnimateTo("pill-w", b.W, anim)
-	h := body.AnimateTo("pill-h", b.H, anim)
+	w := ui.NewAnimated(b.W, anim)
+	h := ui.NewAnimated(b.H, anim)
 	body.Draw(func(p *ui.Painter, r ui.Rect) {
 		x := r.X + (r.W-w)/2
 		switch align {
@@ -194,6 +194,6 @@ func (a *app) deskPill(body ui.Element, fill style.Color, align style.Alignment)
 		case style.End:
 			x = r.X + r.W - w
 		}
-		p.Fill(ui.Rect{X: x, Y: r.Y, W: w, H: h}, fill, min(radius, h/2))
+		p.Fill(ui.Rect{X: x, Y: r.Y, W: w.Get(), H: h.Get()}, fill, min(radius, h.Get()/2))
 	})
 }

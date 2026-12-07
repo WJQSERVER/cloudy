@@ -120,13 +120,13 @@ func playPause(b ui.Element, playing bool, size float32) {
 	if playing {
 		to = 1
 	}
-	v := b.AnimateTo("playing", to, ui.Animation{Spring: ui.SpringOptions{Duration: 340 * time.Millisecond, Bounce: 0.3}})
+	v := ui.NewAnimated(to, ui.Animation{Spring: ui.SpringOptions{Duration: 340 * time.Millisecond, Bounce: 0.3}})
 	ui.Box().Style(style.Width(size), style.Height(size)).Children(func() {
 		// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		for _, icon := range []struct {
 			svg   *ui.SVG
 			shown float32
-		}{{iconPlay, 1 - v}, {iconPause, v}} {
+		}{{iconPlay, 1 - v}, {iconPause, v.Get()}} {
 			if icon.shown <= 0.01 {
 				continue
 			}
