@@ -43,6 +43,9 @@ type coverState struct {
 	// pointer is over it or dragging it.
 	rx, ry, gx, gy, shine *ui.Animated
 	over, dragging        *ui.Signal[bool]
+	// flips counts the covers sent off, each one after a new element: the
+	// cover is made again as it flies in, the view around it not being.
+	flips *ui.Signal[int]
 }
 
 type coverKey struct {
@@ -102,6 +105,7 @@ func (a *app) npCover(tr *netease.Track, art *artwork, size float32) {
 		cs.off = ui.NewSignal(ui.Point{})
 		cs.over = ui.NewSignal(false)
 		cs.dragging = ui.NewSignal(false)
+		cs.flips = ui.NewSignal(0)
 		cs.rx = ui.NewAnimated(0, tilt)
 		cs.ry = ui.NewAnimated(0, tilt)
 		cs.gx = ui.NewAnimated(size/2, tilt)
@@ -113,28 +117,27 @@ func (a *app) npCover(tr *netease.Track, art *artwork, size float32) {
 		cs.flung = dir
 		cs.off.Set(ui.Point{X: -float32(dir) * far})
 	}
+	// Read, so the cover is made again as one is flung away: the view
+	// around it does not run again, and the next cover is a new element.
+	cs.flips.Get()
 	wrap := ui.Box().Key(coverKey{tr.ID, cs.gen}).Style(s.Width(size), s.Height(size), s.AlignSelf(s.Start)).Label("专辑封面")
 	a.coverContext(wrap, tr)
 	a.flown(wrap)
-	entering := cs.enter != 0
-	if entering {
-		// A new cover's first frame: it shows where it comes in from, and
-		// the frame after it goes to its place.
-		cs.off.Set(ui.Point{X: cs.enter})
-		cs.enter = 0
-		c.After(time.Millisecond, func() { cs.off.Set(ui.Point{}) })
-	}
 	// Another song, not flung to, comes in from the side it is on in the
 	// play order, and the cover before goes off the other way.
 	var enter *motion
 	if order, at := pl.PlayOrder(); cs.track != tr.ID {
-		if cs.exit != nil && !entering {
+		if cs.exit != nil && cs.enter == 0 {
 			dir := float32(stepDir(cs.at, at, len(order)))
 			// Its copy leaves from this frame on, which first knows the way.
 			cs.exit.X = -dir * size * 0.5
 			enter = &motion{X: dir * size * 0.5, Scale: 0.92}
 		}
 		cs.track, cs.at, cs.exit = tr.ID, at, &motion{Scale: 0.92}
+	}
+	// Flung away, the cover after it comes in from where the fling left.
+	if cs.enter != 0 {
+		enter, cs.enter = &motion{X: cs.enter, Scale: 0.92}, 0
 	}
 	exit := cs.exit
 	if cs.flung != 0 {
@@ -172,24 +175,29 @@ func (a *app) npCover(tr *netease.Track, art *artwork, size float32) {
 		if cs.swipe == 0 && math.Abs(float64(ev.DX)) <= math.Abs(float64(ev.DY)) {
 			return false
 		}
+		if cs.swipe == 0 {
+			// A trackpad may send no momentum: the swipe is let go once it
+			// has been still a moment, checked as long as it moves.
+			var rest func()
+			rest = func() {
+				if cs.swipe == 0 {
+					return
+				}
+				if c.Now().Sub(cs.swipeAt) < swipeRest {
+					c.After(swipeRest, rest)
+					return
+				}
+				a.letSwipeGo(size, fling)
+				a.redraw()
+			}
+			c.After(swipeRest, rest)
+		}
 		cs.decided = false
 		cs.swipe -= ev.DX
 		cs.swipeAt = c.Now()
 		cs.off.Set(ui.Point{X: rubber(cs.swipe, size)})
 		return true
 	})
-	if cs.swipe != 0 {
-		if c.Now().Sub(cs.swipeAt) >= swipeRest {
-			a.letSwipeGo(size, fling)
-		} else {
-			c.After(swipeRest, func() {
-				if cs.swipe != 0 && c.Now().Sub(cs.swipeAt) >= swipeRest {
-					a.letSwipeGo(size, fling)
-				}
-				a.redraw()
-			})
-		}
-	}
 
 	// A tap, which a drag never is, closes the view, as the chevron does.
 	wrap.OnClick(func() {
@@ -204,7 +212,12 @@ func (a *app) npCover(tr *netease.Track, art *artwork, size float32) {
 			return
 		}
 		dir := cs.flung
-		cs.flung, cs.gen, cs.enter = 0, cs.gen+1, float32(dir)*far
+		cs.flung, cs.gen = 0, cs.gen+1
+		cs.enter = float32(dir) * size * 0.5
+		// Back to its place, for the cover made next; this one goes.
+		cs.off.Set(ui.Point{})
+		// Made again, as the next cover: the view around it stays.
+		cs.flips.Set(cs.flips.Peek() + 1)
 		if dir > 0 {
 			pl.Next()
 		} else {
@@ -236,7 +249,13 @@ func (a *app) npCover(tr *netease.Track, art *artwork, size float32) {
 	ui.Watch(func() ui.Point { return ui.Point{X: cs.rx.Get(), Y: cs.ry.Get()} }, func(p, _ ui.Point) { a.npSpot.tilt = p })
 	ui.Watch(func() ui.Point { return ui.Point{X: cs.gx.Get(), Y: cs.gy.Get()} }, func(p, _ ui.Point) { a.npSpot.glare = p })
 	ui.Watch(cs.shine.Get, func(v, _ float32) { a.npSpot.shine = v })
-	ui.Watch(func() ui.Size { return wrap.Size().Get() }, func(ui.Size, ui.Size) { a.npSpot.cover = wrap.Bounds() })
+	coverSize := wrap.Size()
+	ui.Watch(coverSize.Get, func(sz ui.Size, _ ui.Size) {
+		// Where it is, for what flies to it: read here, once laid out.
+		if sz.Width > 0 {
+			a.npSpot.cover = wrap.LayoutBounds()
+		}
+	})
 	// Flying off, it fades.
 	wrap.Style(ui.LiveOpacity(func() float32 {
 		if f := abs32(cs.off.Get().X) / far; f > 0.01 {
@@ -252,13 +271,14 @@ func (a *app) npCover(tr *netease.Track, art *artwork, size float32) {
 		if !pl.Playing() {
 			scale = 0.88
 		}
-		if cs.over.Get() {
-			scale *= 1.02
-		}
 		if a.npFlying() && !a.npOpen && a.npCoverScale > 0 {
 			scale = a.npCoverScale
 		}
+		// What the flight lands on is as near as it shows, hover included.
 		a.npCoverScale = scale
+		if cs.over.Peek() {
+			a.npCoverScale *= 1.02
+		}
 		box := ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Radius(14))
 		if !a.npFlying() {
 			// During a flight one independent shadow follows both images.
@@ -268,12 +288,21 @@ func (a *app) npCover(tr *netease.Track, art *artwork, size float32) {
 		box.Style(
 			s.Pose(s.Transform{Scale: scale}),
 			// In depth only while tilted: flat, it draws as an image does.
+			// Under the pointer it comes a little nearer, followed here
+			// rather than in the body, which would make the cover anew.
 			ui.LivePose(func() s.Transform {
 				rx, ry := cs.rx.Get(), cs.ry.Get()
-				if math.Abs(float64(rx))+math.Abs(float64(ry)) <= 0.05 {
-					return s.Transform{}
+				near := float32(1)
+				if cs.over.Get() {
+					near = 1.02
 				}
-				return s.Transform{RotateX: rx, RotateY: ry, Perspective: 900}
+				if math.Abs(float64(rx))+math.Abs(float64(ry)) <= 0.05 {
+					if near == 1 {
+						return s.Transform{}
+					}
+					return s.Transform{Scale: near}
+				}
+				return s.Transform{Scale: near, RotateX: rx, RotateY: ry, Perspective: 900}
 			}),
 		)
 		in := artIn(bitmap(art))
