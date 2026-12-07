@@ -82,12 +82,12 @@ func (a *app) lineGlow(l lyrics.Line, st linesStyle) {
 		// TODO(mygo 1.0): .Left is an attribute now: put s.Left(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Top is an attribute now: put s.Top(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Absolute is an attribute now: put s.Position(s.Absolute) in the element's Style, given a signal or a function of the state
-		line.Absolute().Top(0).Left(0).Right(0).FontSize(st.size).FontWeight(st.weight).LineHeight(st.lineHeight).LetterSpacing(npLyricSpacing).
+		line.Style(style.Position(style.Absolute)).Top(0).Left(0).Right(0).FontSize(st.size).FontWeight(st.weight).LineHeight(st.lineHeight).LetterSpacing(npLyricSpacing).
 			Blur(st.size * 0.22).PassThrough()
 		if st.center {
 			// Over the line, wrapped and centered as it is.
 			// TODO(mygo 1.0): .TextAlign is an attribute now: put s.TextAlign(…) in the element's Style, given a signal or a function of the state
-			line.TextAlign(style.Center)
+			line.Style(s.TextAlign(style.Center))
 		}
 		return
 	}

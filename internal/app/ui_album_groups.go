@@ -70,7 +70,7 @@ func (a *app) albumIndexButton(v *plView) {
 	}
 	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-	b.Background(b.AnimateColor("bg", bg, ui.Animation{Duration: 100 * time.Millisecond}))
+	b.Style(s.Background(b.AnimateColor("bg", bg, ui.Animation{Duration: 100 * time.Millisecond})))
 	b.Children(func() {
 		// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Icon(iconAlbum).Style(s.Width(13), s.Height(13), s.TextColor(p.muted), s.NoShrink(true))
@@ -99,7 +99,7 @@ func (a *app) albumIndexButton(v *plView) {
 	ink := a.inkOn(false)
 	fill := func(live bool) func(body ui.Element) {
 		return func(body ui.Element) {
-			body.Padding(6).Gap(4).TextColor(ink.text)
+			body.Style(s.Padding(6)).Gap(4).TextColor(ink.text)
 			body.Children(func() {
 				// TODO(mygo 1.0): .Background(ink.hover) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				field := ui.Row().Style(s.Height(32), s.Padding(0, 10, 0, 10), s.Gap(7), s.Radius(14), s.Align(s.Center), s.Background(ink.hover))
@@ -197,7 +197,7 @@ func (a *app) albumRow(ink paneInk, name, note, cover string, checked, all bool)
 		bg = ink.hover
 	}
 	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-	b.Background(bg)
+	b.Style(s.Background(bg))
 	b.Children(func() {
 		if all {
 			// TODO(mygo 1.0): .Background(ink.hover) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})

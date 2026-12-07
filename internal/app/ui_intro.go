@@ -114,7 +114,7 @@ func (a *app) introDialog() {
 		ink := a.inkOn(false)
 		// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
 		_, h := c.Size()
-		panel.Width(560).MaxHeight(max(240, h-120)).TextColor(ink.text)
+		panel.Style(style.Width(560)).MaxHeight(max(240, h-120)).TextColor(ink.text)
 		dialogHeader(ink, v.title, "", func() { v.open = false })
 		ui.ScrollView().Key("intro-scroll").TrackScroll(&v.scroll).Style(style.Shrink(1), style.MinHeight(0), style.Padding(0, 28, 26, 28)).Children(func() {
 			ui.Column().Style(style.Gap(18)).Children(func() {

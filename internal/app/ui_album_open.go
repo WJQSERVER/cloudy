@@ -125,7 +125,7 @@ func (a *app) albumHead(g albumGroup, tracks []netease.Track) {
 		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 		if back.Hovered() {
 			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-			back.Background(p.hover)
+			back.Style(s.Background(p.hover))
 		}
 		back.Children(func() {
 			// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})

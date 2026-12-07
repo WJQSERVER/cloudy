@@ -114,7 +114,7 @@ func (a *app) nowPlayingLayer(open, settled bool) {
 		// TODO(mygo 1.0): .Right is an attribute now: put s.Right(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Left is an attribute now: put s.Left(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Top is an attribute now: put s.Top(…) in the element's Style, given a signal or a function of the state
-		layer.Top(0).Left(0).Right(0).Bottom(0).Invisible()
+		layer.Style(style.Top(0)).Left(0).Right(0).Bottom(0).Invisible()
 		a.queueAt, a.wallState.track, a.wallState.find = -1, 0, wallFind{}
 		a.npK = 0
 		return
@@ -132,7 +132,7 @@ func (a *app) nowPlayingLayer(open, settled bool) {
 	// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
 	// TODO(mygo 1.0): .Top is an attribute now: put s.Top(…) in the element's Style, given a signal or a function of the state
 	// TODO(mygo 1.0): .Left is an attribute now: put s.Left(…) in the element's Style, given a signal or a function of the state
-	layer.Left(r.X).Top(r.Y).Width(r.W).Height(r.H)
+	layer.Style(style.Left(r.X)).Top(r.Y).Width(r.W).Height(r.H)
 	if k < 1 {
 		// TODO(mygo 1.0): .Clip is an attribute now: put s.Overflow(s.Clip) in the element's Style, given a signal or a function of the state
 		layer.Clip()
@@ -193,7 +193,7 @@ func (a *app) nowPlayingView() {
 	// TODO(mygo 1.0): c.Vibrancy() returns a ui.Reader[bool] in 1.0: read it with Get in a binding to follow it
 	if a.settings.GlobalGlass && c.Vibrancy() {
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		root.Background(style.Transparent)
+		root.Style(style.Background(style.Transparent))
 		artOpacity = 0.53
 	}
 	// The pointer is over the view whenever it is in the window.
@@ -431,9 +431,9 @@ func (a *app) nowPlayingBody(tr *netease.Track, art *artwork, accent style.Color
 						// it: it fades out beside the cover, and in under it.
 						infoEl = ui.Column().Key("np-info").Style(style.Position(style.Absolute), style.Gap(4))
 						if k < 0.5 {
-							infoEl.Left(cover + 16).Top((max(cover, infoH) - infoH) / 2).Width(max(40, inner-cover-16)).Style(ui.LiveOpacity(1 - k*2))
+							infoEl.Style(style.Left(cover + 16)).Top((max(cover, infoH) - infoH) / 2).Width(max(40, inner-cover-16)).Style(ui.LiveOpacity(1 - k*2))
 						} else {
-							infoEl.Left(0).Top(cover + npTitleGap).Width(inner).Style(ui.LiveOpacity(k*2 - 1))
+							infoEl.Style(style.Left(0)).Top(cover + npTitleGap).Width(inner).Style(ui.LiveOpacity(k*2 - 1))
 						}
 						infoEl.Children(info)
 					})
@@ -618,7 +618,7 @@ func (a *app) npInfo(tr *netease.Track, titleSize float32) {
 	// Match fly-title's grayscale glyph coverage so landing on Windows
 	// does not snap from grayscale AA to ClearType RGB subpixel fringes
 	// after the opening motion finishes.
-	title.Translate(-1e-4, 0)
+	title.Style(style.Translate(-1e-4, 0))
 	if a.npTitleFlying() {
 		title.Style(ui.LiveOpacity(0))
 	}
@@ -827,7 +827,7 @@ func (a *app) radioChip(name string) {
 	// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
 	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-	chip.Background(chip.AnimateColor("bg", bg, motionHover)).TextColor(fg)
+	chip.Style(style.Background(chip.AnimateColor("bg", bg, motionHover))).TextColor(fg)
 	chip.Children(func() {
 		ui.Icon(icon).Style(style.Width(12), style.Height(12))
 		ui.Text(radioLabel(name)).Style(style.FontSize(11.5), style.FontWeight(700), style.LetterSpacing(0.3))
@@ -930,7 +930,7 @@ func (a *app) paneTab(i int, label string) ui.Element {
 	}
 	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-	b.Background(b.AnimateColor("bg", bg, motionHover))
+	b.Style(style.Background(b.AnimateColor("bg", bg, motionHover)))
 	b.Children(func() {
 		if i != paneComments {
 			// TODO(mygo 1.0): .TextColor(fg) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
@@ -1042,7 +1042,7 @@ func (a *app) lyricsPane(tr *netease.Track, h float32) lyricToolSet {
 		st.drumR = npDrumRadius(st.size, st.tilt, st.focusY)
 		st.center = true
 		// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
-		scroll.Padding(st.focusY, 8, max(h*0.5, box.H-st.focusY), 0)
+		scroll.Style(style.Padding(st.focusY, 8, max(h*0.5, box.H-st.focusY), 0))
 	} else if box := scroll.LayoutBounds(); st.tilt > 0 && box.H > 0 {
 		// The sung line passes through the rightmost point of the arc.
 		st.focusY = max(1, min(box.H, h*0.53-box.Y))
@@ -1052,7 +1052,7 @@ func (a *app) lyricsPane(tr *netease.Track, h float32) lyricToolSet {
 		// TODO(mygo 1.0): 3D transforms are attributes in 1.0 (s.RotateY), with s.Perspective
 		// TODO(mygo 1.0): a transform's origin is an attribute in 1.0 (s.Origin(x, y), fractions of the box, its center when not set)
 		// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
-		scroll.Padding(st.focusY, 8+st.arcInset*st.tilt, max(h*0.5, box.H-st.focusY), 0).
+		scroll.Style(style.Padding(st.focusY, 8+st.arcInset*st.tilt, max(h*0.5, box.H-st.focusY), 0)).
 			TransformOrigin(0, st.focusY/box.H).RotateY(-19 * st.tilt).Perspective(max(700, box.W*2.7))
 	}
 	// The perspective lyrics blur as they always did; the regular view
@@ -1157,7 +1157,7 @@ func (a *app) timedLines(scroll ui.Element, lines []lyrics.Line, pos time.Durati
 				}
 				if hovered {
 					// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-					line.Background(white.Alpha(0.06))
+					line.Style(style.Background(white.Alpha(0.06)))
 				}
 				// The line sung stands up out of the rest (#354): they are
 				// drawn smaller, it at its size, 1.25 times theirs,
@@ -1184,14 +1184,14 @@ func (a *app) timedLines(scroll ui.Element, lines []lyrics.Line, pos time.Durati
 					dy = max(-0.8*r, min(0.8*r, dy))
 					dx := float32(math.Sqrt(float64(r*r - dy*dy)))
 					angle := float32(math.Atan2(float64(dy), float64(dx))) * (0.45 * 180 / math.Pi)
-					line.Rotate(angle*st.tilt).Translate(max(0, st.arcInset-(r-dx))*st.tilt, 0)
+					line.Style(style.Rotate(angle*st.tilt)).Translate(max(0, st.arcInset-(r-dx))*st.tilt, 0)
 				}
 				if bounds := line.LayoutBounds(); st.drumR > 0 && bounds.H > 0 {
 					d := npDrumAt(bounds.Y+bounds.H/2-st.arcY, st.drumR)
 					// Its light follows the drum frame by frame, not on the
 					// fade's curve, which would lag behind it turning.
 					// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
-					line.Translate(0, d.shift).Scale(d.scale, d.scale*d.squash).Style(ui.LiveOpacity(d.light * edge))
+					line.Style(style.Translate(0, d.shift)).Scale(d.scale, d.scale*d.squash).Style(ui.LiveOpacity(d.light * edge))
 				}
 				line.AnimatePose(style.Transform{Scale: scale}, a.npLineMotion())
 				glows := on && a.settings.NpLight && !st.quiet
@@ -1225,7 +1225,7 @@ func (a *app) timedLines(scroll ui.Element, lines []lyrics.Line, pos time.Durati
 								words := ui.RichText(func() {}).Key("words").Style(style.FontSize(st.size), style.FontWeight(style.Weight(st.weight)), style.LineHeight(st.lineHeight), style.LetterSpacing(npLyricSpacing))
 								if st.center {
 									// TODO(mygo 1.0): .TextAlign is an attribute now: put s.TextAlign(…) in the element's Style, given a signal or a function of the state
-									words.TextAlign(style.Center)
+									words.Style(s.TextAlign(style.Center))
 								}
 								words.Children(func() {
 									for wi, wd := range l.Words {
@@ -1244,7 +1244,7 @@ func (a *app) timedLines(scroll ui.Element, lines []lyrics.Line, pos time.Durati
 								t := ui.Text(l.Text).Style(style.FontSize(st.size), style.FontWeight(style.Weight(st.weight)), style.LineHeight(st.lineHeight), style.LetterSpacing(npLyricSpacing), style.TextColor(white))
 								if st.center {
 									// TODO(mygo 1.0): .TextAlign is an attribute now: put s.TextAlign(…) in the element's Style, given a signal or a function of the state
-									t.TextAlign(style.Center)
+									t.Style(s.TextAlign(style.Center))
 								}
 							}
 						})
@@ -1254,7 +1254,7 @@ func (a *app) timedLines(scroll ui.Element, lines []lyrics.Line, pos time.Durati
 							t := ui.Text(l.Translation).Style(style.FontSize(17), style.FontWeight(600), style.TextColor(white.Alpha(0.7)))
 							if st.center {
 								// TODO(mygo 1.0): .TextAlign is an attribute now: put s.TextAlign(…) in the element's Style, given a signal or a function of the state
-								t.TextAlign(style.Center)
+								t.Style(s.TextAlign(style.Center))
 							}
 						} else if l.Roman != "" && a.settings.LyricRoman {
 							// How it reads, where the translation goes (1.4.0).
@@ -1262,7 +1262,7 @@ func (a *app) timedLines(scroll ui.Element, lines []lyrics.Line, pos time.Durati
 							t := ui.Text(l.Roman).Key("roman").Style(style.FontSize(17), style.FontWeight(600), style.TextColor(white.Alpha(0.7)))
 							if st.center {
 								// TODO(mygo 1.0): .TextAlign is an attribute now: put s.TextAlign(…) in the element's Style, given a signal or a function of the state
-								t.TextAlign(style.Center)
+								t.Style(s.TextAlign(style.Center))
 							}
 						}
 					})

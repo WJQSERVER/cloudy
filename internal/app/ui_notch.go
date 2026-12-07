@@ -415,7 +415,7 @@ func (n *notch) compact(tr *netease.Track, shown float32) {
 		in := artIn(cov, bitmap(art))
 		if in < 1 {
 			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-			cov.Background(white.Alpha(0.12))
+			cov.Style(style.Background(white.Alpha(0.12)))
 		}
 		cov.Children(func() { artImage(bitmap(art), s*0.28, in) })
 		ui.Spacer()
@@ -448,7 +448,7 @@ func (n *notch) expanded(tr *netease.Track, open, left float32) {
 	// TODO(mygo 1.0): .Top(n.h0 + 6) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	col := ui.Column().Style(style.Position(style.Absolute), style.Top(n.h0+6), style.Left(left), style.Width(notchOpenW), style.Padding(8, 22, 16, 22), style.Gap(12), style.Opacity(max(0, open*1.4-0.4)))
 	// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-	col.Translate(0, (1-open)*-10)
+	col.Style(style.Translate(0, (1-open)*-10))
 	col.Children(func() {
 		ui.Row().Style(style.Gap(14), style.Align(style.Center)).Children(func() {
 			cov := ui.ButtonBase().Key("cover").Style(style.Width(60), style.Height(60), style.Radius(12)).FocusRing(false).Label("打开正在播放")
@@ -461,7 +461,7 @@ func (n *notch) expanded(tr *netease.Track, open, left float32) {
 			in := artIn(cov, bitmap(art))
 			if in < 1 {
 				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-				cov.Background(white.Alpha(0.12))
+				cov.Style(style.Background(white.Alpha(0.12)))
 			}
 			cov.Children(func() { artImage(bitmap(art), 12, in) })
 			// TODO(mygo 1.0): this handler changes a.nowPlaying, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
@@ -505,7 +505,7 @@ func (n *notch) helloRow(shown, left float32) {
 	// TODO(mygo 1.0): .Top(n.h0 + 2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	row := ui.Row().Style(style.Position(style.Absolute), style.Top(n.h0+2), style.Left(left), style.Width(notchHelloW), style.Padding(6, 14, 14, 20), style.Gap(12), style.Align(style.Center), style.Opacity(max(0, shown*1.4-0.4)))
 	// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-	row.Translate(0, (1-shown)*-8)
+	row.Style(style.Translate(0, (1-shown)*-8))
 	row.Children(func() {
 		title, hint := "刘海里也能控制播放", "指针停在这里，即可暂停、切歌"
 		if !n.real {

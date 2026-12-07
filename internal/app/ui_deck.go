@@ -377,7 +377,7 @@ func (a *app) homeDeck(now time.Time) {
 			}
 			// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
 			// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-			sheet.Translate(0, y).Style(ui.LiveOpacity(show))
+			sheet.Style(s.Translate(0, y)).Style(ui.LiveOpacity(show))
 			sheet.Children(func() {
 				page(pg, true)
 				deckHoles()
@@ -420,7 +420,7 @@ func (a *app) homeDeck(now time.Time) {
 			sheet.Jump("rise", 0)
 		}
 		dim := 0.32 * rise / deckPeek
-		sheet.Translate(0, rise)
+		sheet.Style(s.Translate(0, rise))
 		if lift > 0.0005 {
 			// TODO(mygo 1.0): 3D transforms are attributes in 1.0 (s.Perspective)
 			// TODO(mygo 1.0): 3D transforms are attributes in 1.0 (s.RotateX), with s.Perspective

@@ -35,7 +35,7 @@ func (a *app) deskChoice(key, label string, chosen bool, fill func(ui.Element), 
 	// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
 	// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
 	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-	b.Border(width, b.AnimateColor("ring", ring, fade)).AnimatePose(press, ui.Snappy).Children(func() {
+	b.Style(s.BorderWidth(width), s.BorderColor(b.AnimateColor("ring", ring, fade))).AnimatePose(press, ui.Snappy).Children(func() {
 		if chosen {
 			ui.Icon(iconCheck).Style(style.Width(11), style.Height(11), style.TextColor(ink))
 		}
@@ -71,9 +71,9 @@ func (a *app) deskStylePicks(lamp style.Color) {
 		chosen := s.DeskStyle == d.id || (s.DeskStyle == "" && d.id == "glass")
 		a.deskChoice("style-"+d.id, d.label, chosen, func(e ui.Element) {
 			if chosen {
-				e.Background(lamp.Alpha(0.2))
+				e.Style(s.Background(lamp.Alpha(0.2)))
 			} else {
-				e.Background(white.Alpha(0.06))
+				e.Style(s.Background(white.Alpha(0.06)))
 			}
 		}, white.Alpha(0.92), func() {
 			s.DeskStyle = d.id
@@ -122,7 +122,7 @@ func (a *app) deskSwatches(lamp style.Color) {
 				})
 				return
 			}
-			fill := func(e ui.Element) { e.Background(sw.color) }
+			fill := func(e ui.Element) { e.Style(s.Background(sw.color)) }
 			if sw.id == "" {
 				// The cover's, as it changes from song to song.
 				fill = func(e ui.Element) {
@@ -270,13 +270,13 @@ func (a *app) deskField(key, name string, value *string, grow float32, typing *b
 			if in.Focused() {
 				*typing = true
 				// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-				box.Border(1, white.Alpha(0.5))
+				box.Style(s.BorderWidth(1), s.BorderColor(white.Alpha(0.5)))
 				if *value != before {
 					typed(*value)
 				}
 			} else {
 				// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-				box.Border(1, white.Alpha(0.08))
+				box.Style(s.BorderWidth(1), s.BorderColor(white.Alpha(0.08)))
 			}
 		})
 	})
@@ -305,7 +305,7 @@ func (a *app) deskFontSelect(lamp style.Color) {
 		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-		b.Background(b.AnimateColor("bg", bg, fade)).Border(1, white.Alpha(0.08)).Children(func() {
+		b.Style(s.Background(b.AnimateColor("bg", bg, fade))).Border(1, white.Alpha(0.08)).Children(func() {
 			// TODO(mygo 1.0): .Font(family) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Font(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text("Aa").Style(style.Font(family), style.FontSize(15), style.FontWeight(700), style.TextColor(lamp), style.Width(26))
 			// TODO(mygo 1.0): .Font(family) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Font(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
@@ -341,10 +341,10 @@ func (a *app) deskFontSelect(lamp style.Color) {
 				Label("搜索字体").AutoFocus()
 			if in.Focused() {
 				// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-				field.Border(1, lamp.Alpha(0.7))
+				field.Style(s.BorderWidth(1), s.BorderColor(lamp.Alpha(0.7)))
 			} else {
 				// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-				field.Border(1, white.Alpha(0.08))
+				field.Style(s.BorderWidth(1), s.BorderColor(white.Alpha(0.08)))
 			}
 			// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
 			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
@@ -435,7 +435,7 @@ func (a *app) deskFontList(lamp style.Color) {
 			}
 			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 			// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-			b.Background(b.AnimateColor("bg", bg, fade)).Children(func() {
+			b.Style(s.Background(b.AnimateColor("bg", bg, fade))).Children(func() {
 				t := ui.Text(it.label).Style(style.FontSize(13.5), style.TextColor(white.Alpha(0.92)), style.Grow(1), style.Shrink(1), style.MinWidth(0), style.SingleLine(true))
 				if it.family != "" {
 					// TODO(mygo 1.0): .Font is an attribute now: put s.Font(…) in the element's Style, given a signal or a function of the state

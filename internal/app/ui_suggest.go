@@ -109,7 +109,7 @@ func searchButton(color style.Color, on bool) ui.Element {
 	// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
 	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-	b.Background(b.AnimateColor("bg", bg, motionHover)).AnimatePose(pose, ui.Snappy)
+	b.Style(style.Background(b.AnimateColor("bg", bg, motionHover))).AnimatePose(pose, ui.Snappy)
 	b.Children(func() { ui.Icon(iconSearch).Style(style.Width(14), style.Height(14)) })
 	return b
 }
@@ -126,11 +126,11 @@ func (a *app) searchField() {
 		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		field.Background(p.bg).Shadow(0, 0, 0, 3, p.accent.Alpha(0.25)).Border(1, p.accent.Alpha(0.6))
+		field.Style(style.Background(p.bg)).Shadow(0, 0, 0, 3, p.accent.Alpha(0.25)).Border(1, p.accent.Alpha(0.6))
 	} else {
 		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		field.Background(p.hover).Border(1, p.hairline)
+		field.Style(style.Background(p.hover)).Border(1, p.hairline)
 	}
 	field.Children(func() {
 		// TODO(mygo 1.0): searchButton no longer takes a context: give the key to the element it makes with .Key
@@ -246,7 +246,7 @@ type suggestShown struct {
 func (a *app) suggestList(shown suggestShown, option func(key, label string) ui.Element, clear func()) func(body ui.Element) {
 	p := a.pal
 	return func(body ui.Element) {
-		body.Padding(6)
+		body.Style(style.Padding(6))
 		body.Children(func() {
 			row := func(key, label string) ui.Element {
 				return option(key, label).MinHeight(36).Padding(6, 10).Gap(10).Radius(14).AlignItems(style.Center)

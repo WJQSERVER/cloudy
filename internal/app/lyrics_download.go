@@ -40,7 +40,7 @@ func (a *app) lyricDownloadDialog() {
 	s := &a.lyricDownload
 	a.dialog("download-lyrics", 0.25, &s.open, func(panel ui.Element) {
 		ink := a.inkOn(a.nowPlaying)
-		panel.Width(480).Clip().TextColor(ink.text).Label("下载歌词")
+		panel.Style(s.Width(480)).Clip().TextColor(ink.text).Label("下载歌词")
 		// Animate layout heights directly: overlay layout runs again after
 		// Element.Transition and would otherwise snap the dialog to its new size.
 		reveal := func(key string, shown bool, height float32, build func() ui.Element) {
@@ -60,7 +60,7 @@ func (a *app) lyricDownloadDialog() {
 			}
 			// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
 			// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
-			group.Height((height + 18) * k).Style(ui.LiveOpacity(k))
+			group.Style(s.Height((height + 18) * k)).Style(ui.LiveOpacity(k))
 		}
 		a.dialogPane(panel, 26, a.nowPlaying)
 		panel.Children(func() {

@@ -127,7 +127,7 @@ func quietUnder(e ui.Element, dim float32) ui.Element {
 // quietCard shows the hot comment kept, top down the pane, as far in as
 // dim.
 func (a *app) quietCard(dim, top float32) {
-	a.hotCard(dim, 22, func(card ui.Element) { card.Absolute().Top(top).Left(0).Right(24) })
+	a.hotCard(dim, 22, func(card ui.Element) { card.Style(s.Position(s.Absolute)).Top(top).Left(0).Right(24) })
 }
 
 // stageQuiet shows the hot comment kept in the middle of the stage, w
@@ -137,7 +137,7 @@ func (a *app) stageQuiet(dim, f, w float32) {
 		return
 	}
 	ui.Column().Key("quiet-stage").Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0), s.Align(s.Center), s.Justify(s.Center)).PassThrough(true).Children(func() {
-		a.hotCard(dim, min(34, max(24, f*0.55)), func(card ui.Element) { card.Width(min(760, w*0.6)) })
+		a.hotCard(dim, min(34, max(24, f*0.55)), func(card ui.Element) { card.Style(s.Width(min(760, w*0.6))) })
 	})
 }
 
@@ -166,7 +166,7 @@ func (a *app) hotCard(dim, size float32, place func(ui.Element)) {
 	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	if card.Hovered() {
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		card.Background(white.Alpha(0.06))
+		card.Style(s.Background(white.Alpha(0.06)))
 	}
 	card.Children(func() {
 		ui.Row().Style(s.Gap(6), s.Align(s.Center), s.TextColor(white.Alpha(0.5))).Children(func() {

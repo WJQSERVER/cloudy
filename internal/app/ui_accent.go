@@ -96,7 +96,7 @@ func (a *app) accentDialog() {
 	p := a.pal
 	a.dialog("accent", 0.35, &d.open, func(panel ui.Element) {
 		a.pane(panel, 20, false)
-		panel.Width(312).Padding(20).Gap(14)
+		panel.Style(s.Width(312)).Padding(20).Gap(14)
 		ui.Text("自定义主题色").Style(s.FontSize(17), s.FontWeight(700))
 		// TODO(mygo 1.0): ui.ColorPicker takes a signal in 1.0, not a pointer: keep d.color in a *ui.Signal and pass it
 		picker := ui.ColorPicker(&d.color)

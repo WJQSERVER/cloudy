@@ -525,7 +525,7 @@ func (a *app) deskView() {
 		a.desk.bodyAt = body.LayoutBounds()
 		if look.pill.A > 0 {
 			// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
-			body.Padding(10, 28)
+			body.Style(mygostyle.Padding(10, 28))
 			a.deskPill(body, look.pill, align)
 		}
 		if o := a.deskOpacity(); o < 1 {
@@ -611,7 +611,7 @@ func (a *app) deskStanding(main deskMain, next string, pos time.Duration, look d
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Radius is an attribute now: put s.Radius(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
-		body.Padding(pad, 10).Radius(20).Background(look.pill)
+		body.Style(mygostyle.Padding(pad, 10)).Radius(20).Background(look.pill)
 	}
 	if o := a.deskOpacity(); o < 1 {
 		// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
@@ -791,7 +791,7 @@ func (a *app) deskColumn(key int, pieces []deskPiece, color func(int) mygostyle.
 						// TODO(mygo 1.0): .Right is an attribute now: put s.Right(…) in the element's Style, given a signal or a function of the state
 						// TODO(mygo 1.0): .Left is an attribute now: put s.Left(…) in the element's Style, given a signal or a function of the state
 						// TODO(mygo 1.0): .Absolute is an attribute now: put s.Position(s.Absolute) in the element's Style, given a signal or a function of the state
-						t.Absolute().Left(0).Right(0).Top(0).Bottom(0).TextAlign(mygostyle.Center).LineHeight(deskStep)
+						t.Style(mygostyle.Position(mygostyle.Absolute)).Left(0).Right(0).Top(0).Bottom(0).TextAlign(mygostyle.Center).LineHeight(deskStep)
 						return
 					}
 					// Lying, turned about its middle to the middle of
@@ -805,7 +805,7 @@ func (a *app) deskColumn(key int, pieces []deskPiece, color func(int) mygostyle.
 					// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
 					// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
 					// TODO(mygo 1.0): .Absolute is an attribute now: put s.Position(s.Absolute) in the element's Style, given a signal or a function of the state
-					t.Absolute().Width(w).Height(wide).LineHeight(deskStep).TextAlign(mygostyle.Center).
+					t.Style(mygostyle.Position(mygostyle.Absolute)).Width(w).Height(wide).LineHeight(deskStep).TextAlign(mygostyle.Center).
 						Left((wide - w) / 2).Top((p.h - wide) / 2).Rotate(90)
 				}
 				// The character being sung, of the line sung, is lit down
@@ -929,7 +929,7 @@ func (a *app) deskUnlockView() {
 		// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-		b.Background(b.AnimateColor("bg", bg, fade)).TextColor(b.AnimateColor("fg", fg, fade)).
+		b.Style(mygostyle.Background(b.AnimateColor("bg", bg, fade))).TextColor(b.AnimateColor("fg", fg, fade)).
 			Border(1, white.Alpha(0.14)).Shadow(0, 6, 16, -6, mygostyle.RGBA(0, 0, 0, 0.5))
 		b.Children(func() { ui.Icon(iconUnlock).Style(mygostyle.Width(14), mygostyle.Height(14)) })
 		b.OnClick(func() {
@@ -951,7 +951,7 @@ func (a *app) deskLine(key, text string, words []lyrics.Word, pos time.Duration,
 		if main {
 			weight = 800
 		}
-		e = e.FontSize(size).FontWeight(weight).MaxWidth(deskRoom)
+		e = e.Style(mygostyle.FontSize(size)).FontWeight(weight).MaxWidth(deskRoom)
 		if wrap {
 			return e.MaxLines(2).TextAlign(mygostyle.Center)
 		}
@@ -1001,7 +1001,7 @@ func (a *app) deskLine(key, text string, words []lyrics.Word, pos time.Duration,
 		default:
 			line = lay("line", flat(look.second))
 		}
-		line.Absolute().Left(0).Top(0)
+		line.Style(mygostyle.Position(mygostyle.Absolute)).Left(0).Top(0)
 	})
 }
 
@@ -1056,7 +1056,7 @@ func (a *app) deskTools(look deskLook, shown bool) {
 		x, y := a.deskToolsFollow(holder, r, k)
 		// TODO(mygo 1.0): .Top is an attribute now: put s.Top(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Left is an attribute now: put s.Left(…) in the element's Style, given a signal or a function of the state
-		holder.Left(x).Top(y)
+		holder.Style(mygostyle.Left(x)).Top(y)
 		if k <= 0.002 {
 			continue
 		}
@@ -1103,7 +1103,7 @@ func (a *app) deskToolsBar(look deskLook, side deskSide, on bool, k float32, sty
 	} else {
 		bar = ui.Row().Key("tools").Style(mygostyle.Height(deskToolsThick))
 	}
-	bar.Padding(2).Gap(1).Radius(999).AlignItems(mygostyle.Center).
+	bar.Style(mygostyle.Padding(2)).Gap(1).Radius(999).AlignItems(mygostyle.Center).
 		Background(a.miniSurface().Alpha(0.94)).Border(1, white.Alpha(0.14)).Shadow(0, 6, 16, -6, mygostyle.RGBA(0, 0, 0, 0.5))
 	if on {
 		a.desk.toolsAt = bar.LayoutBounds()
@@ -1123,7 +1123,7 @@ func (a *app) deskToolsBar(look deskLook, side deskSide, on bool, k float32, sty
 		case deskToolsRight:
 			bar.TransformOrigin(0, 0.5).Translate(-away, 0)
 		}
-		bar.Scale(scale, scale)
+		bar.Style(s.ScaleX(scale), s.ScaleY(scale))
 	}
 	bar.Children(func() {
 		// Every button keeps its width, whatever it says: one that changed
@@ -1139,7 +1139,7 @@ func (a *app) deskToolsBar(look deskLook, side deskSide, on bool, k float32, sty
 			// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
 			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 			// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-			b.Background(b.AnimateColor("bg", bg, fade)).TextColor(b.AnimateColor("fg", fg, fade))
+			b.Style(mygostyle.Background(b.AnimateColor("bg", bg, fade))).TextColor(b.AnimateColor("fg", fg, fade))
 			press := mygostyle.Transform{}
 			// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
 			if b.Pressed() {

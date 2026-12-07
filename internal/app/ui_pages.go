@@ -177,10 +177,10 @@ func (a *app) coverCardOf(name, cover string, playCount float64, sub string, pla
 		if hovered {
 			lift = style.Transform{Y: -5, Scale: 1.015}
 			// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(…) in the element's Style, given a signal or a function of the state
-			art.Shadow(0, 12, 28, -6, p.cardShade)
+			art.Style(s.Shadow(s.BoxShadow{X: 0, Y: 12, Blur: 28, Spread: -6, Color: p.cardShade}))
 		} else {
 			// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(…) in the element's Style, given a signal or a function of the state
-			art.Shadow(0, 2, 8, -2, p.cardShade)
+			art.Style(s.Shadow(s.BoxShadow{X: 0, Y: 2, Blur: 8, Spread: -2, Color: p.cardShade}))
 		}
 		// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
 		art.AnimatePose(a.pressedLift(card, lift), motionPress)
@@ -224,7 +224,7 @@ func (a *app) coverFillBox(key any, url string, px, fallbackPx int, radius float
 	in := artIn(box, bmp)
 	if in < 1 {
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		box.Background(a.pal.hover)
+		box.Style(style.Background(a.pal.hover))
 	}
 	box.Children(func() { artImage(bmp, radius, in) })
 }
@@ -249,7 +249,7 @@ func (a *app) coverPlay(shown bool, size float32, label string, revealOnFocus bo
 	b := ui.ButtonBase().Style(style.Width(size), style.Height(size), style.Radius(999), style.Align(style.Center), style.Justify(style.Center), style.TextColor(style.RGB(255, 255, 255)), style.Shadow(style.BoxShadow{X: 0, Y: 4 * scale, Blur: 12 * scale, Spread: 0, Color: style.RGBA(0, 0, 0, 0.3)})).Label(label).FocusRing(false)
 
 	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-	b.Background(a.pal.accent)
+	b.Style(style.Background(a.pal.accent))
 	// TODO(mygo 1.0): style.Transform has no Fade: fade with s.Opacity(1 - fade) (Fade 1 was left out)
 	pose := style.Transform{Scale: 0.8, Y: 6 * scale}
 	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
@@ -280,7 +280,7 @@ func (a *app) chartCard(pl *netease.Playlist) {
 	}
 	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-	card.Background(card.AnimateColor("bg", bg, motionHover))
+	card.Style(style.Background(card.AnimateColor("bg", bg, motionHover)))
 	a.cardIn(card, 0.98)
 	var artAt ui.Rect
 	card.Children(func() {
@@ -717,7 +717,7 @@ func (a *app) trackRowsGrouped(tracks []netease.Track, groups []albumGroup, cove
 		}
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-		row.Background(row.AnimateColor("bg", bg, motionHover))
+		row.Style(style.Background(row.AnimateColor("bg", bg, motionHover)))
 		if playing && !batch {
 			a.rowGlow(row)
 		}
@@ -725,7 +725,7 @@ func (a *app) trackRowsGrouped(tracks []netease.Track, groups []albumGroup, cove
 		if shown < 1 {
 			shift += 10 * (1 - shown)
 		}
-		row.Translate(0, shift)
+		row.Style(style.Translate(0, shift))
 		if !tr.Playable() {
 			shown *= 0.42
 		}
@@ -812,7 +812,7 @@ func (a *app) trackRowsGrouped(tracks []netease.Track, groups []albumGroup, cove
 		}
 		view := ui.Column().Key(listView{grid, a.plView.album})
 		if y := a.leaveShift(leaving, i, 0, now); y > 0 {
-			view.Translate(0, y)
+			view.Style(style.Translate(0, y))
 		}
 		a.slideIn(view, grid)
 		view.Children(func() {

@@ -130,7 +130,7 @@ func (a *app) accountMenu(row ui.Element, k float32) {
 		if here.Hovered() {
 			if f := 1 - smoothstep(0, 0.35, k); f > 0 {
 				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-				here.Background(p.hover.Alpha(float32(p.hover.A) / 255 * f))
+				here.Style(s.Background(p.hover.Alpha(float32(p.hover.A) / 255 * f)))
 			}
 		}
 		here.Children(func() { a.accountRowContent(prof) })

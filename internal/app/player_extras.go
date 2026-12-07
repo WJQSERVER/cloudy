@@ -102,7 +102,7 @@ func (a *app) speedButton() {
 		bg = white.Alpha(0.2)
 	}
 	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-	b.Background(bg).Children(func() {
+	b.Style(style.Background(bg)).Children(func() {
 		ui.Text(speedLabel(cur)).Style(style.FontSize(10.5), style.FontWeight(600), style.FontFeatures("tnum"), style.TextColor(white.Alpha(0.85)))
 	})
 	b.OnClick(func() {

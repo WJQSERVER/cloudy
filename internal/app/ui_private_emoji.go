@@ -55,7 +55,7 @@ func (a *app) privateEmojiGrid(chat *privateChat, ink paneInk) {
 					}
 					tile.Size(40, 35).Radius(8).Clip()
 					if open && tile.Hovered() {
-						tile.Background(ink.hover)
+						tile.Style(s.Background(ink.hover))
 					}
 					tile.Children(func() {
 						if !small {

@@ -132,7 +132,7 @@ func (a *app) commentCount() int {
 // rollState is a count as it rolls from one value to another.
 type rollState struct {
 	n    int
-	up   bool       // whether it went up, last it changed
+	up   bool    // whether it went up, last it changed
 	exit *motion // where the characters shown go as it changes
 }
 
@@ -276,7 +276,7 @@ func (a *app) commentsPane(cs *commentState) {
 					}
 					// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 					// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-					more.Background(more.AnimateColor("bg", veil, motionHover))
+					more.Style(style.Background(more.AnimateColor("bg", veil, motionHover)))
 					more.Children(func() {
 						// TODO(mygo 1.0): .TextColor(ink.Alpha(0.6)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 						ui.Text("查看最新评论").Style(style.FontSize(12.5), style.FontWeight(600), style.TextColor(ink.Alpha(0.6)))
@@ -323,7 +323,7 @@ func (a *app) commentsPane(cs *commentState) {
 				row := ui.Column().Key(commentKey{false, id})
 				if y := a.leaveShift(leaving, i, 2, now); y > 0 {
 					// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-					row.Translate(0, y)
+					row.Style(style.Translate(0, y))
 				}
 				row.Children(func() {
 					// TODO(mygo 1.0): commentRow no longer takes a context: give the key to the element it makes with .Key
@@ -430,7 +430,7 @@ func (a *app) commentLike(cs *commentState, cm *netease.Comment) {
 	}
 	// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
 	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-	b.TextColor(b.AnimateColor("fg", fg, motionHover))
+	b.Style(style.TextColor(b.AnimateColor("fg", fg, motionHover)))
 	b.Children(func() {
 		icon := iconThumb
 		if cm.Liked {
@@ -507,7 +507,7 @@ func (a *app) avatar(url string, size float32, empty style.Color) {
 	in := artIn(box, bmp)
 	if in < 1 {
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		box.Background(empty)
+		box.Style(style.Background(empty))
 	}
 	box.Children(func() { artImage(bmp, size/2, in) })
 }

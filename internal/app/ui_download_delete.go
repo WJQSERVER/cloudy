@@ -2,6 +2,7 @@ package app
 
 import (
 	"fmt"
+	s "github.com/egoist/mygo/style"
 
 	"github.com/egoist/mygo/ui"
 
@@ -129,7 +130,7 @@ func (a *app) downloadDeleteDialog() {
 	d := &a.dl.deletion
 	a.dialog("download-delete", 0.35, &d.open, func(panel ui.Element) {
 		ink := a.inkOn(false)
-		panel.Width(400).TextColor(ink.text)
+		panel.Style(s.Width(400)).TextColor(ink.text)
 		a.dialogPane(panel, 26, false)
 		panel.Children(func() {
 			body := fmt.Sprintf("确定删除“%s”的本地文件吗？删除后需要重新下载。", d.track.Name)

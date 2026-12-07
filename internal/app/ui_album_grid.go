@@ -178,10 +178,10 @@ func (a *app) albumGroupCard(g albumGroup, tracks []netease.Track) ui.Element {
 		if hovered {
 			lift = s.Transform{Y: -3}
 			// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(…) in the element's Style, given a signal or a function of the state
-			art.Shadow(0, 12, 28, -6, p.cardShade)
+			art.Style(s.Shadow(s.BoxShadow{X: 0, Y: 12, Blur: 28, Spread: -6, Color: p.cardShade}))
 		} else {
 			// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(…) in the element's Style, given a signal or a function of the state
-			art.Shadow(0, 2, 8, -2, p.cardShade)
+			art.Style(s.Shadow(s.BoxShadow{X: 0, Y: 2, Blur: 8, Spread: -2, Color: p.cardShade}))
 		}
 		// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
 		art.AnimatePose(a.pressedLift(card, lift), motionPress)

@@ -140,7 +140,7 @@ func (a *app) sideMoreButton(key, label, words string, icon *ui.SVG) ui.Element 
 	}
 	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-	b.Background(b.AnimateColor("bg", bg, motionHover))
+	b.Style(style.Background(b.AnimateColor("bg", bg, motionHover)))
 	b.Children(func() {
 		// TODO(mygo 1.0): .TextColor(color) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(words).Style(style.FontSize(12), style.TextColor(color), style.Grow(1), style.MinWidth(0), style.SingleLine(true))
@@ -267,11 +267,11 @@ func (a *app) mineField() {
 		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		field.Background(p.bg).Shadow(0, 0, 0, 3, p.accent.Alpha(0.25)).Border(1, p.accent.Alpha(0.6))
+		field.Style(style.Background(p.bg)).Shadow(0, 0, 0, 3, p.accent.Alpha(0.25)).Border(1, p.accent.Alpha(0.6))
 	} else {
 		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		field.Background(p.hover).Border(1, p.hairline)
+		field.Style(style.Background(p.hover)).Border(1, p.hairline)
 	}
 	hint := [...]string{"搜索歌单、专辑、歌手和播客", "搜索歌单名或创建者", "搜索专辑名或歌手名", "搜索歌手名"}[v.only]
 	field.Children(func() {
@@ -326,7 +326,7 @@ func (a *app) foldGrid(kind string, open bool, n, perRow int, gapY float32, grid
 	c := ui.Current()
 	first := min(n, perRow)
 	// TODO(mygo 1.0): c.Key is gone: give an element its key with .Key(k), and keyed rows with ui.For
-	grid(c.Key(kind + "-first")).Children(func() {
+	grid().Key(kind + "-first").Children(func() {
 		for i := range first {
 			item(i)
 		}
@@ -387,7 +387,7 @@ func (a *app) orderChip(label string, menu [][]menuAction) {
 	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	if b.Hovered() {
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		b.Background(p.hover)
+		b.Style(style.Background(p.hover))
 		color = p.text
 	}
 	b.Children(func() {

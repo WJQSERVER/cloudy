@@ -169,7 +169,7 @@ func (a *app) effectsDialog() {
 		a.effectsFollowAuto()
 	}
 	a.dialog("effects", 0.35, &v.open, func(panel ui.Element) {
-		panel.Width(pw).MaxHeight(h - 56).TextColor(ink.text)
+		panel.Style(style.Width(pw)).MaxHeight(h - 56).TextColor(ink.text)
 		a.dialogPane(panel, 26, false)
 		panel.Children(func() {
 			ui.Row().Style(style.Padding(20, 20, 12, 28), style.Gap(14), style.Align(style.Center)).Children(func() {
@@ -294,7 +294,7 @@ func (a *app) railItem(key, label string, chosen bool, glyph func(col style.Colo
 	}
 	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-	b.Background(b.AnimateColor("bg", bg, motionHover))
+	b.Style(style.Background(b.AnimateColor("bg", bg, motionHover)))
 	pose := style.Transform{}
 	// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
 	if b.Pressed() {
@@ -341,7 +341,7 @@ func (a *app) effectsNow(ink paneInk) {
 		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-		b.Background(b.AnimateColor("bg", bg, motionHover)).Border(0.5, ink.line).TextColor(ink.muted)
+		b.Style(style.Background(b.AnimateColor("bg", bg, motionHover))).Border(0.5, ink.line).TextColor(ink.muted)
 		if !e.On {
 			// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
 			b.Style(ui.LiveOpacity(0.5))
@@ -563,7 +563,7 @@ func (a *app) effectsFine(ink paneInk) {
 				text = ink.text
 			}
 			// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-			b.TextColor(text).Children(func() {
+			b.Style(style.TextColor(text)).Children(func() {
 				ui.Icon(iconReload).Style(style.Width(12), style.Height(12))
 				ui.Text("重置").Style(style.FontSize(12))
 			})
@@ -682,7 +682,7 @@ func (a *app) effectSlider(label string, v *float64, lo float64, width float32, 
 			s.Grow(1).Shrink(1).MinWidth(60)
 		} else {
 			// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
-			s.Width(width)
+			s.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Width(width)))))))))))))))))))))))))))))))))
 		}
 		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 		if s.Changed() {

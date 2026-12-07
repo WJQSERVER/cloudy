@@ -271,7 +271,7 @@ func (a *app) trayPopupView() {
 		ui.ButtonBase().Key("dismiss").Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0)).
 			Label("关闭托盘菜单").FocusRing(false).OnClick(a.closeTrayPopup)
 		inset := func(e ui.Element) ui.Element {
-			return e.Absolute().Top(trayPopupMargin).Left(trayPopupMargin).Right(trayPopupMargin).Bottom(trayPopupMargin)
+			return e.Style(style.Position(style.Absolute)).Top(trayPopupMargin).Left(trayPopupMargin).Right(trayPopupMargin).Bottom(trayPopupMargin)
 		}
 		// Match the panes' enter curve and scale using Jump+AnimateTo: a brand-new
 		// flyout window has no prior-frame parent, so ElementTransition.Enter does
@@ -309,14 +309,14 @@ func (a *app) trayPopupView() {
 				// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
 				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 				// TODO(mygo 1.0): .Radius is an attribute now: put s.Radius(…) in the element's Style, given a signal or a function of the state
-				card.Radius(20).Background(bg).Border(.5, edge)
+				card.Style(s.Radius(20)).Background(bg).Border(.5, edge)
 			}
 			// Its shadow ends within the window's margin: the panes' own, of
 			// a window with room around it, was cut off square at its edges (#22).
 			// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(…) in the element's Style, given a signal or a function of the state
-			card.Shadow(0, trayShadowY, trayShadowBlur, trayShadowSpread, style.RGBA(0, 0, 0, .3))
+			card.Style(s.Shadow(s.BoxShadow{X: 0, Y: trayShadowY, Blur: trayShadowBlur, Spread: trayShadowSpread, Color: style.RGBA(0, 0, 0, .3)}))
 			// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-			card.TextColor(p.text).Children(func() {
+			card.Style(style.TextColor(p.text)).Children(func() {
 				ui.ScrollView().Key("tray-commands").Style(style.Width(style.Fill), style.Height(style.Fill), style.Padding(6), style.Gap(1)).
 					Role(ui.RoleMenu).Label("托盘菜单").FocusGroup(ui.Vertical).Children(func() {
 					// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
@@ -400,10 +400,10 @@ func (a *app) trayNowPlaying() {
 			// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 			if play.Hovered() || play.FocusVisible() {
 				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-				play.Background(p.press)
+				play.Style(style.Background(p.press))
 			} else {
 				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-				play.Background(p.hover)
+				play.Style(style.Background(p.hover))
 			}
 			play.Children(func() { playPause(play, a.pl.Playing(), 18) })
 			label := "播放"
@@ -428,7 +428,7 @@ func (a *app) trayButton(key string, icon *ui.SVG, label string, iconSize float3
 	b := iconButton(icon, iconSize, ink, label).Style(style.Width(size), style.Height(size)).Role(ui.RoleMenuItem).Tooltip(label)
 	if b.FocusVisible() {
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		b.Background(a.pal.press)
+		b.Style(style.Background(a.pal.press))
 	}
 	return b
 }

@@ -268,10 +268,10 @@ func (a *app) programRow(d *podcastData, i int, cur *netease.Track) {
 	switch {
 	case playing:
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		row.Background(p.accent.Alpha(0.08))
+		row.Style(style.Background(p.accent.Alpha(0.08)))
 	case row.Hovered():
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		row.Background(p.hover)
+		row.Style(style.Background(p.hover))
 	}
 	row.Children(func() {
 		cover := pr.CoverURL
@@ -283,7 +283,7 @@ func (a *app) programRow(d *podcastData, i int, cur *netease.Track) {
 			title := ui.Text(pr.Name).Style(style.FontSize(13.5), style.FontWeight(500), style.SingleLine(true))
 			if playing {
 				// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-				title.TextColor(p.accent)
+				title.Style(style.TextColor(p.accent))
 			}
 			// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(time.UnixMilli(pr.CreateTime).Format("2006-01-02")).Style(style.FontSize(12), style.TextColor(p.muted))
@@ -315,7 +315,7 @@ func (a *app) podcastRow(pod *netease.Podcast) {
 	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	if row.Hovered() {
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		row.Background(p.hover)
+		row.Style(style.Background(p.hover))
 	}
 	row.Children(func() {
 		a.cover(pod.PicURL, 160, 64, 8)
@@ -478,7 +478,7 @@ func (a *app) podcastsPage() {
 			}
 			if s := a.section(title); first {
 				// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
-				s.Margin(0, 0, 14, 0)
+				s.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Style(style.Margin(0, 0, 14, 0))))))))))))))))))))))))))))))))
 			}
 			first = false
 			// TODO(mygo 1.0): .Columns(cols) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Columns(func() … {…}), or the style s.Dynamic(func() s.Attr {…})

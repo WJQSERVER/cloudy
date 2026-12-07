@@ -316,7 +316,7 @@ func (a *app) wikiAlbum(al netease.WikiSong) {
 	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	if row.Hovered() {
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		row.Background(white.Alpha(0.06))
+		row.Style(style.Background(white.Alpha(0.06)))
 	}
 	row.Children(func() {
 		a.cover(al.CoverURL, 96, 44, 8).Style(style.NoShrink(true))
@@ -343,7 +343,7 @@ func (a *app) wikiArtist(ar netease.WikiArtist, ws *wikiState) {
 				// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 				if head.Hovered() {
 					// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-					name.TextColor(white)
+					name.Style(style.TextColor(white))
 				}
 				if len(ar.Roles) > 0 {
 					ui.Text(strings.Join(ar.Roles, " · ")).Style(style.FontSize(12), style.TextColor(white.Alpha(0.55)), style.SingleLine(true))
@@ -441,7 +441,7 @@ func (a *app) wikiVersion(s netease.WikiSong, opening bool, width float32) {
 		bg = white.Alpha(0.11)
 	}
 	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-	card.Background(bg).Children(func() {
+	card.Style(style.Background(bg)).Children(func() {
 		icon := iconPlay
 		if opening {
 			icon = iconReload

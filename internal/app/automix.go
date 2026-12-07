@@ -288,7 +288,7 @@ func (a *app) automixDownloadDialog() {
 	a.dialog("automix-download", 0.35, &a.automix.asking, func(panel ui.Element) {
 		a.dialogPane(panel, 26, false)
 		ink := a.inkOn(false)
-		panel.Width(420).TextColor(ink.text)
+		panel.Style(s.Width(420)).TextColor(ink.text)
 		size := automix.DiskSize()
 		if dir, err := modelDir(); err == nil {
 			size = automix.Size(dir)

@@ -75,7 +75,7 @@ func (a *app) playlistFilterMenu() {
 				}
 				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 				// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-				button.Background(button.AnimateColor("bg", bg, motionHover))
+				button.Style(s.Background(button.AnimateColor("bg", bg, motionHover)))
 				button.Children(func() {
 					// TODO(mygo 1.0): .TextColor(fg) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Text(filter.label).Style(s.FontSize(13.5), s.FontWeight(600), s.TextColor(fg), s.SingleLine(true))

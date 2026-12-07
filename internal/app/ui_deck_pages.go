@@ -203,12 +203,12 @@ func (a *app) deckSheet(pg deckPage, back bool, cover string, open func(), words
 	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
 	deep, rich, glow = card.AnimateColor("deep", deep, fade), card.AnimateColor("rich", rich, fade), card.AnimateColor("glow", glow, fade)
 	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-	card.Background(deep)
+	card.Style(mygostyle.Background(deep))
 	// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
 	lift := card.AnimateTo("lift", b2f(hovered), ui.Snappy)
 	if a.deckFlat(pg) {
 		// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(…) in the element's Style, given a signal or a function of the state
-		card.Shadow(0, 14+8*lift, 34+12*lift, -14, a.pal.cardShade)
+		card.Style(s.Shadow(s.BoxShadow{X: 0, Y: 14 + 8*lift, Blur: 34 + 12*lift, Spread: -14, Color: a.pal.cardShade}))
 	}
 	sweep := float32(0)
 	if hovered && !still {
@@ -594,9 +594,9 @@ func (a *app) deckManager(ink paneInk) {
 		} else {
 			k = r.AnimateTo("lift", 0, motionFade)
 		}
-		r.Background(ink.hover.Mix(lifted, k))
+		r.Style(mygostyle.Background(ink.hover.Mix(lifted, k)))
 		if k > 0.01 {
-			r.Shadow(0, 10, 24, -8, mygostyle.RGBA(0, 0, 0, 0.3*k))
+			r.Style(s.Shadow(s.BoxShadow{X: 0, Y: 10, Blur: 24, Spread: -8, Color: mygostyle.RGBA(0, 0, 0, 0.3*k)}))
 		}
 	}
 	outRow := func(j int, pg deckPage) {
@@ -687,7 +687,7 @@ func (a *app) deckManager(ink paneInk) {
 		box := ui.Box().Key("rows")
 		// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-		box.Height(box.AnimateTo("height", total, glide)).Children(func() {
+		box.Style(mygostyle.Height(box.AnimateTo("height", total, glide))).Children(func() {
 			// TODO(mygo 1.0): .TextColor(ink.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			more := ui.Text("可添加").Key("more").Style(mygostyle.FontSize(12), mygostyle.FontWeight(600), mygostyle.TextColor(ink.muted), mygostyle.Position(mygostyle.Absolute), mygostyle.Top(0), mygostyle.Left(4)).PassThrough(true)
 			// 可添加 comes once the page taken out has landed under it, and
@@ -809,7 +809,7 @@ func (a *app) deckEditPane(from ui.Element) {
 	ui.Overlay(func() {
 		spec := growSpec{key: "deck-edit", k: k, open: d.editing, from: r, fromRadius: 8, full: full, guess: h, radius: 20}
 		shape, _ := a.growPane(spec, func(panel ui.Element) {
-			panel.Padding(10, 8, 12, 8).TextColor(ink.text).Label("编辑台历")
+			panel.Style(mygostyle.Padding(10, 8, 12, 8)).TextColor(ink.text).Label("编辑台历")
 			panel.Children(func() {
 				ui.Row().Style(mygostyle.Padding(0, 10, 0, 10), mygostyle.Height(30), mygostyle.Align(mygostyle.Center)).Children(func() {
 					ui.Text("编辑台历").Style(mygostyle.FontSize(15), mygostyle.FontWeight(700), mygostyle.Grow(1))
@@ -865,7 +865,7 @@ func (a *app) fmModeRow() {
 				}
 				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 				// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-				b.Background(b.AnimateColor("bg", fill, motionHover))
+				b.Style(mygostyle.Background(b.AnimateColor("bg", fill, motionHover)))
 				ink := white.Alpha(0.85)
 				if on {
 					ink = mygostyle.Hex("#1d1d1f")

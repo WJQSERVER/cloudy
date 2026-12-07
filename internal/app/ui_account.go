@@ -220,7 +220,7 @@ func (a *app) signOutDialog() {
 	a.dialog("sign-out", 0.35, &a.signingOut, func(panel ui.Element) {
 		a.dialogPane(panel, 26, false)
 		ink := a.inkOn(false)
-		panel.Width(400).TextColor(ink.text)
+		panel.Style(mygostyle.Width(400)).TextColor(ink.text)
 		name := ""
 		if a.profile != nil {
 			name = "“" + a.profile.Nickname + "”"
@@ -247,7 +247,7 @@ func (a *app) loginDialog() {
 	l := &a.login
 	a.dialog("login", 0.35, &l.open, func(panel ui.Element) {
 		a.dialogPane(panel, 26, false)
-		panel.Width(340).Padding(28, 28, 26, 28).Gap(6).AlignItems(mygostyle.Center)
+		panel.Style(mygostyle.Width(340)).Padding(28, 28, 26, 28).Gap(6).AlignItems(mygostyle.Center)
 		if l.cookie && !l.finished {
 			a.cookieLogin(panel)
 			return
@@ -441,7 +441,7 @@ func (a *app) accountRow() {
 		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 		if b.Hovered() {
 			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-			b.Background(p.hover)
+			b.Style(mygostyle.Background(p.hover))
 		}
 		a.accountOpen = false
 		b.Label("登录").Children(func() {
@@ -465,7 +465,7 @@ func (a *app) accountRow() {
 	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	if b.Hovered() && k <= accountGone {
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		b.Background(p.hover)
+		b.Style(mygostyle.Background(p.hover))
 	}
 	b.Label(prof.Nickname).Expanded(a.accountOpen).Children(func() { a.accountRowContent(prof) })
 	// TODO(mygo 1.0): this handler changes a.accountOpen, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
@@ -532,7 +532,7 @@ func (a *app) menuItem(icon *ui.SVG, label, shortcut string) ui.Element {
 	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	if b.Hovered() || b.FocusVisible() {
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		b.Background(p.press)
+		b.Style(mygostyle.Background(p.press))
 	}
 	b.Children(func() {
 		// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
@@ -568,7 +568,7 @@ func (a *app) myPlaylists(title string, lists []netease.Playlist, mine bool, col
 		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 		if b.Hovered() {
 			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-			b.Background(p.hover)
+			b.Style(mygostyle.Background(p.hover))
 		}
 		b.Children(func() {
 			// TODO(mygo 1.0): .FontSize(a.side().title) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
@@ -649,7 +649,7 @@ func (a *app) playlistButton(pl *netease.Playlist, mine, sortable bool) ui.Eleme
 	}
 	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-	b.Background(b.AnimateColor("bg", bg, motionHover))
+	b.Style(mygostyle.Background(b.AnimateColor("bg", bg, motionHover)))
 	a.navRowContent(b, selected, 8, func() {
 		a.cover(pl.Cover(), 96, d.cover, d.coverRadius)
 		// TODO(mygo 1.0): .FontSize(d.text) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
@@ -657,11 +657,11 @@ func (a *app) playlistButton(pl *netease.Playlist, mine, sortable bool) ui.Eleme
 		label := ui.Text(pl.Name).Style(mygostyle.FontSize(d.text), mygostyle.TextColor(p.text), mygostyle.SingleLine(true), mygostyle.Shrink(1), mygostyle.MinWidth(0))
 		if selected {
 			// TODO(mygo 1.0): .FontWeight is an attribute now: put s.FontWeight(…) in the element's Style, given a signal or a function of the state
-			label.FontWeight(600)
+			label.Style(mygostyle.FontWeight(600))
 		}
 		if sortable {
 			// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
-			label.Margin(0, 12, 0, 0)
+			label.Style(mygostyle.Margin(0, 12, 0, 0))
 		}
 	})
 	switch {

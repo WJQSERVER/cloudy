@@ -663,11 +663,11 @@ func (a *app) listTools(tracks, shown []netease.Track) {
 			// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
 			// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(…) in the element's Style, given a signal or a function of the state
 			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-			field.Background(p.bg).Shadow(0, 0, 0, 3, p.accent.Alpha(0.25)).Border(1, p.accent.Alpha(0.6))
+			field.Style(mygostyle.Background(p.bg)).Shadow(0, 0, 0, 3, p.accent.Alpha(0.25)).Border(1, p.accent.Alpha(0.6))
 		} else {
 			// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
 			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-			field.Background(p.hover).Border(1, p.hairline)
+			field.Style(mygostyle.Background(p.hover)).Border(1, p.hairline)
 		}
 		field.Children(func() {
 			// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
@@ -690,7 +690,7 @@ func (a *app) listTools(tracks, shown []netease.Track) {
 		}
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-		sort.Background(sort.AnimateColor("bg", bg, ui.Animation{Duration: 100 * time.Millisecond}))
+		sort.Style(mygostyle.Background(sort.AnimateColor("bg", bg, ui.Animation{Duration: 100 * time.Millisecond})))
 		sort.Children(func() {
 			ui.Text(plSorts[v.sort]).Style(mygostyle.FontSize(12.5), mygostyle.SingleLine(true))
 			// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
@@ -738,7 +738,7 @@ func (a *app) playlistTop() {
 	a.pane(bar, 20, false).Style(mygostyle.Opacity(k))
 	if a.motion == motionFull {
 		// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-		bar.Translate(0, 6*(1-k))
+		bar.Style(mygostyle.Translate(0, 6*(1-k)))
 	}
 	bar.Children(func() {
 		up := ui.ButtonBase().Key("up").Style(mygostyle.Gap(10), mygostyle.Align(mygostyle.Center)).FocusRing(false).Label("回到歌单开头")

@@ -155,7 +155,7 @@ func (a *app) wallSong(tr *netease.Track, art *artwork, top, h float32) {
 		in := artIn(cov, bitmap(art))
 		if in < 1 {
 			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-			cov.Background(white.Alpha(0.08))
+			cov.Style(s.Background(white.Alpha(0.08)))
 		}
 		cov.Children(func() { artImage(bitmap(art), 14, in) })
 		ui.Column().Style(s.Width(440), s.Shrink(1), s.MinWidth(0), s.Gap(4)).Children(func() {
@@ -408,7 +408,7 @@ func (a *app) wallTile(tr *netease.Track, i int, x float32, look wallLook) {
 	}
 	if playing {
 		// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(…) in the element's Style, given a signal or a function of the state
-		tile.Shadow(0, 14, 30, -8, s.RGBA(0, 0, 0, 0.6))
+		tile.Style(s.Shadow(s.BoxShadow{X: 0, Y: 14, Blur: 30, Spread: -8, Color: s.RGBA(0, 0, 0, 0.6)}))
 	}
 	tile.Children(func() {
 		if a.wallState.find.used {

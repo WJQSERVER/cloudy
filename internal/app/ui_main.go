@@ -103,17 +103,17 @@ func (a *app) view() {
 			case image:
 				// A heavier veil than the page's, which tells it apart.
 				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-				side.Background(p.bg.Alpha(0.34))
+				side.Style(s.Background(p.bg.Alpha(0.34)))
 			case sideGlass:
 				if !sharedGlass {
 					// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-					side.Background(p.bg.Alpha(0.16))
+					side.Style(s.Background(p.bg.Alpha(0.16)))
 				}
 			case a.settings.PowerSaver || !c.Vibrancy() || mainGlass:
 				// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
 				a.sideColor = side.AnimateColor("tint", a.sidebarColor(), ui.Animation{Duration: 700 * time.Millisecond})
 				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-				side.Background(a.sideColor)
+				side.Style(s.Background(a.sideColor))
 			case a.chosenAccent() != "":
 				// The window's material shows through the sidebar, which has
 				// no color of its own: lay the color over it, thin enough
@@ -121,7 +121,7 @@ func (a *app) view() {
 				// sidebar too.
 				a.sideColor = side.AnimateColor("tint", a.sidebarColor(), ui.Animation{Duration: 700 * time.Millisecond})
 				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-				side.Background(a.sideColor.Alpha(0.55))
+				side.Style(s.Background(a.sideColor.Alpha(0.55)))
 			}
 			side.Children(func() {
 				a.sidebar(foreground)
@@ -134,10 +134,10 @@ func (a *app) view() {
 			case image:
 			case mainGlass && !sharedGlass:
 				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-				main.Background(p.bg.Alpha(0.16))
+				main.Style(s.Background(p.bg.Alpha(0.16)))
 			case !mainGlass:
 				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-				main.Background(p.bg)
+				main.Style(s.Background(p.bg))
 			}
 			a.pageDrawerStep(main)
 			main.Children(func() {
@@ -579,7 +579,7 @@ func (a *app) navItem(icon *ui.SVG, label string, r route) {
 	}
 	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-	b.Background(b.AnimateColor("bg", bg, motionHover))
+	b.Style(s.Background(b.AnimateColor("bg", bg, motionHover)))
 	color := p.text
 	if selected {
 		color = p.accent
@@ -611,7 +611,7 @@ func (a *app) sidebarNowPlaying(tr *netease.Track) {
 	}
 	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-	card.Background(card.AnimateColor("bg", bg, motionHover))
+	card.Style(s.Background(card.AnimateColor("bg", bg, motionHover)))
 	card.Children(func() {
 		// TODO(mygo 1.0): .Shadow(p.cardShade) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Shadow(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		a.cover(tr.Album.PicURL, 96, 40, 8).Style(s.Shadow(s.BoxShadow{X: 0, Y: 2, Blur: 6, Spread: 0, Color: p.cardShade}))

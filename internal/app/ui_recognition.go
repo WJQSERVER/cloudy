@@ -332,7 +332,7 @@ func (a *app) easedHeight(key string, build func()) {
 	if h := inner.LayoutBounds().H; h > 0 && a.motion > motionOff {
 		// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-		box.Height(box.AnimateTo("height", h, motionPane))
+		box.Style(style.Height(box.AnimateTo("height", h, motionPane)))
 	}
 }
 
@@ -426,7 +426,7 @@ func (a *app) songRecognitionDialog() {
 		ink := a.inkOn(false)
 		// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
 		width, _ := c.Size()
-		a.dialogPane(panel.Width(min(460, width-32)).Clip().TextColor(ink.text).Label("听歌识曲"), 26, false)
+		a.dialogPane(panel.Style(style.Width(min(460, width-32))).Clip().TextColor(ink.text).Label("听歌识曲"), 26, false)
 		panel.Children(func() {
 			if a.recognized.open {
 				dialogHeader(ink, "识曲记录", "只保存在这台电脑上，最多 50 首。", a.closeSongRecognition)

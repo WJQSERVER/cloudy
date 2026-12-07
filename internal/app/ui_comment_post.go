@@ -86,7 +86,7 @@ func (a *app) commentComposer(cs *commentState) {
 		send := ui.ButtonBase().Key("compose-send").Style(s.Height(32), s.Padding(0, 16, 0, 16), s.Radius(999), s.Align(s.Center)).FocusRing(false).Label("发送")
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-		send.Background(send.AnimateColor("bg", bg, motionHover))
+		send.Style(s.Background(send.AnimateColor("bg", bg, motionHover)))
 		send.Children(func() {
 			label := "发送"
 			if d.sending {

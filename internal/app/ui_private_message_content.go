@@ -21,7 +21,7 @@ func (a *app) privateMessageBubble(msg netease.PrivateMessage, own bool) {
 	bubble := ui.Column().Style(s.MaxWidth(420), s.Shrink(1), s.MinWidth(0), s.Padding(10, 14), s.Radius(14), s.Gap(10), s.Background(bg))
 	if content.Media != nil {
 		// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
-		bubble.Width(320)
+		bubble.Style(s.Width(320))
 	}
 	bubble.Children(func() {
 		if media := content.Media; media != nil {

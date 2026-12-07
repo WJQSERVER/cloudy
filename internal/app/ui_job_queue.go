@@ -305,7 +305,7 @@ func (a *app) queueDialog(q *queueWindow, entries []queueEntry, waiting, failed 
 		// As tall as what it lists, up to what the window has room for:
 		// three songs are not lost in a tall empty pane.
 		tall := min(560, h-80)
-		panel.Width(min(680, w-80)).Height(min(tall, max(300, 170+float32(len(entries))*66))).TextColor(ink.text)
+		panel.Style(s.Width(min(680, w-80))).Height(min(tall, max(300, 170+float32(len(entries))*66))).TextColor(ink.text)
 		a.dialogPane(panel, 26, false)
 		panel.Children(func() {
 			dialogHeader(ink, spec.title, sub, func() { q.open = false })
@@ -346,7 +346,7 @@ func (a *app) queueDialog(q *queueWindow, entries []queueEntry, waiting, failed 
 					row := ui.Column().Key(entries[i].key)
 					if y := a.leaveShift(leaving, i, 0, now); y > 0 {
 						// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-						row.Translate(0, y)
+						row.Style(s.Translate(0, y))
 					}
 					row.Children(func() { a.queueRow(q, &spec, entries[i], i) })
 					a.keyedRowLaid(list, entries[i].key, row.LayoutBounds().H)
@@ -403,7 +403,7 @@ func (a *app) queueRow(q *queueWindow, spec *queueSpec, e queueEntry, i int) {
 	}
 	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-	row.Background(row.AnimateColor("bg", bg, motionHover))
+	row.Style(s.Background(row.AnimateColor("bg", bg, motionHover)))
 	row.Children(func() {
 		a.batchCheck(selected)
 		if e.cover != "" {

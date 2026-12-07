@@ -186,7 +186,7 @@ func (a *app) channelDialog() {
 	ink := a.inkOn(false)
 	a.dialog("channel", 0.35, &ask.open, func(panel ui.Element) {
 		a.dialogPane(panel, 26, false)
-		panel.Width(440).TextColor(ink.text).Label("选择发布渠道")
+		panel.Style(style.Width(440)).TextColor(ink.text).Label("选择发布渠道")
 		dialogHeader(ink, "选择发布渠道", "以后 Cloudy 会分两个渠道更新，选一个适合你的", func() { ask.open = false })
 		ui.Column().Style(style.Padding(0, 20), style.Gap(4)).Children(func() {
 			// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
@@ -206,7 +206,7 @@ func (a *app) channelDialog() {
 				}
 				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 				// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-				row.Background(row.AnimateColor("bg", bg, motionHover))
+				row.Style(style.Background(row.AnimateColor("bg", bg, motionHover)))
 				row.Children(func() {
 					ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(2)).Children(func() {
 						// TODO(mygo 1.0): .TextColor(ink.text) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})

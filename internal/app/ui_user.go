@@ -192,7 +192,7 @@ func (a *app) userRow(u *netease.User) {
 	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	if row.Hovered() {
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		row.Background(p.hover)
+		row.Style(style.Background(p.hover))
 	}
 	row.Children(func() {
 		a.cover(u.AvatarURL, 120, 48, 24)

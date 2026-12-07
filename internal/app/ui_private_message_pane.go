@@ -20,12 +20,12 @@ func (a *app) privateMessagePane(panel ui.Element, content func()) {
 	}
 	// Retain the original border's layout and an opaque backing for the
 	// framework's text coverage decision. No text is flattened into the cache.
-	panel.Radius(26).Border(0.5, line).Background(bg)
+	panel.Style(s.Radius(26)).Border(0.5, line).Background(bg)
 	panel.Children(func() {
 		surface := ui.Box().Key("dm-pane-surface").Style(s.Position(s.Absolute), s.Top(-0.5), s.Left(-0.5), s.Right(-0.5), s.Bottom(-0.5)).PassThrough(true).Cache()
 		// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Radius is an attribute now: put s.Radius(…) in the element's Style, given a signal or a function of the state
-		surface.Radius(26).Shadow(0, 18, 44, -12, s.RGBA(0, 0, 0, 0.45))
+		surface.Style(s.Radius(26)).Shadow(0, 18, 44, -12, s.RGBA(0, 0, 0, 0.45))
 		// Absolute decorations paint after normal-flow children in MyGo;
 		// use a second absolute plane so the live content stays above it.
 		ui.Column().Key("dm-pane-content").Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0)).Children(content)

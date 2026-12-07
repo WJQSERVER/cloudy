@@ -173,7 +173,7 @@ func (a *app) footText(label string, color s.Color, ink paneInk) ui.Element {
 	}
 	// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
 	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-	b.TextColor(b.AnimateColor("ink", color, motionHover))
+	b.Style(s.TextColor(b.AnimateColor("ink", color, motionHover)))
 	b.Children(func() { ui.Text(label).Style(s.FontSize(13), s.FontWeight(600)) })
 	return b
 }

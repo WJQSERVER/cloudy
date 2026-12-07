@@ -19,7 +19,7 @@ func (a *app) togetherDialog() {
 	a.dialog("together", 0.2, &t.open, func(panel ui.Element) {
 		a.dialogPane(panel, 26, false)
 		ink := a.inkOn(false)
-		panel.Width(340).TextColor(ink.text)
+		panel.Style(s.Width(340)).TextColor(ink.text)
 		switch {
 		case !t.in:
 			a.togetherStartView(ink)
@@ -257,7 +257,7 @@ func (a *app) togetherEndDialog() {
 		a.dialogPane(panel, 26, false)
 		ink := a.inkOn(false)
 		e := t.end
-		panel.Width(340).TextColor(ink.text)
+		panel.Style(s.Width(340)).TextColor(ink.text)
 		title := "一起听结束了"
 		if e.left {
 			title = e.partner + " 离开了"
@@ -314,7 +314,7 @@ func (a *app) togetherAvatars(size float32, color s.Color, ring s.Color) ui.Elem
 	}
 	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-	b.Background(b.AnimateColor("bg", bg, motionHover))
+	b.Style(s.Background(b.AnimateColor("bg", bg, motionHover)))
 	pose := s.Transform{}
 	// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
 	if b.Pressed() {
@@ -334,7 +334,7 @@ func (a *app) togetherAvatars(size float32, color s.Color, ring s.Color) ui.Elem
 			// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 			// TODO(mygo 1.0): .Size is an attribute now: put s.Width(…), s.Height(…) in the element's Style, given a signal or a function of the state
 			// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-			seat.Border(1.2, color.Alpha(0.45)).Size(size, size).Margin(0, 0, 0, -size/4)
+			seat.Style(s.BorderWidth(1.2), s.BorderColor(color.Alpha(0.45))).Size(size, size).Margin(0, 0, 0, -size/4)
 			return
 		}
 		if t.unstable {

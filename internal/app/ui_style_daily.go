@@ -153,12 +153,12 @@ func (a *app) styleCard(back bool) {
 	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
 	deep, rich, glow = card.AnimateColor("deep", deep, fade), card.AnimateColor("rich", rich, fade), card.AnimateColor("glow", glow, fade)
 	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-	card.Background(deep)
+	card.Style(s.Background(deep))
 	// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
 	lift := card.AnimateTo("lift", b2f(hovered), ui.Snappy)
 	if a.deckFlat(deckStyle) {
 		// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(…) in the element's Style, given a signal or a function of the state
-		card.Shadow(0, 14+8*lift, 34+12*lift, -14, a.pal.cardShade)
+		card.Style(s.Shadow(s.BoxShadow{X: 0, Y: 14 + 8*lift, Blur: 34 + 12*lift, Spread: -14, Color: a.pal.cardShade}))
 	}
 	sweep := float32(0)
 	if hovered && !still {
@@ -472,7 +472,7 @@ func (a *app) stylePickerDialog() {
 	a.dialog("style-picker", 0.35, &s.open, func(panel ui.Element) {
 		a.dialogPane(panel, 26, false)
 		ink := a.inkOn(false)
-		panel.Width(560).TextColor(ink.text)
+		panel.Style(s.Width(560)).TextColor(ink.text)
 		dialogHeader(ink, "选择风格", "同一类里可以多选，和网易云官方客户端同步", func() { s.open = false })
 		ui.Column().Style(mygostyle.Padding(0, 28), mygostyle.Gap(16), mygostyle.MinHeight(250)).Children(func() {
 			// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
@@ -508,7 +508,7 @@ func (a *app) stylePickerDialog() {
 					}
 					// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 					// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-					b.Background(b.AnimateColor("bg", bg, motionHover))
+					b.Style(s.Background(b.AnimateColor("bg", bg, motionHover)))
 					b.Children(func() {
 						label := cat.Name
 						if n := a.pickedIn(cat.ID); n > 0 {
@@ -542,7 +542,7 @@ func (a *app) stylePickerDialog() {
 							bg = ink.hover.Mix(ink.text, 0.08)
 						}
 						// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-						b.Background(b.AnimateColor("bg", bg, motionHover))
+						b.Style(s.Background(b.AnimateColor("bg", bg, motionHover)))
 						b.Children(func() {
 							// TODO(mygo 1.0): .TextColor(fg) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 							ui.Text(t.Name).Style(mygostyle.FontSize(13), mygostyle.FontWeight(600), mygostyle.TextColor(fg), mygostyle.SingleLine(true))

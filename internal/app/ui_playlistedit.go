@@ -442,7 +442,7 @@ func (a *app) playlistNameDialog() {
 	d := &a.naming
 	a.dialog("playlist-name", 0.35, &d.open, func(panel ui.Element) {
 		a.dialogPane(panel, 26, false)
-		panel.Width(400).TextColor(a.inkOn(false).text)
+		panel.Style(style.Width(400)).TextColor(a.inkOn(false).text)
 		title, action := "新建歌单", "创建"
 		if d.rename != 0 {
 			title, action = "重命名歌单", "保存"
@@ -480,7 +480,7 @@ func (a *app) deletePlaylistDialog() {
 	a.dialog("playlist-delete", 0.35, &d.open, func(panel ui.Element) {
 		a.dialogPane(panel, 26, false)
 		ink := a.inkOn(false)
-		panel.Width(400).TextColor(ink.text)
+		panel.Style(style.Width(400)).TextColor(ink.text)
 		dialogHeader(ink, "删除歌单", "确定删除歌单“"+d.name+"”吗？删除后无法恢复。", func() { d.open = false })
 		dialogFooter(func() {
 			// TODO(mygo 1.0): this handler changes d.open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function

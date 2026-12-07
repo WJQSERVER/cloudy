@@ -121,7 +121,7 @@ func (a *app) flights(tr *netease.Track, k float32) {
 	if a.spins() {
 		// Unwinding the short way, from however the record stood.
 		// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-		box.Rotate(float32(math.Remainder(float64(a.spin.at(c.Now())), 360)) * (1 - k))
+		box.Style(style.Rotate(float32(math.Remainder(float64(a.spin.at(c.Now())), 360)) * (1 - k)))
 	}
 	if tx, ty := to.tilt.X*k, to.tilt.Y*k; math.Abs(float64(tx))+math.Abs(float64(ty)) > 0.05 {
 		// TODO(mygo 1.0): 3D transforms are attributes in 1.0 (s.Perspective)
@@ -131,7 +131,7 @@ func (a *app) flights(tr *netease.Track, k float32) {
 	}
 	if bmp == nil {
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		box.Background(white.Alpha(0.08))
+		box.Style(style.Background(white.Alpha(0.08)))
 	}
 	box.Children(func() {
 		artImage(bmp, radius, 1)
@@ -202,7 +202,7 @@ func (a *app) npFlightShadow(k float32) {
 
 	if a.spins() {
 		// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-		shadow.Rotate(float32(math.Remainder(float64(a.spin.at(c.Now())), 360)) * (1 - k))
+		shadow.Style(style.Rotate(float32(math.Remainder(float64(a.spin.at(c.Now())), 360)) * (1 - k)))
 	}
 	if tx, ty := to.tilt.X*k, to.tilt.Y*k; math.Abs(float64(tx))+math.Abs(float64(ty)) > 0.05 {
 		// TODO(mygo 1.0): 3D transforms are attributes in 1.0 (s.Perspective)
@@ -398,7 +398,7 @@ func (a *app) dialogProgress(key string, dim float32, open *bool, fn func(panel 
 	shown := true
 	// TODO(mygo 1.0): ui.DialogBase takes a signal in 1.0, not a pointer: keep shown in a *ui.Signal and pass it
 	ui.DialogBase(&shown, func(backdrop, panel ui.Element) {
-		backdrop.Background(style.RGBA(0, 0, 0, dim*clamp01(k)))
+		backdrop.Style(style.Background(style.RGBA(0, 0, 0, dim*clamp01(k))))
 		a.dialogScaling = k < 1 && a.motion == motionFull || fly && (k < 0.999 || k > 1.001)
 		a.dialogFlying, a.dialogFlyK = fly, k
 		fn(panel, clamp01(k), !shown)
@@ -441,7 +441,7 @@ func flyPanel(panel ui.Element, from ui.Rect, fromR, k float32, open bool) {
 	panel.TransformOrigin(0.5, 0.5).Scale(s, s).Translate(dx, dy)
 	// The corners as round, on screen, as from's, then the panel's own.
 	if r := lerp(fromR, 26, clamp01(k)) / s; s < 1 {
-		panel.Radius(min(r, min(full.W, full.H)/2))
+		panel.Style(s.Radius(min(r, min(full.W, full.H)/2)))
 	}
 	// Opening, it shows at once, a chip of glass over what opened it, for
 	// the click to be answered as the panel's first frame is drawn; going,
@@ -474,7 +474,7 @@ func (a *app) stylePaneProgress(panel ui.Element, k float32) {
 		panel.Style(ui.LiveOpacity(k))
 		if a.motion == motionFull {
 			s := lerp(0.92, 1, k)
-			panel.Scale(s, s)
+			panel.Style(s.ScaleX(s), s.ScaleY(s))
 		}
 	}
 }
@@ -671,7 +671,7 @@ func (a *app) barDisc(tr *netease.Track, size float32, frame time.Duration) ui.E
 	in := artIn(box, bmp)
 	if in < 1 {
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		box.Background(a.pal.hover)
+		box.Style(style.Background(a.pal.hover))
 	}
 	box.Draw(func(p *ui.Painter, r ui.Rect) {
 		now := p.Now()
@@ -698,7 +698,7 @@ func (a *app) pageCover(url string) {
 	in := artIn(box, big)
 	if in < 1 && small == nil {
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		box.Background(a.pal.hover)
+		box.Style(style.Background(a.pal.hover))
 	}
 	box.Children(func() {
 		if in < 1 {

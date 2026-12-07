@@ -392,9 +392,9 @@ func (a *app) languagePill(s *roamStyle) {
 	}
 	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-	pill.Background(pill.AnimateColor("bg", bg, motionHover))
+	pill.Style(mygostyle.Background(pill.AnimateColor("bg", bg, motionHover)))
 	// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-	pill.Border(1, pill.AnimateColor("edge", edge, motionHover))
+	pill.Style(s.BorderWidth(1), s.BorderColor(pill.AnimateColor("edge", edge, motionHover)))
 	// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
 	if pill.Pressed() {
 		// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
@@ -435,9 +435,9 @@ func (a *app) shuffleTile() {
 	}
 	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-	tile.Background(tile.AnimateColor("bg", bg, motionHover))
+	tile.Style(mygostyle.Background(tile.AnimateColor("bg", bg, motionHover)))
 	// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-	tile.Border(1, tile.AnimateColor("edge", edge, motionHover))
+	tile.Style(s.BorderWidth(1), s.BorderColor(tile.AnimateColor("edge", edge, motionHover)))
 	// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
 	if tile.Pressed() {
 		// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
@@ -491,7 +491,7 @@ func (a *app) styleTile(s *roamStyle) ui.Element {
 	}
 	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-	tile.Background(tile.AnimateColor("bg", bg, motionHover))
+	tile.Style(mygostyle.Background(tile.AnimateColor("bg", bg, motionHover)))
 	// TODO(mygo 1.0): .BorderColor is an attribute now: put s.BorderColor(…) in the element's Style, given a signal or a function of the state
 	tile.BorderColor(tile.AnimateColor("edge", edge, motionHover))
 	lift := mygostyle.Transform{}

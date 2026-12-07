@@ -257,7 +257,7 @@ func (a *app) npCover(tr *netease.Track, art *artwork, size float32) {
 			// During a flight one independent shadow follows both images.
 			// At rest retain the original shadow, including its pose.
 			// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(…) in the element's Style, given a signal or a function of the state
-			box.Shadow(0, 30, 60, -12, s.RGBA(0, 0, 0, 0.55))
+			box.Style(s.Shadow(s.BoxShadow{X: 0, Y: 30, Blur: 60, Spread: -12, Color: s.RGBA(0, 0, 0, 0.55)}))
 		}
 		if math.Abs(float64(rx))+math.Abs(float64(ry)) > 0.05 {
 			// In depth only while tilted: flat, it draws as an image does.
@@ -274,7 +274,7 @@ func (a *app) npCover(tr *netease.Track, art *artwork, size float32) {
 		small := bitmap(a.art.peek(netease.Sized(tr.Album.PicURL, 120)))
 		if in < 1 && small == nil {
 			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-			box.Background(white.Alpha(0.08))
+			box.Style(s.Background(white.Alpha(0.08)))
 		}
 		box.Children(func() {
 			if in < 1 {

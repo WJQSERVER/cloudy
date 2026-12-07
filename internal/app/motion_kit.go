@@ -263,7 +263,7 @@ func (a *app) growPane(s growSpec, fill func(body ui.Element)) (shape, body ui.E
 	}
 	a.paneGrowing(shape, radius, s.onDark, min(full.W, full.H))
 	if a.motion == motionLite {
-		shape.Style(ui.LiveOpacity(clamp01(s.k)))
+		shape.Style(ui.LiveOpacity(clamp01(style.k)))
 	} else if f := smoothstep(0, 0.18, s.k); f < 1 {
 		// Out of the hover of what opened it, rather than at once.
 		shape.Style(ui.LiveOpacity(f))
@@ -275,9 +275,9 @@ func (a *app) growPane(s growSpec, fill func(body ui.Element)) (shape, body ui.E
 		// TODO(mygo 1.0): .Width(full.W) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		body = ui.Column().Key(s.key+"-body").Style(style.Position(style.Absolute), style.Left(full.X-rect.X), style.Top(full.Y-rect.Y), style.Width(full.W))
 		if s.full.H > 0 && s.rest > full.H {
-			body.Top(full.Y + full.H - s.rest - rect.Y).Height(s.rest).Justify(style.End)
+			body.Style(style.Top(full.Y + full.H - style.rest - rect.Y)).Height(s.rest).Justify(style.End)
 		} else if s.full.H > 0 {
-			body.Height(full.H)
+			body.Style(style.Height(full.H))
 		}
 		if shown < 1 {
 			body.Style(ui.LiveOpacity(shown))
@@ -457,7 +457,7 @@ func (a *app) growInside(panel ui.Element, key string, k float32, open bool, fro
 		// The panel keeps its height as the glass grows in it: smaller,
 		// it would fit under what opened it and show there, then go over
 		// it as it grew too tall to.
-		panel.Height(fullH)
+		panel.Style(style.Height(fullH))
 		t := 1 - k
 		dx, dy = (from.X-full.X)*t, (from.Y-full.Y)*t
 		// Placed, not moved by a transform: a clip under a transform is
@@ -468,7 +468,7 @@ func (a *app) growInside(panel ui.Element, key string, k float32, open bool, fro
 		// TODO(mygo 1.0): .Top is an attribute now: put s.Top(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Left is an attribute now: put s.Left(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Absolute is an attribute now: put s.Position(s.Absolute) in the element's Style, given a signal or a function of the state
-		shape.Absolute().Left(dx).Top(dy).Width(lerp(from.W, width, k)).Height(lerp(from.H, fullH, k)).Clip()
+		shape.Style(style.Position(style.Absolute)).Left(dx).Top(dy).Width(lerp(from.W, width, k)).Height(lerp(from.H, fullH, k)).Clip()
 		a.paneGrowing(shape, lerp(fromR, radius, clamp01(k)), false, min(width, fullH))
 		if f := smoothstep(0, 0.18, k); f < 1 {
 			// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
@@ -476,10 +476,10 @@ func (a *app) growInside(panel ui.Element, key string, k float32, open bool, fro
 		}
 	} else {
 		// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
-		shape.Width(width)
+		shape.Style(style.Width(width))
 		if height > 0 {
 			// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
-			shape.Height(height)
+			shape.Style(style.Height(height))
 		}
 		a.pane(shape, radius, false)
 		if growing || a.motion == motionLite && k < 1 {
@@ -492,14 +492,14 @@ func (a *app) growInside(panel ui.Element, key string, k float32, open bool, fro
 		body := ui.Column().Key(part + "-body").Style(style.Width(width))
 		if height > 0 {
 			// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
-			body.Height(height)
+			body.Style(style.Height(height))
 		}
 		if growing {
 			if full.W > 0 {
 				// TODO(mygo 1.0): .Top is an attribute now: put s.Top(…) in the element's Style, given a signal or a function of the state
 				// TODO(mygo 1.0): .Left is an attribute now: put s.Left(…) in the element's Style, given a signal or a function of the state
 				// TODO(mygo 1.0): .Absolute is an attribute now: put s.Position(s.Absolute) in the element's Style, given a signal or a function of the state
-				body.Absolute().Left(-dx).Top(-dy)
+				body.Style(style.Position(style.Absolute)).Left(-dx).Top(-dy)
 			}
 			shown := accountShown(k, open)
 			if shown < 1 {

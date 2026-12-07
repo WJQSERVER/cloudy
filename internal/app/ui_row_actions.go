@@ -95,7 +95,7 @@ func (a *app) rowActs(row ui.Element, tr *netease.Track, pid int64, show bool) {
 			// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
 			cm := menu(iconButton(iconComment, rowActsSize-1, ink, "查看评论")).Tooltip("评论")
 			if a.songCommentsOut(tr.ID) {
-				cm.TextColor(p.text)
+				cm.Style(s.TextColor(p.text))
 			}
 			if cm.Clicked() {
 				a.toggleSongComments(song)

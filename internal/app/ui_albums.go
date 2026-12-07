@@ -159,7 +159,7 @@ func (a *app) myAlbumsSection() {
 		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 		if b.Hovered() {
 			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-			b.Background(p.hover)
+			b.Style(style.Background(p.hover))
 		}
 		b.Children(func() {
 			// TODO(mygo 1.0): .FontSize(a.side().title) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
@@ -242,7 +242,7 @@ func (a *app) albumRows(albums []netease.AlbumProfile) {
 		}
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-		b.Background(b.AnimateColor("bg", bg, motionHover))
+		b.Style(style.Background(b.AnimateColor("bg", bg, motionHover)))
 		a.navRowContent(b, selected, 8, func() {
 			a.cover(al.PicURL, 96, d.cover, d.coverRadius)
 			// TODO(mygo 1.0): .FontSize(d.text) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
@@ -250,7 +250,7 @@ func (a *app) albumRows(albums []netease.AlbumProfile) {
 			label := ui.Text(al.Name).Style(style.FontSize(d.text), style.TextColor(p.text), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
 			if selected {
 				// TODO(mygo 1.0): .FontWeight is an attribute now: put s.FontWeight(…) in the element's Style, given a signal or a function of the state
-				label.FontWeight(600)
+				label.Style(style.FontWeight(600))
 			}
 		})
 		a.contextMenu(b, false, func() [][]menuAction {

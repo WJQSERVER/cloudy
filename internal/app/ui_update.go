@@ -17,7 +17,7 @@ func (a *app) updateDialog() {
 	p, ink := a.pal, a.inkOn(false)
 	a.dialog("update", 0.35, &u.open, func(panel ui.Element) {
 		a.dialogPane(panel, 26, false)
-		panel.Width(440).TextColor(ink.text)
+		panel.Style(s.Width(440)).TextColor(ink.text)
 		current := ""
 		if v := mygo.App.Version(); v != "" {
 			current = "当前版本 " + v

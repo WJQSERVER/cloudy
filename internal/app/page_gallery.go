@@ -248,13 +248,13 @@ func (a *app) pageImageRows(k *settingsKit) {
 		if o.hovered {
 			bg = k.ink.hover
 		}
-		ui.Row(c.Key("page-gallery-value")).Style(style.Gap(4), style.Align(style.Center)).Children(func() {
+		ui.Row().Key("page-gallery-value").Style(style.Gap(4), style.Align(style.Center)).Children(func() {
 			// TODO(mygo 1.0): .TextColor(k.ink.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(c, value).Style(style.FontSize(13), style.TextColor(k.ink.muted), style.SingleLine(true), style.MaxWidth(180))
-			chevron := ui.Box(c.Key("page-gallery-chevron")).Style(style.Width(30), style.Height(30), style.Radius(999), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true))
+			chevron := ui.Box().Key("page-gallery-chevron").Style(style.Width(30), style.Height(30), style.Radius(999), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true))
 			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 			// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-			chevron.Background(chevron.AnimateColor("bg", bg, motionHover))
+			chevron.Style(style.Background(chevron.AnimateColor("bg", bg, motionHover)))
 			chevron.Children(func() {
 				// TODO(mygo 1.0): .TextColor(k.ink.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Icon(c, iconForward).Style(style.Width(13), style.Height(13), style.TextColor(k.ink.muted))
@@ -265,7 +265,7 @@ func (a *app) pageImageRows(k *settingsKit) {
 	on := s.PageImage != ""
 	k.sub("图片显示程度", "越高图片越清楚，越低文字越好认", on, func() {
 		v := float64(s.pageImageShowOf())
-		a.settingSlider(c.Key("page-image-show"), "图片显示程度", &v, on, k.ink)
+		a.settingSlider("图片显示程度", &v, on, k.ink).Key("page-image-show")
 		v = max(pageImageShowMin, min(v, pageImageShowMax))
 		if float32(v) != s.pageImageShowOf() {
 			s.PageImageShow = v
@@ -318,7 +318,7 @@ func (a *app) pageGalleryPane(from ui.Rect) {
 			// Solid, not glass: it opens over the settings, a pane of their
 			// own, and a light glass over another let their rows read
 			// through it.
-			panel.Radius(26).Background(a.pal.bg).Padding(14, 16, 18, 16).Gap(12).TextColor(ink.text).Label("自定义背景")
+			panel.Style(s.Radius(26)).Background(a.pal.bg).Padding(14, 16, 18, 16).Gap(12).TextColor(ink.text).Label("自定义背景")
 			panel.Children(func() {
 				ui.Row().Style(style.Height(32), style.Align(style.Center), style.Padding(0, 4, 0, 4)).Children(func() {
 					ui.Text("自定义背景").Style(style.FontSize(17), style.FontWeight(700), style.LetterSpacing(-0.2), style.Grow(1))
@@ -422,10 +422,10 @@ func (a *app) pageCard(it pageImageItem, ink paneInk, shift func() (float32, flo
 		}
 		k := 1 - 0.006*heat/0.42
 		// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-		col.Scale(k, k)
+		col.Style(s.ScaleX(k), s.ScaleY(k))
 	}
 	if dx != 0 || dy != 0 {
-		col.Translate(dx, dy)
+		col.Style(style.Translate(dx, dy))
 	}
 	col.Children(func() {
 		card := ui.ButtonBase().Key("card").Style(style.Width(pageCardW), style.Height(pageCardH), style.Radius(14)).FocusRing(false).
@@ -532,7 +532,7 @@ func (a *app) pageDeleteButton(it pageImageItem) {
 		c.After(time.Until(g.deleteAt.Add(pageDeleteFor)))
 	} else {
 		// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
-		b.Width(24).Label("删除 " + it.Label)
+		b.Style(style.Width(24)).Label("删除 " + it.Label)
 	}
 	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	if b.Hovered() && !asking {
@@ -540,7 +540,7 @@ func (a *app) pageDeleteButton(it pageImageItem) {
 	}
 	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-	b.Background(b.AnimateColor("bg", fill, motionHover)).Children(func() {
+	b.Style(style.Background(b.AnimateColor("bg", fill, motionHover))).Children(func() {
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if asking {
 			ui.Text("删除").Style(style.FontSize(12), style.FontWeight(600), style.TextColor(white))
@@ -564,7 +564,7 @@ func (a *app) pageAddCard(ink paneInk, shift func() (float32, float32, int)) {
 	col := ui.Column().Key("page-card-add").Style(style.Gap(8))
 	if dx, dy, _ := shift(); dx != 0 || dy != 0 {
 		// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-		col.Translate(dx, dy)
+		col.Style(style.Translate(dx, dy))
 	}
 	col.Children(func() {
 		card := ui.ButtonBase().Key("card").Style(style.Width(pageCardW), style.Height(pageCardH), style.Radius(14), style.Align(style.Center), style.Justify(style.Center)).FocusRing(false).Label("添加图片")
@@ -582,7 +582,7 @@ func (a *app) pageAddCard(ink paneInk, shift func() (float32, float32, int)) {
 		line := ink.faint
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-		card.Background(card.AnimateColor("bg", fill, motionHover)).Draw(func(p *ui.Painter, r ui.Rect) {
+		card.Style(style.Background(card.AnimateColor("bg", fill, motionHover))).Draw(func(p *ui.Painter, r ui.Rect) {
 			p.Border(r, line, 1, 14)
 		}).Children(func() {
 			// TODO(mygo 1.0): .TextColor(ink.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})

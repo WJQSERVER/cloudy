@@ -386,7 +386,7 @@ func (a *app) deskMoreHead(lamp style.Color) {
 		// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-		b.Background(b.AnimateColor("bg", bg, fade)).TextColor(b.AnimateColor("fg", fg, fade)).Children(func() {
+		b.Style(style.Background(b.AnimateColor("bg", bg, fade))).TextColor(b.AnimateColor("fg", fg, fade)).Children(func() {
 			ui.Icon(iconX).Style(style.Width(11), style.Height(11))
 		})
 		b.OnClick(func() {
@@ -422,7 +422,7 @@ func (a *app) deskToggle(key, label, note string, on *bool, fit bool, lamp style
 	}
 	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-	b.Background(b.AnimateColor("bg", bg, fade)).Children(func() {
+	b.Style(style.Background(b.AnimateColor("bg", bg, fade))).Children(func() {
 		ui.Column().Key("words").Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(3)).PassThrough(true).Children(func() {
 			ui.Text(label).Style(style.FontSize(13), style.FontWeight(600), style.TextColor(white.Alpha(0.94)))
 			if note != "" {
@@ -449,7 +449,7 @@ func (a *app) deskSwitch(on bool, lamp style.Color) {
 	// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
 	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-	track.Background(track.AnimateColor("bg", bg, fade)).Border(1, track.AnimateColor("edge", edge, fade)).Children(func() {
+	track.Style(style.Background(track.AnimateColor("bg", bg, fade))).Border(1, track.AnimateColor("edge", edge, fade)).Children(func() {
 		// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
 		ui.Box().Key("knob").Style(style.Width(18), style.Height(18), style.Radius(999), style.Position(style.Absolute), style.Left(1), style.Top(1), style.Background(white), style.Shadow(style.BoxShadow{X: 0, Y: 1, Blur: 4, Spread: 0, Color: style.RGBA(0, 0, 0, 0.35)})).PassThrough(true).
 			AnimatePose(style.Transform{X: x}, ui.Animation{Spring: ui.SpringOptions{Duration: 260 * time.Millisecond, Bounce: 0.22}})
@@ -474,9 +474,9 @@ func (a *app) deskAlignPicks(lamp style.Color) {
 		chosen := s.DeskAlign == d.id
 		a.deskChoice("align-"+d.label, d.label, chosen, func(e ui.Element) {
 			if chosen {
-				e.Background(lamp.Alpha(0.2))
+				e.Style(style.Background(lamp.Alpha(0.2)))
 			} else {
-				e.Background(white.Alpha(0.06))
+				e.Style(style.Background(white.Alpha(0.06)))
 			}
 		}, white.Alpha(0.92), func() {
 			s.DeskAlign = d.id

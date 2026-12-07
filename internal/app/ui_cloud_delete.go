@@ -2,6 +2,7 @@ package app
 
 import (
 	"fmt"
+	s "github.com/egoist/mygo/style"
 
 	"github.com/egoist/mygo/ui"
 
@@ -92,7 +93,7 @@ func (a *app) cloudDeleteDialog() {
 	d := &a.cloud.deletion
 	a.dialog("cloud-delete", 0.35, &d.open, func(panel ui.Element) {
 		ink := a.inkOn(false)
-		panel.Width(420).TextColor(ink.text)
+		panel.Style(s.Width(420)).TextColor(ink.text)
 		a.dialogPane(panel, 26, false)
 		panel.Children(func() {
 			body := fmt.Sprintf("确定从音乐云盘删除选中的 %d 首吗？", len(d.tracks))

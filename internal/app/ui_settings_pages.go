@@ -100,7 +100,7 @@ func settingSwitch(on *bool) ui.Element {
 		off = mygostyle.RGBA(120, 120, 128, 0.42)
 	}
 	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-	sw.Background(off.Mix(t.Accent, min(max(pos, 0), 1)))
+	sw.Style(mygostyle.Background(off.Mix(t.Accent, min(max(pos, 0), 1))))
 	sw.Draw(func(p *ui.Painter, r ui.Rect) {
 		const in = 2
 		d := r.H - 2*in
@@ -227,7 +227,7 @@ func (a *app) settingsNowPlayingPage(k *settingsKit) {
 		k.toggle(key, label, on, false, a.leavePowerSaver)
 	}
 	slider := func(label string, v *float64, on bool) {
-		k.sub(label, "", on, func() { a.settingSlider(c.Key(label), label, v, true, k.ink) })
+		k.sub(label, "", on, func() { a.settingSlider(label, v, true, k.ink).Key(label) })
 	}
 	if !k.probe && !k.searching {
 		a.nowPlayingPreview(c)
@@ -275,10 +275,10 @@ func (a *app) settingsNowPlayingPage(k *settingsKit) {
 			}
 		})
 		k.sub("倾斜度", "0% 为直上直下", s.LyricPerspective, func() {
-			a.settingSlider(c.Key("lyric-tilt"), "倾斜度", &s.LyricTilt, s.LyricPerspective, k.ink)
+			a.settingSlider("倾斜度", &s.LyricTilt, s.LyricPerspective, k.ink).Key("lyric-tilt")
 		})
 		k.sub("回弹强度", "0% 为平滑滚动", s.LyricPerspective, func() {
-			a.settingSlider(c.Key("lyric-bounce"), "回弹强度", &s.LyricBounce, s.LyricPerspective, k.ink)
+			a.settingSlider("回弹强度", &s.LyricBounce, s.LyricPerspective, k.ink).Key("lyric-bounce")
 		})
 		k.row("模糊其余歌词", "离正在唱的一句越远越模糊", func() {
 			k.toggle("lyric-blur", "模糊其余歌词", &s.LyricBlur, false, nil)
@@ -286,7 +286,7 @@ func (a *app) settingsNowPlayingPage(k *settingsKit) {
 		// Only while some lyrics blur: the perspective ones always do.
 		blurs := s.LyricBlur || s.LyricPerspective
 		k.sub("模糊强度", "", blurs, func() {
-			a.settingSlider(c.Key("lyric-blur-level"), "模糊强度", &s.LyricBlurLevel, blurs, k.ink)
+			a.settingSlider("模糊强度", &s.LyricBlurLevel, blurs, k.ink).Key("lyric-blur-level")
 		})
 		k.row("歌词字号", "鼠标移到播放页也能调", func() {
 			labels, values := scaleChoices(70, 160)
@@ -303,7 +303,7 @@ func (a *app) settingsLyricsPage(k *settingsKit) {
 	k.group("歌词内容", func() {
 		k.row("原文下方", "意译是翻译，音译是日语、韩语等的读音；播放页歌词上方和播放栏的翻译按钮也能切换", func() {
 			under := a.lyricUnder()
-			a.segmentedControl(k.c.Key("lyric-under"), &under, lyricUnderLabels, true, a.setLyricUnder)
+			a.segmentedControl(&under, lyricUnderLabels, true, a.setLyricUnder).Key("lyric-under")
 		})
 		k.row("整行亮起", "打开后当前这一行整行一起亮起；关闭时跟唱高亮，唱到哪里亮到哪里（逐字）", func() {
 			k.toggle("np-words", "整行亮起", &s.NpWholeLines, false, nil)
@@ -438,7 +438,7 @@ func (a *app) materialGroup(k *settingsKit) {
 		k.block("材质 纯色 封面色 液态玻璃 玻璃 背景", func() {
 			tint, dark := a.thumbTint(), a.pal.dark
 			picked, ok := a.choiceCards(c, "material-cards", "材质", []string{"纯色", "封面色", "液态玻璃"}, s.material(), 3, func(i int) {
-				ui.Box(c.Key("material")).Style(mygostyle.Height(thumbHeight)).Draw(func(p *ui.Painter, r ui.Rect) {
+				ui.Box().Key("material").Style(mygostyle.Height(thumbHeight)).Draw(func(p *ui.Painter, r ui.Rect) {
 					materialThumb(p, r, i, tint, dark)
 				})
 			})
@@ -474,7 +474,7 @@ func (a *app) materialGroup(k *settingsKit) {
 			k.sub("全局液态玻璃", "通透的封面色背景，播放栏、菜单和对话框都用玻璃", true, func() {
 				on := s.GlobalGlass
 				// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-				if settingSwitch(c.Key("global-glass"), &on).Label("切换全局液态玻璃").Changed() {
+				if settingSwitch(&on).Key("global-glass").Label("切换全局液态玻璃").Changed() {
 					if on {
 						sv.confirmGlass = true
 					} else {
@@ -605,10 +605,10 @@ func (a *app) materialGroup(k *settingsKit) {
 					}
 					clear = s.GlassClearDark
 				}
-				a.settingSlider(c.Key("玻璃透明度"), "玻璃透明度", clear, true, k.ink)
+				a.settingSlider("玻璃透明度", clear, true, k.ink).Key("玻璃透明度")
 			})
 			k.sub("折射强度", "", refractive, func() {
-				a.settingSlider(c.Key("折射强度"), "折射强度", &s.GlassBend, true, k.ink)
+				a.settingSlider("折射强度", &s.GlassBend, true, k.ink).Key("折射强度")
 			})
 		}
 		if k.probe || k.searching {
@@ -622,7 +622,7 @@ func (a *app) materialGroup(k *settingsKit) {
 		k.row("省电模式", "一键关闭玻璃、封面旋转、微光和动态背景；再关一次恢复原样", func() {
 			on := s.PowerSaver
 			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-			if settingSwitch(c.Key("power-saver"), &on).Label("省电模式").Changed() {
+			if settingSwitch(&on).Key("power-saver").Label("省电模式").Changed() {
 				a.setPowerSaver(on)
 			}
 		})
@@ -650,7 +650,7 @@ func (a *app) settingsAppearancePage(k *settingsKit) {
 		k.row("启动动画", "关闭后每次启动直接进主界面，省下约 2.5 秒；只影响启动，不影响播放", func() {
 			on := !s.NoSplash
 			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-			if settingSwitch(c.Key("splash"), &on).Label("启动动画").Changed() {
+			if settingSwitch(&on).Key("splash").Label("启动动画").Changed() {
 				s.NoSplash = !on
 				a.changed()
 			}
@@ -721,10 +721,10 @@ func (k *settingsKit) opens(key, name, label, desc string, open bool, toggle fun
 		if o.hovered {
 			bg = k.ink.hover
 		}
-		chevron := ui.Box(c.Key(key+"-chevron")).Style(mygostyle.Width(30), mygostyle.Height(30), mygostyle.Radius(999), mygostyle.Align(mygostyle.Center), mygostyle.Justify(mygostyle.Center), mygostyle.NoShrink(true))
+		chevron := ui.Box().Key(key+"-chevron").Style(mygostyle.Width(30), mygostyle.Height(30), mygostyle.Radius(999), mygostyle.Align(mygostyle.Center), mygostyle.Justify(mygostyle.Center), mygostyle.NoShrink(true))
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-		chevron.Background(chevron.AnimateColor("bg", bg, motionHover))
+		chevron.Style(mygostyle.Background(chevron.AnimateColor("bg", bg, motionHover)))
 		chevron.Children(func() {
 			// TODO(mygo 1.0): .TextColor(k.ink.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
@@ -740,7 +740,7 @@ func (k *settingsKit) rowOpening(o *rowOpens) ui.Element {
 	if o == nil {
 		return ui.Row(k.c)
 	}
-	row := ui.Row(k.c.Key(o.key)).Role(ui.RoleDisclosure).Label(o.name).Expanded(o.open).FocusRing(false)
+	row := ui.Row().Key(o.key).Role(ui.RoleDisclosure).Label(o.name).Expanded(o.open).FocusRing(false)
 	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	o.hovered, o.at = row.Hovered(), row.Bounds()
 	row.OnClick(func() {

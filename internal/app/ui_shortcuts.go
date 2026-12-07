@@ -85,7 +85,7 @@ func (a *app) shortcutEditorDialog() {
 	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
 	w, h := c.Size()
 	a.dialog("shortcut-editor", 0.35, &s.open, func(panel ui.Element) {
-		panel.Width(min(640, w-80)).MaxHeight(min(720, h-56)).TextColor(ink.text)
+		panel.Style(s.Width(min(640, w-80))).MaxHeight(min(720, h-56)).TextColor(ink.text)
 		a.dialogPane(panel, 26, false)
 		panel.Children(func() {
 			// TODO(mygo 1.0): Bind is gone: keep the element with .Ref(&el)

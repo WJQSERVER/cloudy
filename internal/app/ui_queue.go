@@ -86,7 +86,7 @@ func (a *app) queueRows(list *ui.ListState, at *int, look queueLook, rowH, cover
 			add := iconButton(iconPlus, 14, look.text, "添加歌单到播放列表").Style(s.Width(28), s.Height(28))
 			if a.queueAdding {
 				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-				add.Background(look.hover)
+				add.Style(s.Background(look.hover))
 			}
 			// TODO(mygo 1.0): this handler changes a.more.queue.open, a.toast, a.queueAdding, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			add.OnClick(func() {
@@ -119,7 +119,7 @@ func (a *app) queueRows(list *ui.ListState, at *int, look queueLook, rowH, cover
 		row := ui.ButtonBase().Key(tr.ID).Style(s.Height(rowH), s.Padding(0, 10, 0, 10), s.Gap(14), s.Radius(14), s.Align(s.Center)).FocusRing(false).Label(tr.Name)
 		if y := a.leaveShift(leaving, r, 2, now); y > 0 {
 			// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-			row.Translate(0, y)
+			row.Style(s.Translate(0, y))
 		}
 		a.contextMenu(row, look.dark, func() [][]menuAction {
 			acts := a.songActions(tr, 0)
@@ -138,7 +138,7 @@ func (a *app) queueRows(list *ui.ListState, at *int, look queueLook, rowH, cover
 		}
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-		row.Background(row.AnimateColor("bg", bg, motionHover))
+		row.Style(s.Background(row.AnimateColor("bg", bg, motionHover)))
 		// In a room, what cannot be shared is skipped there (#185).
 		apart := a.inTogether() && !shareable(tr)
 		if !tr.Playable() || apart {
@@ -151,7 +151,7 @@ func (a *app) queueRows(list *ui.ListState, at *int, look queueLook, rowH, cover
 				name := ui.Text(tr.Name).Style(s.FontSize(14), s.FontWeight(600), s.SingleLine(true))
 				if playing && !look.dark {
 					// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-					name.TextColor(a.pal.accent)
+					name.Style(s.TextColor(a.pal.accent))
 				}
 				a.artistLinks(tr, look.artist, look.text).Style(s.FontSize(12.5), s.SingleLine(true))
 			})
@@ -225,7 +225,7 @@ func (a *app) queueButton(color s.Color, size float32) {
 	ui.Overlay(func() {
 		spec := growSpec{key: "queue", k: k, open: q.open, from: r, fromRadius: min(r.H/2, 14), full: full, radius: 20}
 		shape, _ := a.growPane(spec, func(panel ui.Element) {
-			panel.Padding(10, 8, 0, 8).TextColor(ink.text).Label("播放列表")
+			panel.Style(s.Padding(10, 8, 0, 8)).TextColor(ink.text).Label("播放列表")
 			panel.Children(func() {
 				ui.Row().Style(s.Padding(0, 10, 0, 10), s.Height(30), s.Align(s.Center)).Children(func() {
 					ui.Text("播放列表").Style(s.FontSize(15), s.FontWeight(700), s.Grow(1))
@@ -286,7 +286,7 @@ func (a *app) queueEmpty(ink paneInk) {
 				}
 				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 				// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-				b.Background(b.AnimateColor("bg", bg, ui.Animation{Duration: 100 * time.Millisecond}))
+				b.Style(s.Background(b.AnimateColor("bg", bg, ui.Animation{Duration: 100 * time.Millisecond})))
 				loading := a.loadingPl[id]
 				b.Children(func() {
 					ui.Box().Style(s.Width(38), s.Height(38), s.Radius(8), s.NoShrink(true)).Children(func() { a.coverFill(pl.Cover(), 120, 8) })
@@ -354,7 +354,7 @@ func (a *app) queueAddDrawer(look queueLook) {
 				// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
 				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 				// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-				b.Background(b.AnimateColor("bg", bg, ui.Animation{Duration: 100 * time.Millisecond})).TextColor(look.text)
+				b.Style(s.Background(b.AnimateColor("bg", bg, ui.Animation{Duration: 100 * time.Millisecond}))).TextColor(look.text)
 				b.Children(func() {
 					ui.Box().Style(s.Width(28), s.Height(28), s.Radius(8), s.NoShrink(true)).Children(func() { a.coverFill(pl.Cover(), 80, 8) })
 					ui.Text(name).Style(s.FontSize(13.5), s.SingleLine(true), s.Shrink(1), s.MinWidth(0))

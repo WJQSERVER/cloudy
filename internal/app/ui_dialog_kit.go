@@ -59,7 +59,7 @@ func fillButton(label string, icon *ui.SVG, fill, fg s.Color, disabled bool) ui.
 	// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
 	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-	b.Background(b.AnimateColor("bg", bg, motionHover)).TextColor(fg)
+	b.Style(s.Background(b.AnimateColor("bg", bg, motionHover))).TextColor(fg)
 	if disabled {
 		// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
 		b.Style(ui.LiveOpacity(0.45))

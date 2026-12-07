@@ -33,14 +33,14 @@ func (a *app) inkOn(onDark bool) paneInk {
 // popover's or a toast's (sceneMenu). Glass lightens what shows through in
 // a light theme: a dark pane there takes more of its tint.
 func (a *app) pane(e ui.Element, radius float32, onDark bool) ui.Element {
-	e.Shadow(0, 18, 44, -12, style.RGBA(0, 0, 0, 0.45))
+	e.Style(s.Shadow(s.BoxShadow{X: 0, Y: 18, Blur: 44, Spread: -12, Color: style.RGBA(0, 0, 0, 0.45)}))
 	return a.paneSurfaceAt(e, radius, onDark, 0, sceneMenu)
 }
 
 // dialogPane is pane for a dialog or the settings (sceneDialog), which may
 // be glazed apart from the menus.
 func (a *app) dialogPane(e ui.Element, radius float32, onDark bool) ui.Element {
-	e.Shadow(0, 18, 44, -12, style.RGBA(0, 0, 0, 0.45))
+	e.Style(s.Shadow(s.BoxShadow{X: 0, Y: 18, Blur: 44, Spread: -12, Color: style.RGBA(0, 0, 0, 0.45)}))
 	return a.paneSurfaceAt(e, radius, onDark, 0, sceneDialog)
 }
 
@@ -48,7 +48,7 @@ func (a *app) dialogPane(e ui.Element, radius float32, onDark bool) ui.Element {
 // there is basis: its glass is the one of that size all the way, rather
 // than changing, blurring more and more, with each size on the way.
 func (a *app) paneGrowing(e ui.Element, radius float32, onDark bool, basis float32) ui.Element {
-	e.Shadow(0, 18, 44, -12, style.RGBA(0, 0, 0, 0.45))
+	e.Style(s.Shadow(s.BoxShadow{X: 0, Y: 18, Blur: 44, Spread: -12, Color: style.RGBA(0, 0, 0, 0.45)}))
 	return a.paneSurfaceAt(e, radius, onDark, basis, sceneMenu)
 }
 
@@ -61,7 +61,7 @@ func (a *app) paneSurface(e ui.Element, radius float32, onDark bool) ui.Element 
 // side is basis, if not 0, whatever its size now, glazed as the listener
 // chose for its scene: liquid glass, by default, or frosted.
 func (a *app) paneSurfaceAt(e ui.Element, radius float32, onDark bool, basis float32, scene glassScene) ui.Element {
-	e.Radius(radius)
+	e.Style(s.Radius(radius))
 	dark := onDark || a.pal.dark
 	switch {
 	case !a.settings.glassIn(scene):
@@ -120,20 +120,20 @@ type paneMenu struct {
 	groups   [][]menuAction
 	head     func(ink paneInk)
 	sub      *menuAction // what shows in place of groups, if anything
-	anchor   ui.Element   // the control it opens under, for a window that changes size
+	anchor   ui.Element  // the control it opens under, for a window that changes size
 	anchored bool
-	closedAt time.Time // when a press outside closed it
-	query    string    // what a long list in it is searched for
-	at       ui.Rect   // where it showed, which it goes from as it closes
-	from     ui.Rect   // what it grows out of: its button, or a little of itself round the pointer
-	fromR    float32   // the corner radius of from
-	source   uint64    // the element pressed for it with the secondary button, which keeps its hover
+	closedAt time.Time  // when a press outside closed it
+	query    string     // what a long list in it is searched for
+	at       ui.Rect    // where it showed, which it goes from as it closes
+	from     ui.Rect    // what it grows out of: its button, or a little of itself round the pointer
+	fromR    float32    // the corner radius of from
+	source   uint64     // the element pressed for it with the secondary button, which keeps its hover
 	src      ui.Element // that element, to close the menu once it moves, as its list scrolls
-	srcAt    ui.Rect   // where it was laid out as the menu opened
-	natural  float32   // how tall the page showing is, laid out, for the pane to ease to as pages change
-	rise     bool      // it opened upward from up, chosen as it opened
-	page     string    // the page showing: "" the menu, else the label of its sub
-	pageAt   time.Time // when page came, for the page coming in to wait for the one going
+	srcAt    ui.Rect    // where it was laid out as the menu opened
+	natural  float32    // how tall the page showing is, laid out, for the pane to ease to as pages change
+	rise     bool       // it opened upward from up, chosen as it opened
+	page     string     // the page showing: "" the menu, else the label of its sub
+	pageAt   time.Time  // when page came, for the page coming in to wait for the one going
 }
 
 // menuSearchFrom is how many rows a menu's list has for a search over it:
@@ -388,7 +388,7 @@ func (a *app) menuOverlay() {
 			spec.rest = h // its pages rest on its bottom, by its button
 		}
 		shape, _ := a.growPane(spec, func(panel ui.Element) {
-			panel.Padding(6).Gap(1).TextColor(ink.text).Role(ui.RoleMenu).FocusGroup(ui.Vertical).Label("菜单")
+			panel.Style(style.Padding(6)).Gap(1).TextColor(ink.text).Role(ui.RoleMenu).FocusGroup(ui.Vertical).Label("菜单")
 			panel.Children(func() {
 				// The menu and a list of it are pages: the list comes in from the
 				// right as the menu goes out to the left, and back the other way.
@@ -581,7 +581,7 @@ func (a *app) menuRowIn(act menuAction, opens bool, slot float32, ink paneInk) u
 	}
 	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-	b.Background(b.AnimateColor("bg", bg, ui.Animation{Duration: 100 * time.Millisecond}))
+	b.Style(style.Background(b.AnimateColor("bg", bg, ui.Animation{Duration: 100 * time.Millisecond})))
 	title := act.title
 	if title == "" {
 		title = act.label
@@ -703,7 +703,7 @@ func (a *app) paneSelect(label string, selected *string, options []string, famil
 	from := sel.Trigger.Bounds()
 	list := func(item func(o string) ui.Element, after func()) func(body ui.Element) {
 		return func(body ui.Element) {
-			body.Padding(pad).Gap(rowGap)
+			body.Style(style.Padding(pad)).Gap(rowGap)
 			body.Children(func() {
 				for _, o := range options {
 					row := item(o).Height(rowH).PaddingX(10).Gap(8).Radius(14).AlignItems(style.Center)
@@ -723,7 +723,7 @@ func (a *app) paneSelect(label string, selected *string, options []string, famil
 		}
 	}
 	sel.Popup(func(panel ui.Element) {
-		panel.Width(190).Margin(6, 0, 0, 0).TextColor(ink.text)
+		panel.Style(style.Width(190)).Margin(6, 0, 0, 0).TextColor(ink.text)
 		a.growInside(panel, key, grown, true, from, 16, 20, 190, 0, func(body ui.Element) {
 			// The highlight slides from row to row under the pointer,
 			// rising into a lens of liquid glass on its way, or as its row
@@ -765,7 +765,7 @@ func (a *app) paneSelect(label string, selected *string, options []string, famil
 	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if !open {
 		a.growGhost(key, grown, from, 16, 20, 190, 0, func(body ui.Element) {
-			body.TextColor(ink.text)
+			body.Style(style.TextColor(ink.text))
 			list(func(o string) ui.Element { return ui.Row().Key(o) }, nil)(body)
 		})
 	}
@@ -776,7 +776,7 @@ func (a *app) paneSelect(label string, selected *string, options []string, famil
 func (a *app) paneToasts() {
 	ink := a.inkOn(a.nowPlaying)
 	ui.ToastViewportBase(func(viewport ui.Element, toasts []ui.Toast) {
-		viewport.Padding(0, 0, playerBarHeight+10, 0).AlignItems(style.Center).Justify(style.End).Gap(8)
+		viewport.Style(style.Padding(0, 0, playerBarHeight+10, 0)).AlignItems(style.Center).Justify(style.End).Gap(8)
 		for _, t := range toasts {
 			// TODO(mygo 1.0): ui.ToastBase is gone: ToastViewportBase's toast function gets each toast's ToastParts, and c.AddToast adds one
 			toast := ui.ToastBase(t)
@@ -793,9 +793,9 @@ func (a *app) paneToasts() {
 // plainPane paints e as a pane with no glass: solid, with a hairline.
 func (a *app) plainPane(e ui.Element, onDark bool) ui.Element {
 	if onDark || a.pal.dark {
-		return e.Background(style.Hex("#232327")).Border(0.5, white.Alpha(0.12))
+		return e.Style(style.Background(style.Hex("#232327"))).Border(0.5, white.Alpha(0.12))
 	}
-	return e.Background(style.Hex("#f6f6f8")).Border(0.5, style.RGBA(0, 0, 0, 0.12))
+	return e.Style(style.Background(style.Hex("#f6f6f8"))).Border(0.5, style.RGBA(0, 0, 0, 0.12))
 }
 
 // TODO(mygo 1.0): an element's transition is the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…) in 1.0: as the old one, name Position, Size, Colors and Shadow where it named nothing, and give it Animation: ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.EaseOut} where it had no Duration (see docs/ui/migration.md#animation)

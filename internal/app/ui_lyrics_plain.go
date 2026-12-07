@@ -32,7 +32,7 @@ func (a *app) plainLyrics(key string, lines []lyrics.Line, size float32, center 
 				a.lyricFace(t)
 				if center {
 					// TODO(mygo 1.0): .TextAlign is an attribute now: put s.TextAlign(…) in the element's Style, given a signal or a function of the state
-					t.TextAlign(s.Center)
+					t.Style(s.TextAlign(s.Center))
 				}
 			}
 		})

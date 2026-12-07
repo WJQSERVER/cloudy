@@ -284,7 +284,7 @@ func (a *app) lyricTools(id int64, at ui.Rect, set lyricToolSet) {
 			}
 			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 			// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-			b.Background(b.AnimateColor("bg", bg, fade))
+			b.Style(s.Background(b.AnimateColor("bg", bg, fade)))
 			fg = b.AnimateColor("fg", fg, fade)
 			b.Children(func() { label(fg).FontWeight(600).SingleLine() })
 			b.OnClick(func() {
@@ -330,7 +330,7 @@ func (a *app) lyricTools(id int64, at ui.Rect, set lyricToolSet) {
 				for i, l := range lyricUnderLabels {
 					b := chip("under-"+l, "原文下方显示"+l, 44, i == at, func() { a.setLyricUnder(i) }, word(l, 13))
 					if i == at {
-						b.Background(white.Alpha(0.14))
+						b.Style(s.Background(white.Alpha(0.14)))
 					}
 				}
 			})

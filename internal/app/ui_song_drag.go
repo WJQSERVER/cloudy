@@ -201,7 +201,7 @@ func (a *app) songCard(pl *netease.Playlist, top, bottom float32, cells func(car
 		}
 		y = min(max(y, top-songRowH), bottom)
 		// TODO(mygo 1.0): .Top is an attribute now: put s.Top(…) in the element's Style, given a signal or a function of the state
-		card.Top(y - o.Y)
+		card.Style(s.Top(y - o.Y))
 		card.Children(func() {
 			reach := lift
 			if a.motion != motionFull {

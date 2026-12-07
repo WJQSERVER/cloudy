@@ -64,7 +64,7 @@ func (a *app) fontPickerDialog() {
 	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
 	w, h := c.Size()
 	a.dialog("font-picker", 0.35, &p.open, func(panel ui.Element) {
-		panel.Width(min(560, w-80)).Height(min(640, h-56)).TextColor(ink.text)
+		panel.Style(s.Width(min(560, w-80))).Height(min(640, h-56)).TextColor(ink.text)
 		a.dialogPane(panel, 26, false)
 		panel.Children(func() {
 			title := "选择界面字体"
@@ -78,11 +78,11 @@ func (a *app) fontPickerDialog() {
 				// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
 				// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(…) in the element's Style, given a signal or a function of the state
 				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-				field.Background(a.pal.bg).Shadow(0, 0, 0, 3, a.pal.accent.Alpha(0.25)).Border(1, a.pal.accent.Alpha(0.6))
+				field.Style(s.Background(a.pal.bg)).Shadow(0, 0, 0, 3, a.pal.accent.Alpha(0.25)).Border(1, a.pal.accent.Alpha(0.6))
 			} else {
 				// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
 				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-				field.Background(ink.hover).Border(1, ink.line)
+				field.Style(s.Background(ink.hover)).Border(1, ink.line)
 			}
 			field.Children(func() {
 				// TODO(mygo 1.0): .TextColor(ink.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
@@ -126,10 +126,10 @@ func (a *app) fontPickerDialog() {
 					// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 					if id == chosen {
 						// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-						row.Background(a.pal.accent.Alpha(0.12))
+						row.Style(s.Background(a.pal.accent.Alpha(0.12)))
 					} else if row.Hovered() {
 						// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-						row.Background(ink.hover)
+						row.Style(s.Background(ink.hover))
 					}
 					row.Children(func() {
 						ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinWidth(0), s.Gap(2)).Children(func() {

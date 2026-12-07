@@ -186,7 +186,7 @@ func (a *app) minePlaylistRow(pl *netease.Playlist, sortable bool, top, part flo
 		// TODO(mygo 1.0): .Right is an attribute now: put s.Right(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Left is an attribute now: put s.Left(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Absolute is an attribute now: put s.Position(s.Absolute) in the element's Style, given a signal or a function of the state
-		row.Absolute().Left(0).Right(0).Top(top)
+		row.Style(s.Position(s.Absolute)).Left(0).Right(0).Top(top)
 	}
 	shift := a.sideRowShift(row, top, part, order, lifted)
 	lift := b2f(lifted)
@@ -214,7 +214,7 @@ func (a *app) minePlaylistRow(pl *netease.Playlist, sortable bool, top, part flo
 		})
 	}
 	// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-	row.Translate(0, shift).Children(func() {
+	row.Style(s.Translate(0, shift)).Children(func() {
 		b := a.playlistButton(pl, true, sortable)
 		if sortable {
 			a.minePlaylistGrip(pl, b)

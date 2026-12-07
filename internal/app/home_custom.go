@@ -292,7 +292,7 @@ func (a *app) homeManager(ink paneInk) {
 					fg = fg.Mix(ink.text, 0.25)
 				}
 				// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
-				reset.Margin(10, 0, 4, 0).Children(func() {
+				reset.Style(s.Margin(10, 0, 4, 0)).Children(func() {
 					// TODO(mygo 1.0): .TextColor(reset.AnimateColor("fg", fg, motionHover)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
 					ui.Text("恢复默认").Style(style.FontSize(12), style.FontWeight(600), style.TextColor(reset.AnimateColor("fg", fg, motionHover)))

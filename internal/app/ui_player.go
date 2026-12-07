@@ -401,7 +401,7 @@ func (a *app) volumeButton(color style.Color, size float32) {
 		ui.Overlay(func() {
 			spec := growSpec{key: "volume", k: k, open: a.volumeOpen, from: r, fromRadius: min(r.H/2, 14), full: full, radius: 26}
 			shape, _ := a.growPane(spec, func(panel ui.Element) {
-				panel.Padding(11, 0, 12, 0).AlignItems(style.Center).Gap(8).Label("音量")
+				panel.Style(style.Padding(11, 0, 12, 0)).AlignItems(style.Center).Gap(8).Label("音量")
 				panel.Children(func() {
 					// TODO(mygo 1.0): .TextColor(a.pal.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Textf("%d%%", int(a.volume*100+0.5)).Style(style.FontSize(11), style.FontWeight(500), style.FontFeatures("tnum"), style.TextColor(a.pal.muted))
@@ -722,7 +722,7 @@ func (a *app) playerBar(foreground float32) {
 		// TODO(mygo 1.0): .Bottom is an attribute now: put s.Bottom(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Right is an attribute now: put s.Right(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Left is an attribute now: put s.Left(…) in the element's Style, given a signal or a function of the state
-		bar.Left(glassBarSide).Right(glassBarSide).Bottom(glassBarFoot).Height(glassH).Padding(0, 20, 0, glassBarInset).
+		bar.Style(style.Left(glassBarSide)).Right(glassBarSide).Bottom(glassBarFoot).Height(glassH).Padding(0, 20, 0, glassBarInset).
 			Radius(glassH/2).Shadow(0, 6, 24, -6, style.RGBA(0, 0, 0, 0.3))
 		if liquid {
 			bar.Material(a.barMaterial(p.dark))
@@ -735,7 +735,7 @@ func (a *app) playerBar(foreground float32) {
 		// TODO(mygo 1.0): .Bottom is an attribute now: put s.Bottom(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Right is an attribute now: put s.Right(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Left is an attribute now: put s.Left(…) in the element's Style, given a signal or a function of the state
-		bar.Left(0).Right(0).Bottom(0).Height(playerBarHeight).PaddingX(20)
+		bar.Style(style.Left(0)).Right(0).Bottom(0).Height(playerBarHeight).PaddingX(20)
 	}
 	bar.Children(func() {
 		// What plays, with the heart and the comments.
@@ -778,7 +778,7 @@ func (a *app) playerBar(foreground float32) {
 					}
 					// TODO(mygo 1.0): an element's transition is the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…) in 1.0: as the old one, name Position, Size, Colors and Shadow where it named nothing, and give it Animation: ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.EaseOut} where it had no Duration (see docs/ui/migration.md#animation)
 					// TODO(mygo 1.0): motion is gone: an element enters and exits with the attributes s.Enter(…) and s.Exit(…), animated by ui.Animate(…) (see docs/ui/migration.md#animation)
-					shown.Shadow(0, 2, 8, 0, p.cardShade).
+					shown.Style(s.Shadow(s.BoxShadow{X: 0, Y: 2, Blur: 8, Spread: 0, Color: p.cardShade})).
 						Style(appear(motionPane, false, &motion{Scale: 0.9}, &motion{Scale: 0.9})...)
 					// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 					if hovered {

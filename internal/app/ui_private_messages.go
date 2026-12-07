@@ -23,7 +23,7 @@ func (a *app) privateMessagesPanel() {
 			a.requestPrivateClose()
 		}
 		p.admit(k, d.open, a.motion)
-		panel.Width(min(940, w-48)).Height(max(h-72, 320)).TextColor(ink.text).Label("私信")
+		panel.Style(s.Width(min(940, w-48))).Height(max(h-72, 320)).TextColor(ink.text).Label("私信")
 		a.privateMessagePane(panel, func() {
 			if !p.contents {
 				return
@@ -112,7 +112,7 @@ func (a *app) privateContacts(width float32) {
 				// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 				if !selected && row.Hovered() {
 					// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-					row.Background(ink.hover)
+					row.Style(s.Background(ink.hover))
 				}
 				key := privateMessageIdentity{id: contact.User.UserID}
 				entering = append(entering, row)

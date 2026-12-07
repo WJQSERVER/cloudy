@@ -125,11 +125,11 @@ func (a *app) volumeBar(key string, width float32, color, track, digits style.Co
 			// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
 			// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
 			// TODO(mygo 1.0): .Left is an attribute now: put s.Left(…) in the element's Style, given a signal or a function of the state
-			label.Left(width/2-22).Width(44).Padding(1, 0).Radius(8).Background(back)
+			label.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Left(width/2-22)))))))))))))))))))))))))))))))).Width(44).Padding(1, 0).Radius(8).Background(back)
 		} else {
 			// TODO(mygo 1.0): .Right is an attribute now: put s.Right(…) in the element's Style, given a signal or a function of the state
 			// TODO(mygo 1.0): .Left is an attribute now: put s.Left(…) in the element's Style, given a signal or a function of the state
-			label.Left(0).Right(0)
+			label.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Left(0)))))))))))))))))))))))))))))))).Right(0)
 		}
 		// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
 		label.Style(ui.LiveOpacity(label.AnimateTo("shown", fade, ui.Animation{Duration: 220 * time.Millisecond})))

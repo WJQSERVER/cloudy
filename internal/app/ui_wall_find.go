@@ -139,7 +139,7 @@ func (a *app) wallFindField() {
 		k = clamp01(field.AnimateTo("open", k, motionPane))
 	}
 	// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
-	field.Width(lerp(npTabsHeight, wallFindWidth, k))
+	field.Style(s.Width(lerp(npTabsHeight, wallFindWidth, k)))
 	bg, fg := s.Transparent, white.Alpha(0.55)
 	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	switch {
@@ -150,7 +150,7 @@ func (a *app) wallFindField() {
 	}
 	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-	field.Background(field.AnimateColor("bg", bg, motionHover))
+	field.Style(s.Background(field.AnimateColor("bg", bg, motionHover)))
 	field.Children(func() {
 		// What the field shows keeps its place as the field grows over it.
 		ui.Row().Style(s.Width(wallFindWidth), s.NoShrink(true), s.Height(npTabsHeight), s.Padding(0, 6, 0, 0), s.Align(s.Center)).Children(func() {

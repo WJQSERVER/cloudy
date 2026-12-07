@@ -3,6 +3,7 @@ package app
 import (
 	"crypto/sha256"
 	"encoding/json"
+	s "github.com/egoist/mygo/style"
 	"strings"
 	"time"
 
@@ -197,7 +198,7 @@ func (a *app) privateEntranceStyle(e ui.Element, shown, rise float32) {
 		return
 	}
 	if a.motion == motionFull {
-		e.Translate(0, rise*(1-shown))
+		e.Style(s.Translate(0, rise*(1-shown)))
 	}
 	e.Style(ui.LiveOpacity(shown))
 }

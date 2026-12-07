@@ -86,7 +86,7 @@ func (a *app) privateStickerButton(chat *privateChat, ink paneInk) {
 			panel.Label("选择网易云表情")
 		}
 		a.growInside(panel, key, k, p.open, from, 14, 20, privateStickerPanelWidth, 310, func(body ui.Element) {
-			body.Padding(privateStickerPanelPadding).Gap(8)
+			body.Style(s.Padding(privateStickerPanelPadding)).Gap(8)
 			body.Children(func() {
 				title := p.title()
 				ui.Text(title).Key("sticker-title").Style(s.FontSize(16), s.FontWeight(600), s.NoShrink(true), s.SingleLine(true)).Label("表情分组：" + title)
@@ -164,22 +164,21 @@ func (a *app) privateStickerTile(chat *privateChat, sticker netease.PrivateStick
 	if sticker.Width > 0 && sticker.Height > 0 && max(sticker.Width, sticker.Height) <= 64 {
 		size, imageSize = 40, 30
 	}
-	// TODO(mygo 1.0): c.Key is gone: give an element its key with .Key(k), and keyed rows with ui.For
-	key := c.Key(sticker.ID.String())
+	key := sticker.ID.String()
 	var cell ui.Element
 	if passive {
 		// Keep the artwork at full opacity without a send action.
-		cell = ui.Row(key).Style(s.NoShrink(true))
+		cell = ui.Row().Key(key).Style(s.NoShrink(true))
 	} else {
 		label := "发送表情"
 		if sticker.Name != "" {
 			label += "：" + sticker.Name
 		}
-		cell = ui.ButtonBase(key).Label(label).Tooltip(label).Disabled(chat.sending)
+		cell = ui.ButtonBase().Key(key).Label(label).Tooltip(label).Disabled(chat.sending)
 	}
 	cell.Size(size, size).Center().Radius(8)
 	if !passive && cell.Hovered() {
-		cell.Background(ink.hover)
+		cell.Style(s.Background(ink.hover))
 	}
 	cell.Children(func() { sticker.URL = a.privateStickerImage(sticker, imageSize, false) })
 	if passive {
@@ -205,7 +204,7 @@ func (a *app) privateStickerTabs(ink paneInk) {
 	}
 	tabContent := func(tab ui.Element, selected bool, content func()) {
 		if selected {
-			tab.TextColor(ink.text)
+			tab.Style(s.TextColor(ink.text))
 		}
 		tab.Children(func() {
 			if selected {
@@ -378,7 +377,7 @@ func (a *app) privateStickerImage(sticker netease.PrivateSticker, size float32, 
 		}
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Radius is an attribute now: put s.Radius(…) in the element's Style, given a signal or a function of the state
-		box.Radius(8).Background(a.pal.hover)
+		box.Style(s.Radius(8)).Background(a.pal.hover)
 		if art != nil && art.failed {
 			box.Role(ui.RoleGroup).Label("图片加载失败").Children(func() {
 				// TODO(mygo 1.0): .TextColor(a.pal.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
@@ -397,7 +396,7 @@ func (a *app) privateStickerImage(sticker netease.PrivateSticker, size float32, 
 	if in < 1 {
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Radius is an attribute now: put s.Radius(…) in the element's Style, given a signal or a function of the state
-		box.Radius(8).Background(a.pal.hover.Alpha(1 - in))
+		box.Style(s.Radius(8)).Background(a.pal.hover.Alpha(1 - in))
 	}
 	if in == 0 {
 		return src

@@ -68,9 +68,9 @@ func (a *app) downloadLayoutRows(k *settingsKit) {
 	})
 	field := func(key, label, placeholder string, value *string) {
 		// TODO(mygo 1.0): .Background(ink.hover) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		box := ui.Row(c.Key(key)).Style(style.Width(260), style.Height(32), style.Padding(0, 10, 0, 10), style.Radius(8), style.Align(style.Center), style.Background(ink.hover))
+		box := ui.Row().Key(key).Style(style.Width(260), style.Height(32), style.Padding(0, 10, 0, 10), style.Radius(8), style.Align(style.Center), style.Background(ink.hover))
 		box.Children(func() {
-			in := ui.TextInputBase(c.Key("input"), value).
+			in := ui.TextInputBase(value).Key("input").
 				Placeholder(placeholder).Style(style.Grow(1), style.MinWidth(0), style.FontSize(12.5), style.Font("Cascadia Mono, Consolas, monospace")).Label(label)
 			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 			if in.Changed() {

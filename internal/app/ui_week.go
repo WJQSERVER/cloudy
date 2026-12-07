@@ -287,12 +287,12 @@ func weekPlayMark(hovered, current, playing bool) {
 		icon = iconPause
 	}
 	// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-	shown.TextColor(style.Hex("#1d1d1f")).Children(func() {
+	shown.Style(style.TextColor(style.Hex("#1d1d1f"))).Children(func() {
 		// A play icon sits a little right of its middle, as it looks.
 		m := ui.Icon(icon).Style(style.Width(11), style.Height(11))
 		if !playing {
 			// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
-			m.Margin(0, 0, 0, 1)
+			m.Style(style.Margin(0, 0, 0, 1))
 		}
 	})
 }
@@ -542,15 +542,15 @@ func (a *app) weekStrip(weeks []time.Time, pick time.Time) {
 						// TODO(mygo 1.0): .BorderStyle is an attribute now: put s.BorderStyle(…) in the element's Style, given a signal or a function of the state
 						// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
 						// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-						bar.Background(fill.Alpha(0.25)).Border(1, fill).BorderStyle(style.Dashed)
+						bar.Style(style.Background(fill.Alpha(0.25))).Border(1, fill).BorderStyle(style.Dashed)
 					}
 					label := ui.Textf("%d.%02d", w.Month(), w.Day()).Style(style.FontSize(11), style.FontFeatures("tnum"), style.TextAlign(style.Center), style.SingleLine(true))
 					if on {
 						// TODO(mygo 1.0): .FontWeight is an attribute now: put s.FontWeight(…) in the element's Style, given a signal or a function of the state
-						label.FontWeight(700)
+						label.Style(style.FontWeight(700))
 					} else {
 						// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-						label.TextColor(p.muted)
+						label.Style(style.TextColor(p.muted))
 					}
 				})
 				// TODO(mygo 1.0): this handler changes a.week.pick, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
@@ -726,10 +726,10 @@ func (a *app) weekTime(r *weekReport, last *[7]int, today int) {
 					t := ui.Text(weekdays[i]).Style(style.Grow(1), style.Basis(0), style.FontSize(12), style.TextAlign(style.Center))
 					if i == today {
 						// TODO(mygo 1.0): .FontWeight is an attribute now: put s.FontWeight(…) in the element's Style, given a signal or a function of the state
-						t.FontWeight(700)
+						t.Style(style.FontWeight(700))
 					} else {
 						// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-						t.TextColor(p.muted)
+						t.Style(style.TextColor(p.muted))
 					}
 				}
 			})
@@ -811,7 +811,7 @@ func (a *app) weekRanks(r *weekReport, tracks []netease.Track) {
 			// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 			if b.Hovered() {
 				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-				b.Background(p.hover)
+				b.Style(style.Background(p.hover))
 			}
 			b.Children(func() {
 				// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
@@ -829,7 +829,7 @@ func (a *app) weekRanks(r *weekReport, tracks []netease.Track) {
 					ui.Box().Style(style.Height(4), style.Radius(999), style.Background(p.hover)).Children(func() {
 						// TODO(mygo 1.0): .WidthPercent(100 * float32(s.Plays) / float32(top)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.WidthPercent(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 						// TODO(mygo 1.0): .Background(p.accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-						ui.Box().Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Bottom(0), style.Width(style.Percent(100*float32(s.Plays)/float32(top))), style.Radius(999), style.Background(p.accent))
+						ui.Box().Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Bottom(0), style.Width(style.Percent(100*float32(style.Plays)/float32(top))), style.Radius(999), style.Background(p.accent))
 					})
 				})
 			})
@@ -897,7 +897,7 @@ func (a *app) weekNameRow(n *nameStat, open func()) {
 	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	if b.Hovered() {
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		b.Background(p.hover)
+		b.Style(style.Background(p.hover))
 	}
 	b.Children(func() {
 		ui.Box().Style(style.Width(36), style.Height(36), style.Radius(999), style.NoShrink(true), style.Overflow(style.ClipY)).Children(func() {
@@ -955,7 +955,7 @@ func (a *app) weekFacts(r *weekReport, now time.Time) {
 					for i, s := range shown {
 						// TODO(mygo 1.0): .Grow(float32(s.Plays)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Grow(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 						// TODO(mygo 1.0): .Background(p.accent.Alpha(alphas[i])) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-						ui.Box().Style(style.Grow(float32(s.Plays)), style.Basis(0), style.Height(10), style.Background(p.accent.Alpha(alphas[i])))
+						ui.Box().Style(style.Grow(float32(style.Plays)), style.Basis(0), style.Height(10), style.Background(p.accent.Alpha(alphas[i])))
 					}
 					if rest > 0 {
 						// TODO(mygo 1.0): .Background(p.text.Alpha(0.12)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
@@ -1137,14 +1137,14 @@ func (a *app) allCalendar(days map[int64]int, since int64, now time.Time) {
 						case day.After(today):
 						case day.Before(sinceDay) && s == 0:
 							// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-							cell.Border(1, p.hairline)
+							cell.Style(s.BorderWidth(1), s.BorderColor(p.hairline))
 							tip = fmt.Sprintf("%d.%02d · 还没开始记录", day.Month(), day.Day())
 						case s == 0:
 							// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-							cell.Background(p.hover)
+							cell.Style(style.Background(p.hover))
 						default:
 							// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-							cell.Background(p.accent.Alpha(0.15 + 0.85*float32(s)/float32(most)))
+							cell.Style(style.Background(p.accent.Alpha(0.15 + 0.85*float32(s)/float32(most))))
 						}
 						cell.Tooltip(tip)
 					}
@@ -1178,7 +1178,7 @@ func (a *app) allRanks(l *listenState, tracks []netease.Track) {
 				// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 				if b.Hovered() {
 					// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-					b.Background(p.hover)
+					b.Style(style.Background(p.hover))
 				}
 				b.Children(func() {
 					// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
@@ -1196,7 +1196,7 @@ func (a *app) allRanks(l *listenState, tracks []netease.Track) {
 						ui.Box().Style(style.Height(4), style.Radius(999), style.Background(p.hover)).Children(func() {
 							// TODO(mygo 1.0): .WidthPercent(100 * float32(s.Plays) / float32(top)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.WidthPercent(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 							// TODO(mygo 1.0): .Background(p.accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-							ui.Box().Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Bottom(0), style.Width(style.Percent(100*float32(s.Plays)/float32(top))), style.Radius(999), style.Background(p.accent))
+							ui.Box().Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Bottom(0), style.Width(style.Percent(100*float32(style.Plays)/float32(top))), style.Radius(999), style.Background(p.accent))
 						})
 					})
 				})

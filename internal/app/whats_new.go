@@ -126,7 +126,7 @@ func (a *app) whatsNewDialog() {
 	p, ink := a.pal, a.inkOn(false)
 	a.dialog("whats-new", 0.35, &w.open, func(panel ui.Element) {
 		a.dialogPane(panel, 26, false)
-		panel.Width(560).TextColor(ink.text).Label("更新内容")
+		panel.Style(style.Width(560)).TextColor(ink.text).Label("更新内容")
 		title := "已更新到 "
 		if w.back {
 			title = "已回到稳定版 "

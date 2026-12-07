@@ -107,45 +107,45 @@ func (a *app) miniGrips() {
 			// TODO(mygo 1.0): .Right is an attribute now: put s.Right(…) in the element's Style, given a signal or a function of the state
 			// TODO(mygo 1.0): .Left is an attribute now: put s.Left(…) in the element's Style, given a signal or a function of the state
 			// TODO(mygo 1.0): .Top is an attribute now: put s.Top(…) in the element's Style, given a signal or a function of the state
-			b.Top(0).Left(miniCorner).Right(miniCorner).Height(miniGrip)
+			b.Style(s.Top(0)).Left(miniCorner).Right(miniCorner).Height(miniGrip)
 		case "s":
 			// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
 			// TODO(mygo 1.0): .Right is an attribute now: put s.Right(…) in the element's Style, given a signal or a function of the state
 			// TODO(mygo 1.0): .Left is an attribute now: put s.Left(…) in the element's Style, given a signal or a function of the state
 			// TODO(mygo 1.0): .Bottom is an attribute now: put s.Bottom(…) in the element's Style, given a signal or a function of the state
-			b.Bottom(0).Left(miniCorner).Right(miniCorner).Height(miniGrip)
+			b.Style(s.Bottom(0)).Left(miniCorner).Right(miniCorner).Height(miniGrip)
 		case "w":
 			// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
 			// TODO(mygo 1.0): .Bottom is an attribute now: put s.Bottom(…) in the element's Style, given a signal or a function of the state
 			// TODO(mygo 1.0): .Top is an attribute now: put s.Top(…) in the element's Style, given a signal or a function of the state
 			// TODO(mygo 1.0): .Left is an attribute now: put s.Left(…) in the element's Style, given a signal or a function of the state
-			b.Left(0).Top(miniCorner).Bottom(miniCorner).Width(miniGrip)
+			b.Style(s.Left(0)).Top(miniCorner).Bottom(miniCorner).Width(miniGrip)
 		case "e":
 			// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
 			// TODO(mygo 1.0): .Bottom is an attribute now: put s.Bottom(…) in the element's Style, given a signal or a function of the state
 			// TODO(mygo 1.0): .Top is an attribute now: put s.Top(…) in the element's Style, given a signal or a function of the state
 			// TODO(mygo 1.0): .Right is an attribute now: put s.Right(…) in the element's Style, given a signal or a function of the state
-			b.Right(0).Top(miniCorner).Bottom(miniCorner).Width(miniGrip)
+			b.Style(s.Right(0)).Top(miniCorner).Bottom(miniCorner).Width(miniGrip)
 		case "nw":
 			// TODO(mygo 1.0): .Size is an attribute now: put s.Width(…), s.Height(…) in the element's Style, given a signal or a function of the state
 			// TODO(mygo 1.0): .Left is an attribute now: put s.Left(…) in the element's Style, given a signal or a function of the state
 			// TODO(mygo 1.0): .Top is an attribute now: put s.Top(…) in the element's Style, given a signal or a function of the state
-			b.Top(0).Left(0).Size(miniCorner, miniCorner)
+			b.Style(s.Top(0)).Left(0).Size(miniCorner, miniCorner)
 		case "se":
 			// TODO(mygo 1.0): .Size is an attribute now: put s.Width(…), s.Height(…) in the element's Style, given a signal or a function of the state
 			// TODO(mygo 1.0): .Right is an attribute now: put s.Right(…) in the element's Style, given a signal or a function of the state
 			// TODO(mygo 1.0): .Bottom is an attribute now: put s.Bottom(…) in the element's Style, given a signal or a function of the state
-			b.Bottom(0).Right(0).Size(miniCorner, miniCorner)
+			b.Style(s.Bottom(0)).Right(0).Size(miniCorner, miniCorner)
 		case "ne":
 			// TODO(mygo 1.0): .Size is an attribute now: put s.Width(…), s.Height(…) in the element's Style, given a signal or a function of the state
 			// TODO(mygo 1.0): .Right is an attribute now: put s.Right(…) in the element's Style, given a signal or a function of the state
 			// TODO(mygo 1.0): .Top is an attribute now: put s.Top(…) in the element's Style, given a signal or a function of the state
-			b.Top(0).Right(0).Size(miniCorner, miniCorner)
+			b.Style(s.Top(0)).Right(0).Size(miniCorner, miniCorner)
 		case "sw":
 			// TODO(mygo 1.0): .Size is an attribute now: put s.Width(…), s.Height(…) in the element's Style, given a signal or a function of the state
 			// TODO(mygo 1.0): .Left is an attribute now: put s.Left(…) in the element's Style, given a signal or a function of the state
 			// TODO(mygo 1.0): .Bottom is an attribute now: put s.Bottom(…) in the element's Style, given a signal or a function of the state
-			b.Bottom(0).Left(0).Size(miniCorner, miniCorner)
+			b.Style(s.Bottom(0)).Left(0).Size(miniCorner, miniCorner)
 		}
 		// TODO(mygo 1.0): DoubleClicked() is gone: use .OnPointer and the event's click count
 		if b.DoubleClicked() {
@@ -584,10 +584,10 @@ func (a *app) lyricLines(key, main, next string, size, gap, rise float32, center
 			// TODO(mygo 1.0): .LineHeight is an attribute now: put s.LineHeight(…) in the element's Style, given a signal or a function of the state
 			// TODO(mygo 1.0): .MaxLines is an attribute now: put s.MaxLines(…) in the element's Style, given a signal or a function of the state
 			// TODO(mygo 1.0): .TextAlign is an attribute now: put s.TextAlign(…) in the element's Style, given a signal or a function of the state
-			line.TextAlign(s.Center).MaxLines(2).LineHeight(1.3)
+			line.Style(s.TextAlign(s.Center)).MaxLines(2).LineHeight(1.3)
 			// TODO(mygo 1.0): .MaxLines is an attribute now: put s.MaxLines(…) in the element's Style, given a signal or a function of the state
 			// TODO(mygo 1.0): .TextAlign is an attribute now: put s.TextAlign(…) in the element's Style, given a signal or a function of the state
-			after.TextAlign(s.Center).MaxLines(1)
+			after.Style(s.TextAlign(s.Center)).MaxLines(1)
 		} else {
 			// TODO(mygo 1.0): .SingleLine is an attribute now: put s.SingleLine(…) in the element's Style, given a signal or a function of the state
 			line.SingleLine()
