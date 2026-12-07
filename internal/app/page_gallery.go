@@ -250,18 +250,18 @@ func (a *app) pageImageRows(k *settingsKit) {
 		}
 		ui.Row().Key("page-gallery-value").Style(style.Gap(4), style.Align(style.Center)).Children(func() {
 			// TODO(mygo 1.0): .TextColor(k.ink.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Text(c, value).Style(style.FontSize(13), style.TextColor(k.ink.muted), style.SingleLine(true), style.MaxWidth(180))
+			ui.Text(value).Style(style.FontSize(13), style.TextColor(k.ink.muted), style.SingleLine(true), style.MaxWidth(180))
 			chevron := ui.Box().Key("page-gallery-chevron").Style(style.Width(30), style.Height(30), style.Radius(999), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true))
 			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 			// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
 			chevron.Style(style.Background(chevron.AnimateColor("bg", bg, motionHover)))
 			chevron.Children(func() {
 				// TODO(mygo 1.0): .TextColor(k.ink.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				ui.Icon(c, iconForward).Style(style.Width(13), style.Height(13), style.TextColor(k.ink.muted))
+				ui.Icon(iconForward).Style(style.Width(13), style.Height(13), style.TextColor(k.ink.muted))
 			})
 		})
 	})
-	a.pageGalleryPane(c, o.at)
+	a.pageGalleryPane(o.at)
 	on := s.PageImage != ""
 	k.sub("图片显示程度", "越高图片越清楚，越低文字越好认", on, func() {
 		v := float64(s.pageImageShowOf())

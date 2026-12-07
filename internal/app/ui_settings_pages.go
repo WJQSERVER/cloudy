@@ -230,10 +230,10 @@ func (a *app) settingsNowPlayingPage(k *settingsKit) {
 		k.sub(label, "", on, func() { a.settingSlider(label, v, true, k.ink).Key(label) })
 	}
 	if !k.probe && !k.searching {
-		a.nowPlayingPreview(c)
+		a.nowPlayingPreview()
 	}
 	k.group("背景", func() {
-		k.block("背景 动态背景 静态 烟雾 光斑 极光 星空 深海 波纹 月夜 丝绸 封面色", func() { a.backdropCards(c) })
+		k.block("背景 动态背景 静态 烟雾 光斑 极光 星空 深海 波纹 月夜 丝绸 封面色", func() { a.backdropCards() })
 		// Of the scene chosen alone: each keeps its own answer.
 		scene := backdropSceneOf(s.FogStyle)
 		_, own := sceneTints[scene.id]
@@ -593,7 +593,7 @@ func (a *app) materialGroup(k *settingsKit) {
 			}
 			k.block("玻璃预览 玻璃透明度 折射强度", func() {
 				if refractive {
-					a.glassPreview(c)
+					a.glassPreview()
 				}
 			})
 			k.sub("玻璃透明度", "浅色和深色模式各自记住", refractive, func() {
@@ -614,7 +614,7 @@ func (a *app) materialGroup(k *settingsKit) {
 		if k.probe || k.searching {
 			parts()
 		} else {
-			drawer(c, "material-parts", open, parts)
+			drawer("material-parts", open, parts)
 		}
 		k.row("封面上的顶部遮罩", "在有封面的页面顶部铺一层淡淡的底色，让右上角的最小化、关闭按钮看得更清楚", func() {
 			k.toggle("top-veil", "封面上的顶部遮罩", &s.TopVeil, false, nil)
@@ -677,7 +677,7 @@ func (a *app) settingsAppearancePage(k *settingsKit) {
 				a.changed()
 			})
 		})
-		a.fontRows(c, k)
+		a.fontRows(k)
 	})
 }
 
@@ -729,7 +729,7 @@ func (k *settingsKit) opens(key, name, label, desc string, open bool, toggle fun
 			// TODO(mygo 1.0): .TextColor(k.ink.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
 			// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-			ui.Icon(c, iconDown).Style(mygostyle.Width(15), mygostyle.Height(15), mygostyle.TextColor(k.ink.muted)).Style(mygostyle.Rotate(chevron.AnimateTo("turn", -90*(1-b2f(open)), motionFast)))
+			ui.Icon(iconDown).Style(mygostyle.Width(15), mygostyle.Height(15), mygostyle.TextColor(k.ink.muted)).Style(mygostyle.Rotate(chevron.AnimateTo("turn", -90*(1-b2f(open)), motionFast)))
 		})
 	})
 }
@@ -738,7 +738,7 @@ func (k *settingsKit) opens(key, name, label, desc string, open bool, toggle fun
 // lit as the pointer is over it, and more as it is pressed.
 func (k *settingsKit) rowOpening(o *rowOpens) ui.Element {
 	if o == nil {
-		return ui.Row(k.c)
+		return ui.Row()
 	}
 	row := ui.Row().Key(o.key).Role(ui.RoleDisclosure).Label(o.name).Expanded(o.open).FocusRing(false)
 	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })

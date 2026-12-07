@@ -774,7 +774,7 @@ func (a *app) deckSettings(k *settingsKit) {
 		k.opens("deck-manage", label+"台历内容", "台历内容", a.deckSummary(), open, func() { a.deckDrawer = !open })
 		if !k.probe {
 			drawer(c, "deck-drawer", open, func() {
-				ui.Box(c).Style(mygostyle.Padding(0, 20, 16, 20)).Children(func() { a.deckManager(c, k.ink) })
+				ui.Box().Style(mygostyle.Padding(0, 20, 16, 20)).Children(func() { a.deckManager(k.ink) })
 			})
 		}
 		// The sections under the calendar, in the same group: a group of

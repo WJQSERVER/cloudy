@@ -54,10 +54,10 @@ func mascotView(size float32) ui.Element {
 // are. The license itself is the only description here.
 func (a *app) aboutCard(k *settingsKit) {
 	c := k.c
-	ui.Row(c).Style(style.Padding(16, 20), style.Gap(14), style.Align(style.Center)).Children(func() {
-		ui.Image(c, brandIcon()).Fit(ui.Cover).Style(style.Width(52), style.Height(52), style.NoShrink(true))
-		ui.Column(c).Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(3)).Children(func() {
-			ui.Text(c, mygo.App.Name()+" "+mygo.App.Version()).Style(style.FontSize(14), style.FontWeight(700))
+	ui.Row().Style(style.Padding(16, 20), style.Gap(14), style.Align(style.Center)).Children(func() {
+		ui.Image(brandIcon()).Fit(ui.Cover).Style(style.Width(52), style.Height(52), style.NoShrink(true))
+		ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(3)).Children(func() {
+			ui.Text(mygo.App.Name()+" "+mygo.App.Version()).Style(style.FontSize(14), style.FontWeight(700))
 		})
 		k.button("license", "许可证", iconExternal, false, false).OnClick(func() {
 			openLink(appLicense)

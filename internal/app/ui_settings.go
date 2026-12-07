@@ -369,7 +369,7 @@ func (k *settingsKit) group(title string, rows func()) {
 		top = 24
 	}
 	// TODO(mygo 1.0): .TextColor(k.ink.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	ui.Text(k.c, title).Style(style.FontSize(12.5), style.FontWeight(600), style.TextColor(k.ink.muted), style.Margin(top, 0, 8, 16))
+	ui.Text(title).Style(style.FontSize(12.5), style.FontWeight(600), style.TextColor(k.ink.muted), style.Margin(top, 0, 8, 16))
 	k.card(rows)
 }
 
@@ -386,7 +386,7 @@ func (k *settingsKit) card(rows func()) {
 	k.rows = 0
 	fill, edge := k.a.cardColors()
 	// TODO(mygo 1.0): .Background(fill) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	card := ui.Column(k.c).Style(style.Background(fill))
+	card := ui.Column().Style(style.Background(fill))
 	if k.plain {
 		// TODO(mygo 1.0): .Radius is an attribute now: put s.Radius(…) in the element's Style, given a signal or a function of the state
 		card.Style(style.Radius(14))
@@ -454,34 +454,34 @@ func (k *settingsKit) rowOf(r settingRow, control func()) {
 			}
 		}).
 		Children(func() {
-			ui.Column(c).Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(4)).Children(func() {
-				ui.Row(c).Style(style.Gap(6), style.Align(style.Center)).Children(func() {
-					ui.Text(c, r.label).Style(style.FontSize(14), style.FontWeight(500), style.Shrink(1), style.MinWidth(0))
+			ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(4)).Children(func() {
+				ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
+					ui.Text(r.label).Style(style.FontSize(14), style.FontWeight(500), style.Shrink(1), style.MinWidth(0))
 					if r.badge != "" {
 						// TODO(mygo 1.0): .Background(ink.hover) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 						// TODO(mygo 1.0): .Border(ink.line) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderWidth(…), s.BorderColor(…), or the style s.Dynamic(func() s.Attr {…})
-						ui.Box(c).Style(style.Height(20), style.Padding(0, 8, 0, 8), style.Radius(999), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true), style.Background(ink.hover), style.BorderWidth(0.5), style.BorderColor(ink.line)).Children(func() {
+						ui.Box().Style(style.Height(20), style.Padding(0, 8, 0, 8), style.Radius(999), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true), style.Background(ink.hover), style.BorderWidth(0.5), style.BorderColor(ink.line)).Children(func() {
 							// TODO(mygo 1.0): .TextColor(ink.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-							ui.Text(c, r.badge).Style(style.FontSize(11), style.FontWeight(600), style.TextColor(ink.muted))
+							ui.Text(r.badge).Style(style.FontSize(11), style.FontWeight(600), style.TextColor(ink.muted))
 						})
 					}
 					if r.tip != "" {
-						infoTip(c, r.tip, ink)
+						infoTip(r.tip, ink)
 					}
 				})
 				if r.desc != "" {
 					if r.warn {
-						ui.Row(c).Style(style.Gap(5), style.Align(style.Center)).Children(func() {
-							ui.Icon(c, iconWarn).Style(style.Width(13), style.Height(13), style.NoShrink(true), style.TextColor(warnColor))
-							ui.Text(c, r.desc).Style(style.FontSize(12.5), style.TextColor(warnColor), style.LineHeight(1.4), style.Shrink(1), style.MinWidth(0))
+						ui.Row().Style(style.Gap(5), style.Align(style.Center)).Children(func() {
+							ui.Icon(iconWarn).Style(style.Width(13), style.Height(13), style.NoShrink(true), style.TextColor(warnColor))
+							ui.Text(r.desc).Style(style.FontSize(12.5), style.TextColor(warnColor), style.LineHeight(1.4), style.Shrink(1), style.MinWidth(0))
 						})
 					} else {
 						// TODO(mygo 1.0): .TextColor(ink.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-						ui.Text(c, r.desc).Style(style.FontSize(12.5), style.TextColor(ink.muted), style.LineHeight(1.4))
+						ui.Text(r.desc).Style(style.FontSize(12.5), style.TextColor(ink.muted), style.LineHeight(1.4))
 					}
 				}
 			})
-			ui.Row(c).Style(style.Gap(8), style.Align(style.Center), style.NoShrink(true)).Children(control)
+			ui.Row().Style(style.Gap(8), style.Align(style.Center), style.NoShrink(true)).Children(control)
 		})
 }
 
@@ -510,9 +510,9 @@ func (k *settingsKit) plainRow(r settingRow, first bool, control func()) {
 			}
 		}).
 		Children(func() {
-			ui.Column(c).Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(3)).Children(func() {
-				ui.Row(c).Style(style.Gap(6), style.Align(style.Center)).Children(func() {
-					label := ui.Text(c, r.label).Style(style.FontSize(14), style.Shrink(1), style.MinWidth(0))
+			ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(3)).Children(func() {
+				ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
+					label := ui.Text(r.label).Style(style.FontSize(14), style.Shrink(1), style.MinWidth(0))
 					if r.sub {
 						// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
 						label.Style(style.TextColor(ink.muted))
@@ -528,9 +528,9 @@ func (k *settingsKit) plainRow(r settingRow, first bool, control func()) {
 					}
 					if r.badge != "" {
 						// TODO(mygo 1.0): .Background(ink.hover) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-						ui.Box(c).Style(style.Height(20), style.Padding(0, 8, 0, 8), style.Radius(999), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true), style.Background(ink.hover)).Children(func() {
+						ui.Box().Style(style.Height(20), style.Padding(0, 8, 0, 8), style.Radius(999), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true), style.Background(ink.hover)).Children(func() {
 							// TODO(mygo 1.0): .TextColor(ink.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-							ui.Text(c, r.badge).Style(style.FontSize(11), style.FontWeight(600), style.TextColor(ink.muted))
+							ui.Text(r.badge).Style(style.FontSize(11), style.FontWeight(600), style.TextColor(ink.muted))
 						})
 					}
 				})
@@ -540,13 +540,13 @@ func (k *settingsKit) plainRow(r settingRow, first bool, control func()) {
 						color = warnColor
 					}
 					// TODO(mygo 1.0): .TextColor(color) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					ui.Text(c, r.desc).Style(style.FontSize(12), style.TextColor(color), style.LineHeight(1.4))
+					ui.Text(r.desc).Style(style.FontSize(12), style.TextColor(color), style.LineHeight(1.4))
 				}
 			})
-			ui.Row(c).Style(style.Gap(4), style.Align(style.Center), style.Shrink(1), style.MinWidth(0)).Children(func() {
+			ui.Row().Style(style.Gap(4), style.Align(style.Center), style.Shrink(1), style.MinWidth(0)).Children(func() {
 				if state {
 					// TODO(mygo 1.0): .TextColor(ink.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					ui.Text(c, r.desc).Style(style.FontSize(14), style.TextColor(ink.muted), style.SingleLine(true), style.Shrink(1), style.MinWidth(0), style.Margin(0, 6, 0, 0)).Tooltip(r.desc)
+					ui.Text(r.desc).Style(style.FontSize(14), style.TextColor(ink.muted), style.SingleLine(true), style.Shrink(1), style.MinWidth(0), style.Margin(0, 6, 0, 0)).Tooltip(r.desc)
 				}
 				control()
 			})
@@ -705,8 +705,8 @@ func (k *settingsKit) addRow(key, label string, run func()) {
 			p.Fill(ui.Rect{X: r.X + 16, Y: r.Y, W: r.W - 16, H: 1}, line, 0)
 		}
 	}).Style(style.TextColor(accent)).Children(func() {
-		ui.Icon(c, iconPlus).Style(style.Width(14), style.Height(14), style.NoShrink(true))
-		ui.Text(c, label).Style(style.FontSize(14), style.FontWeight(500))
+		ui.Icon(iconPlus).Style(style.Width(14), style.Height(14), style.NoShrink(true))
+		ui.Text(label).Style(style.FontSize(14), style.FontWeight(500))
 	})
 	b.OnClick(func() {
 		run()
@@ -895,19 +895,19 @@ func (a *app) settingsAccountPage(k *settingsKit) {
 		}
 		prof := a.profile
 		k.block("账号 登录 头像 昵称 退出登录 "+prof.Nickname, func() {
-			ui.Row(c).Style(style.Padding(16, 20), style.Gap(14), style.Align(style.Center)).Children(func() {
-				a.avatar(c, prof.AvatarURL, 52, ink.press)
-				ui.Column(c).Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(4)).Children(func() {
-					ui.Text(c, prof.Nickname).Style(style.FontSize(16), style.FontWeight(700), style.SingleLine(true))
+			ui.Row().Style(style.Padding(16, 20), style.Gap(14), style.Align(style.Center)).Children(func() {
+				a.avatar(prof.AvatarURL, 52, ink.press)
+				ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(4)).Children(func() {
+					ui.Text(prof.Nickname).Style(style.FontSize(16), style.FontWeight(700), style.SingleLine(true))
 					if len(a.vip) == 0 {
 						// TODO(mygo 1.0): .TextColor(ink.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-						ui.Text(c, "已登录网易云音乐").Style(style.FontSize(12.5), style.TextColor(ink.muted))
+						ui.Text("已登录网易云音乐").Style(style.FontSize(12.5), style.TextColor(ink.muted))
 					}
 					for i, m := range a.vip {
 						ui.Row().Key(i).Style(style.Gap(8), style.Align(style.Center)).Children(func() {
-							memberTag(c, m, false)
+							memberTag(m, false)
 							// TODO(mygo 1.0): .TextColor(ink.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-							ui.Text(c, m.Expires.Format("2006.01.02")+" 到期").Style(style.FontSize(12), style.TextColor(ink.muted), style.SingleLine(true))
+							ui.Text(m.Expires.Format("2006.01.02")+" 到期").Style(style.FontSize(12), style.TextColor(ink.muted), style.SingleLine(true))
 						})
 					}
 				})
@@ -1023,7 +1023,7 @@ func (a *app) settingsPlaybackPage(k *settingsKit) {
 				a.openEffects()
 			}
 		})
-		a.outputRow(c, k.row)
+		a.outputRow(k.row)
 		a.exclusiveRow(k)
 	})
 	k.group("播放方式", func() {
@@ -1040,8 +1040,8 @@ func (a *app) settingsPlaybackPage(k *settingsKit) {
 		if a.sleep.minutes != 0 || !a.sleep.at.IsZero() {
 			sleepRow = k.stateRow
 		}
-		a.sleepRow(c, sleepRow)
-		a.podcastSpeedRow(c, k.row)
+		a.sleepRow(sleepRow)
+		a.podcastSpeedRow(k.row)
 		k.row("标出副歌", "在进度条上用浅色标出副歌，鼠标停在上面显示时间。网易云没有标的歌，按歌词里重复的段落推测", func() {
 			k.toggle("chorus-marks", "在进度条上标出副歌", &s.ChorusMarks, false, nil)
 		})
@@ -1114,7 +1114,7 @@ func (a *app) settingsThemeGroup(k *settingsKit) {
 						sys = accentFor(style.Hex(a.sysAccent), dark)
 					}
 					if a.accentSwatch("accent-system", ink, onSystem("跟随", "主题色"), !cover && s.Accent == accentSystem, func(b ui.Element) {
-						b.Style(style.Background(sys)).Center().Children(func() { ui.Icon(c, iconMonitor).Style(style.Width(11), style.Height(11), style.TextColor(white)) })
+						b.Style(style.Background(sys)).Center().Children(func() { ui.Icon(iconMonitor).Style(style.Width(11), style.Height(11), style.TextColor(white)) })
 					}) {
 						s.Accent, s.AccentCover = accentSystem, false
 						a.changed()
@@ -1128,11 +1128,11 @@ func (a *app) settingsThemeGroup(k *settingsKit) {
 					if art == "" {
 						b.Style(style.Background(ink.hover)).Center().Children(func() {
 							// TODO(mygo 1.0): .TextColor(ink.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-							ui.Icon(c, iconDisc).Style(style.Width(12), style.Height(12), style.TextColor(ink.muted))
+							ui.Icon(iconDisc).Style(style.Width(12), style.Height(12), style.TextColor(ink.muted))
 						})
 						return
 					}
-					b.Children(func() { a.coverFill(c, art, 60, 11) })
+					b.Children(func() { a.coverFill(art, 60, 11) })
 				}) {
 					s.AccentCover = !cover
 					a.changed()
@@ -1372,7 +1372,7 @@ func (k *settingsKit) cacheMeter(key, label string, used int64, limitMB int, lit
 			}
 		}).
 		Children(func() {
-			ui.Text(c, label).Style(style.FontSize(14), style.Width(44), style.NoShrink(true))
+			ui.Text(label).Style(style.FontSize(14), style.Width(44), style.NoShrink(true))
 			ui.Box().Key("meter").Style(style.Grow(1), style.Shrink(1), style.MinWidth(96), style.Height(14)).Label(label + "缓存 " + words).
 				Draw(func(p *ui.Painter, r ui.Rect) {
 					const n, gap = 48, 2
@@ -1391,9 +1391,9 @@ func (k *settingsKit) cacheMeter(key, label string, used int64, limitMB int, lit
 					}
 				})
 			// As wide in each row, for the meters to be as long.
-			ui.Row(c).Style(style.Width(128), style.NoShrink(true), style.Justify(style.End)).Children(func() {
+			ui.Row().Style(style.Width(128), style.NoShrink(true), style.Justify(style.End)).Children(func() {
 				// TODO(mygo 1.0): .TextColor(ink.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				ui.Text(c, words).Style(style.FontSize(13), style.FontFeatures("tnum"), style.TextColor(ink.muted), style.SingleLine(true))
+				ui.Text(words).Style(style.FontSize(13), style.FontFeatures("tnum"), style.TextColor(ink.muted), style.SingleLine(true))
 			})
 			k.confirm(key+"-clear", "清除", used <= 0, clear)
 		})

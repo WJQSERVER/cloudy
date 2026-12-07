@@ -167,7 +167,7 @@ func (a *app) homeSettings(k *settingsKit) {
 		return
 	}
 	drawer(c, "home-drawer", open, func() {
-		ui.Box(c).Style(style.Padding(0, 20, 16, 20)).Children(func() { a.homeManager(c, k.ink) })
+		ui.Box().Style(style.Padding(0, 20, 16, 20)).Children(func() { a.homeManager(k.ink) })
 	})
 }
 
