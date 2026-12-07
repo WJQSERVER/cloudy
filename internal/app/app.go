@@ -174,7 +174,7 @@ type app struct {
 	loadingPl   map[int64]bool
 	plErr       map[int64]string
 	artists     map[int64]*artistData
-	artistTab   int // what an artist's page lists: artistHot, artistLatest, artistAlbums or artistEvents
+	artistTab   *ui.Signal[int] // the tab of an artist page
 	albums      map[int64]*albumData
 	users       map[int64]*userData
 	podcasts    map[int64]*podcastData
@@ -497,6 +497,7 @@ func Run() error {
 		accountOpen: ui.NewSignal(false),
 		plView:      newPlView(),
 		route:       ui.NewSignal(route{}),
+		artistTab:   ui.NewSignal(0),
 	}
 	// The settings' pages, each with where it is scrolled.
 	for i := range a.settingsView.scroll {

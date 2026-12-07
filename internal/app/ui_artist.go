@@ -79,6 +79,7 @@ var (
 // most popular songs, and their newest songs, albums and events once
 // asked for.
 type artistData struct {
+	rev           *ui.Signal[int] // counts the page's data changes, which its view follows
 	profile       *netease.ArtistProfile
 	loading       bool
 	err           string
@@ -121,10 +122,21 @@ func (a *app) artist(id int64) *artistData {
 	return d
 }
 
+// at is the revision signal of the artist's data, made as first asked for.
+func (d *artistData) at() *ui.Signal[int] {
+	if d.rev == nil {
+		d.rev = ui.NewSignal(0)
+	}
+	return d.rev
+}
+
+// moved counts a change of the artist's data, the page made again.
+func (d *artistData) moved() { d.at().Set(d.at().Get() + 1) }
+
 // loadArtist loads an artist's page, and what it lists.
 func (a *app) loadArtist(id int64) {
 	d := a.artist(id)
-	switch a.artistTab {
+	switch a.artistTab.Get() {
 	case artistLatest:
 		a.loadLatest(id)
 	case artistAlbums:
@@ -133,7 +145,7 @@ func (a *app) loadArtist(id int64) {
 		}
 	}
 	if d.profile != nil || d.loading {
-		if a.artistTab == artistEvents && !d.eventsPage.loaded {
+		if a.artistTab.Get() == artistEvents && !d.eventsPage.loaded {
 			a.loadEvents(id)
 		}
 		return
@@ -143,13 +155,14 @@ func (a *app) loadArtist(id int64) {
 		ar, err := artistDetail(id)
 		a.post(func() {
 			d.loading = false
+			defer d.moved()
 			if err != nil {
 				d.err = "歌手加载失败"
 				return
 			}
 			d.profile = ar
 			// Their events are their account's, which their profile names.
-			if a.artistTab == artistEvents && a.route.Get() == (route{page: pageArtist, id: id}) {
+			if a.artistTab.Get() == artistEvents && a.route.Get() == (route{page: pageArtist, id: id}) {
 				a.loadEvents(id)
 			}
 		})
@@ -217,7 +230,7 @@ func (a *app) loadLatest(id int64) {
 // tracks are has in all, while only some of them are loaded (#307): the
 // count of those listed alone would tell 100, then 200, as pages come.
 func (a *app) artistSongsInAll(tracks []netease.Track) (int, bool) {
-	if a.route.Get().page != pageArtist || a.artistTab != artistLatest {
+	if a.route.Get().page != pageArtist || a.artistTab.Get() != artistLatest {
 		return 0, false
 	}
 	d := a.artists[a.route.Get().id]
@@ -239,6 +252,7 @@ func (a *app) loadAlbums(id int64) {
 		albums, more, err := albumsBy(id, albumsPage, offset)
 		a.post(func() {
 			d.albumsPage.loading = false
+			defer d.moved()
 			if err != nil {
 				d.albumsPage.err = "专辑加载失败"
 				return
@@ -265,6 +279,7 @@ func (a *app) loadEvents(id int64) {
 		events, last, more, err := accountEvents(uid, eventsPage, before)
 		a.post(func() {
 			d.eventsPage.loading = false
+			defer d.moved()
 			if err != nil {
 				d.eventsPage.err = "动态加载失败"
 				return
@@ -295,6 +310,7 @@ func (a *app) toggleFollow(id int64) {
 	go func() {
 		err := followArtist(id, follow)
 		a.post(func() {
+			defer d.moved()
 			d.following = false
 			switch {
 			case err != nil:
@@ -314,6 +330,12 @@ func (a *app) toggleFollow(id int64) {
 func (a *app) artistPage() {
 	id := a.route.Get().id
 	d := a.artist(id)
+	// Made again as its data changes, as it was each frame before 1.0.
+	ui.DynamicOn(d.at().Get, func(int) { a.artistPageNow(id, d) })
+}
+
+// artistPageNow shows the artist page, as its data is now.
+func (a *app) artistPageNow(id int64, d *artistData) {
 	if d.profile == nil {
 		if !d.loading {
 			a.centered(d.err, func() { a.loadArtist(id) })
@@ -324,7 +346,7 @@ func (a *app) artistPage() {
 		return
 	}
 	header := func() { a.artistHeader(d) }
-	switch a.artistTab {
+	switch a.artistTab.Get() {
 	case artistAlbums:
 		a.scrollPage(func() {
 			header()
@@ -344,7 +366,7 @@ func (a *app) artistPage() {
 	}
 	songs := d.profile.Songs
 	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-	if a.artistTab == artistLatest {
+	if a.artistTab.Get() == artistLatest {
 		switch {
 		case d.latest != nil:
 			songs = d.latest
@@ -364,7 +386,7 @@ func (a *app) artistPage() {
 			}
 		}
 	}
-	if a.artistTab == artistLatest && d.latest != nil {
+	if a.artistTab.Get() == artistLatest && d.latest != nil {
 		a.toolRows(songs, true, header, func() {
 			a.pageFoot(&d.latestPage, func() { a.loadLatest(d.profile.ID) })
 		})
@@ -400,7 +422,7 @@ func (a *app) artistHeader(d *artistData) {
 	ar := d.profile
 	// What the buttons play: the songs listed, or else the most popular.
 	songs := ar.Songs
-	if a.artistTab == artistLatest && d.latest != nil {
+	if a.artistTab.Get() == artistLatest && d.latest != nil {
 		songs = d.latest
 	}
 	ui.Row().Style(style.Gap(28), style.Align(style.End), style.Padding(0, 0, 8, 0)).Children(func() {
@@ -446,11 +468,12 @@ func (a *app) artistHeader(d *artistData) {
 		})
 	})
 	ui.Row().Style(style.Align(style.Center), style.Margin(34, 0, 14, 0)).Children(func() {
-		ui.Text(artistTabTitles[a.artistTab]).Style(style.FontSize(19), style.FontWeight(700), style.LetterSpacing(-0.3))
+		ui.Text(artistTabTitles[a.artistTab.Get()]).Style(style.FontSize(19), style.FontWeight(700), style.LetterSpacing(-0.3))
 		ui.Spacer()
-		if a.segmented(&a.artistTab, "热门", "最新", "专辑", "动态") {
+		a.segmentedSig(a.artistTab, []string{"热门", "最新", "专辑", "动态"}, func(int) {
+			d.moved()
 			a.loadArtist(ar.ID)
-		}
+		})
 	})
 }
 

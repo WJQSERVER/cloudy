@@ -419,6 +419,16 @@ func segmentColors(dark bool) (track, capsule, press style.Color) {
 
 // segmentedControl can hide its selection while another mode plays, and
 // handles a click on the already selected segment as well as a new one.
+// segmentedSig is a segmented control of words whose choice is the
+// signal itself.
+func (a *app) segmentedSig(selected *ui.Signal[int], labels []string, pick func(int)) {
+	segs := make([]segment, len(labels))
+	for i, l := range labels {
+		segs[i] = segment{label: l}
+	}
+	a.segmentedAt("", selected, segs, true, pick)
+}
+
 func (a *app) segmentedControl(selected *int, labels []string, active bool, pick func(int)) bool {
 	segs := make([]segment, len(labels))
 	for i, l := range labels {
@@ -457,6 +467,20 @@ func (a *app) segmentedNamed(name string, selected *int, labels ...string) bool 
 }
 
 func (a *app) segmentedOf(name string, selected *int, segs []segment, active bool, pick func(int)) bool {
+	// The control's own signal follows the page's, and writes back to it
+	// as the listener chooses another segment.
+	sel := ui.NewSignal(*selected)
+	ui.Watch(sel.Get, func(prev, i int) {
+		if i != prev {
+			*selected = i
+		}
+	})
+	return a.segmentedAt(name, sel, segs, active, pick)
+}
+
+// segmentedAt is segmentedOf, the choice in the signal itself: the signal
+// the page keeps, which the control sets as the listener chooses.
+func (a *app) segmentedAt(name string, sel *ui.Signal[int], segs []segment, active bool, pick func(int)) bool {
 	t := ui.Current().Theme()
 	const height, inset = segHeight, segInset
 	width := float32(0)
@@ -468,16 +492,18 @@ func (a *app) segmentedOf(name string, selected *int, segs []segment, active boo
 		width = max(width, ui.ShapeText(seg.label, style.FontSize(13), 0).Width+30)
 	}
 	track, capsule, press := segmentColors(t.Dark)
-	before := *selected
-	// The control's own signal follows the page's, and writes back to it
-	// as the listener chooses another segment.
-	sel := ui.NewSignal(*selected)
-	ui.Watch(sel.Get, func(_, i int) {
-		*selected = i
-		if pick != nil {
+	before := sel.Peek()
+	if pick != nil {
+		// Not the value it opened with: a Watch runs once as it starts.
+		first := true
+		ui.Watch(sel.Get, func(_, i int) {
+			if first {
+				first = false
+				return
+			}
 			pick(i)
-		}
-	})
+		})
+	}
 	parts := ui.SegmentedBase(sel)
 	if name != "" {
 		parts.Group.Label(name)
@@ -492,7 +518,7 @@ func (a *app) segmentedOf(name string, selected *int, segs []segment, active boo
 	if liquid {
 		slide = lensSlide
 	}
-	at := ui.NewAnimated(float32(*selected), slide)
+	at := ui.NewAnimated(float32(sel.Peek()), slide)
 	ui.Watch(func() float32 { return float32(sel.Get()) }, func(_, cur float32) { at.Set(cur) })
 	n := len(segs)
 	hasSelection := func() bool { return active && sel.Get() >= 0 && sel.Get() < n }
@@ -545,13 +571,15 @@ func (a *app) segmentedOf(name string, selected *int, segs []segment, active boo
 			hover := ui.NewSignal(false)
 			el.OnHover(func(in bool) { hover.Set(in) })
 			on := func() bool { return hasSelection() && i == sel.Get() }
+			// One handler: the press records where the capsule goes from,
+			// and holds the lens while on the chosen segment.
 			el.OnPress(func(down bool) {
+				if down {
+					a.mk.segAt = el.Bounds()
+				}
 				if on() {
 					held.Set(down)
 				}
-			})
-			el.OnClick(func() {
-				a.mk.segAt = el.Bounds()
 			})
 			el.Children(func() {
 				ink := func() style.Color {
@@ -592,7 +620,7 @@ func (a *app) segmentedOf(name string, selected *int, segs []segment, active boo
 			a.liquidLens("lens", ui.Rect{X: inset + at.Get()*width, Y: inset, W: width, H: height - 2*inset}, l, 0.1, 0.2)
 		})
 	})
-	return *selected != before
+	return sel.Peek() != before
 }
 
 // paged is how a list loaded a page at a time is coming along.

@@ -23,6 +23,7 @@ func newTestApp() *app {
 		accountOpen: ui.NewSignal(false),
 		plView:      newPlView(),
 		route:       ui.NewSignal(route{}),
+		artistTab:   ui.NewSignal(0),
 		// The F11 bubble showed long ago, not to count in what tests see.
 		fullHintAt: time.Unix(1, 0),
 	}

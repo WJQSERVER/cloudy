@@ -417,7 +417,9 @@ func TestArtistAlbumsAndEvents(t *testing.T) {
 		t.Fatalf("albums from %d", offset)
 	}
 	d.albums = []netease.AlbumProfile{{Album: netease.Album{ID: 8, Name: "迷跡波"}}}
+	d.moved()
 	d.albumsPage = paged{loaded: true}
+	d.moved()
 	tt.Frame()
 	if err := tt.Click("迷跡波"); err != nil {
 		t.Fatal(err)
@@ -716,7 +718,7 @@ func TestCatalogFrames(t *testing.T) {
 	for _, s := range catalogScenes {
 		for _, dark := range []bool{false, true} {
 			a := catalogApp()
-			a.artistTab = s.tab
+			a.artistTab.Set(s.tab)
 			a.open(s.r)
 			tt := ui.NewTester(a.view, 1200, 800)
 			tt.SetDark(dark)
@@ -738,7 +740,7 @@ func TestCatalogFrames(t *testing.T) {
 func TestCatalogFrameBudget(t *testing.T) {
 	for _, s := range catalogScenes {
 		a := catalogApp()
-		a.artistTab = s.tab
+		a.artistTab.Set(s.tab)
 		a.open(s.r)
 		tt := ui.NewTester(a.view, 1200, 800)
 		tt.Advance(time.Second)

@@ -94,6 +94,7 @@ func TestArtistSongsByLatest(t *testing.T) {
 	}
 	// As the answer lands, which post drops without a window.
 	d.latest, d.latestLoading = []netease.Track{song(2, "新歌"), song(3, "更新的歌")}, false
+	d.moved()
 	tt.Frame()
 	if err := tt.Click("新歌"); err != nil {
 		t.Fatal(err)
@@ -133,9 +134,11 @@ func TestArtistLatestLoadsNextPage(t *testing.T) {
 	}
 	d := &artistData{profile: &netease.ArtistProfile{Artist: netease.Artist{ID: 12, Name: "乙"}}}
 	d.latest = []netease.Track{song(1, "一"), song(2, "二"), song(3, "三")}
+	d.moved()
 	d.latestPage = paged{loaded: true, more: true}
+	d.moved()
 	a.artists[12] = d
-	a.artistTab = artistLatest
+	a.artistTab.Set(artistLatest)
 	a.open(route{page: pageArtist, id: 12})
 	tt := ui.NewTester(a.view, 1200, 800)
 	tt.Frame()
@@ -153,6 +156,7 @@ func TestArtistLatestLoadsNextPage(t *testing.T) {
 	}
 	// No more to come, nothing more is asked.
 	d.latestPage = paged{loaded: true}
+	d.moved()
 	tt.Frame()
 	tt.Frame()
 	select {
@@ -173,10 +177,13 @@ func TestArtistLatestCountsAll(t *testing.T) {
 	}
 	d := &artistData{profile: &netease.ArtistProfile{Artist: netease.Artist{ID: 12, Name: "乙"}}}
 	d.latest = []netease.Track{song(1, "一"), song(2, "二"), song(3, "三")}
+	d.moved()
 	d.latestPage = paged{loaded: true, more: true, loading: true}
+	d.moved()
 	d.latestTotal = 250
+	d.moved()
 	a.artists[12] = d
-	a.artistTab = artistLatest
+	a.artistTab.Set(artistLatest)
 	a.open(route{page: pageArtist, id: 12})
 	tt := ui.NewTester(a.view, 1200, 800)
 	tt.Frame()
@@ -185,6 +192,7 @@ func TestArtistLatestCountsAll(t *testing.T) {
 	}
 
 	d.latestPage = paged{loaded: true}
+	d.moved()
 	tt.Frame()
 	if !tt.HasText("共 3 首 · 10 分钟") {
 		t.Fatalf("with all loaded, the count reads %q", tt.Texts())
