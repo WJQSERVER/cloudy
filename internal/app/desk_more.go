@@ -380,13 +380,14 @@ func (a *app) deskMoreHead(lamp style.Color) {
 		b := ui.ButtonBase().Key("close").Style(style.Width(28), style.Height(28), style.Radius(14), style.Align(style.Center), style.Justify(style.Center)).FocusRing(false).Label("关闭")
 		bg, fg := white.Alpha(0.06), white.Alpha(0.7)
 		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-		if b.Hovered() {
-			bg, fg = white.Alpha(0.14), white
-		}
+
+
+		b.Style(s.Hover(s.Background(white.Alpha(0.14)), s.TextColor(white)))
+		b.Style(ui.Animate(&ui.Transition{Colors: true, Animation: fade}))
 		// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-		b.Style(style.Background(b.AnimateColor("bg", bg, fade))).Style(style.TextColor(b.AnimateColor("fg", fg, fade))).Children(func() {
+		b.Style(style.Background(white.Alpha(0.06))).Style(style.TextColor(white.Alpha(0.7))).Children(func() {
 			ui.Icon(iconX).Style(style.Width(11), style.Height(11))
 		})
 		b.OnClick(func() {
@@ -417,12 +418,13 @@ func (a *app) deskToggle(key, label, note string, on *bool, fit bool, lamp style
 	b := ui.ButtonBase().Key(key).Style(style.Padding(9, 10), style.Gap(12), style.Radius(14), style.Align(style.Center)).FocusRing(false).Label(label)
 	bg := style.Transparent
 	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	if b.Hovered() {
-		bg = white.Alpha(0.05)
-	}
+
+
+	b.Style(s.Hover(s.Background(white.Alpha(0.05))))
+	b.Style(ui.Animate(&ui.Transition{Colors: true, Animation: fade}))
 	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-	b.Style(style.Background(b.AnimateColor("bg", bg, fade))).Children(func() {
+	b.Style(style.Background(style.Transparent)).Children(func() {
 		ui.Column().Key("words").Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(3)).PassThrough(true).Children(func() {
 			ui.Text(label).Style(style.FontSize(13), style.FontWeight(600), style.TextColor(white.Alpha(0.94)))
 			if note != "" {

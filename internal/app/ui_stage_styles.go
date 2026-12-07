@@ -38,12 +38,13 @@ func (a *app) stageStyleButton() {
 		FocusRing(false).Label("律动效果").Tooltip("律动效果")
 	bg, fg := mygostyle.Transparent, white.Alpha(0.55)
 	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	if b.Hovered() {
-		bg, fg = white.Alpha(0.06), white.Alpha(0.8)
-	}
+
+
+	b.Style(s.Hover(s.Background(white.Alpha(0.06)), s.TextColor(white.Alpha(0.8))))
+	b.Style(ui.Animate(&ui.Transition{Colors: true, Animation: motionHover}))
 	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-	b.Style(mygostyle.Background(b.AnimateColor("bg", bg, motionHover)))
+	b.Style(mygostyle.Background(mygostyle.Transparent))
 	b.Children(func() {
 		ui.Text(label).Style(mygostyle.FontSize(13), mygostyle.FontWeight(600), mygostyle.TextColor(fg))
 		ui.Icon(iconDown).Style(mygostyle.Width(12), mygostyle.Height(12), mygostyle.TextColor(fg))

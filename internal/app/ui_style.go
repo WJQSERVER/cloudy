@@ -430,14 +430,15 @@ func (a *app) shuffleTile() {
 	tile := ui.ButtonBase().Style(mygostyle.Direction(mygostyle.Vertical), mygostyle.Height(72), mygostyle.Gap(6), mygostyle.Radius(14), mygostyle.Align(mygostyle.Center), mygostyle.Justify(mygostyle.Center)).FocusRing(false).Label("随机漫游")
 	bg, edge := mygostyle.Transparent, p.faint
 	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	if tile.Hovered() {
-		bg, edge = p.hover, p.muted
-	}
+
+
+	tile.Style(s.Hover(s.Background(p.hover), s.BorderColor(p.muted)))
+	tile.Style(ui.Animate(&ui.Transition{Colors: true, Animation: motionHover}))
 	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-	tile.Style(mygostyle.Background(tile.AnimateColor("bg", bg, motionHover)))
+	tile.Style(mygostyle.Background(mygostyle.Transparent))
 	// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-	tile.Style(mygostyle.BorderWidth(1), mygostyle.BorderColor(tile.AnimateColor("edge", edge, motionHover)))
+	tile.Style(mygostyle.BorderWidth(1), mygostyle.BorderColor(p.faint))
 	// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
 	if tile.Pressed() {
 		// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
@@ -491,7 +492,7 @@ func (a *app) styleTile(s *roamStyle) ui.Element {
 	}
 	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-	tile.Style(mygostyle.Background(tile.AnimateColor("bg", bg, motionHover)))
+	tile.Style(mygostyle.Background(mygostyle.Transparent))
 	// TODO(mygo 1.0): .BorderColor is an attribute now: put s.BorderColor(…) in the element's Style, given a signal or a function of the state
 	tile.BorderColor(tile.AnimateColor("edge", edge, motionHover))
 	lift := mygostyle.Transform{}

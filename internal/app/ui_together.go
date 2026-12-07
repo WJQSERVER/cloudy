@@ -310,12 +310,13 @@ func (a *app) togetherAvatars(size float32, color s.Color, ring s.Color) ui.Elem
 	b := ui.ButtonBase().Style(s.Height(size+10), s.Padding(0, 5, 0, 5), s.Radius(999), s.Align(s.Center)).Label(label).Tooltip(label).FocusRing(false)
 	bg := s.Transparent
 	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	if b.Hovered() {
-		bg = color.Alpha(0.1)
-	}
+
+
+	b.Style(s.Hover(s.Background(color.Alpha(0.1))))
+	b.Style(ui.Animate(&ui.Transition{Colors: true, Animation: motionHover}))
 	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-	b.Style(s.Background(b.AnimateColor("bg", bg, motionHover)))
+	b.Style(s.Background(s.Transparent))
 	pose := s.Transform{}
 	// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
 	if b.Pressed() {

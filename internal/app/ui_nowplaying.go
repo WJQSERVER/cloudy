@@ -821,13 +821,14 @@ func (a *app) radioChip(name string) {
 	chip := ui.ButtonBase().Key("radio-chip").Style(style.Gap(5), style.Padding(3, 6, 3, 8), style.Margin(0, 0, 4, -8), style.Radius(999), style.Align(style.Center), style.AlignSelf(style.Start)).FocusRing(false).Label(exit).Tooltip(exit)
 	bg, fg, cross := style.Transparent, white.Alpha(0.6), float32(0.5)
 	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	if chip.Hovered() {
-		bg, fg, cross = white.Alpha(0.12), white.Alpha(0.85), 1
-	}
+
+
+	chip.Style(s.Hover(s.Background(white.Alpha(0.12)), s.TextColor(white.Alpha(0.85)), s.Opacity(1)))
+	chip.Style(ui.Animate(&ui.Transition{Colors: true, Animation: motionHover}))
 	// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
 	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-	chip.Style(style.Background(chip.AnimateColor("bg", bg, motionHover))).Style(style.TextColor(fg))
+	chip.Style(style.Background(style.Transparent)).Style(style.TextColor(fg))
 	chip.Children(func() {
 		ui.Icon(icon).Style(style.Width(12), style.Height(12))
 		ui.Text(radioLabel(name)).Style(style.FontSize(11.5), style.FontWeight(700), style.LetterSpacing(0.3))

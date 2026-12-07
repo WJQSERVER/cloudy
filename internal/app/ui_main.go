@@ -606,12 +606,13 @@ func (a *app) sidebarNowPlaying(tr *netease.Track) {
 	card := ui.ButtonBase().Key("np-card").Style(s.Gap(10), s.Padding(8), s.Radius(14), s.Align(s.Center)).FocusRing(false).Label("正在播放")
 	bg := p.hover
 	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	if card.Hovered() {
-		bg = p.press
-	}
+
+
+	card.Style(s.Hover(s.Background(p.press)))
+	card.Style(ui.Animate(&ui.Transition{Colors: true, Animation: motionHover}))
 	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-	card.Style(s.Background(card.AnimateColor("bg", bg, motionHover)))
+	card.Style(s.Background(p.hover))
 	card.Children(func() {
 		// TODO(mygo 1.0): .Shadow(p.cardShade) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Shadow(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		a.cover(tr.Album.PicURL, 96, 40, 8).Style(s.Shadow(s.BoxShadow{X: 0, Y: 2, Blur: 6, Spread: 0, Color: p.cardShade}))

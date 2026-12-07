@@ -572,9 +572,10 @@ func (a *app) pageAddCard(ink paneInk, shift func() (float32, float32, int)) {
 		card := ui.ButtonBase().Key("card").Style(style.Width(pageCardW), style.Height(pageCardH), style.Radius(14), style.Align(style.Center), style.Justify(style.Center)).FocusRing(false).Label("添加图片")
 		fill := ink.hover.Alpha(0)
 		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-		if card.Hovered() {
-			fill = ink.hover
-		}
+
+
+		card.Style(s.Hover(s.Background(ink.hover)))
+		card.Style(ui.Animate(&ui.Transition{Colors: true, Animation: motionHover}))
 		press := style.Transform{}
 		// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
 		if card.Pressed() {
@@ -584,7 +585,7 @@ func (a *app) pageAddCard(ink paneInk, shift func() (float32, float32, int)) {
 		line := ink.faint
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-		card.Style(style.Background(card.AnimateColor("bg", fill, motionHover))).Draw(func(p *ui.Painter, r ui.Rect) {
+		card.Style(style.Background(ink.hover.Alpha(0))).Draw(func(p *ui.Painter, r ui.Rect) {
 			p.Border(r, line, 1, 14)
 		}).Children(func() {
 			// TODO(mygo 1.0): .TextColor(ink.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})

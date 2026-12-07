@@ -22,12 +22,13 @@ func (a *app) foldButton(open bool, n int) bool {
 	b.Expanded(open)
 	bg := p.hover
 	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	if b.Hovered() {
-		bg = p.press
-	}
+
+
+	b.Style(s.Hover(s.Background(p.press)))
+	b.Style(ui.Animate(&ui.Transition{Colors: true, Animation: ui.Animation{Duration: 100 * time.Millisecond}}))
 	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-	b.Style(s.Background(b.AnimateColor("bg", bg, ui.Animation{Duration: 100 * time.Millisecond})))
+	b.Style(s.Background(p.hover))
 	b.Children(func() {
 		ui.Text(label).Style(s.FontSize(12.5), s.SingleLine(true))
 		turn := float32(0)

@@ -283,12 +283,13 @@ func (a *app) queueEmpty(ink paneInk) {
 					FocusRing(false).Label("播放歌单 " + name)
 				bg := ink.hover.Alpha(0)
 				// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-				if b.Hovered() {
-					bg = ink.hover
-				}
+
+
+				b.Style(s.Hover(s.Background(ink.hover)))
+				b.Style(ui.Animate(&ui.Transition{Colors: true, Animation: ui.Animation{Duration: 100 * time.Millisecond}}))
 				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 				// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-				b.Style(s.Background(b.AnimateColor("bg", bg, ui.Animation{Duration: 100 * time.Millisecond})))
+				b.Style(s.Background(ink.hover.Alpha(0)))
 				loading := a.loadingPl[id]
 				b.Children(func() {
 					ui.Box().Style(s.Width(38), s.Height(38), s.Radius(8), s.NoShrink(true)).Children(func() { a.coverFill(pl.Cover(), 120, 8) })
@@ -350,13 +351,14 @@ func (a *app) queueAddDrawer(look queueLook) {
 					FocusRing(false).Label("加入播放列表 " + name)
 				bg := look.hover.Alpha(0)
 				// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-				if b.Hovered() {
-					bg = look.hover
-				}
+
+
+				b.Style(s.Hover(s.Background(look.hover)))
+				b.Style(ui.Animate(&ui.Transition{Colors: true, Animation: ui.Animation{Duration: 100 * time.Millisecond}}))
 				// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
 				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 				// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-				b.Style(s.Background(b.AnimateColor("bg", bg, ui.Animation{Duration: 100 * time.Millisecond}))).Style(s.TextColor(look.text))
+				b.Style(s.Background(look.hover.Alpha(0))).Style(s.TextColor(look.text))
 				b.Children(func() {
 					ui.Box().Style(s.Width(28), s.Height(28), s.Radius(8), s.NoShrink(true)).Children(func() { a.coverFill(pl.Cover(), 80, 8) })
 					ui.Text(name).Style(s.FontSize(13.5), s.SingleLine(true), s.Shrink(1), s.MinWidth(0))

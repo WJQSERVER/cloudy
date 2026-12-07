@@ -559,9 +559,9 @@ func (a *app) effectsFine(ink paneInk) {
 				FocusRing(false).Label("重置细调")
 			text := ink.faint
 			// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-			if b.Hovered() {
-				text = ink.text
-			}
+
+
+			b.Style(s.Hover(s.TextColor(ink.text)))
 			// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
 			b.Style(style.TextColor(text)).Children(func() {
 				ui.Icon(iconReload).Style(style.Width(12), style.Height(12))

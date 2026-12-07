@@ -98,9 +98,9 @@ func (a *app) speedButton() {
 	b := ui.ButtonBase().Key("np-speed").Style(style.Height(18), style.Padding(0, 7, 0, 7), style.Radius(999), style.Align(style.Center)).FocusRing(false).Label("播放速度")
 	bg := white.Alpha(0.12)
 	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	if b.Hovered() {
-		bg = white.Alpha(0.2)
-	}
+
+
+	b.Style(s.Hover(s.Background(white.Alpha(0.2))))
 	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 	b.Style(style.Background(bg)).Children(func() {
 		ui.Text(speedLabel(cur)).Style(style.FontSize(10.5), style.FontWeight(600), style.FontFeatures("tnum"), style.TextColor(white.Alpha(0.85)))

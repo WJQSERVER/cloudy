@@ -921,15 +921,16 @@ func (a *app) deskUnlockView() {
 		fade := ui.Animation{Duration: 120 * time.Millisecond}
 		bg, fg := a.miniSurface().Alpha(0.78), white.Alpha(0.8)
 		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-		if b.Hovered() {
-			bg, fg = a.miniSurface().Alpha(0.96), white
-		}
+
+
+		b.Style(s.Hover(s.Background(a.miniSurface().Alpha(0.96)), s.TextColor(white)))
+		b.Style(ui.Animate(&ui.Transition{Colors: true, Animation: fade}))
 		// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-		b.Style(mygostyle.Background(b.AnimateColor("bg", bg, fade))).Style(mygostyle.TextColor(b.AnimateColor("fg", fg, fade))).
+		b.Style(mygostyle.Background(a.miniSurface().Alpha(0.78))).Style(mygostyle.TextColor(white.Alpha(0.8))).
 			Border(1, white.Alpha(0.14)).Shadow(0, 6, 16, -6, mygostyle.RGBA(0, 0, 0, 0.5))
 		b.Children(func() { ui.Icon(iconUnlock).Style(mygostyle.Width(14), mygostyle.Height(14)) })
 		b.OnClick(func() {
@@ -1133,13 +1134,14 @@ func (a *app) deskToolsBar(look deskLook, side deskSide, on bool, k float32, sty
 			b := ui.ButtonBase().Key(key).Style(mygostyle.Width(wide), mygostyle.Height(26), mygostyle.Radius(13), mygostyle.Gap(6), mygostyle.Align(mygostyle.Center), mygostyle.Justify(mygostyle.Center)).FocusRing(false).Label(says)
 			bg, fg := mygostyle.Transparent, white.Alpha(0.8)
 			// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-			if b.Hovered() {
-				bg, fg = hot, white
-			}
+
+
+			b.Style(s.Hover(s.Background(hot), s.TextColor(white)))
+			b.Style(ui.Animate(&ui.Transition{Colors: true, Animation: fade}))
 			// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
 			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 			// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-			b.Style(mygostyle.Background(b.AnimateColor("bg", bg, fade))).Style(mygostyle.TextColor(b.AnimateColor("fg", fg, fade)))
+			b.Style(mygostyle.Background(mygostyle.Transparent)).Style(mygostyle.TextColor(white.Alpha(0.8)))
 			press := mygostyle.Transform{}
 			// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
 			if b.Pressed() {

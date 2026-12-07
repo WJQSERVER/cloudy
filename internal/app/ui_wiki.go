@@ -439,9 +439,9 @@ func (a *app) wikiVersion(s netease.WikiSong, opening bool, width float32) {
 		Label("播放 " + s.Name)
 	bg := white.Alpha(0.06)
 	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	if card.Hovered() {
-		bg = white.Alpha(0.11)
-	}
+
+
+	card.Style(s.Hover(s.Background(white.Alpha(0.11))))
 	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 	card.Style(style.Background(bg)).Children(func() {
 		icon := iconPlay
