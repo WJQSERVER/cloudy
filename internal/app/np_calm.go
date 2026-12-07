@@ -194,7 +194,7 @@ func (a *app) npFold(key string, calm float32, body func()) {
 	}
 	if h := st.folded[key]; calm > 0 && h > 0 {
 		// TODO(mygo 1.0): .MaxHeight is an attribute now: put s.Style(s.MaxHeight(…)) in the element's Style, given a signal or a function of the state
-		outer.MaxHeight(h * (1 - npCalmLay(calm)))
+		outer.Style(s.MaxHeight(h * (1 - npCalmLay(calm))))
 	}
 	outer.Children(func() {
 		inner := ui.Column().Key("open").Children(body)
