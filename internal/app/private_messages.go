@@ -304,7 +304,7 @@ func (a *app) privateHistoryAnswered(account, epoch int, id int64, gen int, befo
 		if afterSend {
 			chat.refreshSent = true
 			if a.dm.selected == id {
-				a.toast = "消息刷新失败，请稍后重试"
+				a.toast.Set("消息刷新失败，请稍后重试")
 			}
 		}
 		return

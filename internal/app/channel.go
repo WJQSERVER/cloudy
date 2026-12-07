@@ -153,6 +153,12 @@ func (a *app) answerChannel(channel string) {
 	ask.check = channel == channelPreview && !isPreview(appVersion())
 	a.setUpdateChannel(channel)
 	a.settings.save()
+	// The check follows the answer at once, rather than the frame after
+	// the pane closes, which a view made once does not run again.
+	if ask.check {
+		ask.check = false
+		a.checkForUpdates()
+	}
 }
 
 // channelSettled follows the pane: closed any way, it is answered; then
@@ -233,15 +239,23 @@ func (a *app) channelRow(k *settingsKit) {
 	}
 	k.row("发布渠道", "切换后点「检查更新」，就会更新到那个渠道的版本；从预览版也可以回到稳定版", func() {
 		channels := updateChannels()
-		labels, tips, chosen := make([]string, len(channels)), make([]string, len(channels)), 0
+		segs := make([]segment, len(channels))
+		chosen := 0
 		for i, ch := range channels {
-			labels[i], tips[i] = ch.label, ch.about
+			segs[i] = segment{label: ch.label, tip: ch.about}
 			if ch.channel == a.settings.UpdateChannel {
 				chosen = i
 			}
 		}
-		if k.pickTips("update-channel", &chosen, tips, labels...) {
-			a.setUpdateChannel(channels[chosen].channel)
-		}
+		// The choice is the control's own signal, which the page keeps:
+		// choosing another channel applies it as it is chosen.
+		sel := ui.NewSignal(chosen)
+		a.segmentedAt("update-channel", sel, segs, true, func(int) {
+			// The watch may hand back the value the control was made
+			// with, before the one chosen: read the signal itself.
+			if ch := channels[sel.Peek()]; ch.channel != a.settings.UpdateChannel {
+				a.setUpdateChannel(ch.channel)
+			}
+		})
 	})
 }

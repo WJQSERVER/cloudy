@@ -45,7 +45,7 @@ func (a *app) pickUp(uid int64) {
 			if d := deviceName(last.Device); d != "" {
 				where = "在" + d + "上"
 			}
-			a.toast = "已接上你" + where + "听的《" + last.Track.Name + "》，按空格键继续"
+			a.toast.Set("已接上你" + where + "听的《" + last.Track.Name + "》，按空格键继续")
 		})
 	}()
 }

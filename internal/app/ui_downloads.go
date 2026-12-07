@@ -102,7 +102,7 @@ func (a *app) downloadsHeader() {
 				{label: "更换文件夹…", icon: iconFolderSwap, do: a.pickDownloadFolder},
 				{label: "重新扫描", icon: iconReload, do: func() {
 					a.loadDownloads(true)
-					a.toast = "已重新读取下载歌曲"
+					a.toast.Set("已重新读取下载歌曲")
 				}},
 			})
 		},

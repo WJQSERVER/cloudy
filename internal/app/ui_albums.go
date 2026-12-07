@@ -109,7 +109,7 @@ func (a *app) albumToggled(gen int, al netease.AlbumProfile, saved bool, err err
 		return
 	}
 	if err != nil {
-		a.toast = "操作失败，请稍后再试"
+		a.toast.Set("操作失败，请稍后再试")
 		a.redraw()
 		return
 	}

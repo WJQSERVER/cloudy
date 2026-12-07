@@ -206,7 +206,7 @@ func (a *app) sideMenu(label string) [][]menuAction {
 		id := it.id
 		mine = append(mine, menuAction{label: "从侧栏隐藏「" + it.label + "」", icon: iconEyeOff, do: func() {
 			a.setSideShown(id, false)
-			a.toast = "已隐藏「" + it.label + "」，可在侧栏右键「编辑侧栏」里加回来"
+			a.toast.Set("已隐藏「" + it.label + "」，可在侧栏右键「编辑侧栏」里加回来")
 		}})
 	}
 	if it.group {

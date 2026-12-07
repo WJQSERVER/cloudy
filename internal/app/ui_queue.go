@@ -66,7 +66,7 @@ func (a *app) queueRows(list *ui.ListElement[int, any], at *int, look queueLook,
 			add.OnClick(func() {
 				if a.profile == nil {
 					a.more.queue.open = false
-					a.toast = "登录后才能添加歌单"
+					a.toast.Set("登录后才能添加歌单")
 					a.openLogin()
 				} else {
 					a.queueAdding = !a.queueAdding
@@ -76,7 +76,7 @@ func (a *app) queueRows(list *ui.ListElement[int, any], at *int, look queueLook,
 			pillButton(nil, "清空待播", look.pill, look.text).Tooltip("清空整个播放列表，正在播放的歌曲也会停止").OnClick(func() {
 				a.queueAdding = false
 				pl.Clear()
-				a.toast = "已清空播放列表"
+				a.toast.Set("已清空播放列表")
 			})
 		})
 		a.queueAddDrawer(look)
@@ -390,7 +390,7 @@ func (a *app) queuePlaylist(id int64) {
 		a.addAllToQueue(pl.Tracks)
 		return
 	}
-	a.toast = "正在载入歌单…"
+	a.toast.Set("正在载入歌单…")
 	gen := a.accountGen
 	go func() {
 		pl, err := fetchPlaylist(id)
@@ -399,7 +399,7 @@ func (a *app) queuePlaylist(id int64) {
 				return
 			}
 			if err != nil || pl == nil {
-				a.toast = "歌单载入失败，请稍后再试"
+				a.toast.Set("歌单载入失败，请稍后再试")
 				return
 			}
 			a.addAllToQueue(pl.Tracks)

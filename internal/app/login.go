@@ -23,12 +23,12 @@ func (a *app) openAtLogin() bool {
 // setOpenAtLogin has the app start as the listener logs in, or not.
 func (a *app) setOpenAtLogin(on bool) {
 	if isolatedProfile {
-		a.toast = "测试配置不注册开机启动"
+		a.toast.Set("测试配置不注册开机启动")
 		a.redraw()
 		return
 	}
 	if err := mygo.App.SetOpenAtLogin(on); err != nil {
-		a.toast = "无法更改开机启动：" + err.Error()
+		a.toast.Set("无法更改开机启动：" + err.Error())
 		a.redraw()
 		return
 	}

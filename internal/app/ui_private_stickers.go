@@ -421,7 +421,7 @@ func (a *app) privateStickerAnswered(account, epoch int, id int64, err error) {
 	chat := a.dm.chats[id]
 	chat.sending = false
 	if err != nil {
-		a.toast = "表情发送未确认，请先刷新会话"
+		a.toast.Set("表情发送未确认，请先刷新会话")
 		return
 	}
 	a.refreshPrivateAfterSend(chat)

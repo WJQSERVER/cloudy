@@ -52,7 +52,7 @@ func (a *app) setLyricUnder(i int) {
 // the song tr can be added to; signed out, it asks the listener to sign in.
 func (a *app) addToPlaylistMenu(b ui.Element, tr *netease.Track) {
 	if a.profile == nil {
-		a.toast = "登录后才能添加到歌单"
+		a.toast.Set("登录后才能添加到歌单")
 		a.openLogin()
 		a.redraw()
 		return

@@ -139,7 +139,7 @@ func (a *app) pickPageImage() {
 // addPageImages keeps pictures in the gallery, and chooses the first.
 func (a *app) addPageImages(kept []pageImageItem, failed bool) {
 	if failed {
-		a.toast = "有图片读取失败，请换一张"
+		a.toast.Set("有图片读取失败，请换一张")
 	}
 	if len(kept) == 0 {
 		return

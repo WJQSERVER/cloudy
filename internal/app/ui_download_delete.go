@@ -31,12 +31,12 @@ func (a *app) confirmDeleteDownload(tr netease.Track) {
 		}
 	}
 	if path == "" {
-		a.toast = "没有找到这首歌的本地文件"
+		a.toast.Set("没有找到这首歌的本地文件")
 		a.redraw()
 		return
 	}
 	if cur := a.pl.Current(); cur != nil && cur.LocalPath != "" && downloadPathKey(cur.LocalPath) == downloadPathKey(path) {
-		a.toast = "这首歌正在播放，请先切歌再删除"
+		a.toast.Set("这首歌正在播放，请先切歌再删除")
 		a.redraw()
 		return
 	}
@@ -64,7 +64,7 @@ func (a *app) deleteDownload() {
 		return
 	}
 	if err := removeDownload(d.path); err != nil {
-		a.toast = "无法删除本地文件，请先切歌后再试"
+		a.toast.Set("无法删除本地文件，请先切歌后再试")
 		a.redraw()
 		return
 	}
@@ -78,9 +78,9 @@ func (a *app) deleteDownload() {
 	a.dl.items = keep
 	a.noteDownloads()
 	if err := a.saveDownloads(); err != nil {
-		a.toast = "已删除文件，但下载记录没有保存"
+		a.toast.Set("已删除文件，但下载记录没有保存")
 	} else {
-		a.toast = "已从本地删除：" + d.track.Name
+		a.toast.Set("已从本地删除：" + d.track.Name)
 	}
 	d.open = false
 	a.redraw()
@@ -115,11 +115,11 @@ func (a *app) deleteDownloadItems(items []download.Item) {
 	a.noteDownloads()
 	n := len(removed)
 	if err := a.saveDownloads(); err != nil {
-		a.toast = fmt.Sprintf("已删除 %d 首，但下载记录没有保存", n)
+		a.toast.Set(fmt.Sprintf("已删除 %d 首，但下载记录没有保存", n))
 	} else if failed > 0 {
-		a.toast = fmt.Sprintf("已删除 %d 首，%d 首未删除", n, failed)
+		a.toast.Set(fmt.Sprintf("已删除 %d 首，%d 首未删除", n, failed))
 	} else {
-		a.toast = fmt.Sprintf("已从本地删除 %d 首", n)
+		a.toast.Set(fmt.Sprintf("已从本地删除 %d 首", n))
 	}
 	a.batch = batchSelection{}
 	d.open = false

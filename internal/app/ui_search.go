@@ -67,8 +67,13 @@ func (a *app) searchFor(r route) {
 
 // loadSearch loads the first page of a search, unless it has, or again.
 func (a *app) loadSearch(r route, again bool) {
-	if a.searches[r] != nil && !again {
-		return
+	if old := a.searches[r]; old != nil {
+		if !again {
+			return
+		}
+		// The page showing follows the new search, which replaces this
+		// one.
+		old.moved()
 	}
 	d := &searchData{}
 	a.searches[r] = d
@@ -125,8 +130,12 @@ func (a *app) searchPage() {
 	if d == nil {
 		return
 	}
-	// Made again as the search's pages land.
-	ui.DynamicOn(d.at().Get, func(int) { a.searchPageNow(r, d) })
+	// Made again as the search's pages land, and as it is searched again.
+	ui.DynamicOn(d.at().Get, func(int) {
+		if d := a.searches[r]; d != nil {
+			a.searchPageNow(r, d)
+		}
+	})
 }
 
 // searchPageNow shows the search, as its data is now.
@@ -139,6 +148,7 @@ func (a *app) searchPageNow(r route, d *searchData) {
 			return
 		}
 		a.trackRows(d.res.Songs, true, header, func() {
+			a.inViewMore(&d.page, more)
 			a.pageFoot(&d.page, more)
 			a.searchEmpty(d)
 		})
@@ -182,8 +192,23 @@ func (a *app) searchPageNow(r route, d *searchData) {
 			a.playlistCardsSkeleton(a.pageShimmer(), a.columns(156), 156, false)
 			return
 		}
+		a.inViewMore(&d.page, more)
 		a.pageFoot(&d.page, more)
 		a.searchEmpty(d)
+	})
+}
+
+// inViewMore asks for the next page once the marker before a page's foot
+// shows: a list builds its foot as it nears, a page builds all of it.
+func (a *app) inViewMore(pg *paged, next func()) {
+	mark := ui.Box().Key("more").Style(style.Height(1))
+	ui.Effect(func() {
+		if !mark.InView(ui.InViewOptions{}).Get() {
+			return
+		}
+		if pg.more && !pg.loading && pg.err == "" {
+			next()
+		}
 	})
 }
 
@@ -213,11 +238,13 @@ func (a *app) searchHeader(d *searchData) {
 		for i, k := range searchKinds {
 			labels[i] = k.label
 		}
-		// TODO(mygo 1.0): segmented no longer takes a context: give the key to the element it makes with .Key
-		if a.segmented(&at, labels...) {
-			r.kind = searchKinds[at].kind
+		sel := ui.NewSignal(at)
+		a.segmentedSig(sel, labels, func(int) {
+			// The pick gets the value before the choice (segmentedAt's
+			// Watch): the signal holds the one chosen.
+			r.kind = searchKinds[sel.Peek()].kind
 			a.show(r)
-		}
+		})
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if r.kind == netease.SearchSongs && len(d.res.Songs) > 0 {
 			ui.Spacer()

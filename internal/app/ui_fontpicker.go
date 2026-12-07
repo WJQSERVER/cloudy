@@ -181,7 +181,7 @@ func (a *app) importFont() {
 			}
 			if err != nil {
 				log.Printf("import font %s: %v", path, err)
-				a.toast = "无法导入这个字体文件"
+				a.toast.Set("无法导入这个字体文件")
 				a.redraw()
 				return
 			}
@@ -191,7 +191,7 @@ func (a *app) importFont() {
 			}
 			a.fontsLoaded[id] = true
 			a.setFont(id)
-			a.toast = "已导入并使用「" + fontOf(id).label + "」"
+			a.toast.Set("已导入并使用「" + fontOf(id).label + "」")
 		})
 	}()
 }

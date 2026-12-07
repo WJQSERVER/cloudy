@@ -445,7 +445,7 @@ func (a *app) toggleCommentLike(cs *commentState, id int64) {
 		a.post(func() {
 			if err != nil && cs.thread == thread {
 				cs.setLiked(id, !like)
-				a.toast = "操作失败，请稍后再试"
+				a.toast.Set("操作失败，请稍后再试")
 			}
 		})
 	}()

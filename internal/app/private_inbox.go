@@ -638,5 +638,6 @@ func (a *app) notifyPrivateIncoming(id int64) {
 	if !ws.hasWindow || !ws.visible || !ws.focused || ws.minimized || a.privateReading(id) {
 		return
 	}
-	a.toast, a.toastAs = "收到新私信", "private-inbox"
+	a.toast.Set("收到新私信")
+	a.toastAs = "private-inbox"
 }

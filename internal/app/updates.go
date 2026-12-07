@@ -198,7 +198,7 @@ func (a *app) installUpdate() {
 				a.settings.UpdateNotes = &updateNotes{Version: up.Version, Notes: up.Notes, Back: up.Older}
 				a.settings.save()
 				if !u.open {
-					a.toast = "新版本已装好，下次打开软件时生效"
+					a.toast.Set("新版本已装好，下次打开软件时生效")
 				}
 			}
 			a.redraw()

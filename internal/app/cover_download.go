@@ -74,11 +74,11 @@ func saveTrackCover(song netease.Track, parent *mygo.Window) (bool, error) {
 // path, so changing tracks while the dialog is open cannot change the image.
 func (a *app) startCoverDownload(song netease.Track) {
 	if a.savingCover {
-		a.toast = "正在保存封面…"
+		a.toast.Set("正在保存封面…")
 		return
 	}
 	a.savingCover = true
-	a.toast = "正在获取封面…"
+	a.toast.Set("正在获取封面…")
 	parent, save := a.win, exportCover
 	go func() {
 		saved, err := save(song, parent)
@@ -86,11 +86,11 @@ func (a *app) startCoverDownload(song netease.Track) {
 			a.savingCover = false
 			switch {
 			case err != nil:
-				a.toast = "封面保存失败：" + err.Error()
+				a.toast.Set("封面保存失败：" + err.Error())
 			case saved:
-				a.toast = "封面已保存"
+				a.toast.Set("封面已保存")
 			default:
-				a.toast = ""
+				a.toast.Set("")
 			}
 		})
 	}()

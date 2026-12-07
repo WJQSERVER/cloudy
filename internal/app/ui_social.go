@@ -438,7 +438,7 @@ func (a *app) linkActions(kind, name, url string) []menuAction {
 		{label: "复制" + kind + "名和链接", icon: iconCopy, do: func() { copyText(name + "\n" + url) }},
 		{label: "在浏览器中打开", icon: iconLink, do: func() {
 			if err := mygo.Shell.OpenExternal(url); err != nil {
-				a.toast = "无法打开浏览器"
+				a.toast.Set("无法打开浏览器")
 			}
 		}},
 	}

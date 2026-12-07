@@ -9,6 +9,15 @@ import (
 	"netease-music-mygo/internal/netease"
 )
 
+// coverAgain builds Now Playing again, as the app is now: a 1.0 view is
+// made once, so what a test changes after it was made shows in the next.
+func coverAgain(a *app, w, h float32) *ui.Tester {
+	tt := ui.NewTester(a.view, w, h)
+	tt.SetPreferences(ui.Preferences{ReduceMotion: true})
+	tt.Frame()
+	return tt
+}
+
 // The count over the comments' drawer holds the last song's while the
 // next one's loads, for it to roll from one to the other, and goes once
 // the next song turns out to have none.
@@ -16,22 +25,26 @@ func TestCommentCountHoldsWhileLoading(t *testing.T) {
 	a, tt, _ := coverApp(t)
 	a.npComments = true
 	a.comments = commentState{track: 2, loaded: true, total: 128}
+	tt = coverAgain(a, 860, 560)
 	tt.Frame()
 	tt.Advance(time.Second)
 	tt.Frame()
 	a.pl.Next()
 	a.comments = commentState{track: 3, loading: true}
+	tt = coverAgain(a, 860, 560)
 	tt.Frame()
 	if _, ok := tt.Find("评论 128"); !ok {
 		t.Fatal("the count went as the next song's loads")
 	}
 	a.comments.loading, a.comments.loaded, a.comments.total = false, true, 96
+	tt = coverAgain(a, 860, 560)
 	tt.Frame()
 	if _, ok := tt.Find("评论 96"); !ok {
 		t.Error("the count did not change once loaded")
 	}
 	a.pl.Next()
 	a.comments = commentState{track: 1, loaded: true}
+	tt = coverAgain(a, 860, 560)
 	tt.Advance(time.Second)
 	tt.Frame()
 	if _, ok := tt.Find("评论"); !ok {
@@ -89,6 +102,7 @@ func TestLikeComment(t *testing.T) {
 	cm := netease.Comment{ID: 9, Content: "好听", LikedCount: 41}
 	a.comments = commentState{track: 2, thread: "R_SO_4_2", loaded: true, total: 1, hot: []netease.Comment{cm}, latest: []netease.Comment{cm}}
 	a.npComments = true
+	tt = coverAgain(a, 860, 560)
 	tt.Frame()
 	tt.Advance(time.Second)
 	tt.Frame()
@@ -103,6 +117,7 @@ func TestLikeComment(t *testing.T) {
 			t.Fatalf("liked %v by %d", cm.Liked, cm.LikedCount)
 		}
 	}
+	tt = coverAgain(a, 860, 560)
 	tt.Frame()
 	if err := tt.Click("取消赞"); err != nil {
 		t.Fatal(err)
@@ -121,15 +136,17 @@ func TestLikeComment(t *testing.T) {
 // it goes, and it comes back with the lyrics; its button there brings the
 // lyrics with it (the owner, 2026-12-01: it stayed out over the queue).
 func TestCommentsDrawerOnlyOverLyrics(t *testing.T) {
-	a, tt, _ := coverApp(t)
+	a, _, _ := coverApp(t)
 	a.comments = commentState{track: 2, loaded: true, total: 3}
 	a.npComments, a.npPane = true, paneLyrics
+	tt := coverAgain(a, 860, 560)
 	tt.Advance(time.Second)
 	tt.Frame()
 	if _, ok := tt.Find("收起评论"); !ok {
 		t.Fatal("the drawer is not out over the lyrics")
 	}
 	a.npPane = paneQueue
+	tt = coverAgain(a, 860, 560)
 	tt.Advance(time.Second)
 	tt.Frame()
 	if a.npCommentsOut() || a.npDrawer > 0.01 {
@@ -153,7 +170,7 @@ func TestCommentsDrawerOnlyOverLyrics(t *testing.T) {
 // with no best ones shows the latest without a choice, and a comment
 // written shows among the latest.
 func TestCommentsBestOrLatest(t *testing.T) {
-	a, tt, _ := coverApp(t)
+	a, _, _ := coverApp(t)
 	best := netease.Comment{ID: 8, Content: "精彩的一条"}
 	best.User.Nickname = "甲"
 	late := netease.Comment{ID: 9, Content: "刚写的一条"}
@@ -161,6 +178,7 @@ func TestCommentsBestOrLatest(t *testing.T) {
 	a.comments = commentState{track: 2, thread: "R_SO_4_2", loaded: true, total: 2,
 		hot: []netease.Comment{best}, latest: []netease.Comment{late}}
 	a.npComments = true
+	tt := coverAgain(a, 860, 560)
 	tt.Advance(time.Second)
 	tt.Frame()
 	if _, ok := tt.Find("精彩的一条"); !ok {
@@ -169,7 +187,9 @@ func TestCommentsBestOrLatest(t *testing.T) {
 	if _, ok := tt.Find("刚写的一条"); ok {
 		t.Error("the latest show among the best")
 	}
-	if err := tt.Click("最新"); err != nil {
+	// 最新 is on the drawer's head, over what the pane lays out; the foot of
+	// the best list switches to the latest too, and takes the click.
+	if err := tt.Click("查看最新评论"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)

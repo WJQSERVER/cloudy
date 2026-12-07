@@ -195,7 +195,7 @@ func (a *app) undoPageDelete(now time.Time) {
 	g.undo = nil
 	if isKeptPageImage(u.item.Path) {
 		if u.data == nil || os.WriteFile(u.item.Path, u.data, 0o644) != nil {
-			a.toast = "没能恢复这张图片"
+			a.toast.Set("没能恢复这张图片")
 			return
 		}
 	}

@@ -379,7 +379,7 @@ func (a *app) toggleDeskLyrics() {
 			a.deskWin.SetOpacity(1)
 		}
 		if s.DeskHideStopped && !a.pl.Playing() {
-			a.toast = "桌面歌词会在开始播放后显示"
+			a.toast.Set("桌面歌词会在开始播放后显示")
 		}
 	case a.deskWin != nil && a.startDeskFly(false, a.deskWin.Bounds()):
 		// It goes back into the button first, and its window after.
@@ -486,14 +486,12 @@ func (a *app) deskView() {
 	}
 	look := a.deskLookOf(s.DeskStyle)
 	// The lyrics follow the song: a timer at each change sets tick, which
-	// the lines read as they light.
+	// the lines read as they light. It runs while nothing plays too, at the
+	// next line or a second, so that a seek, or playing again, shows.
 	tick := ui.NewSignal(uint64(0))
 	var stop func()
 	var at func()
 	at = func() {
-		if !pl.Playing() {
-			return
-		}
 		lines, _ := a.shownLyrics()
 		pos := a.lyricNowOn(&a.deskClock, c.Now(), pl)
 		stop = c.After(a.deskNextChange(lines, pos), func() {
@@ -529,8 +527,10 @@ func (a *app) deskView() {
 			}
 			return mygostyle.CursorDefault
 		}))
-	root.OnHover(over.Set)
-	a.desk.over = over.Peek()
+	root.OnHover(func(in bool) {
+		over.Set(in)
+		a.desk.over = in
+	})
 	a.deskDraggable(root).Children(func() {
 		ui.Dynamic(func() {
 			tick.Get()
@@ -542,23 +542,28 @@ func (a *app) deskView() {
 			// it; and the line under it comes in once it is down.
 			shown, nextShown := a.deskFlyShown(c.Now())
 			if s.DeskVertical {
-				a.desk.bodyAt = a.deskStanding(main, next, pos, look, 19*scale, shown, nextShown)
-				a.deskControls(look, over.Peek())
+				a.deskStanding(main, next, pos, look, 19*scale, shown, nextShown)
+				ui.Dynamic(func() { a.deskControls(look, over.Get()) })
 				return
 			}
 			body := a.deskDraggable(ui.Column().Key("body").Style(mygostyle.Align(align)))
-			a.desk.bodyAt = body.LayoutBounds()
+			body.Draw(func(_ *ui.Painter, r ui.Rect) { a.desk.bodyAt = r })
 			if look.pill.A > 0 {
 				// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
 				body.Style(mygostyle.Padding(10, 28))
 				a.deskPill(body, look.pill, align)
 			}
-			if o := a.deskOpacity(); o < 1 {
-				// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
-				body.Style(ui.LiveOpacity(o))
-			}
+			// Follows the opacity as the listener sets it, at paint time.
+			body.Style(ui.LiveOpacity(a.deskOpacity))
 			// The line changing: the new one rising in as the one before goes
-			// up and out, over it (#173).
+			// up and out, over it (#173), a frame at a time until it is done.
+			ui.OnFrame(func(ui.Frame) bool {
+				if a.desk.swap.at.IsZero() {
+					return false
+				}
+				tick.Set(tick.Peek() + 1)
+				return true
+			})
 			in, out := a.deskSwapping(main, next, a.deskFly.win != nil || shown < 1)
 			inAlpha, inY, outAlpha, outY := a.deskSwapPose(in, out)
 			body.Children(func() {
@@ -583,10 +588,12 @@ func (a *app) deskView() {
 						line = a.deskLine("main", main.text, main.words, pos, main.size, look, true, false)
 					}
 					// Where it lies, for the characters flying to it, or from it.
-					a.deskLineAt = line.LayoutBounds()
-					if a.deskFly.win != nil {
-						a.deskFly.at = a.deskLineAt
-					}
+					line.Draw(func(_ *ui.Painter, r ui.Rect) {
+						a.deskLineAt = r
+						if a.deskFly.win != nil {
+							a.deskFly.at = r
+						}
+					})
 					if shown < 1 {
 						line.Style(ui.LiveOpacity(shown))
 					}
@@ -602,7 +609,7 @@ func (a *app) deskView() {
 					a.deskSwapOld(look, scale, align, look.pill.A > 0, outAlpha, outY)
 				}
 			})
-			a.deskControls(look, over.Peek())
+			ui.Dynamic(func() { a.deskControls(look, over.Get()) })
 		})
 	})
 }
@@ -618,10 +625,11 @@ func (a *app) deskControls(look deskLook, over bool) {
 // deskStanding is the lyrics standing up: character under character, the
 // line sung on the right, in columns from the right if it is long, and the
 // one under it, or its translation, to its left.
-func (a *app) deskStanding(main deskMain, next string, pos time.Duration, look deskLook, nextSize, shown, nextShown float32) ui.Rect {
+func (a *app) deskStanding(main deskMain, next string, pos time.Duration, look deskLook, nextSize, shown, nextShown float32) {
 	// Room between the columns: a line's words lying on their side reach
 	// past their column a little, and touched its translation's (1.3.10).
 	body := a.deskDraggable(ui.Row().Key("body").Style(mygostyle.Gap(14), mygostyle.Align(mygostyle.Start)))
+	body.Draw(func(_ *ui.Painter, r ui.Rect) { a.desk.bodyAt = r })
 	pad := float32(0)
 	if look.pill.A > 0 {
 		pad = 16
@@ -630,10 +638,8 @@ func (a *app) deskStanding(main deskMain, next string, pos time.Duration, look d
 		// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
 		body.Style(mygostyle.Padding(pad, 10)).Style(mygostyle.Radius(20)).Style(mygostyle.Background(look.pill))
 	}
-	if o := a.deskOpacity(); o < 1 {
-		// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
-		body.Style(ui.LiveOpacity(o))
-	}
+	// Follows the opacity as the listener sets it, at paint time.
+	body.Style(ui.LiveOpacity(a.deskOpacity))
 	room := a.deskStandRoom()
 	// Where each character of the line sung stands, for those flying to
 	// it or from it: laid out anew each frame.
@@ -666,7 +672,6 @@ func (a *app) deskStanding(main deskMain, next string, pos time.Duration, look d
 			under(a.deskColumns("reading", []rune(main.reading), func(int) mygostyle.Color { return look.second }, nextSize*deskReadingSize/19, 700, room, look, false))
 		}
 	})
-	return body.LayoutBounds()
 }
 
 // deskChars returns the characters of the line sung, and the color of each:
@@ -1037,24 +1042,24 @@ func (a *app) deskTools(look deskLook, shown bool) {
 	body := a.deskBodyRect(vertical, w)
 	body.Y = a.deskBodyTop()
 	tw, th := a.deskToolsSize(vertical)
-	cur := a.deskSideNow()
-	// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+	place := a.deskPlaceSignal().Get()
+	cur := place.side
+	if sides := deskSides(vertical); cur != sides[0] && cur != sides[1] {
+		cur = sides[0]
+	}
 	for _, side := range deskSides(vertical) {
 		on := side == cur
 		holder := ui.Box().Key(side).Style(mygostyle.Position(mygostyle.Absolute)).PassThrough(true)
-		k := a.deskToolsIn(holder, shown && on)
+		k := a.deskToolsIn(holder, side, shown && on)
 		r := deskToolsRect(body, side, tw, th)
 		if on {
 			if vertical {
-				r.Y += a.desk.place.nudge
+				r.Y += place.nudge
 			} else {
-				r.X += a.desk.place.nudge
+				r.X += place.nudge
 			}
 		}
-		x, y := a.deskToolsFollow(holder, r, k)
-		// TODO(mygo 1.0): .Top is an attribute now: put s.Top(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Left is an attribute now: put s.Left(…) in the element's Style, given a signal or a function of the state
-		holder.Style(mygostyle.Left(x)).Style(mygostyle.Top(y))
+		a.deskToolsFollow(holder, r, k)
 		if k <= 0.002 {
 			continue
 		}
@@ -1067,27 +1072,39 @@ var deskToolsOutEase = ui.CubicBezier(0.4, 0, 1, 1)
 
 // deskToolsIn is how far the capsule of e has come in, 0 to 1, as it comes
 // in, on, or goes: in on a soft spring, a little past and back, and out
-// quicker, all at once with motion off.
-func (a *app) deskToolsIn(e ui.Element, on bool) float32 {
+// quicker, all at once with motion off. It comes in once as the pointer
+// comes over the lyrics, though the view is made again under it.
+func (a *app) deskToolsIn(e ui.Element, side deskSide, on bool) float32 {
 	if a.motion == motionOff {
 		return b2f(on)
 	}
-	if on {
+	if !on {
+		a.desk.toolsIn[side] = false
+		return 0
+	}
+	if !a.desk.toolsIn[side] {
+		a.desk.toolsIn[side] = true
 		e.Style(mygostyle.Enter(mygostyle.Opacity(0), mygostyle.Scale(0.9)),
 			ui.Animate(&ui.Transition{Opacity: true, Pose: true, Animation: ui.Animation{Spring: ui.SpringOptions{Duration: 320 * time.Millisecond, Bounce: 0.12}}}))
-		return 1
 	}
-	return 0
+	return 1
 }
 
-// deskToolsFollow is where the capsule of e, in k, goes to be at r: it glides
-// after the lyrics as they grow or shrink, a line coming or a reading over
-// it, and slides along their side; away, it is there at once.
-func (a *app) deskToolsFollow(e ui.Element, r ui.Rect, k float32) (float32, float32) {
-	if k >= 0.02 && a.motion != motionOff {
-		e.Style(ui.Animate(&ui.Transition{Position: true, Animation: ui.Animation{Spring: ui.SpringOptions{Duration: 380 * time.Millisecond}}}))
+// deskToolsFollow puts the capsule of e, in k, at r: it glides after the
+// lyrics as they grow or shrink, a line coming or a reading over it, and
+// slides along their side; away, it is there at once.
+func (a *app) deskToolsFollow(e ui.Element, r ui.Rect, k float32) {
+	if k < 0.02 || a.motion == motionOff {
+		e.Style(mygostyle.Left(r.X), mygostyle.Top(r.Y))
+		return
 	}
-	return r.X, r.Y
+	anim := ui.Animation{Spring: ui.SpringOptions{Duration: 380 * time.Millisecond}}
+	if a.desk.toolsX == nil {
+		a.desk.toolsX, a.desk.toolsY = ui.NewAnimated(r.X, anim), ui.NewAnimated(r.Y, anim)
+	}
+	a.desk.toolsX.Set(r.X)
+	a.desk.toolsY.Set(r.Y)
+	e.Style(mygostyle.Left(a.desk.toolsX.Get), mygostyle.Top(a.desk.toolsY.Get))
 }
 
 // deskToolsBar is the capsule of tools on side of the lyrics, come in as far
@@ -1106,7 +1123,7 @@ func (a *app) deskToolsBar(look deskLook, side deskSide, on bool, k float32, sty
 		mygostyle.Background(a.miniSurface().Alpha(0.94)), mygostyle.BorderWidth(1), mygostyle.BorderColor(white.Alpha(0.14)),
 		mygostyle.Shadow(mygostyle.BoxShadow{X: 0, Y: 6, Blur: 16, Spread: -6, Color: mygostyle.RGBA(0, 0, 0, 0.5)}))
 	if on {
-		a.desk.toolsAt = bar.LayoutBounds()
+		bar.Draw(func(_ *ui.Painter, r ui.Rect) { a.desk.toolsAt = r })
 	}
 	bar.Style(mygostyle.Opacity(min(k, 1)))
 	if a.motion == motionFull {
@@ -1197,14 +1214,14 @@ func (a *app) deskToolsBar(look deskLook, side deskSide, on bool, k float32, sty
 			ui.Icon(iconMore).Style(mygostyle.Width(14), mygostyle.Height(14))
 		})
 		if on {
-			a.desk.moreAt = more.LayoutBounds()
+			more.Draw(func(_ *ui.Painter, r ui.Rect) { a.desk.moreAt = r })
 		}
 		rule()
 		chip("lock", "锁定桌面歌词", 28, hover, func() {
 			s.DeskLock = true
 			a.applyDeskLyrics()
 			a.changed()
-			a.toast = "桌面歌词已锁定，鼠标移到歌词上点锁形按钮即可解锁"
+			a.toast.Set("桌面歌词已锁定，鼠标移到歌词上点锁形按钮即可解锁")
 		}, func() { ui.Icon(iconLock).Style(mygostyle.Width(13), mygostyle.Height(13)) })
 		chip("close", "关闭桌面歌词", 28, mygostyle.RGBA(232, 66, 63, 0.9), a.toggleDeskLyrics, func() {
 			ui.Icon(iconX).Style(mygostyle.Width(13), mygostyle.Height(13))

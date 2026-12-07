@@ -96,7 +96,7 @@ func (a *app) privateOutgoingRow(out *privateOutgoing, history *ui.ListElement[p
 							s.Align(s.Center), s.Justify(s.Center),
 						).Label("发送失败说明").Tooltip(out.detail)
 						icon.Children(func() { ui.Text("!").Style(s.FontSize(15), s.FontWeight(700), s.TextColor(dangerColor)) })
-						icon.OnClick(func() { a.toast = out.detail })
+						icon.OnClick(func() { a.toast.Set(out.detail) })
 					})
 				})
 			})

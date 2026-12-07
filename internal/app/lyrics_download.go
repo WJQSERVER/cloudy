@@ -40,7 +40,7 @@ func (s *lyricDownloadState) signals() {
 func (a *app) openLyricDownload(song netease.Track) {
 	s := &a.lyricDownload
 	if s.saving {
-		a.toast = "正在保存歌词，请稍候"
+		a.toast.Set("正在保存歌词，请稍候")
 		return
 	}
 	s.signals()
@@ -133,9 +133,9 @@ func (a *app) lyricDownloadDialog() {
 						a.post(func() {
 							s.saving = false
 							if err != nil {
-								a.toast = "下载歌词失败：" + err.Error()
+								a.toast.Set("下载歌词失败：" + err.Error())
 							} else if path != "" {
-								a.toast = "歌词已保存：" + path
+								a.toast.Set("歌词已保存：" + path)
 							}
 						})
 					}()

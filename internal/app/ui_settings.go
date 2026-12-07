@@ -928,7 +928,7 @@ func (a *app) settingsPlaybackPage(k *settingsKit) {
 			}
 			k.choose("quality", "播放音质", chosen, labels, func(i int) {
 				if why := a.levelLocked(qualityLevels[i].level); why != "" {
-					a.toast = why
+					a.toast.Set(why)
 					return
 				}
 				a.setQuality(qualityLevels[i].level)
@@ -1223,15 +1223,15 @@ func (a *app) settingsStoragePage(k *settingsKit) {
 						return
 					case *a.openWithOn:
 						if err := unregisterOpenWith(); err != nil {
-							a.toast = "移除失败：" + err.Error()
+							a.toast.Set("移除失败：" + err.Error())
 						} else {
-							a.toast = "已移除；如果 Cloudy 是默认播放器，请在系统的默认应用设置里换一个"
+							a.toast.Set("已移除；如果 Cloudy 是默认播放器，请在系统的默认应用设置里换一个")
 						}
 					default:
 						if err := registerOpenWith(); err != nil {
-							a.toast = "添加失败：" + err.Error()
+							a.toast.Set("添加失败：" + err.Error())
 						} else {
-							a.toast = "已添加：在音乐文件上右键「打开方式」就能选择 Cloudy"
+							a.toast.Set("已添加：在音乐文件上右键「打开方式」就能选择 Cloudy")
 						}
 					}
 					on := openWithRegistered()

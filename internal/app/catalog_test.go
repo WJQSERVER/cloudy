@@ -120,10 +120,10 @@ func TestSearchPlaylists(t *testing.T) {
 		t.Fatalf("searched %+v", got)
 	}
 
-	a.searches[a.route.Get()] = &searchData{
-		res:  netease.SearchResult{Playlists: []netease.Playlist{{ID: 42, Name: "迷途人偶", TrackCount: 52}}, Total: 1},
-		page: paged{loaded: true},
-	}
+	d := a.searches[a.route.Get()]
+	d.res = netease.SearchResult{Playlists: []netease.Playlist{{ID: 42, Name: "迷途人偶", TrackCount: 52}}, Total: 1}
+	d.page = paged{loaded: true}
+	d.moved()
 	a.playlists[42] = &netease.Playlist{ID: 42, Name: "迷途人偶"} // so its page loads nothing
 	tt.Frame()
 	if err := tt.Click("迷途人偶"); err != nil {

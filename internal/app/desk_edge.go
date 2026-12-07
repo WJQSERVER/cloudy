@@ -83,10 +83,22 @@ func (a *app) setDeskPlace(p deskPlace) {
 		return
 	}
 	a.desk.place = p
+	if a.desk.placeSig != nil {
+		a.desk.placeSig.Set(p)
+	}
 	if a.deskWin != nil {
 		// TODO(mygo 1.0): w.Invalidate() only repaints in 1.0, and runs no view again: keep what the view shows in signals, and set them (from a goroutine, in c.Post or w.Update)
 		a.deskWin.Invalidate()
 	}
+}
+
+// deskPlaceSignal is where the tools are, as their view follows it: made as
+// the view is made, from where they are then.
+func (a *app) deskPlaceSignal() *ui.Signal[deskPlace] {
+	if a.desk.placeSig == nil {
+		a.desk.placeSig = ui.NewSignal(a.desk.place)
+	}
+	return a.desk.placeSig
 }
 
 // deskToolsRect is where the tools' capsule, tw×th, is beside lyrics at body,
@@ -297,8 +309,8 @@ type deskDrag struct {
 // tools' buttons too, which then could not be pressed: a press on the tools
 // is left to them.
 func (a *app) deskDraggable(e ui.Element) ui.Element {
-	at := e.LayoutBounds()
 	return e.OnPointer(func(ev ui.PointerEvent) {
+		at := e.Bounds()
 		d := &a.desk.drag
 		switch ev.Kind {
 		case ui.PointerPress:

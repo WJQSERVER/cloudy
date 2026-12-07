@@ -228,7 +228,10 @@ func TestGoingBackKeepsSettings(t *testing.T) {
 // had found.
 func TestChannelSetting(t *testing.T) {
 	a := channelApp(t, "1.4.2")
-	a.settingsView.tab = settingsAbout
+	// The settings' body follows the tab's signal, not the field.
+	oldTab := settingsTab.Get()
+	settingsTab.Set(settingsAbout)
+	t.Cleanup(func() { settingsTab.Set(oldTab) })
 	a.update.up = &mygo.Update{Version: "1.4.3"}
 	tt := ui.NewTester(a.settingsBody, 560, 3000)
 	tt.Frame()
@@ -249,6 +252,9 @@ func TestChannelSetting(t *testing.T) {
 		t.Error("gone with the reminder")
 	}
 	previewsHere = false
+	// Where there are no previews the row is not made: a view made once
+	// reads the channels as it is made.
+	tt = ui.NewTester(a.settingsBody, 560, 3000)
 	tt.Frame()
 	if tt.HasText("发布渠道") {
 		t.Error("offered where there are no previews")

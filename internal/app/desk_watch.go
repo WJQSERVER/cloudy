@@ -33,9 +33,15 @@ type deskState struct {
 	// over whether the pointer is over the lyrics, which shows it; through
 	// that the window lets the pointer through, being away from both.
 	toolsAt ui.Rect
+	// toolsX and toolsY are where the tools glide to, as the lyrics grow or
+	// shrink under them (deskToolsFollow); toolsIn says each side's capsule
+	// has come in, for it to come in once.
+	toolsX, toolsY *ui.Animated
+	toolsIn        [4]bool
 	// place is where the tools are (desk_edge.go); turnShift is how much
 	// lower than DeskY the window goes as the lyrics turn.
 	place     deskPlace
+	placeSig  *ui.Signal[deskPlace] // place, as the tools' view follows it
 	turnShift int
 	drag      deskDrag // the lyrics dragged by the pointer (deskDraggable)
 	moves     int      // the listener's moves of the window, for deskSettleSoon

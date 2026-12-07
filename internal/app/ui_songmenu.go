@@ -136,9 +136,9 @@ func (a *app) nextActions(song netease.Track) []menuAction {
 	on := a.pl.Again()
 	return []menuAction{{label: "再听一遍", icon: iconRepeat1, checked: on, do: func() {
 		a.pl.SetAgain(!on)
-		a.toast = "这首播完再听一遍"
+		a.toast.Set("这首播完再听一遍")
 		if on {
-			a.toast = "播完不再重听"
+			a.toast.Set("播完不再重听")
 		}
 		a.redraw()
 	}}}
@@ -171,11 +171,11 @@ func (a *app) playNext(tracks []netease.Track) {
 	n := a.pl.PlayNext(tracks)
 	switch {
 	case n == 0:
-		a.toast = "已经是下一首了"
+		a.toast.Set("已经是下一首了")
 	case n == 1:
-		a.toast = "下一首播放：" + tracks[0].Name
+		a.toast.Set("下一首播放：" + tracks[0].Name)
 	default:
-		a.toast = fmt.Sprintf("已安排 %d 首在下一首播放", n)
+		a.toast.Set(fmt.Sprintf("已安排 %d 首在下一首播放", n))
 	}
 	a.redraw()
 }
@@ -247,7 +247,7 @@ func (a *app) compactPlayerActions(tr *netease.Track) []menuAction {
 	// Signed in, the song actions already have the playlist submenu.
 	if a.profile == nil && tr.ProgramID == 0 && tr.ID > 0 {
 		actions = append(actions, menuAction{label: "添加到歌单", icon: iconListPlus, do: func() {
-			a.toast = "登录后才能添加到歌单"
+			a.toast.Set("登录后才能添加到歌单")
 			a.openLogin()
 		}})
 	}
@@ -302,7 +302,7 @@ func (a *app) setQuality(level string) {
 	a.pl.Requality()
 	for _, q := range qualityLevels {
 		if q.level == level {
-			a.toast = "已切换为" + qualityShort(q.label) + "音质"
+			a.toast.Set("已切换为" + qualityShort(q.label) + "音质")
 		}
 	}
 }

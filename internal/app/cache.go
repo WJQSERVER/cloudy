@@ -81,7 +81,7 @@ func (a *app) setCacheFolder(dir string) {
 	}
 	if dir != "" {
 		if err := os.MkdirAll(filepath.Join(dir, cacheFolderName), 0o700); err != nil {
-			a.toast = "无法在这里保存缓存，请换一个文件夹"
+			a.toast.Set("无法在这里保存缓存，请换一个文件夹")
 			a.redraw()
 			return
 		}
@@ -106,9 +106,9 @@ func (a *app) setCacheFolder(dir string) {
 		}()
 	}
 	if dir == "" {
-		a.toast = "歌曲缓存已恢复到默认位置"
+		a.toast.Set("歌曲缓存已恢复到默认位置")
 	} else {
-		a.toast = "歌曲缓存已移到新位置，原来的缓存已清除"
+		a.toast.Set("歌曲缓存已移到新位置，原来的缓存已清除")
 	}
 	a.redraw()
 }
@@ -121,7 +121,7 @@ func (a *app) openCacheFolder() {
 		err = mygo.Shell.OpenPath(dir)
 	}
 	if err != nil {
-		a.toast = "无法打开缓存文件夹"
+		a.toast.Set("无法打开缓存文件夹")
 	}
 }
 

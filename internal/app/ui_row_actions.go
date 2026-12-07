@@ -111,7 +111,7 @@ func (a *app) downloadedSong(tr *netease.Track) bool {
 // menu lists them; signed out, it asks to sign in.
 func (a *app) rowAddTo(b ui.Element, tr netease.Track, pid int64) {
 	if a.profile == nil {
-		a.toast = "登录后才能添加到歌单"
+		a.toast.Set("登录后才能添加到歌单")
 		a.openLogin()
 		return
 	}

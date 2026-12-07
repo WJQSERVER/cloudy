@@ -134,7 +134,7 @@ func (a *app) startRadio(name, failed string) {
 			return
 		}
 		if len(tracks) == 0 {
-			a.toast = failed
+			a.toast.Set(failed)
 			return
 		}
 		a.pl.PlayRadio(name, tracks, feed)
@@ -192,7 +192,7 @@ func (a *app) exitRadio() {
 	case name != heartRadio:
 		label = "私人 FM"
 	}
-	a.toast = "已退出" + label
+	a.toast.Set("已退出" + label)
 }
 
 // trashFM skips the song playing on the FM, which plays it no more.
@@ -218,7 +218,7 @@ func (a *app) startHeartMode() {
 	}
 	pid := a.likedPlaylist()
 	if pid == 0 {
-		a.toast = "喜欢一些歌曲后，即可开启心动模式"
+		a.toast.Set("喜欢一些歌曲后，即可开启心动模式")
 		return
 	}
 	if a.pl.Radio() == heartRadio {
@@ -254,7 +254,7 @@ func (a *app) startHeartMode() {
 				return
 			}
 			if seed == nil || err != nil {
-				a.toast = "心动模式暂时无法开启，请稍后再试"
+				a.toast.Set("心动模式暂时无法开启，请稍后再试")
 				return
 			}
 			more = playable(more)

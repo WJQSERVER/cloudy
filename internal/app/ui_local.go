@@ -102,7 +102,7 @@ func (a *app) localHeader() {
 				{label: "添加文件夹…", icon: iconPlus, do: a.pickLibraryFolder},
 				{label: "重新扫描", icon: iconReload, do: func() {
 					a.scanLibraryLater()
-					a.toast = "正在重新读取本地音乐"
+					a.toast.Set("正在重新读取本地音乐")
 				}},
 			}}
 		},

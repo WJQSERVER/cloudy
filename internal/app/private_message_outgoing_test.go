@@ -115,7 +115,7 @@ func TestPrivateOutgoingInteraction(t *testing.T) {
 	if !tt.HasText(out.detail) {
 		t.Fatal("failure marker did not explain uncertain result")
 	}
-	a.toast = ""
+	a.toast.Set("")
 	tt.MoveTo(ui.Point{X: 0, Y: 0})
 	tt.Advance(6 * time.Second)
 	chat.loading = false

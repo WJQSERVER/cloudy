@@ -162,14 +162,14 @@ func (a *app) pickOwnCover(key, songPath string) {
 		b, ext, err := ownCoverImage(path)
 		a.post(func() {
 			if err != nil {
-				a.toast = err.Error()
+				a.toast.Set(err.Error())
 				return
 			}
 			if err := a.setOwnCover(key, songPath, b, ext); err != nil {
-				a.toast = "无法保存封面：" + err.Error()
+				a.toast.Set("无法保存封面：" + err.Error())
 				return
 			}
-			a.toast = "已更换封面（只在 Cloudy 里显示）"
+			a.toast.Set("已更换封面（只在 Cloudy 里显示）")
 		})
 	}()
 }
@@ -226,7 +226,7 @@ func (a *app) resetOwnCover(key, songPath string) {
 		}
 	}
 	a.ownCoversChanged(songPath)
-	a.toast = "已恢复原封面"
+	a.toast.Set("已恢复原封面")
 }
 
 // songCoverNow is the cover the song at path shows, before the listener's.

@@ -120,7 +120,7 @@ func (a *app) setDownloadFolder(dir string) {
 		}
 		dir = filepath.Clean(dir)
 		if folderRoot(dir) {
-			a.toast = "不能把整块磁盘当作下载文件夹"
+			a.toast.Set("不能把整块磁盘当作下载文件夹")
 			a.dl.pathDraft = a.downloadFolder()
 			a.redraw()
 			return
@@ -129,7 +129,7 @@ func (a *app) setDownloadFolder(dir string) {
 	next := a.settings
 	next.DownloadFolder = dir
 	if err := next.save(); err != nil {
-		a.toast = "无法写入设置，下载位置未更改"
+		a.toast.Set("无法写入设置，下载位置未更改")
 		a.dl.pathDraft = a.downloadFolder()
 		a.redraw()
 		return
@@ -515,28 +515,28 @@ func (a *app) startDownload(tr netease.Track) {
 		return
 	}
 	if !tr.Playable() {
-		a.toast = "这首歌暂时没有下载权限"
+		a.toast.Set("这首歌暂时没有下载权限")
 		a.redraw()
 		return
 	}
 	a.loadDownloads(false)
 	if a.downloaded(tr.ID) {
-		a.toast = "这首歌已经下载过了"
+		a.toast.Set("这首歌已经下载过了")
 		a.redraw()
 		return
 	}
 	q := &a.dl.queue
 	if cur, ok := q.current(); ok && cur.ID == tr.ID {
-		a.toast = "这首歌正在下载"
+		a.toast.Set("这首歌正在下载")
 		a.redraw()
 		return
 	}
 	if !q.add(tr) {
-		a.toast = "这首歌已经在下载队列里"
+		a.toast.Set("这首歌已经在下载队列里")
 		a.redraw()
 		return
 	}
-	a.toast = "已加入下载：" + tr.Name
+	a.toast.Set("已加入下载：" + tr.Name)
 	a.pumpDownload()
 	a.saveDownloadQueue()
 	a.redraw()
@@ -552,7 +552,7 @@ func (a *app) pumpDownload() {
 	if err != nil {
 		// A drive not plugged in, as one may be: every song waits among
 		// those that failed, to be tried again.
-		a.toast = "无法创建下载文件夹"
+		a.toast.Set("无法创建下载文件夹")
 		for _, tr := range q.waiting {
 			q.fail(tr, "无法创建下载文件夹")
 		}
@@ -584,7 +584,7 @@ func (a *app) finishDownload(item download.Item, err error) {
 	case err == nil && !pathWithin(a.downloadFolder(), item.Path):
 		// The folder was changed meanwhile: the song is in the one before,
 		// which the list is not of any more.
-		a.toast = "已下载到之前的文件夹：" + item.Track.Name
+		a.toast.Set("已下载到之前的文件夹：" + item.Track.Name)
 	case err == nil:
 		// It takes the place of the record of its file, and of one of the
 		// same song whose file was deleted by hand (#86 downloads it again):
@@ -607,20 +607,20 @@ func (a *app) finishDownload(item download.Item, err error) {
 		sortDownloads(a.dl.items)
 		a.dl.loaded = true
 		if saveErr := a.saveDownloads(); saveErr != nil {
-			a.toast = "已下载：" + item.Track.Name + "，但下载记录没有保存"
+			a.toast.Set("已下载：" + item.Track.Name + "，但下载记录没有保存")
 		} else {
-			a.toast = "已下载：" + item.Track.Name
+			a.toast.Set("已下载：" + item.Track.Name)
 		}
 	case errors.Is(err, context.Canceled):
-		a.toast = "已取消下载"
+		a.toast.Set("已取消下载")
 	case errors.Is(err, netease.ErrNoCopyright):
-		a.toast = "这首歌暂无版权，不能下载"
+		a.toast.Set("这首歌暂无版权，不能下载")
 		a.dl.queue.fail(tr, "暂无版权")
 	case errors.Is(err, netease.ErrUnavailable):
-		a.toast = "这首歌暂时不能下载"
+		a.toast.Set("这首歌暂时不能下载")
 		a.dl.queue.fail(tr, "没有下载权限")
 	default:
-		a.toast = "下载失败：" + err.Error()
+		a.toast.Set("下载失败：" + err.Error())
 		a.dl.queue.fail(tr, err.Error())
 	}
 	a.pumpDownload()
@@ -633,7 +633,7 @@ func (a *app) cancelDownload() {
 	if !a.dl.queue.stop() {
 		return
 	}
-	a.toast = "已取消下载"
+	a.toast.Set("已取消下载")
 	a.pumpDownload()
 	a.saveDownloadQueue()
 	a.redraw()
@@ -657,7 +657,7 @@ func (a *app) openDownloadFolder() {
 		err = mygo.Shell.OpenPath(dir)
 	}
 	if err != nil {
-		a.toast = "无法打开下载文件夹"
+		a.toast.Set("无法打开下载文件夹")
 	}
 }
 

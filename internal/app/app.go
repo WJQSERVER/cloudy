@@ -147,7 +147,7 @@ type app struct {
 	tracksLeaving  bool                   // songs are leaving the list of songs
 	seen           map[string]*keyedSeen  // what keyed lists showed last (list_leave.go)
 	chorus         chorusState            // where songs' choruses are (chorus.go)
-	toast          string                 // a message to show once
+	toast          *ui.Signal[string]     // what the toast says, shown as it is set
 	toastAs        string                 // what the toast says the state of, to take the place of the last
 	picked         pickedUp               // the song a login picked up, waiting to play
 
@@ -497,6 +497,7 @@ func Run() error {
 		accountOpen: ui.NewSignal(false),
 		plView:      newPlView(),
 		route:       ui.NewSignal(route{}),
+		toast:       ui.NewSignal(""),
 		artistTab:   ui.NewSignal(0),
 	}
 	// The settings' pages, each with where it is scrolled.
@@ -580,7 +581,7 @@ func Run() error {
 		a.pl.Leaving = a.noteSpot
 		a.pl.SongStopped = func() {
 			a.sleep.minutes = 0
-			a.toast = "定时结束，本首播完后已暂停"
+			a.toast.Set("定时结束，本首播完后已暂停")
 		}
 		a.startPresence()
 		a.pl.Changed = func() {

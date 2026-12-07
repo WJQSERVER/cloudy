@@ -99,7 +99,7 @@ func uploadable(path string) bool {
 // the main thread, which shows it.
 func (a *app) pickUploads() {
 	if a.profile == nil {
-		a.toast = "登录后才能上传到云盘"
+		a.toast.Set("登录后才能上传到云盘")
 		a.redraw()
 		return
 	}
@@ -144,15 +144,15 @@ func (a *app) queueUploads(items []cloudUpload, skipped int) {
 	}
 	switch {
 	case added == 1 && skipped == 0:
-		a.toast = "已加入上传：" + items[len(items)-1].name()
+		a.toast.Set("已加入上传：" + items[len(items)-1].name())
 	case added > 0 && skipped > 0:
-		a.toast = "已加入上传 " + strconv.Itoa(added) + " 首，" + strconv.Itoa(skipped) + " 个文件不是云盘支持的音乐"
+		a.toast.Set("已加入上传 " + strconv.Itoa(added) + " 首，" + strconv.Itoa(skipped) + " 个文件不是云盘支持的音乐")
 	case added > 0:
-		a.toast = "已加入上传 " + strconv.Itoa(added) + " 首"
+		a.toast.Set("已加入上传 " + strconv.Itoa(added) + " 首")
 	case skipped > 0:
-		a.toast = "所选文件不是云盘支持的音乐"
+		a.toast.Set("所选文件不是云盘支持的音乐")
 	default:
-		a.toast = "这些歌曲已经在上传列表里"
+		a.toast.Set("这些歌曲已经在上传列表里")
 	}
 	a.pumpUpload()
 	a.saveUploadQueue()
@@ -192,18 +192,18 @@ func (a *app) finishUpload(err error) {
 	u := q.finish()
 	switch {
 	case err == nil:
-		a.toast = "已上传到云盘：" + u.name()
+		a.toast.Set("已上传到云盘：" + u.name())
 		a.up.sentSome = true
 	case errors.Is(err, context.Canceled):
-		a.toast = "已取消上传"
+		a.toast.Set("已取消上传")
 	case errors.Is(err, os.ErrNotExist):
-		a.toast = "上传失败：找不到文件"
+		a.toast.Set("上传失败：找不到文件")
 		q.fail(u, "找不到文件")
 	case errors.Is(err, netease.ErrCloudFull):
-		a.toast = "云盘空间不足"
+		a.toast.Set("云盘空间不足")
 		q.fail(u, "云盘空间不足")
 	default:
-		a.toast = "上传失败：" + u.name()
+		a.toast.Set("上传失败：" + u.name())
 		q.fail(u, uploadReason(err))
 	}
 	a.pumpUpload()
@@ -225,7 +225,7 @@ func uploadReason(err error) string {
 // all of them for none.
 func (a *app) retryUploads(keys ...string) {
 	if n := a.up.queue.retry(keys...); n > 0 {
-		a.toast = "重新上传 " + strconv.Itoa(n) + " 首"
+		a.toast.Set("重新上传 " + strconv.Itoa(n) + " 首")
 	}
 	a.pumpUpload()
 	a.saveUploadQueue()
@@ -237,7 +237,7 @@ func (a *app) cancelUpload() {
 	if !a.up.queue.stop() {
 		return
 	}
-	a.toast = "已取消上传"
+	a.toast.Set("已取消上传")
 	a.pumpUpload()
 	a.saveUploadQueue()
 	a.redraw()
@@ -286,7 +286,7 @@ func (a *app) restoreUploadQueue() {
 		return
 	}
 	if err := migrateOldUploadQueue(a.oldUploadQueuePath(), path, a.up.user); err != nil {
-		a.toast = "旧上传列表迁移失败，已保留旧列表"
+		a.toast.Set("旧上传列表迁移失败，已保留旧列表")
 		a.redraw()
 		return
 	}
@@ -303,7 +303,7 @@ func (a *app) restoreUploadQueue() {
 	}
 	q.restore(kept.Queue, failed)
 	if len(kept.Queue) > 0 {
-		a.toast = "继续上传上次没完成的歌曲"
+		a.toast.Set("继续上传上次没完成的歌曲")
 	}
 	a.pumpUpload()
 	a.redraw()
@@ -391,6 +391,6 @@ func (a *app) leaveUploads() {
 	a.up.queue.reset()
 	a.up.sentSome = false
 	if busy {
-		a.toast = "账号已切换，已停止上传"
+		a.toast.Set("账号已切换，已停止上传")
 	}
 }

@@ -32,7 +32,7 @@ func (a *app) confirmCloudDelete(tracks []netease.Track) {
 		}
 	}
 	if len(d.tracks) == 0 {
-		a.toast = "选中的歌曲不在音乐云盘里"
+		a.toast.Set("选中的歌曲不在音乐云盘里")
 		a.redraw()
 		return
 	}
@@ -64,7 +64,7 @@ func (a *app) cloudDeleteConfirmed() {
 			}
 			d.busy = false
 			if err != nil {
-				a.toast = "删除失败，请稍后再试"
+				a.toast.Set("删除失败，请稍后再试")
 				a.redraw()
 				return
 			}
@@ -75,11 +75,11 @@ func (a *app) cloudDeleteConfirmed() {
 			a.batch = batchSelection{}
 			switch n := len(done); {
 			case n == 0:
-				a.toast = "云盘没有删除这些歌曲，请稍后再试"
+				a.toast.Set("云盘没有删除这些歌曲，请稍后再试")
 			case n < len(ids):
-				a.toast = fmt.Sprintf("已从云盘删除 %d 首，%d 首未删除", n, len(ids)-n)
+				a.toast.Set(fmt.Sprintf("已从云盘删除 %d 首，%d 首未删除", n, len(ids)-n))
 			default:
-				a.toast = fmt.Sprintf("已从云盘删除 %d 首", n)
+				a.toast.Set(fmt.Sprintf("已从云盘删除 %d 首", n))
 			}
 			// What the drive holds now, its space too, as NetEase counts it.
 			a.loadCloud(true)

@@ -94,7 +94,7 @@ func (a *app) toggleSaved(pl netease.Playlist) {
 				// Signed out or in as someone else meanwhile.
 			case err != nil:
 				a.setSaved(pl, !save, max(at, 0))
-				a.toast = "操作失败，请稍后再试"
+				a.toast.Set("操作失败，请稍后再试")
 			case save:
 				a.say("save-playlist", "已收藏")
 			default:
@@ -205,7 +205,7 @@ func (a *app) submitName() {
 			a.post(func() {
 				if err != nil {
 					a.setPlaylistName(id, old)
-					a.toast = "重命名失败，请稍后再试"
+					a.toast.Set("重命名失败，请稍后再试")
 				}
 			})
 		}()
@@ -229,7 +229,7 @@ func (a *app) playlistCreated(gen int, pl *netease.Playlist, err error, add *net
 		return
 	}
 	if err != nil {
-		a.toast = "创建歌单失败，请稍后再试"
+		a.toast.Set("创建歌单失败，请稍后再试")
 		return
 	}
 	a.naming.open = false
@@ -283,11 +283,11 @@ func (a *app) deleteChosen() {
 		a.post(func() {
 			if err != nil {
 				a.mine = slices.Insert(a.mine, min(i, len(a.mine)), pl)
-				a.toast = "删除失败，请稍后再试"
+				a.toast.Set("删除失败，请稍后再试")
 				return
 			}
 			delete(a.playlists, id)
-			a.toast = "已删除歌单"
+			a.toast.Set("已删除歌单")
 		})
 	}()
 }
@@ -309,11 +309,11 @@ func (a *app) addTo(pid int64, tr *netease.Track) {
 		a.post(func() {
 			switch {
 			case errors.Is(err, netease.ErrInPlaylist):
-				a.toast = "歌曲已在歌单中"
+				a.toast.Set("歌曲已在歌单中")
 			case err != nil:
-				a.toast = "添加失败，请稍后再试"
+				a.toast.Set("添加失败，请稍后再试")
 			default:
-				a.toast = "已添加到歌单"
+				a.toast.Set("已添加到歌单")
 				a.playlistChanged(pid)
 			}
 		})
@@ -339,7 +339,7 @@ func addableSongs(tracks []netease.Track) []int64 {
 func (a *app) addAllTo(pid int64, tracks []netease.Track) {
 	ids := addableSongs(tracks)
 	if len(ids) == 0 {
-		a.toast = "没有可以加入歌单的歌曲"
+		a.toast.Set("没有可以加入歌单的歌曲")
 		return
 	}
 	go func() {
@@ -347,11 +347,11 @@ func (a *app) addAllTo(pid int64, tracks []netease.Track) {
 		a.post(func() {
 			switch {
 			case errors.Is(err, netease.ErrInPlaylist):
-				a.toast = "这些歌曲已在歌单中"
+				a.toast.Set("这些歌曲已在歌单中")
 			case err != nil:
-				a.toast = "添加失败，请稍后再试"
+				a.toast.Set("添加失败，请稍后再试")
 			default:
-				a.toast = fmt.Sprintf("已添加 %d 首到歌单", len(ids))
+				a.toast.Set(fmt.Sprintf("已添加 %d 首到歌单", len(ids)))
 				a.playlistChanged(pid)
 			}
 		})
@@ -362,7 +362,7 @@ func (a *app) addAllTo(pid int64, tracks []netease.Track) {
 // added to, and 新建歌单; signed out, it asks the listener to sign in.
 func (a *app) addAllMenu(b ui.Element, onDark bool, tracks []netease.Track) {
 	if a.profile == nil {
-		a.toast = "登录后才能添加到歌单"
+		a.toast.Set("登录后才能添加到歌单")
 		a.openLogin()
 		return
 	}
@@ -399,7 +399,7 @@ func (a *app) removeFrom(pid int64, tr *netease.Track) {
 				if pl != nil && a.playlists[pid] == pl {
 					pl.Tracks = before
 				}
-				a.toast = "移除失败，请稍后再试"
+				a.toast.Set("移除失败，请稍后再试")
 				return
 			}
 			// The songs listed are right: only the sidebar's covers may

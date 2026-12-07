@@ -222,7 +222,7 @@ func (a *app) restoreDownloadQueue() {
 	}
 	q.restore(kept.Queue, failed)
 	if len(kept.Queue) > 0 {
-		a.toast = "继续下载上次没完成的歌曲"
+		a.toast.Set("继续下载上次没完成的歌曲")
 	}
 	a.pumpDownload()
 	a.redraw()
@@ -232,7 +232,7 @@ func (a *app) restoreDownloadQueue() {
 // none.
 func (a *app) retryDownloads(ids ...int64) {
 	if n := a.dl.queue.retry(songKeys(ids)...); n > 0 {
-		a.toast = fmt.Sprintf("重新下载 %d 首", n)
+		a.toast.Set(fmt.Sprintf("重新下载 %d 首", n))
 	}
 	a.pumpDownload()
 	a.saveDownloadQueue()

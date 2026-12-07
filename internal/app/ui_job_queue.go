@@ -2,6 +2,7 @@ package app
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 
 	s "github.com/egoist/mygo/style"
@@ -18,7 +19,87 @@ import (
 type queueWindow struct {
 	open     bool
 	selected map[string]bool // by the queue's key
-	list     *ui.ListElement[int, any]
+	// The view is made once: what the window shows follows these. shown is
+	// open, listed what it lists, and sel counts the changes to selected;
+	// the fields beside them are what the rest of the app reads as values.
+	shown  *ui.Signal[bool]
+	listed *ui.Signal[[]queueEntry]
+	sel    *ui.Signal[int]
+	list   *ui.ListElement[queueRowItem, string]
+}
+
+// openSignal is whether the window shows, as the view follows it.
+func (w *queueWindow) openSignal() *ui.Signal[bool] {
+	if w.shown == nil {
+		w.shown = ui.NewSignal(w.open)
+	}
+	return w.shown
+}
+
+// entries is what the window lists, as the view follows it.
+func (w *queueWindow) entries() *ui.Signal[[]queueEntry] {
+	if w.listed == nil {
+		w.listed = ui.NewSignalFunc([]queueEntry(nil), slices.Equal)
+	}
+	return w.listed
+}
+
+// selection counts the changes to what is chosen, for the view to follow.
+func (w *queueWindow) selection() *ui.Signal[int] {
+	if w.sel == nil {
+		w.sel = ui.NewSignal(0)
+	}
+	return w.sel
+}
+
+// changed says that what is chosen changed.
+func (w *queueWindow) changed() {
+	w.selection().Update(func(n int) int { return n + 1 })
+}
+
+// reset opens the window on entries, with nothing chosen.
+func (w *queueWindow) reset(entries []queueEntry) {
+	w.open, w.selected = true, map[string]bool{}
+	w.openSignal().Set(true)
+	w.entries().Set(entries)
+	w.changed()
+}
+
+// setOpen opens or closes the window.
+func (w *queueWindow) setOpen(open bool) {
+	w.open = open
+	w.openSignal().Set(open)
+}
+
+func (w *queueWindow) chosen(entries []queueEntry) int {
+	n := 0
+	for _, e := range entries {
+		if w.selected[e.key] {
+			n++
+		}
+	}
+	return n
+}
+
+func (w *queueWindow) all(entries []queueEntry) bool {
+	return len(entries) > 0 && w.chosen(entries) == len(entries)
+}
+
+func (w *queueWindow) selectAll(entries []queueEntry) {
+	all := w.all(entries)
+	w.selected = make(map[string]bool, len(entries))
+	if !all {
+		for _, e := range entries {
+			w.selected[e.key] = true
+		}
+	}
+	w.changed()
+}
+
+// clearSelected forgets what is chosen.
+func (w *queueWindow) clearSelected() {
+	w.selected = map[string]bool{}
+	w.changed()
 }
 
 // queueEntry is one row of a queue's window.
@@ -32,6 +113,56 @@ type queueEntry struct {
 	size   int64
 	pos    int    // 1 for the first waiting song
 	failed string // why it failed, for a song that did
+}
+
+// queueRowItem is one row of the window's list: its entry, and whether it is
+// chosen.
+type queueRowItem struct {
+	entry  queueEntry
+	chosen bool
+}
+
+// queueHead is what a window says of its queue: how many run, wait, failed.
+type queueHead struct{ active, waiting, failed int }
+
+// headOf counts the entries of a window.
+func headOf(entries []queueEntry) queueHead {
+	var h queueHead
+	for _, e := range entries {
+		switch {
+		case e.failed != "":
+			h.failed++
+		case e.active:
+			h.active++
+		case e.pos > 0:
+			h.waiting++
+		}
+	}
+	return h
+}
+
+// sub is the line under the window's title.
+func (h queueHead) sub(spec queueSpec) string {
+	sub := fmt.Sprintf("正在%s %d 首 · 等待 %d 首", spec.verb, h.active, h.waiting)
+	if h.active == 0 {
+		sub = fmt.Sprintf("等待%s %d 首", spec.verb, h.waiting)
+	}
+	if h.failed > 0 {
+		sub += fmt.Sprintf(" · 失败 %d 首", h.failed)
+	}
+	if h.active+h.waiting+h.failed == 0 {
+		sub = "当前没有" + spec.verb + "任务"
+	}
+	return sub
+}
+
+// queueFoot is what a window's foot says and offers: its rows, how many are
+// chosen, and how many failed.
+type queueFoot struct {
+	n      int
+	chosen int
+	failed int
+	all    bool
 }
 
 // queueSpec is what tells the two windows apart.
@@ -51,42 +182,6 @@ type queueSpec struct {
 	remove   func(key string)
 	cancel   func() // the chosen ones
 	clear    func()
-}
-
-func (w *queueWindow) reset() {
-	*w = queueWindow{open: true, selected: map[string]bool{}}
-}
-
-func (w *queueWindow) chosen(entries []queueEntry) int {
-	n := 0
-	for _, e := range entries {
-		if w.selected[e.key] {
-			n++
-		}
-	}
-	return n
-}
-
-func (w *queueWindow) all(entries []queueEntry) bool {
-	return len(entries) > 0 && w.chosen(entries) == len(entries)
-}
-
-func (w *queueWindow) toggle(key string) {
-	if w.selected[key] {
-		delete(w.selected, key)
-	} else {
-		w.selected[key] = true
-	}
-}
-
-func (w *queueWindow) selectAll(entries []queueEntry) {
-	all := w.all(entries)
-	w.selected = make(map[string]bool, len(entries))
-	if !all {
-		for _, e := range entries {
-			w.selected[e.key] = true
-		}
-	}
 }
 
 // queueEntries lists q as its window shows it: the job running, those
@@ -124,7 +219,7 @@ func dropChosen[T any, K jobKey[T]](q *jobQueue[T, K], w *queueWindow, stop func
 		n++
 		stop()
 	}
-	w.selected = map[string]bool{}
+	w.clearSelected()
 	return n
 }
 
@@ -133,7 +228,7 @@ func dropChosen[T any, K jobKey[T]](q *jobQueue[T, K], w *queueWindow, stop func
 func (a *app) downloadQueueCount() int { return a.dl.queue.count() }
 
 func (a *app) openDownloadQueue() {
-	a.dl.view.reset()
+	a.dl.view.reset(a.downloadQueueEntries())
 	a.redraw()
 }
 
@@ -158,7 +253,7 @@ func (a *app) cancelSelectedDownloads() {
 }
 
 func (a *app) clearDownloadQueue() {
-	a.dl.view.selected = map[string]bool{}
+	a.dl.view.clearSelected()
 	if a.dl.queue.clear() {
 		a.cancelDownload()
 	}
@@ -172,6 +267,7 @@ func (a *app) clearDownloadQueue() {
 func (a *app) removeDownload(id int64) {
 	key := strconv.FormatInt(id, 10)
 	delete(a.dl.view.selected, key)
+	a.dl.view.changed()
 	tr, how := a.dl.queue.remove(key)
 	switch how {
 	case wasRunning:
@@ -191,7 +287,7 @@ func songID(key string) int64 {
 
 // downloadQueueDialog is the queue's own window.
 func (a *app) downloadQueueDialog() {
-	a.queueDialog(&a.dl.view, a.downloadQueueEntries(), len(a.dl.queue.waiting), len(a.dl.queue.failed), queueSpec{
+	a.queueDialog(&a.dl.view, a.downloadQueueEntries, queueSpec{
 		id: "download-queue", keys: "dq", title: "下载队列", verb: "下载", noun: "队列",
 		icon: iconDownload, cancelChosen: "取消所选下载",
 		retry:    func(key string) { a.retryDownloads(songID(key)) },
@@ -210,7 +306,7 @@ func (a *app) uploadQueueCount() int {
 }
 
 func (a *app) openUploadQueue() {
-	a.up.view.reset()
+	a.up.view.reset(a.uploadQueueEntries())
 	a.redraw()
 }
 
@@ -238,7 +334,7 @@ func (a *app) cancelSelectedUploads() {
 }
 
 func (a *app) clearUploadQueue() {
-	a.up.view.selected = map[string]bool{}
+	a.up.view.clearSelected()
 	if a.up.queue.clear() {
 		a.cancelUpload()
 	}
@@ -251,6 +347,7 @@ func (a *app) clearUploadQueue() {
 // cancels it while it goes up, or forgets it once it failed.
 func (a *app) removeUpload(key string) {
 	delete(a.up.view.selected, key)
+	a.up.view.changed()
 	u, how := a.up.queue.remove(key)
 	switch how {
 	case wasRunning:
@@ -265,7 +362,7 @@ func (a *app) removeUpload(key string) {
 
 // uploadQueueDialog is the upload list's own window.
 func (a *app) uploadQueueDialog() {
-	a.queueDialog(&a.up.view, a.uploadQueueEntries(), len(a.up.queue.waiting), len(a.up.queue.failed), queueSpec{
+	a.queueDialog(&a.up.view, a.uploadQueueEntries, queueSpec{
 		id: "upload-queue", keys: "uq", title: "上传列表", verb: "上传", noun: "列表",
 		icon: iconUpload, cancelChosen: "取消所选", preparing: true,
 		add:      a.pickUploads,
@@ -277,124 +374,107 @@ func (a *app) uploadQueueDialog() {
 	})
 }
 
-// queueDialog is a queue's window.
-func (a *app) queueDialog(q *queueWindow, entries []queueEntry, waiting, failed int, spec queueSpec) {
+// queueDialog is a queue's window, following the queue while it shows.
+func (a *app) queueDialog(q *queueWindow, entries func() []queueEntry, spec queueSpec) {
 	c := ui.Current()
-	if !q.open {
-		return
-	}
-	ink := a.inkOn(false)
-	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-	sz := c.Size().Get()
-	w, h := sz.Width, sz.Height
-	active := 0
-	if len(entries) > 0 && entries[0].active {
-		active = 1
-	}
-	sub := fmt.Sprintf("正在%s %d 首 · 等待 %d 首", spec.verb, active, waiting)
-	if active == 0 {
-		sub = fmt.Sprintf("等待%s %d 首", spec.verb, waiting)
-	}
-	if failed > 0 {
-		sub += fmt.Sprintf(" · 失败 %d 首", failed)
-	}
-	if len(entries) == 0 {
-		sub = "当前没有" + spec.verb + "任务"
-	}
-	a.dialog(spec.id, 0.35, &q.open, func(panel ui.Element) {
-		// As tall as what it lists, up to what the window has room for:
-		// three songs are not lost in a tall empty pane.
-		tall := min(560, h-80)
-		panel.Style(s.Width(min(680, w-80))).Style(s.Height(min(tall, max(300, 170+float32(len(entries))*66)))).Style(s.TextColor(ink.text))
-		a.dialogPane(panel, 26, false)
-		panel.Children(func() {
-			dialogHeader(ink, spec.title, sub, func() { q.open = false })
-			fill, edge := a.cardColors()
-			// TODO(mygo 1.0): .Background(fill) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Border(edge) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderWidth(…), s.BorderColor(…), or the style s.Dynamic(func() s.Attr {…})
-			list := ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinHeight(0), s.Margin(0, 28), s.Radius(20), s.Background(fill), s.BorderWidth(0.5), s.BorderColor(edge), s.Overflow(s.Clip))
-			list.Children(func() {
-				if len(entries) == 0 {
-					ui.Column().Style(s.Grow(1), s.Align(s.Center), s.Justify(s.Center), s.Gap(8)).Children(func() {
-						// TODO(mygo 1.0): .TextColor(ink.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-						ui.Icon(spec.icon).Style(s.Width(26), s.Height(26), s.TextColor(ink.faint))
-						// TODO(mygo 1.0): .TextColor(ink.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-						ui.Text(spec.title+"是空的").Style(s.FontSize(13), s.TextColor(ink.muted))
+	open, listed, sel := q.openSignal(), q.entries(), q.selection()
+	ui.Show(open.Get, func() {
+		// The queue is read frame by frame while the window shows: its rows,
+		// the song arriving and how far, follow it.
+		ui.OnFrame(func(ui.Frame) bool {
+			if !q.open {
+				open.Set(false)
+				return false
+			}
+			listed.Set(entries())
+			return true
+		})
+		ink := a.inkOn(false)
+		size := c.Size()
+		a.dialog(spec.id, 0.35, &q.open, func(panel ui.Element) {
+			// As tall as what it lists, up to what the window has room for:
+			// three songs are not lost in a tall empty pane.
+			panel.Style(
+				s.Width(func() float32 { return min(680, size.Get().Width-80) }),
+				s.Height(func() float32 {
+					tall := min(560, size.Get().Height-80)
+					return min(tall, max(300, 170+float32(len(listed.Get()))*66))
+				}),
+				s.TextColor(ink.text),
+			)
+			a.dialogPane(panel, 26, false)
+			panel.Children(func() {
+				ui.DynamicOn(func() queueHead { return headOf(listed.Get()) }, func(h queueHead) {
+					dialogHeader(ink, spec.title, h.sub(spec), func() { q.setOpen(false) })
+				})
+				fill, edge := a.cardColors()
+				box := ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinHeight(0), s.Margin(0, 28), s.Radius(20), s.Background(fill), s.BorderWidth(0.5), s.BorderColor(edge), s.Overflow(s.Clip))
+				box.Children(func() {
+					ui.Show(func() bool { return len(listed.Get()) == 0 }, func() {
+						ui.Column().Style(s.Grow(1), s.Align(s.Center), s.Justify(s.Center), s.Gap(8)).Children(func() {
+							ui.Icon(spec.icon).Style(s.Width(26), s.Height(26), s.TextColor(ink.faint))
+							ui.Text(spec.title + "是空的").Style(s.FontSize(13), s.TextColor(ink.muted))
+						})
+					}, func() {
+						rows := ui.NewMemoFunc(func() []queueRowItem {
+							es := listed.Get()
+							sel.Get()
+							out := make([]queueRowItem, len(es))
+							for i, e := range es {
+								out[i] = queueRowItem{entry: e, chosen: q.selected[e.key]}
+							}
+							return out
+						}, slices.Equal)
+						list := ui.List(rows, func(it queueRowItem) string { return it.entry.key }, func(it queueRowItem, _ ui.ListRow) {
+							a.queueRow(q, &spec, it)
+						})
+						q.list = list
+						list.MoveAnimation(ui.Snappy).Style(s.Grow(1), s.Padding(6)).Key(spec.id + "-list")
 					})
-					return
-				}
-				// A song taken off the list, or done, leaves where it was,
-				// those after it closing up (list_leave.go).
-				list := "jobs:" + spec.id
-				keys := make([]any, len(entries))
-				for i, e := range entries {
-					keys[i] = e.key
-				}
-				leaving := a.keyedRowsLeaving(list, spec.id, keys, func(i int) any { return entries[i] }, 10)
-				for _, l := range leaving {
-					e := l.item.(queueEntry)
-					l.draw = func() { a.queueRow(q, &spec, e, -1) }
-				}
-				now := c.Now()
-				rows := make([]int, len(entries)+len(leaving))
-				for i := range rows {
-					rows[i] = i
-				}
-				built := ui.List(rows, func(n int) any {
-					return leaveKeyOf(leaving, n, func(i int) any { return entries[i].key })
-				}, func(n int, _ ui.ListRow) {
-					i, gone := leaveRow(leaving, n)
-					if gone != nil {
-						a.leaveGhost(leaving, gone, 0)
-						return
-					}
-					row := ui.Column().Key(entries[i].key)
-					if y := a.leaveShift(leaving, i, 0, now); y > 0 {
-						row.Style(s.Translate(0, y))
-					}
-					row.Children(func() { a.queueRow(q, &spec, entries[i], i) })
-					a.keyedRowLaid(list, entries[i].key, row.LayoutBounds().H)
 				})
-				q.list = built
-				built.Key(spec.id+"-list").Style(s.Grow(1), s.Padding(6))
-			})
-			chosen := q.chosen(entries)
-			dialogFooter(func() {
-				// TODO(mygo 1.0): .TextColor(ink.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				ui.Textf("共 %d 项，已选 %d 项", len(entries), chosen).Style(s.FontSize(12), s.TextColor(ink.muted), s.Grow(1))
-				if spec.add != nil {
-					settingButton(ink, "添加音乐", spec.icon, false, false).OnClick(func() { spec.add() })
-				}
-				if failed > 0 {
-					settingButton(ink, "全部重试", iconReload, false, false).OnClick(func() { spec.retryAll() })
-				}
-				label := "全选"
-				if q.all(entries) {
-					label = "取消全选"
-				}
-				settingButton(ink, label, nil, len(entries) == 0, false).OnClick(func() {
-					q.selectAll(entries)
-					a.redraw()
-				})
-				settingButton(ink, spec.cancelChosen, nil, chosen == 0, true).OnClick(func() {
-					spec.cancel()
-				})
-				settingButton(ink, "全部取消", nil, len(entries) == 0, true).OnClick(func() {
-					spec.clear()
+				ui.DynamicOn(func() queueFoot {
+					es := listed.Get()
+					sel.Get()
+					return queueFoot{n: len(es), chosen: q.chosen(es), failed: headOf(es).failed, all: q.all(es)}
+				}, func(f queueFoot) {
+					dialogFooter(func() {
+						ui.Textf("共 %d 项，已选 %d 项", f.n, f.chosen).Style(s.FontSize(12), s.TextColor(ink.muted), s.Grow(1))
+						if spec.add != nil {
+							settingButton(ink, "添加音乐", spec.icon, false, false).Key(spec.keys + "-add").OnClick(func() { spec.add() })
+						}
+						if f.failed > 0 {
+							settingButton(ink, "全部重试", iconReload, false, false).Key(spec.keys + "-retry").OnClick(func() { spec.retryAll() })
+						}
+						label := "全选"
+						if f.all {
+							label = "取消全选"
+						}
+						settingButton(ink, label, nil, f.n == 0, false).Key(spec.keys + "-all").OnClick(func() {
+							q.selectAll(listed.Peek())
+						})
+						settingButton(ink, spec.cancelChosen, nil, f.chosen == 0, true).Key(spec.keys + "-cancel").OnClick(func() {
+							spec.cancel()
+						})
+						settingButton(ink, "全部取消", nil, f.n == 0, true).Key(spec.keys + "-clear").OnClick(func() {
+							spec.clear()
+						})
+					})
 				})
 			})
 		})
 	})
 }
 
-func (a *app) queueRow(q *queueWindow, spec *queueSpec, e queueEntry, i int) {
+func (a *app) queueRow(q *queueWindow, spec *queueSpec, it queueRowItem) {
+	e := it.entry
 	pal, ink := a.pal, a.inkOn(false)
-	chosen := ui.NewSignal(q.selected[e.key])
-	row := ui.CheckboxBase(chosen).Key(i).Style(s.Height(62), s.Padding(0, 12, 0, 12), s.Gap(12), s.Radius(14), s.Align(s.Center),
+	chosen := ui.NewSignal(it.chosen)
+	row := ui.CheckboxBase(chosen).Style(s.Height(62), s.Padding(0, 12, 0, 12), s.Gap(12), s.Radius(14), s.Align(s.Center),
 		s.Hover(s.Background(pal.hover)), ui.Animate(&ui.Transition{Colors: true, Animation: motionHover})).FocusRing(false).Label(e.title)
 	row.Style(s.When(chosen.Get, s.Background(pal.accent.Alpha(0.12))))
 	row.OnChange(func() {
 		q.selected[e.key] = chosen.Get()
+		q.changed()
 		a.redraw()
 	})
 	row.Children(func() {
@@ -402,16 +482,13 @@ func (a *app) queueRow(q *queueWindow, spec *queueSpec, e queueEntry, i int) {
 		if e.cover != "" {
 			a.cover(e.cover, 96, 36, 8).Style(s.NoShrink(true))
 		} else {
-			// TODO(mygo 1.0): .Background(pal.press) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Row().Style(s.Width(36), s.Height(36), s.NoShrink(true), s.Radius(8), s.Background(pal.press), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
-				// TODO(mygo 1.0): .TextColor(ink.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Icon(iconNote).Style(s.Width(16), s.Height(16), s.TextColor(ink.faint))
 			})
 		}
 		ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinWidth(0), s.Gap(3)).Children(func() {
 			ui.Text(e.title).Style(s.FontSize(13), s.FontWeight(600), s.SingleLine(true))
 			ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
-				// TODO(mygo 1.0): .TextColor(ink.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(e.sub).Style(s.FontSize(11.5), s.TextColor(ink.muted), s.SingleLine(true), s.Grow(1), s.Shrink(1), s.MinWidth(0))
 				status, color := fmt.Sprintf("等待中 · 第 %d 位", e.pos), ink.faint
 				switch {
@@ -425,7 +502,6 @@ func (a *app) queueRow(q *queueWindow, spec *queueSpec, e queueEntry, i int) {
 						status += " / " + sizeText(e.size)
 					}
 				}
-				// TODO(mygo 1.0): .TextColor(color) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(status).Style(s.FontSize(10.5), s.TextColor(color), s.SingleLine(true), s.Shrink(1), s.MinWidth(0), s.MaxWidth(260))
 			})
 			if e.active {
@@ -433,7 +509,6 @@ func (a *app) queueRow(q *queueWindow, spec *queueSpec, e queueEntry, i int) {
 				if e.size > 0 {
 					share = min(float32(e.done)/float32(e.size), 1)
 				}
-				// TODO(mygo 1.0): .Background(pal.press) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				bar := ui.Box().Style(s.Grow(1), s.MinWidth(40), s.Height(4), s.Radius(4), s.Background(pal.press))
 				bar.Draw(func(p *ui.Painter, r ui.Rect) {
 					if share > 0 {
@@ -443,7 +518,7 @@ func (a *app) queueRow(q *queueWindow, spec *queueSpec, e queueEntry, i int) {
 			}
 		})
 		if e.failed != "" {
-			iconButton(iconReload, 13, ink.muted, "重新"+spec.verb).OnClick(func() {
+			iconButton(iconReload, 13, ink.muted, "重新"+spec.verb).Key("retry").OnClick(func() {
 				spec.retry(e.key)
 			})
 		}
@@ -454,8 +529,7 @@ func (a *app) queueRow(q *queueWindow, spec *queueSpec, e queueEntry, i int) {
 		case e.failed != "":
 			label = "不再" + spec.verb
 		}
-		// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
-		iconButton(iconX, 13, ink.muted, label).OnClick(func() {
+		iconButton(iconX, 13, ink.muted, label).Key("remove").OnClick(func() {
 			spec.remove(e.key)
 		})
 	})

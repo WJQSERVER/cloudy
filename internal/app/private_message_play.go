@@ -93,11 +93,11 @@ func (a *app) privatePlayAnswered(req *privatePlayRequest, tracks []netease.Trac
 		return
 	}
 	if err != nil {
-		a.toast = "分享载入失败，请稍后再试"
+		a.toast.Set("分享载入失败，请稍后再试")
 		return
 	}
 	if len(tracks) == 0 {
-		a.toast = "此分享暂无可播放的歌曲"
+		a.toast.Set("此分享暂无可播放的歌曲")
 		return
 	}
 	playable := false
@@ -105,7 +105,7 @@ func (a *app) privatePlayAnswered(req *privatePlayRequest, tracks []netease.Trac
 		playable = playable || t.Playable()
 	}
 	if !playable {
-		a.toast = "此分享中的歌曲暂不可播放"
+		a.toast.Set("此分享中的歌曲暂不可播放")
 		return
 	}
 	a.playList(tracks, false)

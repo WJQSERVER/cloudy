@@ -78,13 +78,13 @@ func (a *app) downloadAll(tracks []netease.Track) {
 	}
 	switch {
 	case queued == 0 && have > 0 && have == len(tracks):
-		a.toast = "这些歌都已经下载过了"
+		a.toast.Set("这些歌都已经下载过了")
 	case queued == 0:
-		a.toast = "没有可下载的歌曲"
+		a.toast.Set("没有可下载的歌曲")
 	case skipped > 0:
-		a.toast = fmt.Sprintf("已加入 %d 首下载，跳过 %d 首", queued, skipped)
+		a.toast.Set(fmt.Sprintf("已加入 %d 首下载，跳过 %d 首", queued, skipped))
 	default:
-		a.toast = fmt.Sprintf("已加入 %d 首下载", queued)
+		a.toast.Set(fmt.Sprintf("已加入 %d 首下载", queued))
 	}
 	a.pumpDownload()
 	a.saveDownloadQueue()
@@ -129,9 +129,9 @@ func (a *app) setLikedAll(tracks []netease.Track, like bool) {
 	}
 	if len(ids) == 0 {
 		if like {
-			a.toast = "这些歌曲都已经在我喜欢的音乐里"
+			a.toast.Set("这些歌曲都已经在我喜欢的音乐里")
 		} else {
-			a.toast = "这些歌曲都不在我喜欢的音乐里"
+			a.toast.Set("这些歌曲都不在我喜欢的音乐里")
 		}
 		a.redraw()
 		return
@@ -144,7 +144,7 @@ func (a *app) setLikedAll(tracks []netease.Track, like bool) {
 	if !like {
 		doing, done = "正在取消喜欢 %d 首…", "已取消喜欢 %d 首"
 	}
-	a.toast = fmt.Sprintf(doing, len(ids))
+	a.toast.Set(fmt.Sprintf(doing, len(ids)))
 	gen, ends := a.accountGen, a.loginEnds()
 	go func() {
 		failed, reason := 0, ""
@@ -186,11 +186,11 @@ func (a *app) setLikedAll(tracks []netease.Track, like bool) {
 			}
 			a.likeBatches--
 			if failed == 0 {
-				a.toast = fmt.Sprintf(done, len(ids))
+				a.toast.Set(fmt.Sprintf(done, len(ids)))
 			} else if reason != "" {
-				a.toast = fmt.Sprintf("操作完成，%d 首失败：%s", failed, reason)
+				a.toast.Set(fmt.Sprintf("操作完成，%d 首失败：%s", failed, reason))
 			} else {
-				a.toast = fmt.Sprintf("操作完成，%d 首失败", failed)
+				a.toast.Set(fmt.Sprintf("操作完成，%d 首失败", failed))
 			}
 		})
 	}()
@@ -212,11 +212,11 @@ func (a *app) addAllToQueue(tracks []netease.Track) {
 	added := a.pl.AddToQueue(add)
 	switch {
 	case added == 0:
-		a.toast = "这些歌曲已经在播放队列里"
+		a.toast.Set("这些歌曲已经在播放队列里")
 	case skipped > 0:
-		a.toast = fmt.Sprintf("已加入 %d 首到播放队列，跳过 %d 首", added, skipped)
+		a.toast.Set(fmt.Sprintf("已加入 %d 首到播放队列，跳过 %d 首", added, skipped))
 	default:
-		a.toast = fmt.Sprintf("已加入 %d 首到播放队列", added)
+		a.toast.Set(fmt.Sprintf("已加入 %d 首到播放队列", added))
 	}
 	a.redraw()
 }

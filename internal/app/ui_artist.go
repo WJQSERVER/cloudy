@@ -315,7 +315,7 @@ func (a *app) toggleFollow(id int64) {
 			switch {
 			case err != nil:
 				ar.Followed = !follow
-				a.toast = "操作失败，请稍后再试"
+				a.toast.Set("操作失败，请稍后再试")
 			case follow:
 				a.say("follow", "已关注")
 			default:

@@ -103,7 +103,7 @@ func TestTogetherFollowsTheOther(t *testing.T) {
 	}
 
 	// The first state of a room is taken quietly.
-	a.toast = ""
+	a.toast.Set("")
 	a.togetherPlay(&together.Follow{Command: true, Song: 3, Playing: true}, nil, true)
 	if a.pl.Current().ID != 3 || a.toast != "" {
 		t.Fatalf("playing %d, said %q; want 3, nothing said", a.pl.Current().ID, a.toast)

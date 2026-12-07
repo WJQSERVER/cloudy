@@ -19,6 +19,7 @@ type suggestState struct {
 	gen     uint64 // changes even when the same query is typed again
 	query   string // what they are for
 	items   *ui.Signal[[]suggestion]
+	field   *ui.Signal[string] // the search field's text
 	loading bool
 	failed  bool
 	timer   *time.Timer // waiting for typing to pause
@@ -31,6 +32,16 @@ func (a *app) suggestSignals() *suggestState {
 		s.items = ui.NewSignalFunc[[]suggestion](nil, nil)
 	}
 	return s
+}
+
+// fieldSig is the search field's text, made as first asked for: what is
+// typed sets a.query, and choosing elsewhere sets it back.
+func (a *app) fieldSig() *ui.Signal[string] {
+	s := a.suggestSignals()
+	if s.field == nil {
+		s.field = ui.NewSignal(a.query)
+	}
+	return s.field
 }
 
 // suggestion is a page a query may be after: a song's search, or an
@@ -70,7 +81,7 @@ func (a *app) dismissSuggestions() {
 	if s.timer != nil {
 		s.timer.Stop()
 	}
-	*s = suggestState{gen: s.gen + 1, items: s.items}
+	*s = suggestState{gen: s.gen + 1, items: s.items, field: s.field}
 }
 
 // suggestionList is the first ten suggestions, the kinds in the order
@@ -119,7 +130,7 @@ func searchButton(color style.Color, on func() bool) ui.Element {
 // before.
 func (a *app) searchField() {
 	p := a.pal
-	q := ui.NewSignal(a.query)
+	q := a.fieldSig()
 	ui.Watch(q.Get, func(v, _ string) { a.query = v })
 	on := func() bool { return strings.TrimSpace(q.Get()) != "" }
 	field := ui.Row().Style(style.Height(34), style.Padding(0, 12, 0, 7), style.Gap(7), style.Radius(17), style.Align(style.Center), style.Margin(0, 0, 14, 0))
@@ -148,6 +159,9 @@ func (a *app) searchField() {
 				ui.Animate(&ui.Transition{Pose: true, Opacity: true, Animation: growOpen}),
 			)
 			panel.Children(func() {
+				// The panel shows while it has rows to show: the query's,
+				// which is no option, or the suggestions'.
+				cb.Empty(func() {})
 				a.suggestList(q, s.items, func(key, value, label string) ui.Element {
 					it := cb.Item(value).Label(label)
 					it.OnClick(func() { a.choose(key, q.Peek()) })
@@ -176,7 +190,9 @@ func (a *app) searchField() {
 
 // choose goes where the option chosen in the search field's popup goes.
 func (a *app) choose(key, q string) {
+	field := a.fieldSig()
 	if h, ok := strings.CutPrefix(key, "history:"); ok {
+		field.Set(h)
 		a.query = h
 		a.search(h)
 		return
@@ -190,10 +206,14 @@ func (a *app) choose(key, q string) {
 			continue
 		}
 		if sg.route.page == pageSearch {
+			field.Set(sg.route.query)
 			a.query = sg.route.query
 			a.searchFor(sg.route)
 			return
 		}
+		// The field keeps the query, not the suggestion's name the
+		// option set.
+		field.Set(q)
 		a.rememberSearch(q)
 		a.dismissSuggestions()
 		a.open(sg.route)
@@ -214,8 +234,11 @@ type suggestShown struct {
 // button clearing the searches before.
 func (a *app) suggestList(q *ui.Signal[string], items *ui.Signal[[]suggestion], option func(key, value, label string) ui.Element, clear func()) func(body ui.Element) {
 	p := a.pal
+	rowStyle := func(el ui.Element) ui.Element {
+		return el.Style(style.MinHeight(36), style.Padding(6, 10), style.Gap(10), style.Radius(14), style.Align(style.Center))
+	}
 	row := func(key, value, label string) ui.Element {
-		return option(key, value, label).Style(style.MinHeight(36), style.Padding(6, 10), style.Gap(10), style.Radius(14), style.Align(style.Center))
+		return rowStyle(option(key, value, label))
 	}
 	return func(body ui.Element) {
 		body.Children(func() {
@@ -232,8 +255,9 @@ func (a *app) suggestList(q *ui.Signal[string], items *ui.Signal[[]suggestion], 
 				}
 			})
 			ui.Show(func() bool { return q.Get() != "" }, func() {
-				// The query first, which Enter searches as typed.
-				row("query", q.Peek(), "搜索").Children(func() {
+				// The query first, which Enter searches as typed. It is no
+				// option, so the arrows go to the suggestions.
+				rowStyle(ui.Row().Role(ui.RoleButton).Label("搜索").OnClick(func() { a.search(q.Peek()) })).Children(func() {
 					ui.Icon(iconSearch).Style(style.Width(13), style.Height(13), style.TextColor(p.muted))
 					ui.Text(func() string { return "搜索“" + q.Get() + "”" }).Style(style.FontSize(13), style.FontWeight(500), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
 				})

@@ -177,7 +177,7 @@ func (a *app) shortcutEditorDialog() {
 					s.recording.Set("")
 					s.err.Set("")
 					shortcutsGen.Set(shortcutsGen.Peek() + 1)
-					a.toast = "已恢复默认全局快捷键"
+					a.toast.Set("已恢复默认全局快捷键")
 					a.redraw()
 				})
 				ui.Spacer()
@@ -284,11 +284,11 @@ func (a *app) recordShortcut(ev ui.KeyEvent) bool {
 	shortcutsGen.Set(shortcutsGen.Peek() + 1)
 	switch {
 	case !a.settings.GlobalKeys:
-		a.toast = "已保存；打开全局快捷键后生效"
+		a.toast.Set("已保存；打开全局快捷键后生效")
 	case a.keys.bound[act.id] == "":
-		a.toast = "已保存，但组合键被其他软件占用"
+		a.toast.Set("已保存，但组合键被其他软件占用")
 	default:
-		a.toast = "已设置 " + act.label + "：" + keyLabel(keys)
+		a.toast.Set("已设置 " + act.label + "：" + keyLabel(keys))
 	}
 	a.redraw()
 	return true
@@ -406,10 +406,10 @@ func (a *app) setShortcutOff(act shortcutAction, off bool) {
 			a.settings.Shortcuts = map[string]string{}
 		}
 		a.settings.Shortcuts[act.id] = shortcutOff
-		a.toast = "已禁用「" + act.label + "」的快捷键"
+		a.toast.Set("已禁用「" + act.label + "」的快捷键")
 	} else {
 		delete(a.settings.Shortcuts, act.id)
-		a.toast = "已启用「" + act.label + "」的快捷键"
+		a.toast.Set("已启用「" + act.label + "」的快捷键")
 	}
 	a.settings.save()
 	a.applyGlobalKeys()

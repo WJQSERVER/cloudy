@@ -198,6 +198,7 @@ func (a *app) deskPill(body ui.Element, fill style.Color, align style.Alignment)
 		body.Repaint()
 	})
 	body.Draw(func(p *ui.Painter, r ui.Rect) {
+		a.desk.bodyAt = r
 		ww, hh := w.Peek(), h.Peek()
 		x := r.X + (r.W-ww)/2
 		switch align {

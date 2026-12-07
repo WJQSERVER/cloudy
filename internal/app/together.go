@@ -761,7 +761,7 @@ func (a *app) togetherCrossfade() time.Duration {
 func (a *app) openTogether(tr *netease.Track) {
 	t := &a.together
 	if a.profile == nil {
-		a.toast = "登录后才能一起听"
+		a.toast.Set("登录后才能一起听")
 		a.openLogin()
 		return
 	}

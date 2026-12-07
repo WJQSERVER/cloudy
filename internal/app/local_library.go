@@ -201,12 +201,12 @@ func (a *app) addLibraryFolder(dir string) {
 	}
 	dir = filepath.Clean(dir)
 	if folderRoot(dir) {
-		a.toast = "不能把整块磁盘当作音乐文件夹，请选择其中的文件夹"
+		a.toast.Set("不能把整块磁盘当作音乐文件夹，请选择其中的文件夹")
 		a.redraw()
 		return
 	}
 	if info, err := os.Stat(dir); err != nil || !info.IsDir() {
-		a.toast = "无法打开这个文件夹"
+		a.toast.Set("无法打开这个文件夹")
 		a.redraw()
 		return
 	}
@@ -214,7 +214,7 @@ func (a *app) addLibraryFolder(dir string) {
 	for _, have := range a.settings.LocalFolders {
 		switch {
 		case pathWithin(have, dir):
-			a.toast = "这个文件夹已经在本地音乐里了"
+			a.toast.Set("这个文件夹已经在本地音乐里了")
 			a.redraw()
 			return
 		case pathWithin(dir, have):
@@ -225,7 +225,7 @@ func (a *app) addLibraryFolder(dir string) {
 	}
 	a.settings.LocalFolders = append(kept, dir)
 	a.changed()
-	a.toast = "已添加文件夹，正在读取：" + filepath.Base(dir)
+	a.toast.Set("已添加文件夹，正在读取：" + filepath.Base(dir))
 	a.libraryFoldersChanged()
 }
 
@@ -236,7 +236,7 @@ func (a *app) removeLibraryFolder(dir string) {
 		return downloadPathKey(d) == downloadPathKey(dir)
 	})
 	a.changed()
-	a.toast = "已从本地音乐移除：" + filepath.Base(dir) + "（文件不会被删除）"
+	a.toast.Set("已从本地音乐移除：" + filepath.Base(dir) + "（文件不会被删除）")
 	a.libraryFoldersChanged()
 }
 

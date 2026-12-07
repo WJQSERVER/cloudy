@@ -55,7 +55,7 @@ func (a *app) dislikeDaily(song netease.Track) {
 		a.pl.Next()
 	}
 	a.daily = slices.Delete(slices.Clone(a.daily), at, at+1)
-	a.toast = "已减少推荐：" + song.Name
+	a.toast.Set("已减少推荐：" + song.Name)
 	a.redraw()
 	go func() {
 		next, ok, err := dailyDislike(song.ID)
@@ -68,7 +68,7 @@ func (a *app) dislikeDaily(song netease.Track) {
 func (a *app) dailyReplaced(at int, next netease.Track, ok bool, err error) {
 	switch {
 	case err != nil:
-		a.toast = "没能告诉网易云：" + err.Error()
+		a.toast.Set("没能告诉网易云：" + err.Error())
 	case ok && !slices.ContainsFunc(a.daily, func(d netease.Track) bool { return d.ID == next.ID }):
 		a.daily = slices.Insert(slices.Clone(a.daily), min(at, len(a.daily)), next)
 	}

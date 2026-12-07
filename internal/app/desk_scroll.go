@@ -27,18 +27,18 @@ const (
 // deskScrollLine is the line m sliding past the room as it is sung at pos.
 func (a *app) deskScrollLine(m deskMain, pos time.Duration, look deskLook) ui.Element {
 	l := a.deskScrollLay(m, look, pos)
-	want := l.sung - deskRoom*deskScrollLead
-	off, moving := a.deskSlide(m.text, want, l.run, deskRoom)
+	off, _ := a.deskSlide(m.text, l.sung-deskRoom*deskScrollLead, l.run, deskRoom)
 	slide := ui.NewSignal(off)
-	if moving {
-		// The slide eases on toward the singing, a frame at a time, and
-		// stops asking for frames once it rests.
-		ui.OnFrame(func(ui.Frame) bool {
-			o, moving := a.deskSlide(m.text, want, l.run, deskRoom)
-			slide.Set(o)
-			return moving
-		})
-	}
+	// The slide follows the singing a frame at a time, for as long as the
+	// line shows: the line changes remount it, and frames come only while
+	// the window shows.
+	ui.OnFrame(func(f ui.Frame) bool {
+		lay := a.deskScrollLay(m, look, a.lyricNowOn(&a.deskClock, f.Now, a.pl))
+		o, _ := a.deskSlide(m.text, lay.sung-deskRoom*deskScrollLead, lay.run, deskRoom)
+		slide.Set(o)
+		a.deskSlider.room, a.deskSlider.run = ui.Rect{W: deskRoom, H: lay.h}, lay.run
+		return true
+	})
 	// The room the line shows in is the one it is given, as tall as it is.
 	a.deskSlider.room, a.deskSlider.run = ui.Rect{W: deskRoom, H: l.h}, l.run
 	holder := ui.Box().Key("line")
@@ -203,10 +203,12 @@ func (a *app) deskFadeAsOne() bool {
 // tests that draw it.
 var deskEffectAlways bool
 
-// deskNoteGPU has e note, as it paints, whether the lyrics paint on the GPU.
+// deskNoteGPU has e note, as it paints, whether the lyrics paint on the GPU,
+// and where the line's room lies in the window.
 func (a *app) deskNoteGPU(e ui.Element) {
-	e.Draw(func(p *ui.Painter, _ ui.Rect) {
+	e.Draw(func(p *ui.Painter, r ui.Rect) {
 		a.desk.gpu, a.desk.gpuKnown = p.Accelerated(), true
+		a.deskSlider.room = r
 	})
 }
 
@@ -356,35 +358,38 @@ func (a *app) deskScrollColumn(m deskMain, chars []rune, colors []style.Color, p
 		}
 		return tall
 	}
-	sung := float32(0)
-	if len(m.words) > 0 {
-		r := 0
-		for _, wd := range m.words {
-			n := len([]rune(wd.Text))
-			switch {
-			case pos >= wd.End:
-				sung = y(r+n-1, 1)
-			case pos >= wd.Start && n > 0:
-				lit := wordLit(wd, pos) * float32(n)
-				k := min(int(lit), n-1)
-				sung = y(r+k, lit-float32(k))
+	sungAt := func(pos time.Duration) float32 {
+		sung := float32(0)
+		if len(m.words) > 0 {
+			r := 0
+			for _, wd := range m.words {
+				n := len([]rune(wd.Text))
+				switch {
+				case pos >= wd.End:
+					sung = y(r+n-1, 1)
+				case pos >= wd.Start && n > 0:
+					lit := wordLit(wd, pos) * float32(n)
+					k := min(int(lit), n-1)
+					sung = y(r+k, lit-float32(k))
+				}
+				r += n
 			}
-			r += n
+		} else if m.end > m.at {
+			sung = tall * clamp01(float32(pos-m.at)/float32(m.end-m.at))
 		}
-	} else if m.end > m.at {
-		sung = tall * clamp01(float32(pos-m.at)/float32(m.end-m.at))
+		return sung
 	}
-	off, moving := a.deskSlide(m.text, sung-room*deskScrollLead, run, room)
+	off, _ := a.deskSlide(m.text, sungAt(pos)-room*deskScrollLead, run, room)
 	slideOff := ui.NewSignal(off)
-	if moving {
-		// The slide eases on toward the singing, a frame at a time, and
-		// stops asking for frames once it rests.
-		ui.OnFrame(func(ui.Frame) bool {
-			o, moving := a.deskSlide(m.text, sung-room*deskScrollLead, run, room)
-			slideOff.Set(o)
-			return moving
-		})
-	}
+	// The slide follows the singing a frame at a time, for as long as the
+	// line shows: the line changes remount it, and frames come only while
+	// the window shows.
+	ui.OnFrame(func(f ui.Frame) bool {
+		p := a.lyricNowOn(&a.deskClock, f.Now, a.pl)
+		o, _ := a.deskSlide(m.text, sungAt(p)-room*deskScrollLead, run, room)
+		slideOff.Set(o)
+		return true
+	})
 	wide := m.size * deskStep
 	a.deskSlider.room, a.deskSlider.run = ui.Rect{W: wide, H: room}, run
 	holder := ui.Box().Key("column")

@@ -456,7 +456,7 @@ func (a *app) materialGroup(k *settingsKit) {
 					s.MenuPlain, s.DialogPlain, s.AnalysisPlain = false, false, false
 					a.leavePowerSaver()
 					if a.chosenAccent() != "" {
-						a.toast = "已改用封面色背景，所选主题色将不再显示"
+						a.toast.Set("已改用封面色背景，所选主题色将不再显示")
 					}
 				}
 				a.changed()
@@ -495,7 +495,7 @@ func (a *app) materialGroup(k *settingsKit) {
 				return func() {
 					a.leavePowerSaver()
 					if *on && a.chosenAccent() != "" {
-						a.toast = "已改用封面色背景，所选主题色将不再显示"
+						a.toast.Set("已改用封面色背景，所选主题色将不再显示")
 					}
 				}
 			}
@@ -520,7 +520,7 @@ func (a *app) materialGroup(k *settingsKit) {
 				s.MenuLiquid, s.DialogLiquid = new(!s.frosted(sceneMenu)), new(!s.frosted(sceneDialog))
 				s.GlobalGlass, s.SidebarGlass, s.MainGlass, s.LiquidGlass, s.GlassPanels = false, true, true, true, true
 				s.MenuPlain, s.DialogPlain, s.AnalysisPlain = false, false, false
-				a.toast = "已关闭全局液态玻璃"
+				a.toast.Set("已关闭全局液态玻璃")
 			}
 			glassKind := func(key, label string, scene glassScene, glazed bool, pick func(i int)) {
 				i := 0

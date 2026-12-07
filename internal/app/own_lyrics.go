@@ -120,7 +120,7 @@ func (a *app) pickOwnLyrics(t netease.Track) {
 		}
 		msg, ok := keepOwnLyrics(dir, t, paths[0])
 		a.post(func() {
-			a.toast = msg
+			a.toast.Set(msg)
 			if ok {
 				a.lyricsChanged(t)
 			}
@@ -156,7 +156,7 @@ func (a *app) dropOwnLyrics(t netease.Track) {
 			log.Printf("own lyrics: %v", err)
 		}
 	}
-	a.toast = "已恢复歌曲原来的歌词"
+	a.toast.Set("已恢复歌曲原来的歌词")
 	a.lyricsChanged(t)
 }
 

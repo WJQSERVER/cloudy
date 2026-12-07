@@ -447,7 +447,7 @@ func (a *app) menuGroups(groups [][]menuAction, slot float32, ink paneInk) {
 			row := a.menuRowIn(act, act.sub != nil, slot, ink)
 			row.OnClick(func() {
 				if act.locked != "" {
-					a.toast = act.locked
+					a.toast.Set(act.locked)
 					return
 				}
 				if act.sub != nil {

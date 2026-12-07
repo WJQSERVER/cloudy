@@ -292,7 +292,7 @@ func (a *app) likeAnswered(gen int, id int64, like bool, err error) {
 	if e == nil {
 		if err != nil {
 			a.setLiked(id, !like)
-			a.toast = likeFailed(err, "操作失败，请稍后再试")
+			a.toast.Set(likeFailed(err, "操作失败，请稍后再试"))
 		}
 		return
 	}
@@ -332,6 +332,6 @@ func (a *app) programLikeAnswered(gen int, id int64, like bool, err error) {
 	}
 	if err != nil {
 		a.setProgramLiked(id, !like)
-		a.toast = "操作失败，请稍后再试"
+		a.toast.Set("操作失败，请稍后再试")
 	}
 }

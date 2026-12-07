@@ -162,7 +162,7 @@ func (a *app) sleepNow() {
 	a.setSleep(0)
 	if a.pl.Playing() {
 		a.pl.TogglePlay()
-		a.toast = "定时结束，已暂停播放"
+		a.toast.Set("定时结束，已暂停播放")
 	}
 }
 

@@ -78,7 +78,7 @@ func droppedTracks(paths []string, artDir string) (tracks []netease.Track, other
 // dropped alone was all there was to skip to, and played again.
 func (a *app) playDropped(tracks []netease.Track, other int) {
 	if len(tracks) == 0 {
-		a.toast = "没有找到支持的音频文件"
+		a.toast.Set("没有找到支持的音频文件")
 		a.redraw()
 		return
 	}
@@ -97,6 +97,6 @@ func (a *app) playDropped(tracks []netease.Track, other int) {
 	if other > 0 {
 		msg += fmt.Sprintf("（已跳过 %d 个不支持的文件）", other)
 	}
-	a.toast = msg
+	a.toast.Set(msg)
 	a.redraw()
 }

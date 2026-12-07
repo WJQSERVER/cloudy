@@ -198,16 +198,21 @@ func (a *app) view() {
 		ui.Shortcut(0, ui.KeySpace, a.pl.TogglePlay)
 		a.seekKeys()
 	}
-	if a.toast != "" {
+	// As it is set: the view runs once, so it cannot read it later.
+	ui.Watch(a.toast.Get, func(t, _ string) {
+		if t == "" {
+			return
+		}
 		if a.toastAs != "" {
 			// What it says replaces what the last of its kind said, in
 			// its place, rather than stacking over it.
-			c.AddToast(ui.Toast{ID: a.toastAs, Title: a.toast})
+			c.AddToast(ui.Toast{ID: a.toastAs, Title: t})
 		} else {
-			c.Toast(a.toast)
+			c.Toast(t)
 		}
-		a.toast, a.toastAs = "", ""
-	}
+		a.toast.Set("")
+		a.toastAs = ""
+	})
 	a.settleQueueTakeOut()
 	a.syncWindows()
 }
@@ -997,7 +1002,8 @@ func (a *app) askPlaylist(id int64) {
 // mode chosen: turned again, the next toast takes the place of the last
 // one about it, rather than stacking over it.
 func (a *app) say(what, msg string) {
-	a.toast, a.toastAs = msg, "state:"+what
+	a.toast.Set(msg)
+	a.toastAs = "state:" + what
 }
 
 func firstPlayable(tracks []netease.Track) int {

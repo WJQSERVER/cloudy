@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"os"
+
+	"github.com/egoist/mygo/ui"
 )
 
 // jobQueue holds jobs of one kind, the songs downloading or going up to the
@@ -24,6 +26,24 @@ type jobQueue[T any, K jobKey[T]] struct {
 	gen      int // bumped as a job starts or stops: a stale job's results are dropped
 	failed   []failedJob[T]
 	restored bool // the queue left at the last quit was picked up
+	// rev counts the changes to the queue, for the view to follow what it
+	// shows of it: made as the view first reads it.
+	rev *ui.Signal[int]
+}
+
+// revision counts the changes to the queue, as the view follows them.
+func (q *jobQueue[T, K]) revision() *ui.Signal[int] {
+	if q.rev == nil {
+		q.rev = ui.NewSignal(0)
+	}
+	return q.rev
+}
+
+// touch says the queue changed, for what follows it.
+func (q *jobQueue[T, K]) touch() {
+	if q.rev != nil {
+		q.rev.Set(q.rev.Peek() + 1)
+	}
 }
 
 // jobKey names a job's song, as a zero-size type so that a jobQueue works
@@ -83,6 +103,7 @@ func (q *jobQueue[T, K]) add(it T) bool {
 	}
 	q.dropFailed(key)
 	q.waiting = append(q.waiting, it)
+	q.touch()
 	return true
 }
 
@@ -109,11 +130,13 @@ func (q *jobQueue[T, K]) run(it T, post, progressPost func(func()), work func(ct
 	gen := q.gen
 	ctx, cancel := context.WithCancel(context.Background())
 	q.cancel = cancel
+	q.touch()
 	go func() {
 		end := work(ctx, func(done, size int64) {
 			progressPost(func() {
 				if gen == q.gen && q.running != nil {
 					q.done, q.size = done, size
+					q.touch()
 				}
 			})
 		})
@@ -132,6 +155,7 @@ func (q *jobQueue[T, K]) finish() T {
 		it = *q.running
 	}
 	q.running, q.cancel = nil, nil
+	q.touch()
 	return it
 }
 
@@ -146,6 +170,7 @@ func (q *jobQueue[T, K]) stop() bool {
 	}
 	q.gen++
 	q.running, q.cancel = nil, nil
+	q.touch()
 	return true
 }
 
@@ -156,10 +181,12 @@ func (q *jobQueue[T, K]) fail(it T, reason string) {
 	for i, f := range q.failed {
 		if q.key(f.item) == key {
 			q.failed[i] = failedJob[T]{it, reason}
+			q.touch()
 			return
 		}
 	}
 	q.failed = append(q.failed, failedJob[T]{it, reason})
+	q.touch()
 }
 
 // dropFailed forgets that the songs of keys failed, or all for none.
@@ -170,6 +197,9 @@ func (q *jobQueue[T, K]) dropFailed(keys ...string) {
 		if len(keys) > 0 && !want[q.key(f.item)] {
 			kept = append(kept, f)
 		}
+	}
+	if len(kept) != len(q.failed) {
+		q.touch()
 	}
 	q.failed = kept
 }
@@ -191,6 +221,9 @@ func (q *jobQueue[T, K]) retry(keys ...string) int {
 		}
 	}
 	q.failed = kept
+	if n > 0 {
+		q.touch()
+	}
 	return n
 }
 
@@ -199,6 +232,7 @@ func (q *jobQueue[T, K]) unqueue(key string) (T, bool) {
 	for i, it := range q.waiting {
 		if q.key(it) == key {
 			q.waiting = append(q.waiting[:i], q.waiting[i+1:]...)
+			q.touch()
 			return it, true
 		}
 	}
@@ -237,6 +271,7 @@ func (q *jobQueue[T, K]) remove(key string) (T, int) {
 // the caller stops it.
 func (q *jobQueue[T, K]) clear() bool {
 	q.waiting, q.failed = nil, nil
+	q.touch()
 	return q.running != nil
 }
 
@@ -262,6 +297,9 @@ func (q *jobQueue[T, K]) drop(chosen map[string]bool) (n int, running bool) {
 		}
 	}
 	q.failed = failed
+	if n > 0 {
+		q.touch()
+	}
 	return n, q.running != nil && chosen[q.key(*q.running)]
 }
 
@@ -282,6 +320,7 @@ func (q *jobQueue[T, K]) restore(items []T, failed []failedJob[T]) {
 	for _, it := range items {
 		q.add(it)
 	}
+	q.touch()
 }
 
 // reset stops the job running and forgets the queue, to pick up another
@@ -290,6 +329,7 @@ func (q *jobQueue[T, K]) reset() {
 	q.stop()
 	q.waiting, q.failed = nil, nil
 	q.restored = false
+	q.touch()
 }
 
 func keySet(keys []string) map[string]bool {

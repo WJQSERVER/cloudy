@@ -175,7 +175,7 @@ func (a *app) toggleSubscribe(d *podcastData) {
 				} else {
 					pod.SubCount++
 				}
-				a.toast = "操作失败，请稍后再试"
+				a.toast.Set("操作失败，请稍后再试")
 			case sub:
 				tab.subscribed(pod)
 				a.say("subscribe", "已订阅")

@@ -306,7 +306,8 @@ func TestPrivateInboxScheduleAndWindowLifecycle(t *testing.T) {
 	}
 
 	// 2) Unfocused visible (second monitor) slows to 60s and suppresses Toast.
-	a.toast, a.toastAs = "", ""
+	a.toast.Set("")
+	a.toastAs = ""
 	ws.focused = false
 	a.privateWindowBlur(now)
 	if due, ok := a.privateInboxDue(in); !ok || due.Sub(now) != privateBlurInterval {

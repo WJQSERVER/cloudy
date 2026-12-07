@@ -92,7 +92,7 @@ func (a *app) loadPageImage() {
 			g.path, g.blur, g.failed = path, blur, err != nil
 			if err != nil {
 				g.bmp = nil
-				a.toast = "背景图片读取失败，请换一张"
+				a.toast.Set("背景图片读取失败，请换一张")
 				return
 			}
 			b := img.Bounds()
