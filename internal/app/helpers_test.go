@@ -21,6 +21,7 @@ func newTestApp() *app {
 		pageScroll: ui.NewScrollState(), listScroll: ui.NewScrollState(),
 		navScroll: ui.NewScrollState(), lyricScroll: ui.NewScrollState(),
 		accountOpen: ui.NewSignal(false),
+		plView:      newPlView(),
 		// The F11 bubble showed long ago, not to count in what tests see.
 		fullHintAt: time.Unix(1, 0),
 	}

@@ -80,14 +80,24 @@ func TestBackKeepsPlaylistSearch(t *testing.T) {
 	pl := route{page: pagePlaylist, id: 1}
 	ar := route{page: pageArtist, id: 42}
 	a.route = pl
-	a.plView = plView{route: pl, query: "周杰伦", sort: 2}
+	a.plView = func() plView {
+		v := newPlView()
+		v.route = pl
+		v.query.Set("周杰伦")
+		v.sort.Set(2)
+		return v
+	}()
 	a.pageScroll.ScrollTo(a.pageScroll.X(), 120)
 	a.pushHistory(a.route)
 	a.keepPage()
 	a.route = ar
-	a.plView = plView{route: ar}
+	a.plView = func() plView {
+		v := newPlView()
+		v.route = ar
+		return v
+	}()
 	a.restorePage(pl)
-	if a.plView.route != pl || a.plView.query != "周杰伦" || a.plView.sort != 2 {
+	if a.plView.route != pl || a.plView.query.Get() != "周杰伦" || a.plView.sort.Get() != 2 {
 		t.Fatalf("back: %+v, want the search kept", a.plView)
 	}
 	if a.restoreY != 120 {
@@ -102,8 +112,8 @@ func TestBackKeepsPlaylistSearch(t *testing.T) {
 	}
 	a.plView = plView{}
 	a.restorePage(pl)
-	if a.plView.query != "" {
-		t.Errorf("a page not to go back to kept its search %q", a.plView.query)
+	if a.plView.query.Get() != "" {
+		t.Errorf("a page not to go back to kept its search %q", a.plView.query.Get())
 	}
 }
 

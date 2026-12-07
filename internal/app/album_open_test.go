@@ -32,7 +32,7 @@ func TestAlbumOpensAndComesBack(t *testing.T) {
 		}
 	}
 	settle()
-	a.plView.sort = sortAlbum
+	a.plView.sort.Set(sortAlbum)
 	settle()
 	if !a.albumGridShown() {
 		t.Fatal("the albums do not show as a grid")
@@ -93,7 +93,7 @@ func TestAlbumSortAgain(t *testing.T) {
 	a.listShown(tracks)
 	v := &a.plView
 	for _, sort := range []int{sortAlbum, 0, sortAlbum} {
-		v.sort = sort
+		v.sort.Set(sort)
 		a.listShown(tracks)
 	}
 	if len(v.all) != 2 || len(v.groups) != 2 {

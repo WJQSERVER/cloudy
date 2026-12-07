@@ -17,7 +17,9 @@ func (a *app) startOrder(pl *netease.Playlist) {
 	a.batch = batchSelection{on: true, order: true, playlist: pl.ID, selected: map[int64]bool{}}
 	// In the playlist's own order, all of it.
 	v := &a.plView
-	v.sort, v.query, v.album = 0, "", ""
+	v.sort.Set(0)
+	v.query.Set("")
+	v.album.Set("")
 	a.orderGlide = 4
 	a.redraw()
 }

@@ -16,10 +16,17 @@ import (
 
 // plView is how a list of songs is looked at: what it is searched for and how
 // it is sorted, for as long as its page stays open.
+// newPlView is a playlist view with the signals it follows.
+func newPlView() plView {
+	return plView{query: ui.NewSignal(""), sort: ui.NewSignal(0), album: ui.NewSignal("")}
+}
+
 type plView struct {
 	route route
-	query string
-	sort  int
+	// The search, the order and the album chosen, which the page follows as
+	// they change.
+	query *ui.Signal[string]
+	sort  *ui.Signal[int]
 	// What these gave last, sorting and searching a thousand songs being more
 	// than a frame should do each time.
 	of      *netease.Track
@@ -28,9 +35,9 @@ type plView struct {
 	sorted  int
 	tracks  []netease.Track
 	matched bool
-	whole   []netease.Track // the list searched, whose songs tracks are
-	album   string          // the album chosen in the album index, by albumKey: only its songs show
-	only    string          // the album the songs shown were kept to
+	whole   []netease.Track    // the list searched, whose songs tracks are
+	album   *ui.Signal[string] // the album chosen in the album index, by albumKey: only its songs show
+	only    string             // the album the songs shown were kept to
 	// groups are the albums the songs shown fall in, sorted by album; all,
 	// those of every song matched, for the album index.
 	groups, all []albumGroup
@@ -268,17 +275,20 @@ func albumKey(t *netease.Track) string {
 func (a *app) listShown(tracks []netease.Track) []netease.Track {
 	v := &a.plView
 	if v.route != a.route {
-		*v = plView{route: a.route}
+		v.route = a.route
+		v.query.Set("")
+		v.sort.Set(0)
+		v.album.Set("")
 	}
-	q := strings.ToLower(strings.TrimSpace(v.query))
-	if len(tracks) == 0 || q == "" && v.sort == 0 {
+	q := strings.ToLower(strings.TrimSpace(v.query.Get()))
+	if len(tracks) == 0 || q == "" && v.sort.Get() == 0 {
 		// What was sorted before goes with its groups: sorted by album
 		// again, it was found here without them, and the switch and the
 		// album index were gone (the user, 1.3.2-test.4).
 		v.groups, v.all, v.matched = nil, nil, false
 		return tracks
 	}
-	if v.matched && v.of == &tracks[0] && v.n == len(tracks) && v.asked == q && v.sorted == v.sort && v.only == v.album {
+	if v.matched && v.of == &tracks[0] && v.n == len(tracks) && v.asked == q && v.sorted == v.sort.Get() && v.only == v.album.Get() {
 		return v.tracks
 	}
 	var out []netease.Track
@@ -290,16 +300,16 @@ func (a *app) listShown(tracks []netease.Track) []netease.Track {
 	a.sortShown(out)
 	v.groups, v.all = nil, nil
 	switch {
-	case v.sort == sortAlbum && a.route.page != pageAlbum:
+	case v.sort.Get() == sortAlbum && a.route.page != pageAlbum:
 		v.all = albumGroups(out)
-	case v.sort == sortArtist && a.route.page != pageArtist:
+	case v.sort.Get() == sortArtist && a.route.page != pageArtist:
 		v.all = artistGroups(out)
 	}
 	if v.all != nil {
 		v.groups = v.all
 		// Kept to the album chosen in the index, if the songs matched have it.
-		if v.album != "" {
-			if k := slices.IndexFunc(v.all, func(g albumGroup) bool { return g.key == v.album }); k >= 0 {
+		if v.album.Get() != "" {
+			if k := slices.IndexFunc(v.all, func(g albumGroup) bool { return g.key == v.album.Get() }); k >= 0 {
 				g := v.all[k]
 				out = out[g.start : g.start+g.n]
 				g.start = 0
@@ -307,14 +317,14 @@ func (a *app) listShown(tracks []netease.Track) []netease.Track {
 			}
 		}
 	}
-	v.of, v.n, v.asked, v.sorted, v.tracks, v.matched, v.only = &tracks[0], len(tracks), q, v.sort, out, true, v.album
+	v.of, v.n, v.asked, v.sorted, v.tracks, v.matched, v.only = &tracks[0], len(tracks), q, v.sort.Get(), out, true, v.album.Get()
 	v.whole = tracks
 	return out
 }
 
 // sortShown sorts tracks as the list is sorted.
 func (a *app) sortShown(tracks []netease.Track) {
-	switch a.plView.sort {
+	switch a.plView.sort.Get() {
 	case 1:
 		slices.SortStableFunc(tracks, func(x, y netease.Track) int { return strings.Compare(x.Name, y.Name) })
 	case 2:
@@ -328,13 +338,31 @@ func (a *app) sortShown(tracks []netease.Track) {
 	}
 }
 
+// listKey is what the song list follows: the search, the order and the
+// album chosen.
+type listKey struct {
+	query string
+	sort  int
+	album string
+}
+
 // toolRows lists tracks as trackRows does, with listTools under the header,
-// and footer, if any, after them.
+// and footer, if any, after them, made again as the search, the order or
+// the album chosen changes.
 func (a *app) toolRows(tracks []netease.Track, covers bool, header func(), footer ...func()) {
 	c := ui.Current()
 	if a.plView.route == a.route {
 		a.albumMoved(c.Now())
 	}
+	ui.DynamicOn(func() listKey {
+		return listKey{a.plView.query.Get(), a.plView.sort.Get(), a.plView.album.Get()}
+	}, func(listKey) {
+		a.toolRowsNow(tracks, covers, header, footer...)
+	})
+}
+
+// toolRowsNow lists the rows of toolRows, as it is now.
+func (a *app) toolRowsNow(tracks []netease.Track, covers bool, header func(), footer ...func()) {
 	shown := a.listShown(tracks)
 	var foot []func()
 	if len(shown) == 0 && len(tracks) > 0 {
@@ -465,7 +493,7 @@ func (a *app) queueShown(tracks []netease.Track, i int) ([]netease.Track, int) {
 	v := &a.plView
 	searched := v.matched && v.route == a.route && v.asked != "" &&
 		len(v.tracks) == len(tracks) && &v.tracks[0] == &tracks[0]
-	kept := v.album != "" && len(v.groups) == 1 && v.groups[0].key == v.album
+	kept := v.album.Get() != "" && len(v.groups) == 1 && v.groups[0].key == v.album.Get()
 	if !searched || kept {
 		return tracks, i
 	}
@@ -637,7 +665,7 @@ func (a *app) listTools(tracks, shown []netease.Track) {
 			// How long they play is known once all are loaded.
 			line = fmt.Sprintf("共 %d 首 · 已加载 %d 首", all, len(tracks))
 		}
-		if strings.TrimSpace(v.query) != "" {
+		if strings.TrimSpace(v.query.Get()) != "" {
 			line = fmt.Sprintf("找到 %d 首", len(shown))
 		}
 		// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
@@ -658,8 +686,8 @@ func (a *app) listTools(tracks, shown []netease.Track) {
 		field := ui.Row().Style(mygostyle.Width(210), mygostyle.Height(32), mygostyle.Padding(0, 12, 0, 12), mygostyle.Gap(7), mygostyle.Radius(999), mygostyle.Align(mygostyle.Center))
 		field.Children(func() {
 			ui.Icon(iconSearch).Style(mygostyle.Width(13), mygostyle.Height(13), mygostyle.TextColor(p.muted))
-			query := ui.NewSignal(v.query)
-			ui.Watch(query.Get, func(q, _ string) { v.query = q })
+			query := ui.NewSignal(v.query.Get())
+			ui.Watch(query.Get, func(q, _ string) { v.query.Set(q) })
 			in := ui.TextInputBase(query)
 			in.Placeholder("在列表内搜索").Key("filter").Ref(&a.filterBox)
 			in.Label("在列表内搜索")
@@ -673,26 +701,26 @@ func (a *app) listTools(tracks, shown []netease.Track) {
 			clear := iconButton(iconX, 11, p.muted, "清除搜索").Style(mygostyle.Width(20), mygostyle.Height(20))
 			clear.OnClick(func() {
 				query.Set("")
-				v.query = ""
+				v.query.Set("")
 			})
 		})
 		sort := ui.ButtonBase().Key("sort").Style(mygostyle.Height(32), mygostyle.Padding(0, 12, 0, 12), mygostyle.Gap(6), mygostyle.Radius(999), mygostyle.Align(mygostyle.Center), mygostyle.Background(p.hover), mygostyle.Hover(mygostyle.Background(p.press))).FocusRing(false).Label("排序")
 		sort.Style(ui.Animate(&ui.Transition{Colors: true, Animation: ui.Animation{Duration: 100 * time.Millisecond}}))
 		sort.Children(func() {
-			ui.Text(plSorts[v.sort]).Style(mygostyle.FontSize(12.5), mygostyle.SingleLine(true))
+			ui.Text(plSorts[v.sort.Get()]).Style(mygostyle.FontSize(12.5), mygostyle.SingleLine(true))
 			// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Icon(iconDown).Style(mygostyle.Width(12), mygostyle.Height(12), mygostyle.TextColor(p.muted))
 		})
 		if len(v.all) > 1 {
 			a.albumIndexButton(v)
-			if v.sort == sortAlbum && a.albumGridPage() && !open {
+			if v.sort.Get() == sortAlbum && a.albumGridPage() && !open {
 				a.albumViewSwitch()
 			}
 		}
 		sort.OnClick(func() {
 			acts := make([]menuAction, len(plSorts))
 			for i, label := range plSorts {
-				acts[i] = menuAction{label: label, checked: i == v.sort, do: func() { v.sort = i }}
+				acts[i] = menuAction{label: label, checked: i == v.sort.Get(), do: func() { v.sort.Set(i) }}
 			}
 			a.menuBelow(sort, false, [][]menuAction{acts}, nil)
 		})

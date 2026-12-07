@@ -23,7 +23,7 @@ func (a *app) keepPage() {
 	r := a.route
 	k := pageKeep{route: r, pageY: a.pageScroll.Y()}
 	if v := &a.plView; v.route == r {
-		k.query, k.sort, k.album = v.query, v.sort, v.album
+		k.query, k.sort, k.album = v.query.Get(), v.sort.Get(), v.album.Get()
 		k.indexOpen, k.indexQuery = v.indexOpen, v.indexQuery
 	}
 	if a.scrolled == r && a.trackList != nil {
@@ -45,6 +45,9 @@ func (a *app) restorePage(r route) {
 		return
 	}
 	k := a.keeps[i]
-	a.plView = plView{route: r, query: k.query, sort: k.sort, album: k.album, indexOpen: k.indexOpen, indexQuery: k.indexQuery}
+	a.plView.route, a.plView.indexOpen, a.plView.indexQuery = r, k.indexOpen, k.indexQuery
+	a.plView.query.Set(k.query)
+	a.plView.sort.Set(k.sort)
+	a.plView.album.Set(k.album)
 	a.restoreY, a.keepRow = k.pageY, k.row
 }

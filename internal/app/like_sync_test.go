@@ -51,7 +51,13 @@ func TestUnlikeKeepsPlaylistAndScroll(t *testing.T) {
 	defer func() { likeSong = old }()
 	a, pl := likedTestPage()
 	original := slices.Clone(pl.Tracks)
-	a.plView = plView{route: a.route, query: "歌曲", sort: 1}
+	a.plView = func() plView {
+		v := newPlView()
+		v.route = a.route
+		v.query.Set("歌曲")
+		v.sort.Set(1)
+		return v
+	}()
 	tt := ui.NewTester(a.view, 1200, 800)
 	tt.Frame()
 	tt.Advance(time.Second)
@@ -85,7 +91,7 @@ func TestUnlikeKeepsPlaylistAndScroll(t *testing.T) {
 	if a.playlists[99] != pl || a.loadingPl[99] || len(pl.Tracks) != 79 || a.liked[id] {
 		t.Fatal("unlike emptied or reloaded the page instead of removing one row")
 	}
-	if after < first-1 || after > first+1 || a.plView.query != "歌曲" || a.plView.sort != 1 {
+	if after < first-1 || after > first+1 || a.plView.query.Get() != "歌曲" || a.plView.sort.Get() != 1 {
 		t.Fatalf("lost scroll/search/sort: before=%d after=%d", first, after)
 	}
 	a.likeAnswered(a.accountGen, id, false, errors.New("offline"))

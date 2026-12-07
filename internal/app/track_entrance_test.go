@@ -179,7 +179,12 @@ func TestTrackVisibleEntranceGroupsAndOff(t *testing.T) {
 	a.playlists[11] = &netease.Playlist{ID: 11, Name: "Grouped Playlist", Tracks: tracks, TrackCount: len(tracks)}
 	a.route = r
 	a.pageDir = 1
-	a.plView = plView{route: r, sort: sortAlbum}
+	a.plView = func() plView {
+		v := newPlView()
+		v.route = r
+		v.sort.Set(sortAlbum)
+		return v
+	}()
 
 	var probeIdx int
 	var probeShown float32

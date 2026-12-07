@@ -14,7 +14,13 @@ import (
 // are dragged together, and 完成 leaves it with the order kept.
 func TestOrderMode(t *testing.T) {
 	a, calls, answers := orderTestApp(t)
-	a.plView = plView{route: a.route, sort: 1, query: "歌"}
+	a.plView = func() plView {
+		v := newPlView()
+		v.route = a.route
+		v.sort.Set(1)
+		v.query.Set("歌")
+		return v
+	}()
 	tt := ui.NewTester(a.view, 1200, 900)
 	tick := func(n int) {
 		for range n {
@@ -31,7 +37,7 @@ func TestOrderMode(t *testing.T) {
 		t.Fatalf("%v: %q", err, tt.Texts())
 	}
 	tick(90)
-	if !a.ordering(10) || a.plView.sort != 0 || a.plView.query != "" {
+	if !a.ordering(10) || a.plView.sort.Get() != 0 || a.plView.query.Get() != "" {
 		t.Fatalf("ordering %v, list %+v", a.ordering(10), a.plView)
 	}
 	for _, s := range []string{"歌曲 1", "歌曲 2"} {

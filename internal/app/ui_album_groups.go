@@ -120,10 +120,10 @@ func (a *app) albumIndexButton(v *plView) {
 					ui.ScrollView().Key("album-index-list").Style(s.MaxHeight(max(min(menuTallest, a.winHeight()-200), 150)), s.Gap(1)).Children(func() {
 						if q == "" {
 							all, unit := "全部专辑", "张"
-							if v.sort == sortArtist {
+							if v.sort.Get() == sortArtist {
 								all, unit = "全部歌手", "位"
 							}
-							a.albumRow(ink, all, fmt.Sprintf("%d %s", len(v.all), unit), "", v.album == "", true).OnClick(func() {
+							a.albumRow(ink, all, fmt.Sprintf("%d %s", len(v.all), unit), "", v.album.Get() == "", true).OnClick(func() {
 								a.chooseAlbum(v, "")
 							})
 						}
@@ -133,7 +133,7 @@ func (a *app) albumIndexButton(v *plView) {
 								continue
 							}
 							found++
-							a.albumRow(ink, g.name, fmt.Sprintf("%s · %d 首", g.artist, g.n), g.cover, g.key == v.album, false).OnClick(func() {
+							a.albumRow(ink, g.name, fmt.Sprintf("%s · %d 首", g.artist, g.n), g.cover, g.key == v.album.Get(), false).OnClick(func() {
 								a.chooseAlbum(v, g.key)
 							})
 						}
@@ -159,7 +159,7 @@ func (a *app) albumIndexButton(v *plView) {
 
 // indexName names the index of a list's groups: of its albums or artists.
 func indexName(v *plView) string {
-	if v.sort == sortArtist {
+	if v.sort.Get() == sortArtist {
 		return "歌手目录"
 	}
 	return "专辑目录"
@@ -167,7 +167,7 @@ func indexName(v *plView) string {
 
 // indexSearch is what the search of the index finds.
 func indexSearch(v *plView) string {
-	if v.sort == sortArtist {
+	if v.sort.Get() == sortArtist {
 		return "搜索歌手"
 	}
 	return "搜索专辑或歌手"

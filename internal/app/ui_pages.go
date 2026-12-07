@@ -607,7 +607,7 @@ func (a *app) trackRowsGrouped(tracks []netease.Track, groups []albumGroup, cove
 	rowAt := func(i int) {
 		if i == 0 {
 			// An album opening or closing: the head comes in with the rows.
-			head := ui.Column().Key(listView{album: a.plView.album})
+			head := ui.Column().Key(listView{album: a.plView.album.Get()})
 			a.albumHeadIn(head)
 			head.Children(func() {
 				a.startMark()
@@ -756,7 +756,7 @@ func (a *app) trackRowsGrouped(tracks []netease.Track, groups []albumGroup, cove
 			rowAt(0)
 			return
 		}
-		view := ui.Column().Key(listView{grid, a.plView.album})
+		view := ui.Column().Key(listView{grid, a.plView.album.Get()})
 		if y := a.leaveShift(leaving, i, 0, now); y > 0 {
 			view.Style(style.Translate(0, y))
 		}

@@ -22,7 +22,7 @@ import (
 // albumOpen is the album the list is opened to, if one is.
 func (a *app) albumOpen() (albumGroup, bool) {
 	v := &a.plView
-	if v.sort != sortAlbum || v.album == "" || !a.albumGridPage() || len(v.groups) != 1 || v.groups[0].key != v.album {
+	if v.sort.Get() != sortAlbum || v.album.Get() == "" || !a.albumGridPage() || len(v.groups) != 1 || v.groups[0].key != v.album.Get() {
 		return albumGroup{}, false
 	}
 	return v.groups[0], true
@@ -34,15 +34,19 @@ func (a *app) albumOpen() (albumGroup, bool) {
 // the list builds its rows, from the state it would swap.
 func (a *app) openAlbum(key, cover string, from ui.Rect) {
 	a.plView.move = &albumMove{key: key, cover: cover, from: from}
+	// Taken now: the list it reads is mounted, and the album's signal
+	// builds the page again.
+	a.albumMoved(time.Now())
 	a.redraw()
 }
 
 // closeAlbum goes back from the album open to the albums, as they were.
 func (a *app) closeAlbum() {
-	if a.plView.album != "" {
+	if a.plView.album.Get() != "" {
 		// Where the head's cover is now, for it to fly back from: the frame
 		// that closes it builds no head.
 		a.plView.move = &albumMove{from: a.headAt}
+		a.albumMoved(time.Now())
 		a.redraw()
 	}
 }
@@ -67,9 +71,9 @@ func (a *app) albumMoved(now time.Time) {
 	}
 	v.move, v.indexOpen = nil, false
 	switch {
-	case m.key == v.album:
+	case m.key == v.album.Get():
 	case m.key != "":
-		if v.album == "" {
+		if v.album.Get() == "" {
 			// The albums as they show, to come back to: the first row the
 			// list counts is under the bar over it, the next at its top.
 			if first, _ := a.trackList.Visible(); first > 0 {
@@ -78,7 +82,7 @@ func (a *app) albumMoved(now time.Time) {
 				v.backRow = 0
 			}
 		}
-		v.album = m.key
+		v.album.Set(m.key)
 		a.trackList.ScrollTo(0, s.Start)
 		a.albumSlide(48, now)
 		if m.cover != "" && m.from.W > 0 && a.motion == motionFull {
@@ -86,7 +90,7 @@ func (a *app) albumMoved(now time.Time) {
 		}
 	default:
 		g, open := a.albumOpen()
-		v.album = ""
+		v.album.Set("")
 		a.trackList.ScrollTo(max(0, v.backRow), s.Start)
 		v.backRow = 0
 		a.albumSlide(-48, now)

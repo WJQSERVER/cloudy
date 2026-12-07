@@ -22,7 +22,7 @@ import (
 // asked for it.
 func (a *app) albumGridShown() bool {
 	v := &a.plView
-	return a.settings.AlbumGrid && a.albumGridPage() && v.sort == sortAlbum && v.album == "" && len(v.all) > 1 && !a.rowsBatchActive()
+	return a.settings.AlbumGrid && a.albumGridPage() && v.sort.Get() == sortAlbum && v.album.Get() == "" && len(v.all) > 1 && !a.rowsBatchActive()
 }
 
 // albumGridPage reports whether this page can show its albums as a grid:

@@ -176,7 +176,7 @@ func TestAlbumChosenInIndex(t *testing.T) {
 	tracks := []netease.Track{song("1", "X"), song("2", "Y"), song("3", "X")}
 	a.listShown(tracks)
 	v := &a.plView
-	v.sort = sortAlbum
+	v.sort.Set(sortAlbum)
 	if got := a.listShown(tracks); len(got) != 3 || len(v.all) != 2 {
 		t.Fatalf("%d songs, %d albums", len(got), len(v.all))
 	}
@@ -274,7 +274,7 @@ func TestArtistGroups(t *testing.T) {
 	}
 	tracks := []netease.Track{song("1", "B", "x"), song("2", "A", "y"), song("3", "B", "z")}
 	a.listShown(tracks)
-	a.plView.sort = sortArtist
+	a.plView.sort.Set(sortArtist)
 	a.listShown(tracks)
 	g := a.plView.groups
 	if len(g) != 2 || g[0].name != "A" || g[1].n != 2 || g[1].artist != "2 张专辑" {
@@ -333,7 +333,7 @@ func TestLocalPage(t *testing.T) {
 	if !tt.HasText("本地音乐") || len(a.lib.tracks) != 1 {
 		t.Fatalf("%d songs listed", len(a.lib.tracks))
 	}
-	a.plView.sort = sortArtist
+	a.plView.sort.Set(sortArtist)
 	tt.Frame()
 	if !tt.HasText("1 张专辑 · 1 首 · 1 分钟") {
 		t.Error("no title over the artist's songs")

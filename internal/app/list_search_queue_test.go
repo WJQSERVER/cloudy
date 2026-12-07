@@ -36,9 +36,15 @@ func TestSearchedSongPlaysInItsList(t *testing.T) {
 	} {
 		a := newTestApp()
 		a.route = route{page: pagePlaylist, id: 1}
-		a.plView = plView{route: a.route, query: tc.query, sort: tc.sort}
+		a.plView = func() plView {
+			v := newPlView()
+			v.route = a.route
+			v.query.Set(tc.query)
+			v.sort.Set(tc.sort)
+			return v
+		}()
 		if tc.album {
-			a.plView.album = albumKey(&list[0])
+			a.plView.album.Set(albumKey(&list[0]))
 		}
 		shown := a.listShown(list)
 		q, at := a.queueShown(shown, tc.pick)
@@ -64,7 +70,12 @@ func TestClickOnSearchedSongQueuesTheList(t *testing.T) {
 	a.settings = defaultSettings()
 	a.route = route{page: pagePlaylist, id: 1}
 	list := []netease.Track{{ID: 1, Name: "晴天", LocalPath: "a"}, {ID: 2, Name: "稻香", LocalPath: "b"}}
-	a.plView = plView{route: a.route, query: "稻香"}
+	a.plView = func() plView {
+		v := newPlView()
+		v.route = a.route
+		v.query.Set("稻香")
+		return v
+	}()
 	a.playPicked(a.queueShown(a.listShown(list), 0))
 	if q := a.pl.Queue(); len(q) != 2 || a.pl.Current() == nil || a.pl.Current().ID != 2 {
 		t.Errorf("queue of %d, playing %v", len(q), a.pl.Current())

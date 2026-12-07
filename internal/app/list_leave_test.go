@@ -165,7 +165,7 @@ func TestPlaylistSongLeaves(t *testing.T) {
 		t.Errorf("after: leaving %d, the next song at %v, want %v", len(a.leaves["tracks"]), now.Y, was.Y)
 	}
 	// Sorted again, nothing leaves.
-	a.plView.sort = 1
+	a.plView.sort.Set(1)
 	tt.Frame()
 	tt.Frame()
 	if len(a.leaves["tracks"]) != 0 {

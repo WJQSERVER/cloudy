@@ -495,6 +495,7 @@ func Run() error {
 		lyricScroll: ui.NewScrollState(),
 		radar:       radarState{open: ui.NewSignal(false)},
 		accountOpen: ui.NewSignal(false),
+		plView:      newPlView(),
 	}
 	// One Cloudy at a time: launched again, it shows the window of the one
 	// running, from the tray too, and goes. An update starts the new

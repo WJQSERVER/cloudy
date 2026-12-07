@@ -158,15 +158,16 @@ func TestNotOrderable(t *testing.T) {
 	if a.orderable(tracks) == nil {
 		t.Fatal("their own cannot be ordered")
 	}
-	a.plView.sort = 1
+	a.plView.sort.Set(1)
 	if a.orderable(tracks) != nil {
 		t.Error("sorted by name")
 	}
-	a.plView.sort, a.plView.query = 0, "歌"
+	a.plView.sort.Set(0)
+	a.plView.query.Set("歌")
 	if a.orderable(tracks) != nil {
 		t.Error("searched")
 	}
-	a.plView.query = ""
+	a.plView.query.Set("")
 	a.mine = a.mine[:1]
 	if a.orderable(tracks) != nil {
 		t.Error("not theirs")

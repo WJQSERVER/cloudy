@@ -49,7 +49,7 @@ func (a *app) orderable(tracks []netease.Track) *netease.Playlist {
 		return nil
 	}
 	v := &a.plView
-	if v.sort != 0 || v.album != "" || strings.TrimSpace(v.query) != "" {
+	if v.sort.Get() != 0 || v.album.Get() != "" || strings.TrimSpace(v.query.Get()) != "" {
 		return nil
 	}
 	pl := a.playlists[a.route.id]
