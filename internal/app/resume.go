@@ -157,8 +157,8 @@ func (a *app) findResumeList() {
 		r.from, r.songs = 0, nil
 		return
 	}
-	if a.route.page == pagePlaylist {
-		pl := a.playlists[a.route.id]
+	if a.route.Get().page == pagePlaylist {
+		pl := a.playlists[a.route.Get().id]
 		sameSong := func(x, y netease.Track) bool { return x.ID == y.ID }
 		if pl != nil && slices.EqualFunc(a.pl.Queue(), pl.Tracks, sameSong) {
 			r.from, r.songs = pl.ID, songIDs(pl.Tracks)

@@ -47,7 +47,7 @@ func TestNowPlayingRestoresTransparentSidebar(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if a.route.page != pageRecent {
+	if a.route.Get().page != pageRecent {
 		t.Fatal("restored sidebar navigation did not handle the click")
 	}
 }

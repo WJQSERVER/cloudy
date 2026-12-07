@@ -80,8 +80,8 @@ func TestPlaylistCreatedForEarlierLogin(t *testing.T) {
 	a.playlistCreated(a.accountGen, &netease.Playlist{ID: 9}, nil, &netease.Track{ID: 1}, nil)
 	select {
 	case pid := <-added:
-		if pid != 9 || len(a.mine) != 1 || a.route.id != 9 {
-			t.Fatalf("added to %d, mine %d, route %+v", pid, len(a.mine), a.route)
+		if pid != 9 || len(a.mine) != 1 || a.route.Get().id != 9 {
+			t.Fatalf("added to %d, mine %d, route %+v", pid, len(a.mine), a.route.Get())
 		}
 	case <-time.After(3 * time.Second):
 		t.Fatal("the song was not added to the playlist made for it")

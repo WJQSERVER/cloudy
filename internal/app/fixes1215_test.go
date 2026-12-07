@@ -35,7 +35,7 @@ func TestDownloadTracksKept(t *testing.T) {
 // it shows: its page, under no Now Playing, or its queue's window.
 func TestJobProgressShown(t *testing.T) {
 	a := newTestApp()
-	a.route.page = pageDownloads
+	a.route.Set(func() route { r := a.route.Get(); r.page = pageDownloads; return r }())
 	if !a.downloadProgressShown() || a.uploadProgressShown() {
 		t.Error("on the downloads page")
 	}
@@ -48,7 +48,7 @@ func TestJobProgressShown(t *testing.T) {
 		t.Error("in the queue's window")
 	}
 	a.nowPlaying, a.dl.view.open = false, false
-	a.route.page = pageCloud
+	a.route.Set(func() route { r := a.route.Get(); r.page = pageCloud; return r }())
 	if a.downloadProgressShown() || !a.uploadProgressShown() {
 		t.Error("on the cloud drive's page")
 	}

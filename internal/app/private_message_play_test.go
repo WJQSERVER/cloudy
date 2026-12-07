@@ -104,7 +104,7 @@ func TestPrivateCoverPlayInteraction(t *testing.T) {
 	}
 	_ = tt.Click("播放分享专辑")
 	a.playPrivateMedia(netease.PrivateMessageMedia{Kind: "album", ID: 88})
-	if calls.Load() != 1 || a.dm.play != req || a.dm.selected != 90002 || a.dm.chats[90002].sending || a.route.page == pageUser {
+	if calls.Load() != 1 || a.dm.play != req || a.dm.selected != 90002 || a.dm.chats[90002].sending || a.route.Get().page == pageUser {
 		t.Fatal("play click repeated or triggered a chat/profile action")
 	}
 	a.privatePlayAnswered(req, nil, errors.New("offline"))

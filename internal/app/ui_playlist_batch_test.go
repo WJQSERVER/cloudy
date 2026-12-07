@@ -27,7 +27,7 @@ func TestPlaylistDetailsMenu(t *testing.T) {
 	}
 	pl.Creator.UserID, pl.Creator.Nickname = 99, "网易云音乐"
 	a.playlists[42] = pl
-	a.route = route{page: pagePlaylist, id: 42}
+	a.route.Set(route{page: pagePlaylist, id: 42})
 	tt := ui.NewTester(a.view, 1200, 800)
 	tt.Frame()
 	if err := tt.Click("歌单详情"); err != nil {
@@ -64,7 +64,7 @@ func TestPlaylistBatchInPage(t *testing.T) {
 	pl := &netease.Playlist{ID: 42, Name: "热歌榜", TrackCount: 2, Tracks: []netease.Track{{ID: 1, Name: "一"}, {ID: 2, Name: "二"}}}
 	pl.Creator.UserID, pl.Creator.Nickname = 99, "网易云音乐"
 	a.playlists[42] = pl
-	a.route = route{page: pagePlaylist, id: 42}
+	a.route.Set(route{page: pagePlaylist, id: 42})
 	tt := ui.NewTester(a.view, 1200, 800)
 	tt.Frame()
 	if err := tt.Click("歌单详情"); err != nil {
@@ -124,7 +124,7 @@ func TestPlaylistBatchShiftRange(t *testing.T) {
 	}
 	pl.Creator.UserID = 99
 	a.playlists[42] = pl
-	a.route = route{page: pagePlaylist, id: 42}
+	a.route.Set(route{page: pagePlaylist, id: 42})
 	tt := ui.NewTester(a.view, 1200, 900)
 	tt.Frame()
 	a.startBatch(pl)
@@ -179,7 +179,7 @@ func TestPlaylistBatchInlineDownload(t *testing.T) {
 	pl := &netease.Playlist{ID: 42, Name: "热歌榜", TrackCount: 2, Tracks: []netease.Track{{ID: 1, Name: "一"}, {ID: 2, Name: "二"}}}
 	pl.Creator.UserID = 99
 	a.playlists[42] = pl
-	a.route = route{page: pagePlaylist, id: 42}
+	a.route.Set(route{page: pagePlaylist, id: 42})
 	old := fetchDownload
 	fetchDownload = func(ctx context.Context, tr netease.Track, level, dir string, _ download.Layout, progress download.Progress) (download.Item, error) {
 		<-ctx.Done()
@@ -302,7 +302,7 @@ func TestLikedPlaylistBatch(t *testing.T) {
 	pl.Creator.UserID = 1
 	a.playlists[99] = pl
 	a.liked = map[int64]bool{1: true, 2: true}
-	a.route = route{page: pagePlaylist, id: 99}
+	a.route.Set(route{page: pagePlaylist, id: 99})
 	tt := ui.NewTester(a.view, 1200, 800)
 	tt.Frame()
 	if err := tt.Click("歌单详情"); err != nil {

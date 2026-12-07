@@ -222,7 +222,7 @@ func TestPageImageFrames(t *testing.T) {
 			sideGlass bool
 		}{{"none", false, false, 0, true}, {"sharp", true, false, 0, true}, {"sharp-70", true, false, 0.7, true}, {"blur", true, true, 0, true}} {
 			a := playerBarLayoutApp()
-			a.route = route{page: pageHome}
+			a.route.Set(route{page: pageHome})
 			if c.pic {
 				withPageImage(t, a, pic, c.blur)
 				a.settings.PageImageShow = c.show

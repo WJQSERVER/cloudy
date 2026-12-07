@@ -46,7 +46,7 @@ func TestExitHeartMode(t *testing.T) {
 	a.profile = &netease.Profile{UserID: 1, Nickname: "听众"}
 	a.pl.Cue([]netease.Track{{ID: 1, Name: "晚风"}, {ID: 2, Name: "推荐的歌"}})
 	a.pl.AttachRadio(heartRadio, func(got func([]netease.Track)) {})
-	a.route = route{page: pageFM}
+	a.route.Set(route{page: pageFM})
 	tt := ui.NewTester(a.view, 1200, 800)
 	tt.Frame()
 	if err := tt.Click("退出心动模式"); err != nil {
@@ -92,7 +92,7 @@ func TestHeartModePickInLikedSongs(t *testing.T) {
 	a.playlists = map[int64]*netease.Playlist{9: liked}
 	a.pl.Cue([]netease.Track{{ID: 1, Name: "晚风"}, {ID: 50, Name: "推荐的歌"}})
 	a.pl.AttachRadio(heartRadio, func(func([]netease.Track)) {})
-	a.route = route{page: pagePlaylist, id: 9}
+	a.route.Set(route{page: pagePlaylist, id: 9})
 
 	a.playPicked(liked.Tracks, 2)
 	if a.pl.Radio() != heartRadio || a.pl.Current() == nil || a.pl.Current().ID != 3 {
@@ -108,14 +108,14 @@ func TestHeartModePickInLikedSongs(t *testing.T) {
 	}
 
 	other := []netease.Track{{ID: 7, Name: "别的歌单"}, {ID: 8, Name: "也是"}}
-	a.route = route{page: pagePlaylist, id: 20}
+	a.route.Set(route{page: pagePlaylist, id: 20})
 	a.playPicked(other, 1)
 	if a.pl.Radio() != "" || a.pl.Current().ID != 8 || len(a.pl.Queue()) != 2 {
 		t.Fatalf("another list: radio %q, current %v, queue %d", a.pl.Radio(), a.pl.Current(), len(a.pl.Queue()))
 	}
 
 	// Heart mode off, the liked songs play as a list, as before.
-	a.route = route{page: pagePlaylist, id: 9}
+	a.route.Set(route{page: pagePlaylist, id: 9})
 	a.playPicked(liked.Tracks, 1)
 	if a.pl.Radio() != "" || len(a.pl.Queue()) != 3 || a.pl.Current().ID != 2 {
 		t.Fatalf("heart mode off: radio %q, queue %d", a.pl.Radio(), len(a.pl.Queue()))
@@ -258,7 +258,7 @@ func TestFMPageFrames(t *testing.T) {
 	} {
 		a := newTestApp()
 		a.settings = defaultSettings()
-		a.route = route{page: pageFM}
+		a.route.Set(route{page: pageFM})
 		if tc.cover {
 			// The accent of the style tiles comes from this cover.
 			a.settings.AccentCover = true

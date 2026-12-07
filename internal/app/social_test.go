@@ -25,7 +25,7 @@ func socialAlbum(w int) (*app, *ui.Tester) {
 		al.Songs = append(al.Songs, netease.Track{ID: int64(100 + i), Name: fmt.Sprintf("泊船入梦 %d", i+1), Artists: al.Artists, Duration: 120000})
 	}
 	a.albums[7] = &albumData{album: al, counts: netease.Counts{Saved: 15381, Comments: 292, Shares: 413}}
-	a.route = route{page: pageAlbum, id: 7}
+	a.route.Set(route{page: pageAlbum, id: 7})
 	tt := ui.NewTester(a.view, float32(w), 800)
 	tt.Frame()
 	return a, tt
@@ -86,7 +86,7 @@ func TestAlbumCommentsApartFromTheSong(t *testing.T) {
 	own, other := netease.Comment{ID: 9, Content: "我的"}, netease.Comment{ID: 8, Content: "神专"}
 	own.User.ID, other.User.ID = 1, 2
 	a.comments = commentState{track: 5, thread: "R_SO_4_5", loaded: true, total: 1, latest: []netease.Comment{{ID: 9}}}
-	a.more.social = pageSocial{out: true, at: a.route, gen: a.accountGen,
+	a.more.social = pageSocial{out: true, at: a.route.Get(), gen: a.accountGen,
 		cs: commentState{thread: "R_AL_3_7", loaded: true, total: 292, latest: []netease.Comment{own, other}}}
 	tt.Frame()
 	tt.Advance(2 * time.Second)
@@ -249,9 +249,10 @@ func TestSocialFrames(t *testing.T) {
 							pl.Tracks[i].Album.PicURL = fmt.Sprint("cover", i)
 						}
 						a.playlists[30] = pl
-						a.route, thread = route{page: pagePlaylist, id: 30}, "A_PL_0_30"
+						a.route.Set(route{page: pagePlaylist, id: 30})
+						thread = "A_PL_0_30"
 					}
-					a.more.social = pageSocial{out: out, at: a.route, gen: a.accountGen, cs: comments(thread)}
+					a.more.social = pageSocial{out: out, at: a.route.Get(), gen: a.accountGen, cs: comments(thread)}
 					tt := ui.NewTester(a.view, float32(w), 800)
 					tt.SetDark(dark)
 					tt.Frame()

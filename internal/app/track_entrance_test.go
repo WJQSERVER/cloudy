@@ -43,7 +43,7 @@ func TestTrackVisibleEntranceLifecycle(t *testing.T) {
 	tracks := entranceTracks(40, false)
 	r := route{page: pagePlaylist, id: 7}
 	a.playlists[7] = &netease.Playlist{ID: 7, Name: "Tall Playlist", Tracks: tracks, TrackCount: len(tracks)}
-	a.route = r
+	a.route.Set(r)
 	a.pageDir = 1
 
 	type frameLog struct {
@@ -129,7 +129,7 @@ func TestTrackVisibleEntranceLifecycle(t *testing.T) {
 	a.open(route{page: pagePlaylist, id: 8})
 	a.playlists[8] = &netease.Playlist{ID: 8, Name: "Async Playlist"}
 	tt.Frame()
-	if a.rowsRoute == a.route {
+	if a.rowsRoute == a.route.Get() {
 		t.Fatal("empty track list consumed route entrance before tracks loaded")
 	}
 	a.playlists[8].Tracks = tracks
@@ -177,7 +177,7 @@ func TestTrackVisibleEntranceGroupsAndOff(t *testing.T) {
 	tracks := entranceTracks(45, true)
 	r := route{page: pagePlaylist, id: 11}
 	a.playlists[11] = &netease.Playlist{ID: 11, Name: "Grouped Playlist", Tracks: tracks, TrackCount: len(tracks)}
-	a.route = r
+	a.route.Set(r)
 	a.pageDir = 1
 	a.plView = func() plView {
 		v := newPlView()

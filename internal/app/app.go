@@ -87,7 +87,7 @@ type app struct {
 	thumbDark bool
 	altTab    bool
 
-	route   route
+	route   *ui.Signal[route] // the page open, which the content follows
 	history []route
 	forward []route // the pages gone back from, the last first to go to
 
@@ -496,6 +496,7 @@ func Run() error {
 		radar:       radarState{open: ui.NewSignal(false)},
 		accountOpen: ui.NewSignal(false),
 		plView:      newPlView(),
+		route:       ui.NewSignal(route{}),
 	}
 	// The settings' pages, each with where it is scrolled.
 	for i := range a.settingsView.scroll {

@@ -149,7 +149,7 @@ func (a *app) loadArtist(id int64) {
 			}
 			d.profile = ar
 			// Their events are their account's, which their profile names.
-			if a.artistTab == artistEvents && a.route == (route{page: pageArtist, id: id}) {
+			if a.artistTab == artistEvents && a.route.Get() == (route{page: pageArtist, id: id}) {
 				a.loadEvents(id)
 			}
 		})
@@ -217,10 +217,10 @@ func (a *app) loadLatest(id int64) {
 // tracks are has in all, while only some of them are loaded (#307): the
 // count of those listed alone would tell 100, then 200, as pages come.
 func (a *app) artistSongsInAll(tracks []netease.Track) (int, bool) {
-	if a.route.page != pageArtist || a.artistTab != artistLatest {
+	if a.route.Get().page != pageArtist || a.artistTab != artistLatest {
 		return 0, false
 	}
-	d := a.artists[a.route.id]
+	d := a.artists[a.route.Get().id]
 	if d == nil || !d.latestPage.more || len(tracks) != len(d.latest) || d.latestTotal <= len(d.latest) {
 		return 0, false
 	}
@@ -312,7 +312,7 @@ func (a *app) toggleFollow(id int64) {
 // artistPage shows who an artist is over their songs, the most popular or
 // the newest, their albums or their events.
 func (a *app) artistPage() {
-	id := a.route.id
+	id := a.route.Get().id
 	d := a.artist(id)
 	if d.profile == nil {
 		if !d.loading {
@@ -377,7 +377,7 @@ func (a *app) artistPage() {
 // a tab of a page that lists tracks puts its header in the same place.
 func (a *app) scrollPage(content func()) {
 	top, bottom := a.insets()
-	ui.ScrollView().Key(a.route).TrackScroll(a.pageScroll).Style(style.Grow(1), style.Padding(top+pageGap, pagePad-12, bottom+32, pagePad-12)).ScrollbarInsets(style.Pad(top, 0, bottom, 0)).Children(func() {
+	ui.ScrollView().Key(a.route.Get()).TrackScroll(a.pageScroll).Style(style.Grow(1), style.Padding(top+pageGap, pagePad-12, bottom+32, pagePad-12)).ScrollbarInsets(style.Pad(top, 0, bottom, 0)).Children(func() {
 		a.startMark()
 		defer a.endMark()
 		content()

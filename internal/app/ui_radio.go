@@ -271,8 +271,8 @@ func (a *app) startHeartMode() {
 // in heart mode rather than ending it: heart mode plays, and the list is
 // the liked songs, which heart mode is made of (#235).
 func (a *app) heartPick(tr *netease.Track) bool {
-	return a.pl.Radio() == heartRadio && a.route.page == pagePlaylist &&
-		a.isLikedPlaylist(a.route.id) && tr.ID > 0 && tr.ProgramID == 0 && tr.LocalPath == ""
+	return a.pl.Radio() == heartRadio && a.route.Get().page == pagePlaylist &&
+		a.isLikedPlaylist(a.route.Get().id) && tr.ID > 0 && tr.ProgramID == 0 && tr.LocalPath == ""
 }
 
 // heartFrom plays tr in heart mode, which goes on with songs like it.

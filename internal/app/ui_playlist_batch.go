@@ -255,11 +255,11 @@ func (a *app) cancelBatch() {
 }
 
 func (a *app) batchActive(plID int64) bool {
-	return a.batch.on && !a.batch.downloads && a.route.page == pagePlaylist && a.route.id == plID && a.batch.playlist == plID
+	return a.batch.on && !a.batch.downloads && a.route.Get().page == pagePlaylist && a.route.Get().id == plID && a.batch.playlist == plID
 }
 
 func (a *app) downloadBatchActive() bool {
-	return a.batch.on && a.batch.downloads && a.route.page == pageDownloads
+	return a.batch.on && a.batch.downloads && a.route.Get().page == pageDownloads
 }
 
 func (a *app) rowsBatchActive() bool {
@@ -267,25 +267,25 @@ func (a *app) rowsBatchActive() bool {
 		return false
 	}
 	if a.batch.songs {
-		return a.route == a.batch.at
+		return a.route.Get() == a.batch.at
 	}
 	if a.batch.downloads {
-		return a.route.page == pageDownloads
+		return a.route.Get().page == pageDownloads
 	}
-	return a.batchActive(a.route.id)
+	return a.batchActive(a.route.Get().id)
 }
 
 // startSongsBatch chooses among the songs the page lists, as a playlist's
 // batch does: an album's, an artist's, the daily songs, those found, those
 // played lately.
 func (a *app) startSongsBatch() {
-	a.batch = batchSelection{on: true, songs: true, at: a.route, selected: map[int64]bool{}}
+	a.batch = batchSelection{on: true, songs: true, at: a.route.Get(), selected: map[int64]bool{}}
 	a.redraw()
 }
 
 // songsBatchActive reports whether the page's songs are being chosen.
 func (a *app) songsBatchActive() bool {
-	return a.batch.on && a.batch.songs && a.route == a.batch.at
+	return a.batch.on && a.batch.songs && a.route.Get() == a.batch.at
 }
 
 // batchEntry is the button that starts choosing among the page's songs.
@@ -429,7 +429,7 @@ func (a *app) batchBar(foreground float32) {
 		return
 	}
 	if a.batch.downloads {
-		if a.route.page == pageDownloads {
+		if a.route.Get().page == pageDownloads {
 			a.downloadBatchBar(foreground)
 		}
 		return
@@ -438,10 +438,10 @@ func (a *app) batchBar(foreground float32) {
 		a.songsBar(a.shownTracks, false, foreground)
 		return
 	}
-	if a.route.page != pagePlaylist {
+	if a.route.Get().page != pagePlaylist {
 		return
 	}
-	pl := a.playlists[a.route.id]
+	pl := a.playlists[a.route.Get().id]
 	if pl == nil {
 		return
 	}
@@ -502,7 +502,7 @@ func (a *app) songsBar(tracks []netease.Track, liked bool, foreground float32) {
 		buttons := []ui.Element{download, like, next, queue, toList}
 		// The drive's songs can leave it (#75), after a dialog that asks.
 		var cloudDel ui.Element
-		onCloud := a.route.page == pageCloud
+		onCloud := a.route.Get().page == pageCloud
 		if onCloud {
 			// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
 			cloudDel = pillButton(iconTrash, "删除", pal.hover.Over(pal.bg), dangerColor)

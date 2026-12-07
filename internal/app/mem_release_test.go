@@ -43,7 +43,7 @@ func TestTrimPageCachesKeepsRecentAndNeeded(t *testing.T) {
 		}
 	}
 	for r := range a.pageSeen {
-		if r.page == pagePlaylist && a.playlists[r.id] == nil && r != a.route {
+		if r.page == pagePlaylist && a.playlists[r.id] == nil && r != a.route.Get() {
 			t.Errorf("seen time of %v kept after it went", r)
 		}
 	}
@@ -67,7 +67,7 @@ func TestTrimSearchesKeepsShowing(t *testing.T) {
 	if len(a.searches) > maxCachedSearches {
 		t.Fatalf("kept %d searches", len(a.searches))
 	}
-	if a.searches[a.route] == nil {
+	if a.searches[a.route.Get()] == nil {
 		t.Error("the search showing went")
 	}
 	if a.searches[first] != nil {
@@ -262,7 +262,7 @@ func TestPageChangeDropsShownTracks(t *testing.T) {
 
 // visit shows r as show does, without loading what it shows.
 func visit(a *app, r route) {
-	a.route = r
+	a.route.Set(r)
 	a.seePage(r)
 	a.trimPageCaches()
 	time.Sleep(time.Microsecond)

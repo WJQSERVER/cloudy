@@ -109,7 +109,7 @@ func TestSidebarSelectionKeepsTextAboveGlass(t *testing.T) {
 	a := newTestApp()
 	a.settings.GlobalGlass = true
 	lists := []netease.Playlist{{ID: 7, Name: "收藏的歌曲"}}
-	a.route = route{page: pagePlaylist, id: lists[0].ID}
+	a.route.Set(route{page: pagePlaylist, id: lists[0].ID})
 	tt := ui.NewTester(func() {
 		c := ui.Current()
 		a.pal = paletteFor(c.Theme())

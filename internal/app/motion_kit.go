@@ -346,14 +346,14 @@ type enterKick struct{}
 
 // sawSkeleton notes that the page showed its skeleton: its content fades
 // in over where it was (loadedIn).
-func (a *app) sawSkeleton() { a.mk.skeleton = a.route }
+func (a *app) sawSkeleton() { a.mk.skeleton = a.route.Get() }
 
 // loadedIn fades el, a part of a page's content, in over the skeleton it
 // replaces, order of the parts after the first, a beat each: the title,
 // then what is under it, then its buttons. A page whose content was there
 // as it opened, as kept from before, shows it at once.
 func (a *app) loadedIn(el ui.Element, order int) {
-	if a.mk.skeleton != a.route {
+	if a.mk.skeleton != a.route.Get() {
 		return
 	}
 	anim := motionLand
@@ -505,7 +505,7 @@ func (a *app) cardIn(el ui.Element, press float32) {
 	if press > 0 && a.motion == motionFull {
 		el.Style(style.Pressed(style.Pose(style.Transform{Scale: press})), ui.Animate(&ui.Transition{Pose: true, Animation: motionPress}))
 	}
-	if a.mk.skeleton == a.route {
+	if a.mk.skeleton == a.route.Get() {
 		anim := motionLand
 		anim.Delay = time.Duration(min(n, 12)) * 18 * time.Millisecond
 		a.enterAfterPaint(el, style.Transform{Y: 6}, anim)

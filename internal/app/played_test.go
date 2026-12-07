@@ -86,7 +86,7 @@ func TestRecentPageIsThisComputers(t *testing.T) {
 	a := newTestApp()
 	a.settings = defaultSettings()
 	a.recent.played = []playedSong{{Track: song(2, "昨天听的")}, {Track: song(3, "前天听的")}}
-	a.route = route{page: pageRecent}
+	a.route.Set(route{page: pageRecent})
 	tt := ui.NewTester(a.view, 1280, 820)
 	tt.Frame()
 	if !tt.HasText("昨天听的") || !tt.HasText("在这台电脑上用 Cloudy 听过的 2 首") {

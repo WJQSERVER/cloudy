@@ -274,8 +274,8 @@ func albumKey(t *netease.Track) string {
 // listShown returns the songs of tracks that show, in the order they show.
 func (a *app) listShown(tracks []netease.Track) []netease.Track {
 	v := &a.plView
-	if v.route != a.route {
-		v.route = a.route
+	if v.route != a.route.Get() {
+		v.route = a.route.Get()
 		v.query.Set("")
 		v.sort.Set(0)
 		v.album.Set("")
@@ -300,9 +300,9 @@ func (a *app) listShown(tracks []netease.Track) []netease.Track {
 	a.sortShown(out)
 	v.groups, v.all = nil, nil
 	switch {
-	case v.sort.Get() == sortAlbum && a.route.page != pageAlbum:
+	case v.sort.Get() == sortAlbum && a.route.Get().page != pageAlbum:
 		v.all = albumGroups(out)
-	case v.sort.Get() == sortArtist && a.route.page != pageArtist:
+	case v.sort.Get() == sortArtist && a.route.Get().page != pageArtist:
 		v.all = artistGroups(out)
 	}
 	if v.all != nil {
@@ -351,7 +351,7 @@ type listKey struct {
 // the album chosen changes.
 func (a *app) toolRows(tracks []netease.Track, covers bool, header func(), footer ...func()) {
 	c := ui.Current()
-	if a.plView.route == a.route {
+	if a.plView.route == a.route.Get() {
 		a.albumMoved(c.Now())
 	}
 	ui.DynamicOn(func() listKey {
@@ -389,8 +389,8 @@ func (a *app) toolRowsNow(tracks []netease.Track, covers bool, header func(), fo
 // pageArt is the picture a page opens under, if it has one: a cover held from
 // the card that opened it, until the page has loaded.
 func (a *app) pageArt() string {
-	id := a.route.id
-	switch a.route.page {
+	id := a.route.Get().id
+	switch a.route.Get().page {
 	case pagePlaylist:
 		if pl := a.playlists[id]; pl != nil {
 			return pl.Cover()
@@ -491,7 +491,7 @@ func (a *app) playPicked(tracks []netease.Track, i int) {
 // stays that album.
 func (a *app) queueShown(tracks []netease.Track, i int) ([]netease.Track, int) {
 	v := &a.plView
-	searched := v.matched && v.route == a.route && v.asked != "" &&
+	searched := v.matched && v.route == a.route.Get() && v.asked != "" &&
 		len(v.tracks) == len(tracks) && &v.tracks[0] == &tracks[0]
 	kept := v.album.Get() != "" && len(v.groups) == 1 && v.groups[0].key == v.album.Get()
 	if !searched || kept {
@@ -673,14 +673,14 @@ func (a *app) listTools(tracks, shown []netease.Track) {
 		if a.orderable(tracks) != nil {
 			count.Tooltip("拖动歌曲可调整顺序")
 		}
-		if a.route.page == pagePlaylist && a.ordering(a.route.id) {
+		if a.route.Get().page == pagePlaylist && a.ordering(a.route.Get().id) {
 			// In its own order, all of it: nothing to search or sort.
 			return
 		}
 		// Back to the song playing is a button floating over the list
 		// (listFloats), as it scrolls out of view.
 		// A playlist's and the downloads' own menus start theirs.
-		if pg := a.route.page; pg != pagePlaylist && pg != pageDownloads && pg != pageLocal {
+		if pg := a.route.Get().page; pg != pagePlaylist && pg != pageDownloads && pg != pageLocal {
 			a.batchEntry()
 		}
 		field := ui.Row().Style(mygostyle.Width(210), mygostyle.Height(32), mygostyle.Padding(0, 12, 0, 12), mygostyle.Gap(7), mygostyle.Radius(999), mygostyle.Align(mygostyle.Center))
@@ -731,8 +731,8 @@ func (a *app) listTools(tracks, shown []netease.Track) {
 // in the strip along the window's top, by the back button: a click goes back
 // to the header, and the button plays it.
 func (a *app) playlistTop() {
-	pl := a.playlists[a.route.id]
-	if a.route.page != pagePlaylist || pl == nil {
+	pl := a.playlists[a.route.Get().id]
+	if a.route.Get().page != pagePlaylist || pl == nil {
 		return
 	}
 	if a.batchActive(pl.ID) {
@@ -814,11 +814,11 @@ func (a *app) rowsWaitedOut() bool {
 // to a list, it is there already.
 func (a *app) listOpened(items []int, grid bool) {
 	c := ui.Current()
-	if a.rowsRoute != a.route {
+	if a.rowsRoute != a.route.Get() {
 		if len(items) == 0 {
 			return
 		}
-		a.rowsRoute = a.route
+		a.rowsRoute = a.route.Get()
 		a.rowsPending, a.rowsStart, a.rowsCount = false, 0, 0
 		if grid || a.pageDir < 0 || a.motion != motionFull {
 			a.rowsAt = time.Time{}

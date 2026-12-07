@@ -150,7 +150,7 @@ func (a *app) loadMine(uid int64) {
 // changed: loaded anew if shown, and the sidebar's covers with it.
 func (a *app) playlistChanged(id int64) {
 	delete(a.playlists, id)
-	if a.route.page == pagePlaylist && a.route.id == id {
+	if a.route.Get().page == pagePlaylist && a.route.Get().id == id {
 		a.loadPlaylist(id, false)
 	}
 	if a.profile != nil {
@@ -271,7 +271,7 @@ func (a *app) deleteChosen() {
 	gone := func(r route) bool { return r.page == pagePlaylist && r.id == id }
 	a.history = slices.DeleteFunc(a.history, gone)
 	a.forward = slices.DeleteFunc(a.forward, gone)
-	if gone(a.route) {
+	if gone(a.route.Get()) {
 		r := route{page: pageHome}
 		if n := len(a.history); n > 0 {
 			r, a.history = a.history[n-1], a.history[:n-1]

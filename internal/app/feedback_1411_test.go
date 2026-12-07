@@ -79,7 +79,7 @@ func TestBackKeepsPlaylistSearch(t *testing.T) {
 	a := newTestApp()
 	pl := route{page: pagePlaylist, id: 1}
 	ar := route{page: pageArtist, id: 42}
-	a.route = pl
+	a.route.Set(pl)
 	a.plView = func() plView {
 		v := newPlView()
 		v.route = pl
@@ -88,9 +88,9 @@ func TestBackKeepsPlaylistSearch(t *testing.T) {
 		return v
 	}()
 	a.pageScroll.ScrollTo(a.pageScroll.X(), 120)
-	a.pushHistory(a.route)
+	a.pushHistory(a.route.Get())
 	a.keepPage()
-	a.route = ar
+	a.route.Set(ar)
 	a.plView = func() plView {
 		v := newPlView()
 		v.route = ar
@@ -105,7 +105,7 @@ func TestBackKeepsPlaylistSearch(t *testing.T) {
 	}
 	// Gone from the history, its keep goes too.
 	a.history = nil
-	a.route = ar
+	a.route.Set(ar)
 	a.keepPage()
 	if len(a.keeps) != 1 || a.keeps[0].route != ar {
 		t.Errorf("keeps %+v, want only the page open", a.keeps)

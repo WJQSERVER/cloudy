@@ -45,14 +45,14 @@ func (a *app) orderedHere(id int64) bool {
 // dragged to another place in it: the listener's own, all of it, in its own
 // order.
 func (a *app) orderable(tracks []netease.Track) *netease.Playlist {
-	if a.route.page != pagePlaylist || !a.orderedHere(a.route.id) || len(tracks) < 2 {
+	if a.route.Get().page != pagePlaylist || !a.orderedHere(a.route.Get().id) || len(tracks) < 2 {
 		return nil
 	}
 	v := &a.plView
 	if v.sort.Get() != 0 || v.album.Get() != "" || strings.TrimSpace(v.query.Get()) != "" {
 		return nil
 	}
-	pl := a.playlists[a.route.id]
+	pl := a.playlists[a.route.Get().id]
 	if pl == nil || len(pl.Tracks) != len(tracks) {
 		return nil
 	}

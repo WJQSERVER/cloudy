@@ -154,7 +154,7 @@ func TestOrderLikedSongs(t *testing.T) {
 func TestNotOrderable(t *testing.T) {
 	a, _, _ := orderTestApp(t)
 	tracks := a.playlists[10].Tracks
-	a.plView.route = a.route
+	a.plView.route = a.route.Get()
 	if a.orderable(tracks) == nil {
 		t.Fatal("their own cannot be ordered")
 	}

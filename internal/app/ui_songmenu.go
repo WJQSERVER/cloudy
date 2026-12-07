@@ -111,7 +111,7 @@ func (a *app) songActionsNext(tr *netease.Track, pid int64, withNext bool) [][]m
 		groups = append(groups, []menuAction{{label: label, icon: iconTrash, do: do}})
 	}
 	// On the drive's page, a song of the drive can leave it (#75).
-	if a.route.page == pageCloud {
+	if a.route.Get().page == pageCloud {
 		if id, _ := a.cloud.drive.File(song); id != 0 {
 			groups = append(groups, []menuAction{{label: "从云盘删除", icon: iconTrash, danger: true, do: func() {
 				a.confirmCloudDelete([]netease.Track{song})

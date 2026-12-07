@@ -75,7 +75,7 @@ func TestRowCommentsWithoutPlaying(t *testing.T) {
 // as search results: a song's thread is enough.
 func TestRowCommentsOverSearch(t *testing.T) {
 	a := newTestApp()
-	a.route = route{page: pageSearch, query: "宝船"}
+	a.route.Set(route{page: pageSearch, query: "宝船"})
 	threadComments = func(string, int, int) (*netease.Comments, error) { return &netease.Comments{}, nil }
 	defer func() { threadComments = netease.ThreadComments }()
 	a.toggleSongComments(netease.Track{ID: 7, Name: "宝船"})

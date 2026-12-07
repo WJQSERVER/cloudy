@@ -18,19 +18,19 @@ var skeletonScenes = []struct {
 	set  func(a *app)
 }{
 	{"home", func(a *app) {}},
-	{"charts", func(a *app) { a.route = route{page: pageCharts} }},
-	{"daily", func(a *app) { a.route = route{page: pageDaily} }},
+	{"charts", func(a *app) { a.route.Set(route{page: pageCharts}) }},
+	{"daily", func(a *app) { a.route.Set(route{page: pageDaily}) }},
 	{"playlist", func(a *app) {
-		a.route = route{page: pagePlaylist, id: 7}
+		a.route.Set(route{page: pagePlaylist, id: 7})
 		a.loadingPl[7] = true
 	}},
 	{"search", func(a *app) {
-		a.route = route{page: pageSearch, query: "春日影", kind: netease.SearchSongs}
-		a.searches[a.route] = &searchData{page: paged{loading: true}}
+		a.route.Set(route{page: pageSearch, query: "春日影", kind: netease.SearchSongs})
+		a.searches[a.route.Get()] = &searchData{page: paged{loading: true}}
 	}},
 	{"artists", func(a *app) {
-		a.route = route{page: pageSearch, query: "春日影", kind: netease.SearchArtists}
-		a.searches[a.route] = &searchData{page: paged{loading: true}}
+		a.route.Set(route{page: pageSearch, query: "春日影", kind: netease.SearchArtists})
+		a.searches[a.route.Get()] = &searchData{page: paged{loading: true}}
 	}},
 	{"login", func(a *app) { a.login = loginState{open: true} }},
 	{"comments", func(a *app) {

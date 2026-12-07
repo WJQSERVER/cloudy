@@ -487,7 +487,7 @@ type cardOrigin struct {
 // flyFrom sends a cover from its card, at from, to the page about to open.
 func (a *app) flyFrom(url string, from ui.Rect, radius float32) {
 	c := ui.Current()
-	a.cameFrom = cardOrigin{route: a.route, url: url, y: a.pageScroll.Y(), radius: radius}
+	a.cameFrom = cardOrigin{route: a.route.Get(), url: url, y: a.pageScroll.Y(), radius: radius}
 	if a.motion == motionFull {
 		a.flight = coverFlight{url: url, from: from, rFrom: radius, asked: c.Now()}
 	}
@@ -524,10 +524,10 @@ const (
 // rest of it has loaded.
 func (a *app) heldCover() string {
 	if url := a.flight.url; url != "" {
-		a.heldRoute, a.heldURL = a.route, url
+		a.heldRoute, a.heldURL = a.route.Get(), url
 		return url
 	}
-	if a.heldRoute == a.route {
+	if a.heldRoute == a.route.Get() {
 		return a.heldURL
 	}
 	return ""

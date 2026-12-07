@@ -75,8 +75,8 @@ func TestAccountMenuOpensOwnPage(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if a.route.page != pageUser || a.route.id != 42 {
-		t.Fatalf("route = %+v, want the page of user 42", a.route)
+	if a.route.Get().page != pageUser || a.route.Get().id != 42 {
+		t.Fatalf("route = %+v, want the page of user 42", a.route.Get())
 	}
 	if a.accountOpen.Get() {
 		t.Fatal("the menu stayed open")
@@ -126,8 +126,8 @@ func TestOwnPageFollows(t *testing.T) {
 	if err := tt.Click("Ave Mujica"); err != nil {
 		t.Fatal(err)
 	}
-	if a.route.page != pageArtist || a.route.id != 10 {
-		t.Fatalf("route = %+v, want the page of artist 10", a.route)
+	if a.route.Get().page != pageArtist || a.route.Get().id != 10 {
+		t.Fatalf("route = %+v, want the page of artist 10", a.route.Get())
 	}
 	a.users[9].subsLoading = 0 // what was asked for has landed
 	a.back()

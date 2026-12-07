@@ -13,7 +13,7 @@ import (
 // open its own playlist, even after reversing the closing animation.
 func TestClosingPlaybackRestoresHomeCards(t *testing.T) {
 	a := transitionPlaylist()
-	a.route = route{page: pageHome}
+	a.route.Set(route{page: pageHome})
 	a.playlistAt = map[int64]time.Time{}
 	for i := range 30 {
 		pl := netease.Playlist{ID: int64(i + 100), Name: "Recommendation " + string(rune('A'+i))}
@@ -53,8 +53,8 @@ func TestClosingPlaybackRestoresHomeCards(t *testing.T) {
 				t.Fatal(err)
 			}
 			tt.Frame()
-			if a.route != (route{page: pagePlaylist, id: pl.ID}) {
-				t.Fatalf("card opened %+v, want playlist %d", a.route, pl.ID)
+			if a.route.Get() != (route{page: pagePlaylist, id: pl.ID}) {
+				t.Fatalf("card opened %+v, want playlist %d", a.route.Get(), pl.ID)
 			}
 			return
 		}

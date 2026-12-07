@@ -189,7 +189,7 @@ func (a *app) toggleSubscribe(d *podcastData) {
 
 func (a *app) podcastPage() {
 	p := a.pal
-	id := a.route.id
+	id := a.route.Get().id
 	d := a.podcasts[id]
 	if d.podcast == nil {
 		if !d.loading {

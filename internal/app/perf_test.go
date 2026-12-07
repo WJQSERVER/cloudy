@@ -46,7 +46,7 @@ func transitionPlaylist() *app {
 	for i := range tracks {
 		tracks[i] = netease.Track{ID: int64(i + 1), Name: fmt.Sprintf("Track %03d", i+1), Duration: 200000}
 	}
-	a.route = route{page: pagePlaylist, id: 7}
+	a.route.Set(route{page: pagePlaylist, id: 7})
 	a.playlists[7] = &netease.Playlist{ID: 7, Name: "Playlist", Tracks: tracks, TrackCount: len(tracks)}
 	a.pl.Cue(tracks[:2])
 	a.pl.SetLyrics(nil)

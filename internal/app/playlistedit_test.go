@@ -29,7 +29,7 @@ func editTestApp() *app {
 		{ID: 1, Name: "一张相片", Artists: []netease.Artist{{Name: "林宥嘉"}}, Duration: 200000},
 		{ID: 2, Name: "宝船", Artists: []netease.Artist{{Name: "DOUDOU"}}, Duration: 200000},
 	}}
-	a.route = route{page: pagePlaylist, id: 10}
+	a.route.Set(route{page: pagePlaylist, id: 10})
 	return a
 }
 
@@ -180,7 +180,7 @@ func TestRemoveSongFromPlaylist(t *testing.T) {
 func TestNoRemovingFromSavedPlaylist(t *testing.T) {
 	a := editTestApp()
 	a.playlists[20] = &netease.Playlist{ID: 20, Name: "飙升榜", Tracks: a.playlists[10].Tracks}
-	a.route = route{page: pagePlaylist, id: 20}
+	a.route.Set(route{page: pagePlaylist, id: 20})
 	tt := ui.NewTester(a.view, 1200, 800)
 	tt.Frame()
 	if err := tt.RightClick("宝船"); err != nil {
@@ -247,7 +247,7 @@ func TestRenamePlaylist(t *testing.T) {
 	defer func() { renamePlaylist = netease.RenamePlaylist }()
 
 	a := editTestApp()
-	a.route = route{page: pageHome}
+	a.route.Set(route{page: pageHome})
 	a.homeLoading = true
 	tt := ui.NewTester(a.view, 1200, 800)
 	tt.Frame()
@@ -279,7 +279,7 @@ func TestRenamePlaylist(t *testing.T) {
 // The liked songs can't be renamed: they offer no menu.
 func TestNoRenamingLikedSongs(t *testing.T) {
 	a := editTestApp()
-	a.route = route{page: pageHome}
+	a.route.Set(route{page: pageHome})
 	a.homeLoading = true
 	tt := ui.NewTester(a.view, 1200, 800)
 	tt.Frame()
@@ -298,7 +298,7 @@ func TestDeletePlaylist(t *testing.T) {
 
 	a := editTestApp()
 	a.homeLoading = true
-	a.route = route{page: pageCharts}
+	a.route.Set(route{page: pageCharts})
 	a.open(route{page: pagePlaylist, id: 10})
 	tt := ui.NewTester(a.view, 1200, 800)
 	tt.Frame()
@@ -326,8 +326,8 @@ func TestDeletePlaylist(t *testing.T) {
 	if a.editable(10) != nil {
 		t.Error("the sidebar still lists it")
 	}
-	if a.route.page != pageCharts || len(a.history) != 0 || len(a.forward) != 0 {
-		t.Errorf("on %+v, history %v, forward %v; want the charts with nowhere to go", a.route, a.history, a.forward)
+	if a.route.Get().page != pageCharts || len(a.history) != 0 || len(a.forward) != 0 {
+		t.Errorf("on %+v, history %v, forward %v; want the charts with nowhere to go", a.route.Get(), a.history, a.forward)
 	}
 }
 
@@ -337,7 +337,7 @@ func TestCancelDeletingPlaylist(t *testing.T) {
 	defer func() { deletePlaylist = netease.DeletePlaylist }()
 
 	a := editTestApp()
-	a.route = route{page: pageHome}
+	a.route.Set(route{page: pageHome})
 	a.homeLoading = true
 	tt := ui.NewTester(a.view, 1200, 800)
 	tt.Frame()

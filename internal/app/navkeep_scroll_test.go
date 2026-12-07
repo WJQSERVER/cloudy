@@ -18,7 +18,7 @@ func TestBackKeepsPlaylistScroll(t *testing.T) {
 	tracks := entranceTracks(200, false)
 	pl := route{page: pagePlaylist, id: 7}
 	a.playlists[7] = &netease.Playlist{ID: 7, Name: "Tall Playlist", Tracks: tracks, TrackCount: len(tracks)}
-	a.route = pl
+	a.route.Set(pl)
 	tt := ui.NewTester(a.view, 1180, 780)
 	for range 5 {
 		tt.Frame()

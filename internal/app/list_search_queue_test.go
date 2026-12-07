@@ -35,10 +35,10 @@ func TestSearchedSongPlaysInItsList(t *testing.T) {
 		{"searched in an album", "周杰伦", sortAlbum, true, 1, 1, []int64{1, 3, 3}},
 	} {
 		a := newTestApp()
-		a.route = route{page: pagePlaylist, id: 1}
+		a.route.Set(route{page: pagePlaylist, id: 1})
 		a.plView = func() plView {
 			v := newPlView()
-			v.route = a.route
+			v.route = a.route.Get()
 			v.query.Set(tc.query)
 			v.sort.Set(tc.sort)
 			return v
@@ -68,11 +68,11 @@ func TestSearchedSongPlaysInItsList(t *testing.T) {
 func TestClickOnSearchedSongQueuesTheList(t *testing.T) {
 	a := newTestApp()
 	a.settings = defaultSettings()
-	a.route = route{page: pagePlaylist, id: 1}
+	a.route.Set(route{page: pagePlaylist, id: 1})
 	list := []netease.Track{{ID: 1, Name: "晴天", LocalPath: "a"}, {ID: 2, Name: "稻香", LocalPath: "b"}}
 	a.plView = func() plView {
 		v := newPlView()
-		v.route = a.route
+		v.route = a.route.Get()
 		v.query.Set("稻香")
 		return v
 	}()

@@ -299,7 +299,7 @@ func (a *app) homeDeck(now time.Time) {
 		go func() {
 			time.Sleep(1400 * time.Millisecond)
 			a.post(func() {
-				if d.flipping || d.pulling || a.route.page != pageHome {
+				if d.flipping || d.pulling || a.route.Get().page != pageHome {
 					return
 				}
 				d.nudging, d.hint = true, true

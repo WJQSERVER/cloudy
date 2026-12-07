@@ -101,7 +101,7 @@ func TestUploadSkipsOtherFiles(t *testing.T) {
 func TestUploadList(t *testing.T) {
 	a := uploadTestApp(t)
 	a.cloud.drive = &netease.CloudDrive{}
-	a.route = route{page: pageCloud}
+	a.route.Set(route{page: pageCloud})
 	tt := ui.NewTester(a.view, 1200, 800)
 	tt.Frame()
 	for _, s := range []string{"我的音乐云盘", "上传音乐", "上传列表"} {

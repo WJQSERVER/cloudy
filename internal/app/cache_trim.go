@@ -69,7 +69,7 @@ func (a *app) trimPageCaches() {
 	seen := func(page pageKind) func(int64) time.Time {
 		return func(id int64) time.Time { return a.pageSeen[pageKey(page, id)] }
 	}
-	showing := func(page pageKind, id int64) bool { return a.route.page == page && a.route.id == id }
+	showing := func(page pageKind, id int64) bool { return a.route.Get().page == page && a.route.Get().id == id }
 	before := len(a.playlists)
 	trimMap(a.playlists, maxCachedPlaylists, seen(pagePlaylist), func(id int64, _ *netease.Playlist) bool {
 		return showing(pagePlaylist, id) || a.isLikedPlaylist(id) || a.loadingPl[id] || a.batch.on && a.batch.playlist == id
@@ -99,7 +99,7 @@ func (a *app) trimPageCaches() {
 		return showing(pagePodcast, id) || d != nil && (d.loading || d.page.loading)
 	})
 	trimMap(a.searches, maxCachedSearches, func(r route) time.Time { return a.pageSeen[r] }, func(r route, d *searchData) bool {
-		return r == a.route || r == a.searched || d != nil && d.page.loading
+		return r == a.route.Get() || r == a.searched || d != nil && d.page.loading
 	})
 	// And what was seen of the pages let go.
 	for r := range a.pageSeen {
@@ -118,7 +118,7 @@ func (a *app) trimPageCaches() {
 		case pageSearch:
 			kept = a.searches[r] != nil
 		}
-		if !kept && r != a.route && r != pageKey(a.route.page, a.route.id) {
+		if !kept && r != a.route.Get() && r != pageKey(a.route.Get().page, a.route.Get().id) {
 			delete(a.pageSeen, r)
 		}
 	}

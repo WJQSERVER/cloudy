@@ -183,7 +183,7 @@ func (a *app) pumpUpload() {
 // uploadProgressShown reports whether how far the song going up has come
 // is on screen: on the cloud drive's page, or in the queue's window.
 func (a *app) uploadProgressShown() bool {
-	return a.up.view.open || a.route.page == pageCloud && !a.nowPlaying
+	return a.up.view.open || a.route.Get().page == pageCloud && !a.nowPlaying
 }
 
 // finishUpload says how the song went, and starts the next one queued.

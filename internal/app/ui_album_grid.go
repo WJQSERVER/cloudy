@@ -28,7 +28,7 @@ func (a *app) albumGridShown() bool {
 // albumGridPage reports whether this page can show its albums as a grid:
 // any list of songs but an album's own.
 func (a *app) albumGridPage() bool {
-	return a.route.page != pageAlbum
+	return a.route.Get().page != pageAlbum
 }
 
 // switchView shows the albums as a grid, or their songs as a list, keeping

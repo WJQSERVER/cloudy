@@ -118,7 +118,7 @@ func (a *app) signedIn(prof *netease.Profile) {
 	a.artists, a.albums, a.users, a.podcasts = map[int64]*artistData{}, map[int64]*albumData{}, map[int64]*userData{}, map[int64]*podcastData{}
 	a.podcastTab = &podcastTab{}
 	a.searches = map[route]*searchData{}
-	a.load(a.route)
+	a.load(a.route.Get())
 	a.loadHome()
 	if prof == nil {
 		return
@@ -638,7 +638,7 @@ func (a *app) playlistRow(pl *netease.Playlist, mine, sortable bool) {
 // for the grip of one that can be dragged (sortable).
 func (a *app) playlistButton(pl *netease.Playlist, mine, sortable bool) ui.Element {
 	p := a.pal
-	selected := a.route.page == pagePlaylist && a.route.id == pl.ID && !a.nowPlaying
+	selected := a.route.Get().page == pagePlaylist && a.route.Get().id == pl.ID && !a.nowPlaying
 	d := a.side()
 	// TODO(mygo 1.0): .Height(d.row) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	b := ui.ButtonBase().Key(pl.ID).Style(mygostyle.Height(d.row), mygostyle.Radius(8)).FocusRing(false).Label(pl.Name)

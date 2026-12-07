@@ -31,8 +31,8 @@ type libraryReply struct {
 func (a *app) freshenPersonal() {
 	a.freshenHome()
 	a.refreshLibrary(time.Now())
-	if a.route.page == pagePlaylist {
-		a.loadPlaylist(a.route.id, false)
+	if a.route.Get().page == pagePlaylist {
+		a.loadPlaylist(a.route.Get().id, false)
 	}
 }
 

@@ -117,7 +117,7 @@ func publicPlaylists(lists []netease.Playlist, uid int64) []netease.Playlist {
 
 func (a *app) userPage() {
 	p := a.pal
-	id := a.route.id
+	id := a.route.Get().id
 	d := a.users[id]
 	if d.user == nil {
 		if d.loading == 0 {

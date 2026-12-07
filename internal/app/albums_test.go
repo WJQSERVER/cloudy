@@ -125,7 +125,7 @@ func TestAlbumFrames(t *testing.T) {
 		b.profile = &netease.Profile{UserID: 1, Nickname: "nya_owo"}
 		b.myAlbums = []netease.AlbumProfile{al}
 		b.albums[1] = &albumData{album: &al}
-		b.route = route{page: pageAlbum, id: 1}
+		b.route.Set(route{page: pageAlbum, id: 1})
 		bt := ui.NewTester(b.view, 1280, 820)
 		bt.SetDark(dark)
 		save("albums-detail-"+appearance, bt)

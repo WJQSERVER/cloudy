@@ -56,7 +56,7 @@ func (a *app) search(q string) {
 func (a *app) searchFor(r route) {
 	a.rememberSearch(r.query)
 	a.dismissSuggestions()
-	if r == a.route {
+	if r == a.route.Get() {
 		a.nowPlaying = false
 		a.loadSearch(r, true)
 		return
@@ -118,7 +118,7 @@ func (a *app) clearSearchHistory() {
 }
 
 func (a *app) searchPage() {
-	r := a.route
+	r := a.route.Get()
 	d := a.searches[r]
 	header := func() { a.searchHeader(d) }
 	more := func() { a.moreResults(r, d) }
@@ -185,7 +185,7 @@ func (a *app) searchEmpty(d *searchData) {
 // searchHeader is what was searched for, how many it found, and the tabs
 // of what it may look for instead.
 func (a *app) searchHeader(d *searchData) {
-	r := a.route
+	r := a.route.Get()
 	sub := "搜索"
 	at := 0
 	for i, k := range searchKinds {

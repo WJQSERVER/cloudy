@@ -442,11 +442,11 @@ func (a *app) queueSource() string {
 	if len(a.daily) > 0 && a.queueIs(a.daily) {
 		return "daily"
 	}
-	switch a.route.page {
+	switch a.route.Get().page {
 	case pageDaily, pageHistoryDaily:
 		return "daily"
 	case pagePlaylist:
-		if pl := a.playlists[a.route.id]; pl != nil && pl.SpecialType == 5 {
+		if pl := a.playlists[a.route.Get().id]; pl != nil && pl.SpecialType == 5 {
 			return "liked"
 		}
 		return "playlist"

@@ -74,7 +74,7 @@ func TestDownloadFromSongMenu(t *testing.T) {
 	a.playlists[42] = &netease.Playlist{ID: 42, Name: "测试歌单", Tracks: []netease.Track{{
 		ID: 2, Name: "宝船", Artists: []netease.Artist{{Name: "DOUDOU"}}, Duration: 200000,
 	}}}
-	a.route = route{page: pagePlaylist, id: 42}
+	a.route.Set(route{page: pagePlaylist, id: 42})
 	tt := ui.NewTester(a.view, 1200, 800)
 	tt.Frame()
 	if err := tt.RightClick("宝船"); err != nil {

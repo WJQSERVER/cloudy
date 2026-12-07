@@ -29,7 +29,7 @@ func likedTestPage() (*app, *netease.Playlist) {
 	a.mine = []netease.Playlist{*pl}
 	a.playlists[99] = pl
 	a.playlistAt = map[int64]time.Time{99: time.Now()}
-	a.route = route{page: pagePlaylist, id: 99}
+	a.route.Set(route{page: pagePlaylist, id: 99})
 	return a, pl
 }
 
@@ -53,7 +53,7 @@ func TestUnlikeKeepsPlaylistAndScroll(t *testing.T) {
 	original := slices.Clone(pl.Tracks)
 	a.plView = func() plView {
 		v := newPlView()
-		v.route = a.route
+		v.route = a.route.Get()
 		v.query.Set("歌曲")
 		v.sort.Set(1)
 		return v

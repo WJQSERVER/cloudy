@@ -56,7 +56,7 @@ type trackSeen struct {
 func (a *app) trackRowsLeaving(tracks []netease.Track, items []int, grid bool) []*rowLeave {
 	c := ui.Current()
 	s := &a.trackSeen
-	view := fmt.Sprint(a.route, "|", a.plView.asked, "|", a.plView.sort, "|", a.plView.album, "|", grid)
+	view := fmt.Sprint(a.route.Get(), "|", a.plView.asked, "|", a.plView.sort, "|", a.plView.album, "|", grid)
 	var first *netease.Track
 	if len(tracks) > 0 {
 		first = &tracks[0]

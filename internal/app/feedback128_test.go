@@ -210,8 +210,8 @@ func TestRadarSection(t *testing.T) {
 	if err := tt.Click("时光雷达"); err != nil {
 		t.Fatal(err)
 	}
-	if a.route.page != pagePlaylist || a.route.id != 5320167908 {
-		t.Fatalf("route %+v", a.route)
+	if a.route.Get().page != pagePlaylist || a.route.Get().id != 5320167908 {
+		t.Fatalf("route %+v", a.route.Get())
 	}
 }
 
@@ -275,7 +275,7 @@ func TestHomeCalendar(t *testing.T) {
 	if cur := a.pl.Current(); cur == nil || cur.ID != 101 || len(a.pl.Queue()) != 4 {
 		t.Fatalf("playing %v", cur)
 	}
-	if a.route.page == pageStyle {
+	if a.route.Get().page == pageStyle {
 		t.Fatal("a song opened the page")
 	}
 	// Pulled up, its foot under the pointer, on past edge on, where the
@@ -304,8 +304,8 @@ func TestHomeCalendar(t *testing.T) {
 	}
 	tt.ReleaseButton(ui.Point{X: x, Y: y - 22*14}, 0)
 	tt.Advance(1500 * time.Millisecond)
-	if a.deck.front != deckDaily || a.deck.flipping || a.route.page == pageStyle {
-		t.Fatalf("let go: front %v, flipping %v, page %v", a.deck.front, a.deck.flipping, a.route.page)
+	if a.deck.front != deckDaily || a.deck.flipping || a.route.Get().page == pageStyle {
+		t.Fatalf("let go: front %v, flipping %v, page %v", a.deck.front, a.deck.flipping, a.route.Get().page)
 	}
 
 	// Flipped back to it, 换风格 opens the dialog.
@@ -317,8 +317,8 @@ func TestHomeCalendar(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
-	if !a.style.open || a.route.page == pageStyle {
-		t.Fatalf("换风格: open %v, page %v", a.style.open, a.route.page)
+	if !a.style.open || a.route.Get().page == pageStyle {
+		t.Fatalf("换风格: open %v, page %v", a.style.open, a.route.Get().page)
 	}
 
 	b := newTestApp()
@@ -331,7 +331,7 @@ func TestHomeCalendar(t *testing.T) {
 	if err := tt.Click("R&B · 欧美流行"); err != nil {
 		t.Fatal(err)
 	}
-	if b.route.page != pageStyle {
+	if b.route.Get().page != pageStyle {
 		t.Fatal("the page did not open the songs' page")
 	}
 
@@ -589,8 +589,8 @@ func TestCalendarFMAndWeek(t *testing.T) {
 	}
 	tt.Advance(time.Second)
 	shot("week-page")
-	if a.route.page != pageWeek || !tt.HasText("本周听歌") || !tt.HasText("5 次 · 15 分钟") {
-		t.Fatalf("page %v", a.route.page)
+	if a.route.Get().page != pageWeek || !tt.HasText("本周听歌") || !tt.HasText("5 次 · 15 分钟") {
+		t.Fatalf("page %v", a.route.Get().page)
 	}
 
 }

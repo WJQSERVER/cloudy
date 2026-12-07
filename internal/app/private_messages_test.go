@@ -337,7 +337,7 @@ func TestPrivateMessagesStaleAndPagination(t *testing.T) {
 // A user page can start a new chat without sending, even without a recent conversation.
 func TestPrivateMessagesUserEntry(t *testing.T) {
 	a, _ := privateTestApp(t)
-	a.route = route{page: pageUser, id: 90004}
+	a.route.Set(route{page: pageUser, id: 90004})
 	a.users[90004] = &userData{user: &netease.User{UserID: 90004, Nickname: "演示新联系人"}}
 	tt := ui.NewTester(a.view, 1180, 780)
 	tt.SetPreferences(ui.Preferences{ReduceMotion: true})

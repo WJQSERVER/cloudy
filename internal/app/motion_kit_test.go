@@ -166,7 +166,7 @@ func TestEnterAfterPaint(t *testing.T) {
 func TestLoadedInFollowsTheSkeleton(t *testing.T) {
 	a := newTestApp()
 	a.motion = motionFull
-	a.route = route{page: pagePlaylist, id: 1}
+	a.route.Set(route{page: pagePlaylist, id: 1})
 	shown := false
 	tt := ui.NewTester(func() {
 		if !shown {
@@ -182,7 +182,7 @@ func TestLoadedInFollowsTheSkeleton(t *testing.T) {
 	if px := tt.Image().RGBAAt(50, 50); px.G < 200 {
 		t.Errorf("after a skeleton, the content shows at once: %v", px)
 	}
-	a.route = route{page: pagePlaylist, id: 2}
+	a.route.Set(route{page: pagePlaylist, id: 2})
 	tt2 := ui.NewTester(func() {
 		box := ui.Box().Key("head").Style(style.Width(100), style.Height(100), style.Background(style.RGB(255, 0, 0)))
 		a.loadedIn(box, 0)

@@ -142,7 +142,7 @@ func TestRoamReturnToOrdinaryFM(t *testing.T) {
 	a.fmMode = 2
 	a.pl.Cue([]netease.Track{{ID: 1, Name: "current"}})
 	a.pl.AttachRadio(styleRadio("伤感|日语"), func(func([]netease.Track)) {})
-	a.route = route{page: pageFM}
+	a.route.Set(route{page: pageFM})
 	tt := ui.NewTester(a.view, 1200, 800)
 	tt.SetDark(true)
 	tt.Frame()

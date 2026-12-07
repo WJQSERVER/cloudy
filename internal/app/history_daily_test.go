@@ -21,7 +21,7 @@ import (
 func TestOpenHistoryDaily(t *testing.T) {
 	a := newTestApp()
 	a.profile = &netease.Profile{UserID: 1, Nickname: "me"}
-	a.route = route{page: pageDaily}
+	a.route.Set(route{page: pageDaily})
 	a.daily = []netease.Track{{ID: 1, Name: "今天的歌"}}
 	// Already asked for: the page opens without another request.
 	a.hist = historyDaily{forUser: 1, asked: true, days: []string{"2026-11-18"}, note: "近 5 次"}
@@ -30,8 +30,8 @@ func TestOpenHistoryDaily(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Advance(2 * time.Second)
-	if a.route.page != pageHistoryDaily {
-		t.Fatalf("page %v", a.route.page)
+	if a.route.Get().page != pageHistoryDaily {
+		t.Fatalf("page %v", a.route.Get().page)
 	}
 	if !tt.HasText("近 5 次") || !tt.HasText("11/18 三") {
 		t.Fatal("want the days and what NetEase says of them")
@@ -42,7 +42,7 @@ func TestOpenHistoryDaily(t *testing.T) {
 func TestPickHistoryDay(t *testing.T) {
 	a := newTestApp()
 	a.profile = &netease.Profile{UserID: 1, Nickname: "me"}
-	a.route = route{page: pageHistoryDaily}
+	a.route.Set(route{page: pageHistoryDaily})
 	a.hist = historyDaily{
 		forUser: 1, asked: true,
 		days:  []string{"2026-11-18", "2026-11-17"},

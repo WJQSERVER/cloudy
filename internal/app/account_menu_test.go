@@ -90,7 +90,7 @@ func TestAccountMenuMorphs(t *testing.T) {
 	if r, ok := tt.Find("我的主页"); ok {
 		tt.ClickAt(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
 		tt.Frame()
-		if a.route.page == pageUser {
+		if a.route.Get().page == pageUser {
 			t.Fatal("a row of the menu going away took a click")
 		}
 	}

@@ -135,8 +135,8 @@ func TestSidebarListsTheFirstFew(t *testing.T) {
 	tt.Advance(time.Second)
 	tt.Frame()
 	// Sidebar 查看全部 jumps to the listener's page narrowed to that kind.
-	if a.route != (route{page: pageUser, id: 1}) || !a.mineView.open[mineMade] || a.mineView.only != onlyPlaylists {
-		t.Fatalf("查看全部 opened %+v, only %d, opened kinds %v", a.route, a.mineView.only, a.mineView.open)
+	if a.route.Get() != (route{page: pageUser, id: 1}) || !a.mineView.open[mineMade] || a.mineView.only != onlyPlaylists {
+		t.Fatalf("查看全部 opened %+v, only %d, opened kinds %v", a.route.Get(), a.mineView.only, a.mineView.open)
 	}
 	if !tt.HasText("歌单 12") || tt.HasText("收藏的专辑") {
 		t.Error("the page does not show only the playlists opened")
@@ -164,15 +164,15 @@ func TestSidebarLocatesSavedPlaylists(t *testing.T) {
 	for i := range sidebarShown + 1 {
 		a.saved = append(a.saved, netease.Playlist{ID: int64(901 + i), Name: fmt.Sprintf("收藏歌单 %d", i+2)})
 	}
-	a.route = route{page: pageHome}
+	a.route.Set(route{page: pageHome})
 	tt := ui.NewTester(a.view, 1280, 1400)
 	if err := tt.Click("查看全部 10 个"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
 	tt.Frame()
-	if a.route != (route{page: pageUser, id: 1}) || a.mineView.only != onlyPlaylists || a.pageScroll.Y() <= 0 {
-		t.Fatalf("saved playlists opened at %+v, filter %d, scroll %v", a.route, a.mineView.only, a.pageScroll.Y())
+	if a.route.Get() != (route{page: pageUser, id: 1}) || a.mineView.only != onlyPlaylists || a.pageScroll.Y() <= 0 {
+		t.Fatalf("saved playlists opened at %+v, filter %d, scroll %v", a.route.Get(), a.mineView.only, a.pageScroll.Y())
 	}
 	card, ok := tt.Find("收藏歌单 10") // beyond the eight sidebar entries
 	if !ok || card.Y >= 1400 {
@@ -204,8 +204,8 @@ func TestOpenMineNarrows(t *testing.T) {
 	for _, tc := range cases {
 		a.mineView.query = "stale"
 		a.openMine(tc.kind)
-		if a.route != (route{page: pageUser, id: 1}) {
-			t.Fatalf("openMine(%q) opened %+v", tc.kind, a.route)
+		if a.route.Get() != (route{page: pageUser, id: 1}) {
+			t.Fatalf("openMine(%q) opened %+v", tc.kind, a.route.Get())
 		}
 		if a.mineView.only != tc.want || !a.mineView.open[tc.kind] || a.mineView.query != "" {
 			t.Errorf("openMine(%q): only=%d (want %d), open=%v, query=%q",
@@ -218,7 +218,7 @@ func TestOpenMineNarrows(t *testing.T) {
 // closes again.
 func TestMinePageFolds(t *testing.T) {
 	a := mineApp(t, 14)
-	a.route = route{page: pageUser, id: 1}
+	a.route.Set(route{page: pageUser, id: 1})
 	tt := ui.NewTester(a.view, 1280, 820)
 	tt.Frame()
 	// The sidebar lists the first 8; the page's first row is fewer.
@@ -250,7 +250,7 @@ func TestMinePageFolds(t *testing.T) {
 // finds nothing in, and opens what it finds.
 func TestMinePageSearches(t *testing.T) {
 	a := mineApp(t, 14)
-	a.route = route{page: pageUser, id: 1}
+	a.route.Set(route{page: pageUser, id: 1})
 	tt := ui.NewTester(a.view, 1280, 820)
 	tt.Frame()
 	a.mineView.query = "gam"
@@ -297,7 +297,7 @@ func TestMinePageFrames(t *testing.T) {
 			appearance = "dark"
 		}
 		a := mineApp(t, 14)
-		a.route = route{page: pageUser, id: 1}
+		a.route.Set(route{page: pageUser, id: 1})
 		tt := ui.NewTester(a.view, 1280, 820)
 		tt.SetDark(dark)
 		save("mine-"+appearance, tt)
@@ -314,7 +314,7 @@ func TestMinePageFrames(t *testing.T) {
 // albums, an artist's name finds theirs.
 func TestMinePageNarrows(t *testing.T) {
 	a := mineApp(t, 14)
-	a.route = route{page: pageUser, id: 1}
+	a.route.Set(route{page: pageUser, id: 1})
 	tt := ui.NewTester(a.view, 1280, 820)
 	tt.Frame()
 	if err := tt.Click("歌单"); err != nil {

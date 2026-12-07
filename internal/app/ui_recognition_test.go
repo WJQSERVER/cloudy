@@ -167,8 +167,8 @@ func TestSongRecognitionOpensPages(t *testing.T) {
 		if err := tt.Click(label); err != nil {
 			t.Fatal(err)
 		}
-		if a.songRecognition.open || a.route != want {
-			t.Fatalf("%s: open=%v, route=%+v, want %+v", label, a.songRecognition.open, a.route, want)
+		if a.songRecognition.open || a.route.Get() != want {
+			t.Fatalf("%s: open=%v, route=%+v, want %+v", label, a.songRecognition.open, a.route.Get(), want)
 		}
 	}
 }

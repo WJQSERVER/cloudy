@@ -16,7 +16,7 @@ func TestOrderMode(t *testing.T) {
 	a, calls, answers := orderTestApp(t)
 	a.plView = func() plView {
 		v := newPlView()
-		v.route = a.route
+		v.route = a.route.Get()
 		v.sort.Set(1)
 		v.query.Set("歌")
 		return v

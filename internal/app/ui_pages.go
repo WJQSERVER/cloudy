@@ -291,7 +291,7 @@ func (a *app) chartCard(pl *netease.Playlist) {
 }
 
 func (a *app) playlistPage() {
-	id := a.route.id
+	id := a.route.Get().id
 	pl := a.playlists[id]
 	if pl == nil {
 		if !a.loadingPl[id] {
@@ -443,11 +443,11 @@ func (a *app) trackRowsGrouped(tracks []netease.Track, groups []albumGroup, cove
 	cur := a.pl.Current()
 	// A song's menu can take it out of the playlist it is listed in.
 	var pid int64
-	if a.route.page == pagePlaylist {
-		pid = a.route.id
+	if a.route.Get().page == pagePlaylist {
+		pid = a.route.Get().id
 	}
 	// An album's page has no column of the album its songs are on.
-	wide := a.pageWidth() > 820 && a.route.page != pageAlbum
+	wide := a.pageWidth() > 820 && a.route.Get().page != pageAlbum
 	top, bottom := a.insets()
 	listBottom := bottom
 	if batch {
@@ -473,7 +473,7 @@ func (a *app) trackRowsGrouped(tracks []netease.Track, groups []albumGroup, cove
 	}
 	// Stable song identities let a row carry its animation to a new slot.
 	// Keep the viewport offset while neighboring rows close a removed gap.
-	likedRows := !grid && a.route.page == pagePlaylist && a.isLikedPlaylist(a.route.id)
+	likedRows := !grid && a.route.Get().page == pagePlaylist && a.isLikedPlaylist(a.route.Get().id)
 	// Songs of their own playlist are dragged to where they should be.
 	own := a.orderable(tracks)
 	if grid || len(groups) > 0 {
@@ -697,7 +697,7 @@ func (a *app) trackRowsGrouped(tracks []netease.Track, groups []albumGroup, cove
 			switch {
 			case batch:
 				a.clickBatch(tracks, i, ui.Current().Modifiers())
-			case tr.Playable() && a.route.page == pageSearch:
+			case tr.Playable() && a.route.Get().page == pageSearch:
 				// A song searched for joins what plays, after the one
 				// playing, rather than the results replacing the queue.
 				a.pl.PlayNow(*tr)
@@ -705,7 +705,7 @@ func (a *app) trackRowsGrouped(tracks []netease.Track, groups []albumGroup, cove
 				a.playPicked(a.queueShown(tracks, i))
 			default:
 				// Grey, as it came: it may play now, a membership renewed.
-				search := a.route.page == pageSearch
+				search := a.route.Get().page == pageSearch
 				queue, at := a.queueShown(tracks, i)
 				a.playGrey(tracks, i, func() {
 					if search {

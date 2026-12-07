@@ -116,7 +116,7 @@ func (a *app) openMine(kind string) {
 	}
 	v.locateSaved = kind == mineSaved
 	r := route{page: pageUser, id: a.profile.UserID}
-	if a.route == r && !v.locateSaved {
+	if a.route.Get() == r && !v.locateSaved {
 		a.pageScroll.ScrollTo(0, 0)
 	}
 	a.open(r)

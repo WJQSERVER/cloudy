@@ -22,7 +22,7 @@ func TestSidebarPlaylistExpand(t *testing.T) {
 	a.motion = motionOff
 	tt := ui.NewTester(a.view, 1200, 1200)
 	tt.Frame()
-	before := a.route
+	before := a.route.Get()
 	left, leftOK := tt.Find("查看全部 12 个")
 	right, rightOK := tt.Find("向下展开 12 个")
 	if !leftOK || !rightOK || left.Y != right.Y || left.X+left.W > right.X || left.W != right.W {
@@ -32,21 +32,21 @@ func TestSidebarPlaylistExpand(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if a.route != before || !tt.HasText("歌单 12") {
+	if a.route.Get() != before || !tt.HasText("歌单 12") {
 		t.Fatal("expanding the sidebar changed the page or left playlists hidden")
 	}
 	if err := tt.Click("收起"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if a.route != before || tt.HasText("歌单 12") {
+	if a.route.Get() != before || tt.HasText("歌单 12") {
 		t.Fatal("collapsing the sidebar changed the page or left extra playlists visible")
 	}
 	if err := tt.Click("查看全部 12 个"); err != nil {
 		t.Fatal(err)
 	}
-	if a.route != (route{page: pageUser, id: 1}) || !a.mineView.open[mineMade] {
-		t.Fatalf("left button opened %+v, want the complete playlist page", a.route)
+	if a.route.Get() != (route{page: pageUser, id: 1}) || !a.mineView.open[mineMade] {
+		t.Fatalf("left button opened %+v, want the complete playlist page", a.route.Get())
 	}
 }
 
@@ -64,7 +64,7 @@ func TestSidebarPlaylistDragKeepsOrder(t *testing.T) {
 	if !found || !pinned {
 		t.Fatalf("playlist grip or liked songs unavailable: %v, %v", found, pinned)
 	}
-	before := a.route
+	before := a.route.Get()
 	x, startY, endY := from.X+from.W/2, from.Y+from.H/2, liked.Y+liked.H/2
 	tt.PressButton(ui.Point{X: x, Y: startY}, 0, 1)
 	tt.MoveTo(ui.Point{X: x, Y: endY})
@@ -72,8 +72,8 @@ func TestSidebarPlaylistDragKeepsOrder(t *testing.T) {
 	tt.ReleaseButton(ui.Point{X: x, Y: endY}, 0)
 	tt.Frame()
 	want := []int64{100, 109, 101, 102, 103, 104, 105, 106, 107, 108, 110, 111}
-	if got := playlistIDs(a.orderedMine(a.mine)); !slices.Equal(got, want) || a.route != before {
-		t.Fatalf("drag left order %v and route %+v", got, a.route)
+	if got := playlistIDs(a.orderedMine(a.mine)); !slices.Equal(got, want) || a.route.Get() != before {
+		t.Fatalf("drag left order %v and route %+v", got, a.route.Get())
 	}
 	if !slices.Equal(playlistIDs(a.mine), playlistIDs(madePlaylists(12))) {
 		t.Fatal("the drag changed the main page's source order")
@@ -181,7 +181,7 @@ func TestSidebarPlaylistCollapse(t *testing.T) {
 			a := editTestApp()
 			a.playlists[tc.playlist] = &netease.Playlist{ID: tc.playlist, Name: tc.row}
 			a.pl.Cue(a.playlists[10].Tracks)
-			before := a.route
+			before := a.route.Get()
 			tt := ui.NewTester(a.view, 1200, 800)
 			tt.Frame()
 
@@ -195,7 +195,7 @@ func TestSidebarPlaylistCollapse(t *testing.T) {
 			if _, ok := tt.Find(tc.other); !ok {
 				t.Error("collapsing one section hid the other section's rows")
 			}
-			if a.route != before || len(a.pl.Queue()) != 2 || len(a.mine) != 3 || len(a.saved) != 1 {
+			if a.route.Get() != before || len(a.pl.Queue()) != 2 || len(a.mine) != 3 || len(a.saved) != 1 {
 				t.Error("collapsing the section changed the page, queue or playlists")
 			}
 
@@ -205,8 +205,8 @@ func TestSidebarPlaylistCollapse(t *testing.T) {
 				t.Fatalf("the restored playlist cannot be opened: %v", err)
 			}
 			tt.Frame()
-			if a.route != (route{page: pagePlaylist, id: tc.playlist}) {
-				t.Errorf("opened %+v, want playlist %d", a.route, tc.playlist)
+			if a.route.Get() != (route{page: pagePlaylist, id: tc.playlist}) {
+				t.Errorf("opened %+v, want playlist %d", a.route.Get(), tc.playlist)
 			}
 		})
 	}

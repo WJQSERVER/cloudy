@@ -146,7 +146,7 @@ func TestCoverFlight(t *testing.T) {
 	tt := ui.NewTester(a.view, 1200, 800)
 	tt.Frame()
 	a.flight = coverFlight{url: a.playlists[7].Cover(), from: ui.Rect{X: 300, Y: 300, W: 200, H: 200}, asked: time.Now()}
-	a.route = route{page: pagePlaylist, id: 7}
+	a.route.Set(route{page: pagePlaylist, id: 7})
 	tt.Frame()
 	tt.Frame()
 	if a.flight.to.W == 0 {
@@ -157,7 +157,7 @@ func TestCoverFlight(t *testing.T) {
 	if a.flight.url != "" {
 		t.Error("the cover did not land")
 	}
-	a.route = route{page: pageCharts}
+	a.route.Set(route{page: pageCharts})
 	tt.Frame()
 	a.flight = coverFlight{url: "nowhere", from: ui.Rect{W: 100, H: 100}, asked: time.Now()}
 	tt.Frame()

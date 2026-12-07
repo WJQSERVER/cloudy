@@ -66,7 +66,7 @@ func (a *app) toggleSongComments(tr netease.Track) {
 		s.out = false
 		return
 	}
-	s.out, s.at, s.song, s.songOn = true, a.route, tr, true
+	s.out, s.at, s.song, s.songOn = true, a.route.Get(), tr, true
 	a.loadDrawerComments()
 }
 
@@ -84,8 +84,8 @@ func (a *app) loadDrawerComments() {
 // pageThread names the comments of what the page shown is about, or "" if
 // it has none.
 func (a *app) pageThread() string {
-	id := a.route.id
-	switch a.route.page {
+	id := a.route.Get().id
+	switch a.route.Get().page {
 	case pageAlbum:
 		return netease.AlbumThread(id)
 	case pagePlaylist:
@@ -99,7 +99,7 @@ func (a *app) pageThread() string {
 // pageCommentsOut reports whether the drawer of comments is out over the
 // page shown: its own, or a song's of it.
 func (a *app) pageCommentsOut() bool {
-	return a.more.social.out && a.more.social.at == a.route && a.drawerThread() != ""
+	return a.more.social.out && a.more.social.at == a.route.Get() && a.drawerThread() != ""
 }
 
 // ownCommentsOut reports whether the comments of the page shown are out,
@@ -114,7 +114,7 @@ func (a *app) togglePageComments() {
 		s.out = false
 		return
 	}
-	s.out, s.at, s.songOn = true, a.route, false
+	s.out, s.at, s.songOn = true, a.route.Get(), false
 	a.loadDrawerComments()
 }
 
@@ -279,7 +279,7 @@ func pageRoom(w, k float32) float32 {
 // pageRoomNow is the room the drawer takes as it moves: none from another
 // page than its own, which it leaves over.
 func (a *app) pageRoomNow(w float32) float32 {
-	if a.more.social.at != a.route {
+	if a.more.social.at != a.route.Get() {
 		return 0
 	}
 	if a.motion == motionLite {
@@ -314,11 +314,11 @@ func (a *app) stackFits() bool {
 	sz := c.Size().Get()
 	w, _ := sz.Width, sz.Height
 	w -= a.sideWidth(w)
-	kept := s.stackOf == a.route && s.stackFrame+1 >= a.mk.frame
+	kept := s.stackOf == a.route.Get() && s.stackFrame+1 >= a.mk.frame
 	if !kept && w-a.pageRoomNow(w) < to-60 {
 		return false
 	}
-	s.stackOf, s.stackFrame = a.route, a.mk.frame
+	s.stackOf, s.stackFrame = a.route.Get(), a.mk.frame
 	return true
 }
 
@@ -365,8 +365,8 @@ func (a *app) socialPill(key string, icon *ui.SVG, label string, n int, what str
 	if on {
 		bg = p.press.Over(p.bg)
 	}
-	if s.rolls == nil || s.rollsOf != a.route {
-		s.rolls, s.rollsOf = map[string]*rollState{}, a.route
+	if s.rolls == nil || s.rollsOf != a.route.Get() {
+		s.rolls, s.rollsOf = map[string]*rollState{}, a.route.Get()
 	}
 	st := s.rolls[key]
 	if st == nil {

@@ -80,8 +80,8 @@ func TestSearchKinds(t *testing.T) {
 
 	tt.Key(0, ui.KeyBack)
 	tt.Key(0, ui.KeyBack)
-	if a.route.page != pageHome {
-		t.Errorf("back went to %+v", a.route)
+	if a.route.Get().page != pageHome {
+		t.Errorf("back went to %+v", a.route.Get())
 	}
 }
 
@@ -97,8 +97,8 @@ func TestSearchKindFromSongs(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if a.route.kind != netease.SearchArtists {
-		t.Fatalf("on %+v", a.route)
+	if a.route.Get().kind != netease.SearchArtists {
+		t.Fatalf("on %+v", a.route.Get())
 	}
 	if len(asked) > 0 {
 		t.Error("the artists found were searched for again")
@@ -120,7 +120,7 @@ func TestSearchPlaylists(t *testing.T) {
 		t.Fatalf("searched %+v", got)
 	}
 
-	a.searches[a.route] = &searchData{
+	a.searches[a.route.Get()] = &searchData{
 		res:  netease.SearchResult{Playlists: []netease.Playlist{{ID: 42, Name: "迷途人偶", TrackCount: 52}}, Total: 1},
 		page: paged{loaded: true},
 	}
@@ -130,8 +130,8 @@ func TestSearchPlaylists(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if a.route != (route{page: pagePlaylist, id: 42}) {
-		t.Errorf("clicked through to %+v", a.route)
+	if a.route.Get() != (route{page: pagePlaylist, id: 42}) {
+		t.Errorf("clicked through to %+v", a.route.Get())
 	}
 }
 
@@ -243,8 +243,8 @@ func TestSearchSongSuggestionChoice(t *testing.T) {
 				}
 			}
 			tt.Frame()
-			if a.route != (route{page: pageSearch, query: want, kind: netease.SearchSongs}) || a.query != want {
-				t.Fatalf("went to %+v with %q in the field, want song search for %q", a.route, a.query, want)
+			if a.route.Get() != (route{page: pageSearch, query: want, kind: netease.SearchSongs}) || a.query != want {
+				t.Fatalf("went to %+v with %q in the field, want song search for %q", a.route.Get(), a.query, want)
 			}
 			if got := wait(t, asked, "the search"); got != (searchRequest{want, netease.SearchSongs, 0}) {
 				t.Errorf("searched %+v", got)
@@ -275,8 +275,8 @@ func TestSearchIgnoresBlank(t *testing.T) {
 	}
 	tt.Key(0, ui.KeyEnter)
 	tt.Frame()
-	if a.route.page == pageSearch || len(asked) != 0 || len(a.settings.SearchHistory) != 0 {
-		t.Fatalf("blank input navigated to %+v or changed the search history", a.route)
+	if a.route.Get().page == pageSearch || len(asked) != 0 || len(a.settings.SearchHistory) != 0 {
+		t.Fatalf("blank input navigated to %+v or changed the search history", a.route.Get())
 	}
 }
 
@@ -309,8 +309,8 @@ func TestSearchArtistSuggestionChoice(t *testing.T) {
 				t.Fatal(err)
 			}
 			tt.Frame()
-			if a.route != (route{page: pageArtist, id: id}) || !slices.Equal(a.settings.SearchHistory, []string{query}) {
-				t.Fatalf("opened %+v, history %q", a.route, a.settings.SearchHistory)
+			if a.route.Get() != (route{page: pageArtist, id: id}) || !slices.Equal(a.settings.SearchHistory, []string{query}) {
+				t.Fatalf("opened %+v, history %q", a.route.Get(), a.settings.SearchHistory)
 			}
 		})
 	}
@@ -380,8 +380,8 @@ func TestSuggestionOpensPage(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if a.route != (route{page: pageAlbum, id: 8}) || !slices.Equal(a.settings.SearchHistory, []string{"迷跡"}) {
-		t.Fatalf("opened %+v, history %q", a.route, a.settings.SearchHistory)
+	if a.route.Get() != (route{page: pageAlbum, id: 8}) || !slices.Equal(a.settings.SearchHistory, []string{"迷跡"}) {
+		t.Fatalf("opened %+v, history %q", a.route.Get(), a.settings.SearchHistory)
 	}
 }
 
@@ -422,8 +422,8 @@ func TestArtistAlbumsAndEvents(t *testing.T) {
 	if err := tt.Click("迷跡波"); err != nil {
 		t.Fatal(err)
 	}
-	if a.route != (route{page: pageAlbum, id: 8}) {
-		t.Fatalf("the album opened %+v", a.route)
+	if a.route.Get() != (route{page: pageAlbum, id: 8}) {
+		t.Fatalf("the album opened %+v", a.route.Get())
 	}
 
 	tt.Key(0, ui.KeyBack)
@@ -521,8 +521,8 @@ func TestEpisodeOpensPodcast(t *testing.T) {
 	}
 	tt.ClickAt(ui.Point{X: r.X + 4, Y: r.Y + r.H/2})
 	tt.Frame()
-	if a.nowPlaying || a.route != (route{page: pagePodcast, id: 5}) {
-		t.Fatalf("Now Playing open %v over %+v", a.nowPlaying, a.route)
+	if a.nowPlaying || a.route.Get() != (route{page: pagePodcast, id: 5}) {
+		t.Fatalf("Now Playing open %v over %+v", a.nowPlaying, a.route.Get())
 	}
 }
 
@@ -544,8 +544,8 @@ func TestPodcastsTabLoads(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if a.route.page != pagePodcasts {
-		t.Fatalf("opened %+v", a.route)
+	if a.route.Get().page != pagePodcasts {
+		t.Fatalf("opened %+v", a.route.Get())
 	}
 	if got := wait(t, asked, "the popular podcasts"); got != 0 {
 		t.Fatalf("asked from %d", got)
@@ -571,13 +571,13 @@ func TestPodcastCard(t *testing.T) {
 	tt.Frame()
 	tt.ClickAt(ui.Point{X: x, Y: y})
 	tt.Frame()
-	if cur := a.pl.Current(); cur == nil || cur.ProgramID != 40 || a.route.page != pagePodcasts {
-		t.Fatalf("playing %+v on %+v", cur, a.route)
+	if cur := a.pl.Current(); cur == nil || cur.ProgramID != 40 || a.route.Get().page != pagePodcasts {
+		t.Fatalf("playing %+v on %+v", cur, a.route.Get())
 	}
 	tt.ClickAt(ui.Point{X: r.X + r.W/2, Y: r.Y + r.W/2})
 	tt.Frame()
-	if a.route != (route{page: pagePodcast, id: 5}) {
-		t.Fatalf("opened %+v", a.route)
+	if a.route.Get() != (route{page: pagePodcast, id: 5}) {
+		t.Fatalf("opened %+v", a.route.Get())
 	}
 }
 
@@ -623,8 +623,8 @@ func TestAlbumLinkInRow(t *testing.T) {
 	}
 	tt.ClickAt(ui.Point{X: r.X + 8, Y: r.Y + r.H/2})
 	tt.Frame()
-	if a.route != (route{page: pageAlbum, id: 8}) || a.pl.Current() != nil {
-		t.Fatalf("opened %+v, playing %+v", a.route, a.pl.Current())
+	if a.route.Get() != (route{page: pageAlbum, id: 8}) || a.pl.Current() != nil {
+		t.Fatalf("opened %+v, playing %+v", a.route.Get(), a.pl.Current())
 	}
 }
 

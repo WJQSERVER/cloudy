@@ -485,12 +485,12 @@ func automationRoute(page string, id int64, query string) (route, error) {
 
 func (a *app) automationState() automationState {
 	page := "unknown"
-	if a.route.page >= 0 && int(a.route.page) < len(automationPages) {
-		page = automationPages[a.route.page]
+	if a.route.Get().page >= 0 && int(a.route.Get().page) < len(automationPages) {
+		page = automationPages[a.route.Get().page]
 	}
 	queue := a.pl.Queue()
 	out := automationState{
-		Page: page, PageID: a.route.id, Search: a.route.query, NowPlaying: a.nowPlaying,
+		Page: page, PageID: a.route.Get().id, Search: a.route.Get().query, NowPlaying: a.nowPlaying,
 		NowPlayingCalm: a.nowPlaying && a.more.npCalm.calm,
 		Settings:       a.settingsView.open, QueueOpen: a.nowPlaying && a.npPane == paneQueue, SignedIn: a.profile != nil,
 		SongRecognition: a.songRecognition.open, Recognizing: a.songRecognition.cancel != nil,

@@ -222,7 +222,7 @@ func (a *app) albumRows(albums []netease.AlbumProfile) {
 	}
 	for i := range albums {
 		al := &albums[i]
-		selected := a.route.page == pageAlbum && a.route.id == al.ID && !a.nowPlaying
+		selected := a.route.Get().page == pageAlbum && a.route.Get().id == al.ID && !a.nowPlaying
 		d := a.side()
 		b := ui.ButtonBase().Key(al.ID).Style(style.Height(d.row), style.Radius(8), style.Background(style.Transparent), style.When(!selected, style.Hover(style.Background(p.hover)))).FocusRing(false).Label(al.Name)
 		b.Style(ui.Animate(&ui.Transition{Colors: true, Animation: motionHover}))

@@ -169,7 +169,7 @@ func TestAlbumGroups(t *testing.T) {
 func TestAlbumChosenInIndex(t *testing.T) {
 	var c0 = timeZero
 	a := newTestApp()
-	a.route = route{page: pageDownloads}
+	a.route.Set(route{page: pageDownloads})
 	song := func(name, album string) netease.Track {
 		return netease.Track{Name: name, Album: netease.Album{Name: album}, Artists: []netease.Artist{{Name: "r"}}}
 	}
@@ -268,7 +268,7 @@ func TestLibraryFolders(t *testing.T) {
 // Sorted by artist, each artist has a title over their songs.
 func TestArtistGroups(t *testing.T) {
 	a := newTestApp()
-	a.route = route{page: pageLocal}
+	a.route.Set(route{page: pageLocal})
 	song := func(name, artist, album string) netease.Track {
 		return netease.Track{Name: name, Album: netease.Album{Name: album}, Artists: []netease.Artist{{Name: artist}}}
 	}

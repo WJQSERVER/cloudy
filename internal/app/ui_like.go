@@ -310,8 +310,8 @@ func (a *app) likeAnswered(gen int, id int64, like bool, err error) {
 		a.likeNext = time.Now().Add(2 * time.Second)
 	}
 	a.sendLike(id, e)
-	if len(a.likeEdits) == 0 && a.route.page == pagePlaylist && a.playlists[a.route.id] == nil {
-		a.loadPlaylist(a.route.id, false)
+	if len(a.likeEdits) == 0 && a.route.Get().page == pagePlaylist && a.playlists[a.route.Get().id] == nil {
+		a.loadPlaylist(a.route.Get().id, false)
 	}
 }
 

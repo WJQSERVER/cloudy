@@ -60,7 +60,7 @@ func TestPlaylistFilterNavigation(t *testing.T) {
 		if err := tt.Click(list.Name); err != nil {
 			t.Fatal(err)
 		}
-		if a.route.page != pagePlaylist || a.route.id != list.ID {
+		if a.route.Get().page != pagePlaylist || a.route.Get().id != list.ID {
 			t.Fatal("the category's card opened another playlist")
 		}
 	}

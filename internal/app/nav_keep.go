@@ -20,7 +20,7 @@ type pageKeep struct {
 
 // keepPage notes how the page open is left, as another opens over it.
 func (a *app) keepPage() {
-	r := a.route
+	r := a.route.Get()
 	k := pageKeep{route: r, pageY: a.pageScroll.Y()}
 	if v := &a.plView; v.route == r {
 		k.query, k.sort, k.album = v.query.Get(), v.sort.Get(), v.album.Get()

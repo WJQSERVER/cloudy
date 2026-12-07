@@ -50,7 +50,7 @@ func (a *app) loadAlbum(id int64) {
 }
 
 func (a *app) albumPage() {
-	id := a.route.id
+	id := a.route.Get().id
 	d := a.albums[id]
 	if d.album == nil {
 		if !d.loading {
@@ -158,7 +158,7 @@ func (a *app) albumCard(al *netease.AlbumProfile) ui.Element {
 		art.Children(func() { a.coverFill(al.PicURL, 400, 14) })
 		ui.Text(al.Name).Style(style.FontSize(13), style.FontWeight(500), style.MaxLines(2), style.LineHeight(1.35))
 		var meta []string
-		if a.route.page != pageArtist {
+		if a.route.Get().page != pageArtist {
 			meta = append(meta, al.ArtistNames())
 		}
 		if al.PublishTime > 0 {

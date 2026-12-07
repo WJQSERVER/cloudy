@@ -135,7 +135,9 @@ func (a *app) view() {
 			}
 			a.pageDrawerStep(main)
 			main.Children(func() {
-				a.content(foreground)
+				// A new page is made as the route changes, as it was each
+				// frame before 1.0; the bars under it stay as they are.
+				ui.DynamicOn(a.route.Get, func(route) { a.content(foreground) })
 				// The bars float over the page, which scrolls under them:
 				// positioned, they paint over it.
 				a.pageTop(foreground)
@@ -380,10 +382,10 @@ func (a *app) open(r route) {
 	a.nowPlaying = false
 	// A link in the dialog opens the page it covers.
 	a.closeSongRecognition()
-	if r == a.route {
+	if r == a.route.Get() {
 		return
 	}
-	a.pushHistory(a.route)
+	a.pushHistory(a.route.Get())
 	a.forward = nil
 	a.keepPage()
 	a.keepRow = 0
@@ -407,14 +409,14 @@ func (a *app) show(r route) {
 		}
 	}
 	// Another page does not show the comments, nor this one gone back to.
-	if r != a.route {
+	if r != a.route.Get() {
 		a.more.social.out = false
 	}
-	a.pageDir = pageLevel(r) - pageLevel(a.route)
+	a.pageDir = pageLevel(r) - pageLevel(a.route.Get())
 	// The page left keeps its songs no longer: shownTracks shares the list
 	// the page cache holds, which may go before the next page lists one.
 	a.shownTracks = nil
-	a.route = r
+	a.route.Set(r)
 	if r.page == pageSearch {
 		a.query, a.searched = r.query, r
 	}
@@ -479,14 +481,14 @@ func (a *app) back() {
 		a.nowPlaying = false
 		return
 	}
-	if _, open := a.albumOpen(); open && a.plView.route == a.route {
+	if _, open := a.albumOpen(); open && a.plView.route == a.route.Get() {
 		a.closeAlbum()
 		return
 	}
 	if len(a.history) == 0 {
 		return
 	}
-	a.forward = append(a.forward, a.route)
+	a.forward = append(a.forward, a.route.Get())
 	// Kept while the page gone back to is still in the history, which the
 	// keeps of pages no longer to be gone to are dropped by.
 	a.keepPage()
@@ -504,7 +506,7 @@ func (a *app) goForward() {
 	if len(a.forward) == 0 {
 		return
 	}
-	a.pushHistory(a.route)
+	a.pushHistory(a.route.Get())
 	a.keepPage()
 	r := a.forward[len(a.forward)-1]
 	a.forward = a.forward[:len(a.forward)-1]
@@ -565,7 +567,7 @@ func (a *app) sidebar(foreground float32) {
 
 func (a *app) navItem(icon *ui.SVG, label string, r route) {
 	p := a.pal
-	selected := a.route.page == r.page && !a.nowPlaying
+	selected := a.route.Get().page == r.page && !a.nowPlaying
 	d := a.side()
 	b := ui.ButtonBase().Key(label).Style(s.Height(d.row), s.Radius(8), s.Hover(s.Background(p.hover)),
 		ui.Animate(&ui.Transition{Colors: true, Animation: motionHover})).FocusRing(false)
@@ -773,8 +775,8 @@ func (a *app) content(foreground float32) {
 	// A new page starts at its top. Not as it is opened: a control in a
 	// list, as a page's tabs in its header, opens it as the list builds.
 	c := ui.Current()
-	if a.scrolled != a.route {
-		a.trackList, a.pageScroll, a.scrolled = nil, ui.NewScrollState(), a.route
+	if a.scrolled != a.route.Get() {
+		a.trackList, a.pageScroll, a.scrolled = nil, ui.NewScrollState(), a.route.Get()
 		a.listScroll, a.listLocate = ui.NewScrollState(), -1
 		a.pageScroll.ScrollTo(0, a.restoreY)
 		a.restoreY = 0
@@ -788,7 +790,7 @@ func (a *app) content(foreground float32) {
 	// Keyed by its route, the page before leaves as this one comes.
 	sz := c.Size().Peek()
 	w, _ := sz.Width, sz.Height
-	page := ui.Box().Key(a.route).Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(a.pageRoomNow(w-a.sideWidth(w))), s.Bottom(0), s.Opacity(foreground))
+	page := ui.Box().Key(a.route.Get()).Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(a.pageRoomNow(w-a.sideWidth(w))), s.Bottom(0), s.Opacity(foreground))
 	a.pageMotion(page)
 	if foreground == 0 {
 		// Global glass has already faded this page out. Keep its keyed
@@ -801,7 +803,7 @@ func (a *app) content(foreground float32) {
 		a.pageAura(page, url)
 	}
 	page.Children(func() {
-		switch a.route.page {
+		switch a.route.Get().page {
 		case pageHome:
 			a.homePage()
 		case pageDaily:

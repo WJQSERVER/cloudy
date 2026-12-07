@@ -87,7 +87,7 @@ func TestTrackCoverKeepsDisplayedImageAcrossPlaylistRefresh(t *testing.T) {
 		return pl, nil
 	}
 
-	a.route = route{page: pagePlaylist, id: 1}
+	a.route.Set(route{page: pagePlaylist, id: 1})
 	tt := ui.NewTester(a.view, 1200, 760)
 	tt.SetPreferences(ui.Preferences{ReduceMotion: true})
 	tt.Frame()
@@ -225,7 +225,7 @@ func TestCoverStackUsesCachedThumbnailWhileFullSizeLoads(t *testing.T) {
 	a.playlists[2] = &netease.Playlist{ID: 2, Name: "Playlist B"}
 	a.playlistAt = map[int64]time.Time{1: time.Now(), 2: time.Now()}
 
-	a.route = route{page: pagePlaylist, id: 2}
+	a.route.Set(route{page: pagePlaylist, id: 2})
 	tt := ui.NewTester(a.view, 1200, 760)
 	tt.SetPreferences(ui.Preferences{ReduceMotion: true})
 	tt.Frame()

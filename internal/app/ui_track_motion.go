@@ -19,8 +19,8 @@ func (a *app) trackRowKeys(tracks []netease.Track, items []int, groups []albumGr
 		first = &tracks[0]
 	}
 	l := &a.trackLayout
-	if l.route != a.route || l.first != first || l.rows != rows || l.keys == nil {
-		*l = trackRowLayout{route: a.route, first: first, rows: rows, keys: make([]any, rows)}
+	if l.route != a.route.Get() || l.first != first || l.rows != rows || l.keys == nil {
+		*l = trackRowLayout{route: a.route.Get(), first: first, rows: rows, keys: make([]any, rows)}
 		l.keys[0] = "header"
 		seen := map[[2]int64]int{}
 		for n, item := range items {

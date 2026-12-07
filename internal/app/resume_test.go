@@ -62,7 +62,7 @@ func TestSessionKeepsPlaylistSourceWhenSaveInterrupted(t *testing.T) {
 	a := newTestApp()
 	choose := func(pl *netease.Playlist, at time.Duration) {
 		a.playlists[pl.ID] = pl
-		a.route = route{page: pagePlaylist, id: pl.ID}
+		a.route.Set(route{page: pagePlaylist, id: pl.ID})
 		a.pl.PlayQueueAt(pl.Tracks, 0, at)
 	}
 	// The stream may still be opening when the app quits and saves.
@@ -148,10 +148,10 @@ func TestSessionRestoresPlaylistMembership(t *testing.T) {
 	pl := &netease.Playlist{ID: 1, Tracks: []netease.Track{x}}
 	a := newTestApp()
 	a.playlists[pl.ID] = pl
-	a.route = route{page: pagePlaylist, id: pl.ID}
+	a.route.Set(route{page: pagePlaylist, id: pl.ID})
 	a.pl.PlayQueueAt(pl.Tracks, 0, 20*time.Second)
 	a.followResume()
-	a.route = route{page: pageSearch}
+	a.route.Set(route{page: pageSearch})
 	a.pl.PlayNowAt(extra, 30*time.Second)
 	a.followResume()
 	a.saveSession()
@@ -207,7 +207,7 @@ func TestPlaylistResumesWhereLeft(t *testing.T) {
 	a := newTestApp()
 	pl := &netease.Playlist{ID: 9, Name: "通勤", Tracks: resumeTracks(5)}
 	a.playlists[pl.ID] = pl
-	a.route = route{page: pagePlaylist, id: pl.ID}
+	a.route.Set(route{page: pagePlaylist, id: pl.ID})
 	a.pl.Cue(pl.Tracks)
 	a.resume.gen = -1
 	a.followResume()
@@ -220,7 +220,7 @@ func TestPlaylistResumesWhereLeft(t *testing.T) {
 
 	// Left at its fourth song, 42 s in, for another queue.
 	a.resume.spots[pl.ID] = listSpot{Song: 103, At: 42000, When: time.Now().Unix()}
-	a.route = route{page: pageSearch}
+	a.route.Set(route{page: pageSearch})
 	a.pl.Cue(resumeTracks(2)[1:])
 	a.resume.gen = -1
 	a.followResume()
