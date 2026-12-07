@@ -16,7 +16,8 @@ func (a *app) privateMessagesPanel() {
 	p := &d.presentation
 	open := d.open
 	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-	w, h := c.Size()
+	sz := c.Size().Get()
+	w, h := sz.Width, sz.Height
 	ink := a.inkOn(false)
 	mounted := a.dialogProgress("private-messages", 0.3, &open, func(panel ui.Element, k float32, dismissed bool) {
 		if dismissed {
@@ -303,7 +304,7 @@ func (a *app) privateChatContent(chat *privateChat) {
 		ItemKey(func(i int) any { return entries[i].key })
 	if a.dm.messagesIn.pending && (len(chat.messages) > 0 || len(chat.outgoing) > 0) {
 		// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
-		list.Style(ui.LiveOpacity(0)) // Measure the tail without flashing the previous viewport.
+		list.Style(ui.LiveOpacity(float32(0))) // Measure the tail without flashing the previous viewport.
 	}
 	// TODO(mygo 1.0): .Rows is not in 1.0: see docs/ui/migration.md
 	list.Rows(func(item ui.ListRow) {

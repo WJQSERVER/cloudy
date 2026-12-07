@@ -640,7 +640,8 @@ func (a *app) pageFoot(pg *paged, next func()) {
 		}
 	})
 	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-	_, h := c.Size()
+	sz := c.Size().Get()
+	_, h := sz.Width, sz.Height
 	if b := foot.Bounds(); pg.more && !pg.loading && pg.err == "" && b.W > 0 && b.Y < 2*h {
 		next()
 	}

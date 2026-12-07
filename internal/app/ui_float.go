@@ -855,7 +855,7 @@ func (a *app) deskColumn(key int, pieces []deskPiece, color func(int) mygostyle.
 		})
 	}
 	ui.Box().Key(key).Style(mygostyle.NoShrink(true)).PassThrough(true).Children(func() {
-		col("room", func(int) mygostyle.Color { return mygostyle.Transparent }).Style(ui.LiveOpacity(0))
+		col("room", func(int) mygostyle.Color { return mygostyle.Transparent }).Style(ui.LiveOpacity(float32(0)))
 		if look.edge.A > 0 {
 			width := max(1.1, size*0.055)
 			for i := range 8 {
@@ -977,7 +977,7 @@ func (a *app) deskLine(key, text string, words []lyrics.Word, pos time.Duration,
 	return ui.Box().Key(key).Style(mygostyle.NoShrink(true)).PassThrough(true).Children(func() {
 		// Positioned elements paint over those in the flow, in order: the
 		// line itself is positioned too, last, and this holds its place.
-		lay("room", flat(mygostyle.Transparent)).Style(ui.LiveOpacity(0))
+		lay("room", flat(mygostyle.Transparent)).Style(ui.LiveOpacity(float32(0)))
 		if look.edge.A > 0 {
 			width := max(1.1, size*0.055)
 			for i := range 8 {

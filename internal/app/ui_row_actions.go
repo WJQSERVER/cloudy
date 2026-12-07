@@ -54,7 +54,7 @@ func (a *app) rowActs(row ui.Element, tr *netease.Track, pid int64, show bool) {
 	}
 	if !show {
 		// Away, they take no clicks: the row's are its own.
-		acts.PassThrough()
+		acts.PassThrough(true)
 	}
 	if k < 0.005 {
 		// Gone, they are not built, their room kept: a long list's rows

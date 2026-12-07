@@ -286,7 +286,8 @@ func (a *app) queueDialog(q *queueWindow, entries []queueEntry, waiting, failed 
 	}
 	ink := a.inkOn(false)
 	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-	w, h := c.Size()
+	sz := c.Size().Get()
+	w, h := sz.Width, sz.Height
 	active := 0
 	if len(entries) > 0 && entries[0].active {
 		active = 1

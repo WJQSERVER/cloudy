@@ -59,8 +59,8 @@ func (a *app) view() {
 	// The bar says where its button is, if it shows it this frame.
 	a.deskBtn = ui.Rect{}
 
-	// TODO(mygo 1.0): c.Vibrancy() returns a ui.Reader[bool] in 1.0: read it with Get in a binding to follow it
-	if c.Vibrancy() {
+	// TODO(mygo 1.0): c.Vibrancy().Get() returns a ui.Reader[bool] in 1.0: read it with Get in a binding to follow it
+	if c.Vibrancy().Get() {
 		c.Root().Style(s.Background(s.Transparent))
 	}
 	root := ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill))
@@ -95,10 +95,11 @@ func (a *app) view() {
 				a.glassPageBackdrop(page)
 			}
 			// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-			winW, _ := c.Size()
+			sz := c.Size().Get()
+			winW, _ := sz.Width, sz.Height
 			// TODO(mygo 1.0): .Width(a.sideWidth(winW)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			side := ui.Column().Style(s.Width(a.sideWidth(winW)))
-			// TODO(mygo 1.0): c.Vibrancy() returns a ui.Reader[bool] in 1.0: read it with Get in a binding to follow it
+			// TODO(mygo 1.0): c.Vibrancy().Get() returns a ui.Reader[bool] in 1.0: read it with Get in a binding to follow it
 			switch {
 			case image:
 				// A heavier veil than the page's, which tells it apart.
@@ -109,7 +110,7 @@ func (a *app) view() {
 					// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 					side.Style(s.Background(p.bg.Alpha(0.16)))
 				}
-			case a.settings.PowerSaver || !c.Vibrancy() || mainGlass:
+			case a.settings.PowerSaver || !c.Vibrancy().Get() || mainGlass:
 				// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
 				a.sideColor = ui.NewAnimatedColor(a.sidebarColor(), ui.Animation{Duration: 700 * time.Millisecond})
 				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
@@ -687,7 +688,8 @@ func (a *app) endMark() {
 	b := ui.Box().Key("end-mark").Style(s.Height(0)).Bounds()
 	if b.W > 0 {
 		// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-		_, h := c.Size()
+		sz := c.Size().Get()
+		_, h := sz.Width, sz.Height
 		_, bottom := a.insets()
 		a.underBottom = b.Y > h-bottom+0.5
 	}
@@ -812,7 +814,8 @@ func (a *app) content(foreground float32) {
 	a.headGone = 1 << 20
 	// Keyed by its route, the page before leaves as this one comes.
 	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-	w, _ := c.Size()
+	sz := c.Size().Get()
+	w, _ := sz.Width, sz.Height
 	// TODO(mygo 1.0): .Right(a.pageRoomNow(w - a.sideWidth(w))) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Right(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	page := ui.Box().Key(a.route).Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(a.pageRoomNow(w-a.sideWidth(w))), s.Bottom(0), s.Opacity(foreground))
 	a.pageMotion(page)

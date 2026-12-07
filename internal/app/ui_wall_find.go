@@ -166,7 +166,7 @@ func (a *app) wallFindField() {
 			// TODO(mygo 1.0): .Opacity(easeRange(k, 0.3, 1)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Opacity(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			rest := ui.Row().Key("rest").Style(s.Grow(1), s.MinWidth(0), s.Gap(6), s.Align(s.Center), s.Opacity(easeRange(k, 0.3, 1)))
 			if !f.open {
-				rest.PassThrough()
+				rest.PassThrough(true)
 			}
 			rest.OnShortcut(0, ui.KeyDown, func() { f.step(1) })
 			rest.OnShortcut(0, ui.KeyUp, func() { f.step(-1) })

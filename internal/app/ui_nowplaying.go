@@ -84,7 +84,8 @@ func (a *app) npProgress(root ui.Element, open bool) float32 {
 func (a *app) nowPlayingLayer(open, settled bool) {
 	c := ui.Current()
 	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-	w, h := c.Size()
+	sz := c.Size().Get()
+	w, h := sz.Width, sz.Height
 	// The player measures the analysis only while its pane shows.
 	player.SetAnalyzing(open && a.npPane == paneAnalysis)
 	if !open || a.npPane != paneAnalysis {
@@ -114,14 +115,14 @@ func (a *app) nowPlayingLayer(open, settled bool) {
 		// TODO(mygo 1.0): .Right is an attribute now: put s.Right(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Left is an attribute now: put s.Left(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Top is an attribute now: put s.Top(…) in the element's Style, given a signal or a function of the state
-		layer.Style(style.Top(0)).Style(style.Left(0)).Style(style.Right(0)).Style(style.Bottom(0)).Invisible()
+		layer.Style(style.Top(0)).Style(style.Left(0)).Style(style.Right(0)).Style(style.Bottom(0)).Hidden(true)
 		a.queueAt, a.wallState.track, a.wallState.find = -1, 0, wallFind{}
 		a.npK = 0
 		return
 	}
 	if !open {
 		// On its way out, the window under it takes the clicks.
-		layer.PassThrough()
+		layer.PassThrough(true)
 	}
 	from := a.barBox
 	if from.W <= 0 {
@@ -177,7 +178,8 @@ func (a *app) nowPlayingView() {
 	pl := a.pl
 	tr := pl.Current()
 	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-	w, h := c.Size()
+	sz := c.Size().Get()
+	w, h := sz.Width, sz.Height
 	art := a.art.get(netease.Sized(tr.Album.PicURL, 600), true)
 	shown := a.npArt
 	tint := style.RGB(120, 120, 130)
@@ -190,8 +192,8 @@ func (a *app) nowPlayingView() {
 
 	root := ui.Box().Key("now-playing").Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0), style.Background(style.Hex("#0b0b0d")), style.TextColor(white))
 	artOpacity := float32(1)
-	// TODO(mygo 1.0): c.Vibrancy() returns a ui.Reader[bool] in 1.0: read it with Get in a binding to follow it
-	if a.settings.GlobalGlass && c.Vibrancy() {
+	// TODO(mygo 1.0): c.Vibrancy().Get() returns a ui.Reader[bool] in 1.0: read it with Get in a binding to follow it
+	if a.settings.GlobalGlass && c.Vibrancy().Get() {
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		root.Style(style.Background(style.Transparent))
 		artOpacity = 0.53
@@ -620,7 +622,7 @@ func (a *app) npInfo(tr *netease.Track, titleSize float32) {
 	// after the opening motion finishes.
 	title.Style(style.Translate(-1e-4, 0))
 	if a.npTitleFlying() {
-		title.Style(ui.LiveOpacity(0))
+		title.Style(ui.LiveOpacity(float32(0)))
 	}
 	if !tr.Explicit() {
 		a.artistLinks(tr, white.Alpha(0.6), white, true).Style(style.FontSize(15), style.SingleLine(true))
@@ -1064,7 +1066,7 @@ func (a *app) lyricsPane(tr *netease.Track, h float32) lyricToolSet {
 	if dim > 0.98 {
 		// Under the hot comment, gone, not drawn faint.
 		// TODO(mygo 1.0): .Invisible is an attribute now: put s.Invisible(…) in the element's Style, given a signal or a function of the state
-		scroll.Invisible()
+		scroll.Hidden(true)
 	}
 	defer a.quietCard(dim, h*0.18)
 	st.quiet = quiet
@@ -1235,7 +1237,7 @@ func (a *app) timedLines(scroll ui.Element, lines []lyrics.Line, pos time.Durati
 								})
 								if on {
 									// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
-									words.Style(ui.LiveOpacity(0))
+									words.Style(ui.LiveOpacity(float32(0)))
 									sung.Draw(func(p *ui.Painter, r ui.Rect) { a.paintLineSung(p, r, l, st) })
 								}
 							} else {

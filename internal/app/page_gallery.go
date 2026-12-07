@@ -305,7 +305,8 @@ func (a *app) pageGalleryPane(from ui.Rect) {
 	}
 	ink := a.inkOn(false)
 	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-	ww, wh := c.Size()
+	sz := c.Size().Get()
+	ww, wh := sz.Width, sz.Height
 	w := min(float32(pageGalleryW), ww-48)
 	h := a.growEasedH("page-gallery")
 	if h <= 0 {

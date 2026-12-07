@@ -294,7 +294,8 @@ func (a *app) menuOverlay() {
 		return
 	}
 	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-	w, h := c.Size()
+	sz := c.Size().Get()
+	w, h := sz.Width, sz.Height
 	ink := a.inkOn(m.onDark)
 	x, y := m.at.X, m.at.Y
 	if m.open && m.source != 0 {
@@ -837,7 +838,8 @@ func (m *paneMenu) measure(page ui.Element) {
 func selectOpensUp(trigger ui.Rect, h int) bool {
 	c := ui.Current()
 	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-	_, win := c.Size()
+	sz := c.Size().Get()
+	_, win := sz.Width, sz.Height
 	const margin = 4
 	over := func(y float32) float32 { return max(0, margin-y) + max(0, y+float32(h)-(win-margin)) }
 	below, above := over(trigger.Y+trigger.H), over(trigger.Y-float32(h))

@@ -67,7 +67,8 @@ func (a *app) npCalmness(root ui.Element, pointerIn bool) float32 {
 	// edge, out of the view, and the column calming as it is dragged made
 	// the dragging stutter.
 	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-	w, h := c.Size()
+	sz := c.Size().Get()
+	w, h := sz.Width, sz.Height
 	size := ui.Point{X: w, Y: h}
 	if pointerIn != st.in || pointerIn && p != st.at || size != st.size || st.woke || st.moved.IsZero() {
 		st.moved = now
@@ -161,7 +162,7 @@ func npFade(e ui.Element, calm float32) ui.Element {
 	}
 	e.Style(ui.LiveOpacity(1 - calm))
 	if calm > 0.5 {
-		e.PassThrough()
+		e.PassThrough(true)
 	}
 	return e
 }

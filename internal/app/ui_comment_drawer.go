@@ -82,7 +82,7 @@ func (a *app) drawComments(l commentDrawerLook) {
 	a.paneSurfaceAt(drawer, 26, false, l.w, sceneMenu)
 	if !l.out {
 		// Going back, it takes no clicks.
-		drawer.PassThrough()
+		drawer.PassThrough(true)
 	}
 	drawer.Children(func() {
 		text, label := "", "评论"

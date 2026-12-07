@@ -520,7 +520,8 @@ func (a *app) trackRowsGrouped(tracks []netease.Track, groups []albumGroup, cove
 	}
 	d := &a.songDrag
 	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-	_, h := c.Size()
+	sz := c.Size().Get()
+	_, h := sz.Width, sz.Height
 	a.followSongDrag(own, h-listBottom)
 	moveRows := likedRows || own != nil
 	var positions []float32

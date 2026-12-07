@@ -259,7 +259,7 @@ func (a *app) growPane(s growSpec, fill func(body ui.Element)) (shape, body ui.E
 	if s.k < 0.5 {
 		// Still over what opened it, it leaves it the pointer: a click
 		// on the button closes it, or mutes, rather than land on glass.
-		shape.PassThrough()
+		shape.PassThrough(true)
 	}
 	a.paneGrowing(shape, radius, s.onDark, min(full.W, full.H))
 	if a.motion == motionLite {

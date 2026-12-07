@@ -306,7 +306,8 @@ func (a *app) pageRoomNow(w float32) float32 {
 func (a *app) pageWidth() float32 {
 	c := ui.Current()
 	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-	w, _ := c.Size()
+	sz := c.Size().Get()
+	w, _ := sz.Width, sz.Height
 	w -= a.sideWidth(w)
 	return w - pageRoom(w, b2f(a.pageCommentsOut()))
 }
@@ -321,7 +322,8 @@ func (a *app) stackFits() bool {
 		return false
 	}
 	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-	w, _ := c.Size()
+	sz := c.Size().Get()
+	w, _ := sz.Width, sz.Height
 	w -= a.sideWidth(w)
 	kept := s.stackOf == a.route && s.stackFrame+1 >= a.mk.frame
 	if !kept && w-a.pageRoomNow(w) < to-60 {
@@ -363,7 +365,8 @@ func (a *app) pageDrawer(foreground float32) {
 	}
 	out := a.pageCommentsOut()
 	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-	w, _ := c.Size()
+	sz := c.Size().Get()
+	w, _ := sz.Width, sz.Height
 	a.drawComments(commentDrawerLook{
 		key: "page-comments", k: s.k, opacity: foreground, out: out,
 		w: pageDrawerWidth(w - a.sideWidth(w)), top: topBar() + 4, bottom: playerBarHeight + 12 + s.lift,

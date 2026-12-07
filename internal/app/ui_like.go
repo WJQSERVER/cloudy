@@ -187,7 +187,7 @@ func (a *app) heartButton(tr *netease.Track, size float32, color, likedColor s.C
 	var b ui.Element
 	wrap.Children(func() { b = iconButton(icon, size, color, label) })
 	scale := ui.NewAnimated(1, ui.Animation{Spring: ui.SpringOptions{Duration: 550 * time.Millisecond, Bounce: 0.55}})
-	b.Style(s.ScaleX(scale), s.ScaleY(scale))
+	b.Style(s.ScaleX(scale.Get), s.ScaleY(scale.Get))
 	// TODO(mygo 1.0): ui.Local is gone: make the state in the component with ui.NewSignal, and clean up with ui.OnCleanup
 	burst := ui.Local(wrap, "burst", func() time.Time { return time.Time{} })
 	b.OnClick(func() {

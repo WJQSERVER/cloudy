@@ -284,7 +284,8 @@ func (a *app) miniView() {
 	pl := a.pl
 	tr := pl.Current()
 	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-	w, h := c.Size()
+	sz := c.Size().Get()
+	w, h := sz.Width, sz.Height
 	layout := miniLayoutOf(w, h)
 	// TODO(mygo 1.0): .Radius(miniRadius(layout, h)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	// TODO(mygo 1.0): .Background(a.miniSurface()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
@@ -701,7 +702,7 @@ func (a *app) miniSquareView(tr *netease.Track, w, h float32, over bool) {
 		// place as the rest goes, straight on the cover, with nothing under
 		// them.
 		// TODO(mygo 1.0): .Opacity(k) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Opacity(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Column().Key("square-lyric").Style(s.Position(s.Absolute), s.Left(22), s.Right(22), s.Bottom(h*0.1+8), s.Align(s.Center), s.Opacity(k)).Style(s.Translate(0, 14*(1-k))).PassThrough(true).Children(func() {
+		ui.Column().Key("square-lyric").Style(s.Position(s.Absolute), s.Left(22), s.Right(22), s.Bottom(h*0.1+8), s.Align(s.Center), s.Opacity(k.Get)).Style(s.Translate(0, 14*(1-k))).PassThrough(true).Children(func() {
 			a.miniLyric(tr, 19*scale, true)
 		})
 	}

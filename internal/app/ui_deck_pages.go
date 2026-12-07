@@ -170,7 +170,8 @@ func (a *app) deckTint(pg deckPage) mygostyle.Color {
 func (a *app) deckInner() float32 {
 	c := ui.Current()
 	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-	w, _ := c.Size()
+	sz := c.Size().Get()
+	w, _ := sz.Width, sz.Height
 	return w - a.sideWidth(w) - 2*pagePad - deckTabW
 }
 

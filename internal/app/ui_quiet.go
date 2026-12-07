@@ -117,7 +117,7 @@ const quietFaded = 0.06
 // and hides it once the comment is all in.
 func quietUnder(e ui.Element, dim float32) ui.Element {
 	if dim > 0.98 {
-		e.Invisible()
+		e.Hidden(true)
 	} else if dim > 0.01 {
 		e.Style(ui.LiveOpacity(1 - (1-quietFaded)*dim))
 	}

@@ -62,7 +62,8 @@ func (a *app) fontPickerDialog() {
 	p := &a.settingsView.fontPick
 	ink := a.inkOn(false)
 	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-	w, h := c.Size()
+	sz := c.Size().Get()
+	w, h := sz.Width, sz.Height
 	a.dialog("font-picker", 0.35, &p.open, func(panel ui.Element) {
 		panel.Style(s.Width(min(560, w-80))).Style(s.Height(min(640, h-56))).Style(s.TextColor(ink.text))
 		a.dialogPane(panel, 26, false)

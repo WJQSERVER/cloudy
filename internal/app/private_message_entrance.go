@@ -33,7 +33,7 @@ func (a *app) privateBubbleMotion(row ui.Element, in *privateBubbleEntrance, his
 		r, v := in.handle.Bounds(), history.Handle.Bounds()
 		visible := r.H > 0 && v.H > 0 && r.Y < v.Y+v.H && r.Y+r.H > v.Y
 		if !visible {
-			row.Style(ui.LiveOpacity(0))
+			row.Style(ui.LiveOpacity(float32(0)))
 			history.Visible() // Rebuild when scrolling changes the visible rows.
 			if r.H == 0 || v.H == 0 {
 				// TODO(mygo 1.0): c.AnimationFrame is gone: an animated value (ui.NewAnimated, ui.Spring) or ui.OnFrame asks for frames while it moves; in a Draw, p.RepaintNext()

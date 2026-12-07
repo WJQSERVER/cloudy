@@ -235,6 +235,7 @@ func (a *app) chooseAlbum(v *plView, key string) {
 func (a *app) winHeight() float32 {
 	c := ui.Current()
 	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-	_, h := c.Size()
+	sz := c.Size().Get()
+	_, h := sz.Width, sz.Height
 	return h
 }

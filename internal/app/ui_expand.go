@@ -427,7 +427,7 @@ func (a *app) dialogProgress(key string, dim float32, open *bool, fn func(panel 
 func flyPanel(panel ui.Element, from ui.Rect, fromR, k float32, open bool) {
 	full := panel.LayoutBounds()
 	if full.W <= 0 || full.H <= 0 {
-		panel.Style(ui.LiveOpacity(0))
+		panel.Style(ui.LiveOpacity(float32(0)))
 		return
 	}
 	if k >= 1 && k < 1.0005 {
@@ -564,7 +564,7 @@ func (a *app) landCover(e ui.Element) {
 		f.to = to
 	}
 	f.here = true
-	e.Style(ui.LiveOpacity(0))
+	e.Style(ui.LiveOpacity(float32(0)))
 }
 
 // coverFlightView draws the cover on its way, if one is. It draws the frame

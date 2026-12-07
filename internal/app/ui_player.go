@@ -669,7 +669,8 @@ func (a *app) playerBar(foreground float32) {
 	// Budget the room INSIDE the bar, not the window (whose sidebar can
 	// grow). The title gets its own share before progress takes the rest.
 	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-	ww, _ := c.Size()
+	sz := c.Size().Get()
+	ww, _ := sz.Width, sz.Height
 	available := ww - a.sideWidth(ww) - 40
 	if floats {
 		available = ww - a.sideWidth(ww) - 2*glassBarSide - glassBarInset - 20
@@ -795,7 +796,7 @@ func (a *app) playerBar(foreground float32) {
 						Style(appear(motionPane, false, &motion{Y: 10}, &motion{Y: -10})...)
 					a.barSpot.title = title.LayoutBounds()
 					if a.npTitleFlying() {
-						title.Style(ui.LiveOpacity(0))
+						title.Style(ui.LiveOpacity(float32(0)))
 					}
 					// What it is waiting on shows in place of the artists.
 					var sub string

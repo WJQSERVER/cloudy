@@ -251,7 +251,7 @@ func (a *app) pageLeaveCard(card ui.Element, look pageLeaveLook) {
 		card.Style(style.ScaleX(k), style.ScaleY(k)).Style(ui.LiveOpacity(1 - look.card))
 	case look.burning && l != nil:
 		if look.card >= 1 {
-			card.Style(ui.LiveOpacity(0)) // burnt
+			card.Style(ui.LiveOpacity(float32(0))) // burnt
 			return
 		}
 		card.Effect(burnEffect(look.burn, pageBurnFrom(l.dotW), pageCardW, pageCardH, 14, a.pal.dark))

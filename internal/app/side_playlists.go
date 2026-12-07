@@ -225,7 +225,8 @@ func (a *app) minePlaylistRow(pl *netease.Playlist, sortable bool, top, part flo
 func (a *app) minePlaylistFooter(total int, expanded bool) {
 	c := ui.Current()
 	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-	width, _ := c.Size()
+	sz := c.Size().Get()
+	width, _ := sz.Width, sz.Height
 	sideWidth := a.sideWidth(width)
 	all := fmt.Sprintf("查看全部 %d 个", total)
 	more := fmt.Sprintf("向下展开 %d 个", total)

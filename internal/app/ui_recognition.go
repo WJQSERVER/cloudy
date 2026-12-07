@@ -425,7 +425,8 @@ func (a *app) songRecognitionDialog() {
 	a.dialog("recognition", 0.25, &s.open, func(panel ui.Element) {
 		ink := a.inkOn(false)
 		// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-		width, _ := c.Size()
+		sz := c.Size().Get()
+		width, _ := sz.Width, sz.Height
 		a.dialogPane(panel.Style(style.Width(min(460, width-32))).Clip().TextColor(ink.text).Label("听歌识曲"), 26, false)
 		panel.Children(func() {
 			if a.recognized.open {

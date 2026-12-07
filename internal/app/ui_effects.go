@@ -162,7 +162,8 @@ func (a *app) effectsDialog() {
 	ink := a.inkOn(false)
 	e := &a.settings.Effects
 	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-	w, h := c.Size()
+	sz := c.Size().Get()
+	w, h := sz.Width, sz.Height
 	pw := min(760, w-80)
 	v.held = false
 	if v.open {
