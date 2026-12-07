@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -166,7 +167,8 @@ func (a *app) sleepNow() {
 }
 
 // sleepRow lets the listener choose when the music stops, and says when.
-func (a *app) sleepRow(c *ui.Context, row func(string, string, func())) {
+func (a *app) sleepRow(row func(string, string, func())) {
+	c := ui.Current()
 	desc := "到时间后暂停播放，声音会慢慢淡出；重新打开软件后需要再设置"
 	if a.sleep.minutes == sleepAfterSong {
 		desc = "当前这首播完后暂停播放"
@@ -175,6 +177,7 @@ func (a *app) sleepRow(c *ui.Context, row func(string, string, func())) {
 		left := time.Until(a.sleep.at)
 		desc = "还有 " + longTime(left.Round(time.Minute)) + "后暂停播放"
 		// Asks for the settings to say so again.
+		// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
 		c.After(30 * time.Second)
 	}
 	row("定时关闭", desc, func() {
@@ -186,7 +189,8 @@ func (a *app) sleepRow(c *ui.Context, row func(string, string, func())) {
 				chosen = s.label
 			}
 		}
-		if a.valueSelect(c.Key("sleep"), "定时关闭", &chosen, labels) {
+		// TODO(mygo 1.0): valueSelect no longer takes a context: give the key to the element it makes with .Key
+		if a.valueSelect("定时关闭", &chosen, labels) {
 			for _, s := range sleepChoices {
 				if s.label == chosen {
 					a.setSleep(s.minutes)
@@ -225,7 +229,8 @@ func (a *app) lyricScale() float32 {
 // it, as the tabs are: two capsules in a hairline, their words as faint as
 // the tabs' until the pointer is on them, and a value set brighter than one
 // left as it was. set says which of them the lyrics showing have use for.
-func (a *app) lyricTools(c *ui.Context, id int64, at ui.Rect, set lyricToolSet) {
+func (a *app) lyricTools(id int64, at ui.Rect, set lyricToolSet) {
+	c := ui.Current()
 	s := &a.settings
 	shift := s.LyricShift[id]
 	move := func(by int) {
@@ -245,6 +250,7 @@ func (a *app) lyricTools(c *ui.Context, id int64, at ui.Rect, set lyricToolSet) 
 	// What the wheel set is kept once it rests, not at each notch.
 	if !a.lyricWheelAt.IsZero() {
 		if left := lyricWheelRest - time.Since(a.lyricWheelAt); left > 0 {
+			// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
 			c.After(left + 20*time.Millisecond)
 		} else {
 			a.lyricWheelAt, a.lyricWheel = time.Time{}, 0
@@ -253,42 +259,47 @@ func (a *app) lyricTools(c *ui.Context, id int64, at ui.Rect, set lyricToolSet) 
 	}
 	// Hidden till the pointer comes over them: most of the time no one
 	// needs them, and they are in the way of the cover's calm.
-	bar := ui.Row(c.Key("lyric-tools")).Absolute().Left(at.X).Top(at.Y-8).Width(at.W).Padding(8, 0, 8, 0).
-		Justify(ui.Center).Gap(10).AlignItems(ui.Center).Label("歌词调整")
+	// TODO(mygo 1.0): .Left(at.X) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Top(at.Y - 8) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Width(at.W) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	bar := ui.Row().Key("lyric-tools").Style(style.Position(style.Absolute), style.Left(at.X), style.Top(at.Y-8), style.Width(at.W), style.Padding(8, 0, 8, 0), style.Justify(style.Center), style.Gap(10), style.Align(style.Center)).Label("歌词调整")
+	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	reveal(bar, bar.Hovered()).Children(func() {
 		group := func(key string, chips func()) {
-			ui.Row(c.Key(key)).Height(32).Padding(2).Radius(999).AlignItems(ui.Center).
-				Background(white.Alpha(0.04)).Children(chips)
+			ui.Row().Key(key).Style(style.Height(32), style.Padding(2), style.Radius(999), style.Align(style.Center), style.Background(white.Alpha(0.04))).Children(chips)
 		}
 		fade := ui.Animation{Duration: 120 * time.Millisecond}
 		// Every button keeps its width, whatever it says: one that changed
 		// would move the ones beside it from under the pointer, between two
 		// clicks.
-		chip := func(key, says string, wide float32, set bool, do func(), label func(fg ui.Color) ui.Element) ui.Element {
-			b := ui.ButtonBase(c.Key(key)).Size(wide, 26).Radius(999).Center().FocusRing(false).Label(says)
-			bg, fg := ui.Transparent, white.Alpha(0.55)
+		chip := func(key, says string, wide float32, set bool, do func(), label func(fg style.Color) ui.Element) ui.Element {
+			b := ui.ButtonBase().Key(key).Style(style.Width(wide), style.Height(26), style.Radius(999), style.Align(style.Center), style.Justify(style.Center)).FocusRing(false).Label(says)
+			bg, fg := style.Transparent, white.Alpha(0.55)
 			if set {
 				fg = white.Alpha(0.85)
 			}
+			// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 			if b.Hovered() {
 				bg, fg = white.Alpha(0.1), white
 			}
+			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+			// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
 			b.Background(b.AnimateColor("bg", bg, fade))
 			fg = b.AnimateColor("fg", fg, fade)
 			b.Children(func() { label(fg).FontWeight(600).SingleLine() })
-			if b.Clicked() {
+			b.OnClick(func() {
 				a.pressedFrom(b, 13)
 				do()
 				a.changed()
-			}
+			})
 			return b
 		}
-		word := func(text string, size float32) func(ui.Color) ui.Element {
-			return func(fg ui.Color) ui.Element { return ui.Text(c, text).FontSize(size).TextColor(fg) }
+		word := func(text string, size float32) func(style.Color) ui.Element {
+			return func(fg style.Color) ui.Element { return ui.Text(text).Style(style.FontSize(size), style.TextColor(fg)) }
 		}
-		number := func(text string) func(ui.Color) ui.Element {
-			return func(fg ui.Color) ui.Element {
-				return ui.Text(c, text).FontSize(12).FontFeatures("tnum").TextColor(fg)
+		number := func(text string) func(style.Color) ui.Element {
+			return func(fg style.Color) ui.Element {
+				return ui.Text(text).Style(style.FontSize(12), style.FontFeatures("tnum"), style.TextColor(fg))
 			}
 		}
 		// The size, between a small A and a large one.
@@ -335,6 +346,7 @@ const lyricWheelRest = 600 * time.Millisecond
 func (a *app) lyricWheelOn(b ui.Element, hint string, step func(int)) {
 	b.Tooltip(hint)
 	b.HandleInput(func(ev ui.InputEvent) bool {
+		// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
 		if ev.Kind != ui.InputScroll {
 			return false
 		}
@@ -373,10 +385,12 @@ const seekStep = 5 * time.Second
 // caller leaves them out then), a menu, a dialog, the settings, the volume
 // open, and a row of choices, as a segmented control, which takes them
 // before the window does.
-func (a *app) seekKeys(c *ui.Context) {
+func (a *app) seekKeys() {
+	c := ui.Current()
 	if a.pl.Current() == nil || a.menu.open || a.dialogsUp > 0 || a.volumeOpen {
 		return
 	}
+	// TODO(mygo 1.0): c.OnShortcut is gone: ui.Shortcut(mods, key, fn), for as long as the component is shown; for the keys while the focus is inside an element, el.OnShortcut(mods, key, fn)
 	c.OnShortcut(0, ui.KeyLeft, func() { a.seekBy(-seekStep) })
 	c.OnShortcut(0, ui.KeyRight, func() { a.seekBy(seekStep) })
 }

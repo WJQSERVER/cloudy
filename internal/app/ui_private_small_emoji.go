@@ -5,6 +5,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"netease-music-mygo/internal/netease"
 )
@@ -52,7 +53,7 @@ func (a *app) privateSmallEmojiBitmap(marker string) *ui.Bitmap {
 	return bitmap(a.art.get(privateSmallEmojiURLs[marker], false))
 }
 
-func (a *app) privateMessageText(c *ui.Context, text string) {
+func (a *app) privateMessageText(text string) {
 	var spans []ui.Span
 	var images map[int]*ui.Bitmap
 	end, offset := 0, 0
@@ -82,13 +83,14 @@ func (a *app) privateMessageText(c *ui.Context, text string) {
 		end, offset = at[1], offset+1
 	}
 	if len(spans) == 0 {
-		ui.Text(c, text).FontSize(13).LineHeight(1.5)
+		ui.Text(text).Style(s.FontSize(13), s.LineHeight(1.5))
 		return
 	}
 	if end < len(text) {
 		spans = append(spans, ui.Span{Text: text[end:]})
 	}
-	ui.RichText(c, spans...).FontSize(13).LineHeight(1.5).Label(text).
+	// TODO(mygo 1.0): DrawObjects is gone: make the object an element inside the RichText, where it stands among the words, as ui.Box().Style(s.Width(w), s.Height(h)).Draw(fn)
+	ui.Spans(spans).Style(s.FontSize(13), s.LineHeight(1.5)).Label(text).
 		DrawObjects(func(p *ui.Painter, at int, bounds ui.Rect) {
 			p.Image(images[at], bounds, ui.Contain)
 		})

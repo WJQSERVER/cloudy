@@ -1,8 +1,7 @@
 package app
 
 import (
-	"fmt"
-
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"netease-music-mygo/internal/netease"
@@ -116,60 +115,70 @@ func publicPlaylists(lists []netease.Playlist, uid int64) []netease.Playlist {
 	return out
 }
 
-func (a *app) userPage(c *ui.Context) {
+func (a *app) userPage() {
 	p := a.pal
 	id := a.route.id
 	d := a.users[id]
 	if d.user == nil {
 		if d.loading == 0 {
-			a.centered(c, d.err, func() { a.loadUser(id) })
+			a.centered(d.err, func() { a.loadUser(id) })
 			return
 		}
-		s := a.pageShimmer(c)
-		a.scrollPage(c, func() {
-			a.playlistHeaderSkeleton(c, s)
-			a.playlistCardsSkeleton(c, s, a.columns(c, 168), 168, false)
+		s := a.pageShimmer()
+		a.scrollPage(func() {
+			a.playlistHeaderSkeleton(s)
+			a.playlistCardsSkeleton(s, a.columns(168), 168, false)
 		})
 		return
 	}
 	u := d.user
 	own := a.profile != nil && a.profile.UserID == id
-	a.scrollPage(c, func() {
-		ui.Row(c).Gap(28).AlignItems(ui.End).Children(func() {
-			ui.Box(c).Size(artistPhotoSize, artistPhotoSize).Radius(artistPhotoSize/2).Shadow(0, 18, 40, -10, p.cardShade).Children(func() {
-				a.coverFill(c, u.AvatarURL, 600, artistPhotoSize/2)
+	a.scrollPage(func() {
+		ui.Row().Style(style.Gap(28), style.Align(style.End)).Children(func() {
+			// TODO(mygo 1.0): .Shadow(p.cardShade) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Shadow(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Box().Style(style.Width(artistPhotoSize), style.Height(artistPhotoSize), style.Radius(artistPhotoSize/2), style.Shadow(style.BoxShadow{X: 0, Y: 18, Blur: 40, Spread: -10, Color: p.cardShade})).Children(func() {
+				a.coverFill(u.AvatarURL, 600, artistPhotoSize/2)
 			})
-			info := ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(8)
+			info := ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(8))
 			a.loadedIn(info, 0)
 			info.Children(func() {
-				ui.Text(c, "用户").FontSize(12).FontWeight(600).TextColor(p.accent)
-				ui.Text(c, u.Nickname).FontSize(30).FontWeight(800).LetterSpacing(-0.6).MaxLines(2).LineHeight(1.2)
-				ui.Text(c, fmt.Sprintf("%s 关注 · %s 粉丝", count(u.Follows), count(u.Followeds))).FontSize(13).TextColor(p.muted)
+				// TODO(mygo 1.0): .TextColor(p.accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text("用户").Style(style.FontSize(12), style.FontWeight(600), style.TextColor(p.accent))
+				ui.Text(u.Nickname).Style(style.FontSize(30), style.FontWeight(800), style.LetterSpacing(-0.6), style.MaxLines(2), style.LineHeight(1.2))
+				// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Textf("%s 关注 · %s 粉丝", count(u.Follows), count(u.Followeds)).Style(style.FontSize(13), style.TextColor(p.muted))
 				if a.profile != nil && !own {
-					if b := pillButton(c.Key("private-message"), iconComment, "发私信", p.hover, p.text); b.Clicked() {
+					// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … }) (left as it is: the if has an init, an else, or leaves the function)
+					// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
+					if b := pillButton(iconComment, "发私信", p.hover, p.text); b.Clicked() {
 						a.growFrom("private-messages", b, 14)
 						a.openPrivateMessages(&netease.MessageUser{UserID: id, Nickname: u.Nickname, AvatarURL: u.AvatarURL})
 					}
 				}
+				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if u.Signature != "" {
-					ui.Text(c, u.Signature).FontSize(12.5).TextColor(p.muted).MaxLines(2).LineHeight(1.45).Margin(2, 0, 0, 0)
+					// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Text(u.Signature).Style(style.FontSize(12.5), style.TextColor(p.muted), style.MaxLines(2), style.LineHeight(1.45), style.Margin(2, 0, 0, 0))
 				}
 			})
 		})
 		if own {
-			a.minePage(c, d)
+			a.minePage(d)
 			return
 		}
-		a.section(c, "创建的歌单")
+		a.section("创建的歌单")
+		// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		switch {
 		case d.loading > 0:
-			a.playlistCardsSkeleton(c, a.pageShimmer(c), a.columns(c, 168), 168, false)
+			a.playlistCardsSkeleton(a.pageShimmer(), a.columns(168), 168, false)
 		case len(d.playlists) == 0:
-			a.empty(c, "暂无公开歌单")
+			a.empty("暂无公开歌单")
 		default:
-			ui.Grid(c).Columns(a.columns(c, 168)).GapX(20).GapY(28).Children(func() {
+			// TODO(mygo 1.0): .Columns(a.columns(168)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Columns(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Box().Style(style.Columns(style.Repeat(a.columns(168), style.Fr(1))), style.GapX(20), style.GapY(28)).Children(func() {
 				for i := range d.playlists {
-					a.playlistCard(c.Key(d.playlists[i].ID), &d.playlists[i])
+					// TODO(mygo 1.0): playlistCard no longer takes a context: give the key to the element it makes with .Key
+					a.playlistCard(&d.playlists[i])
 				}
 			})
 		}
@@ -177,22 +186,26 @@ func (a *app) userPage(c *ui.Context) {
 }
 
 // userRow is a user in a list, opening their page.
-func (a *app) userRow(c *ui.Context, u *netease.User) {
+func (a *app) userRow(u *netease.User) {
 	p := a.pal
-	row := ui.ButtonBase(c).Padding(10, 12).Gap(14).Radius(14).AlignItems(ui.Center).FocusRing(false).Label(u.Nickname)
+	row := ui.ButtonBase().Style(style.Padding(10, 12), style.Gap(14), style.Radius(14), style.Align(style.Center)).FocusRing(false).Label(u.Nickname)
+	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	if row.Hovered() {
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		row.Background(p.hover)
 	}
 	row.Children(func() {
-		a.cover(c, u.AvatarURL, 120, 48, 24)
-		ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(4).Children(func() {
-			ui.Text(c, u.Nickname).FontSize(14).FontWeight(600).SingleLine()
+		a.cover(u.AvatarURL, 120, 48, 24)
+		ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(4)).Children(func() {
+			ui.Text(u.Nickname).Style(style.FontSize(14), style.FontWeight(600), style.SingleLine(true))
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if u.Signature != "" {
-				ui.Text(c, u.Signature).FontSize(12.5).TextColor(p.muted).SingleLine()
+				// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text(u.Signature).Style(style.FontSize(12.5), style.TextColor(p.muted), style.SingleLine(true))
 			}
 		})
 	})
-	if row.Clicked() {
+	row.OnClick(func() {
 		a.open(route{page: pageUser, id: u.UserID})
-	}
+	})
 }

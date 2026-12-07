@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"netease-music-mygo/internal/discord"
@@ -46,6 +47,9 @@ type route struct {
 	kind  netease.SearchType
 }
 
+// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
+// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
+// TODO(mygo 1.0): ui.Element is gone: an ui.Element lasts as long as the element; keep it with .Ref(&el)
 // app is the state both windows show. Everything in it is read and changed
 // on the main thread: by the views, and by goroutines through post.
 type app struct {
@@ -203,8 +207,8 @@ type app struct {
 	mineView                      mineView // the search on the listener's page, and the kinds opened on it
 
 	query        string
-	searchBox    ui.Handle
-	filterBox    ui.Handle             // the search among a playlist's songs
+	searchBox    ui.Element
+	filterBox    ui.Element             // the search among a playlist's songs
 	searches     map[route]*searchData // the results of each search, by its page
 	pageSeen     map[route]time.Time   // when each page kept loaded last showed (trimPageCaches)
 	searched     route                 // the search last shown, which the sidebar goes back to
@@ -284,7 +288,7 @@ type app struct {
 	underTop, underBottom bool
 	barScrub              scrubState
 	npScrub               scrubState
-	glowColor             ui.Color     // the color of Now Playing's glow, from the cover's
+	glowColor             s.Color      // the color of Now Playing's glow, from the cover's
 	menu                  paneMenu     // the menu open, if one is (ui_pane.go)
 	npPill                ui.Rect      // where the tab chosen is, in the row of tabs
 	barBox                ui.Rect      // where the player bar is, which Now Playing grows from
@@ -334,7 +338,7 @@ type app struct {
 	rowsPending           bool               // waiting for trackList's first layout
 	rowsWaited            time.Time          // since when
 	rowsStart, rowsCount  int                // the first song and count in the entrance batch
-	sideColor             ui.Color           // what the sidebar shows, as it eases
+	sideColor             s.Color            // what the sidebar shows, as it eases
 	flight                coverFlight        // a cover on its way to the page it opens
 	heldRoute             route              // the page opened from a card
 	heldURL               string             // and the cover the card gave it
@@ -426,6 +430,7 @@ func (a *app) postQuiet(shown func() bool) func(func()) {
 
 func (a *app) redraw() {
 	if a.trayPopup != nil {
+		// TODO(mygo 1.0): w.Invalidate() only repaints in 1.0, and runs no view again: keep what the view shows in signals, and set them (from a goroutine, in c.Post or w.Update)
 		a.trayPopup.Invalidate()
 	}
 	if a.win != nil {
@@ -518,6 +523,7 @@ func Run() error {
 		}
 		a.sideFold()
 		netease.StartDiagLog(mygo.App.Version())
+		// TODO(mygo 1.0): ui.SetIgnoreReduceMotion is not in 1.0: see docs/ui/migration.md
 		ui.SetIgnoreReduceMotion(a.settings.IgnoreSystemMotion)
 		a.applyUpdateSource()
 		a.applyUpdateChannel()

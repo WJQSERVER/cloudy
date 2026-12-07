@@ -53,10 +53,11 @@ func trayPopupFixture(t *testing.T) (*app, *ui.Tester, *[]*testTrayPopup) {
 		return w
 	}
 	t.Cleanup(func() { newTrayPopupWindow, trayGlass, trayHost = realFactory, realGlass, realHost })
-	tt := ui.NewTester(func(c *ui.Context) {
+	tt := ui.NewTester(func() {
+		c := ui.Current()
 		a.pal = paletteFor(c.Theme())
 		if a.trayPopup != nil {
-			a.trayPopupView(c)
+			a.trayPopupView()
 		}
 	}, trayPopupWidth, trayPopupHeight)
 	return a, tt, &all
@@ -308,10 +309,11 @@ func TestTrayPopupGlass(t *testing.T) {
 	if got.Gap != trayPopupGap-trayPopupMargin {
 		t.Fatalf("card is %d DIPs from the icon", got.Gap+trayPopupMargin)
 	}
-	tt := ui.NewTester(func(c *ui.Context) {
+	tt := ui.NewTester(func() {
+		c := ui.Current()
 		a.pal = paletteFor(c.Theme())
 		if a.trayPopup != nil {
-			a.trayPopupView(c)
+			a.trayPopupView()
 		}
 	}, trayPopupWidth, trayPopupHeight)
 	tt.Frame()

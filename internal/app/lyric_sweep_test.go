@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"netease-music-mygo/internal/lyrics"
@@ -123,12 +124,13 @@ func TestPaintLineSung(t *testing.T) {
 		line := lyrics.Line{Text: "WWWWWWWW", Timed: true, Words: []lyrics.Word{{Text: "WWWWWWWW", Start: 0, End: 2 * time.Second}}}
 		a := &app{sweepPosFixed: time.Second}
 		st := linesStyle{size: 40, weight: 800, lineHeight: 1.25}
-		tt := ui.NewTester(func(c *ui.Context) {
-			c.Root().Background(ui.RGB(0, 0, 0))
-			ui.Box(c).Absolute().Left(20).Top(20).Draw(func(p *ui.Painter, r ui.Rect) {
+		tt := ui.NewTester(func() {
+			c := ui.Current()
+			c.Root().Style(s.Background(s.RGB(0, 0, 0)))
+			ui.Box().Style(s.Position(s.Absolute), s.Left(20), s.Top(20), s.Width(600), s.Height(80)).Draw(func(p *ui.Painter, r ui.Rect) {
 				lay := a.sweepFor(line.Words, a.sweepFont(st), 0, npLyricSpacing, false)
 				a.paintLineSung(p, ui.Rect{X: r.X, Y: r.Y, W: lay.w, H: lay.h}, line, st)
-			}).Width(600).Height(80)
+			})
 		}, 640, 120)
 		img := tt.Image()
 		lay := a.sweepLaid[0]

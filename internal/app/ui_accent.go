@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -30,7 +31,7 @@ var accentColors = []struct{ id, label, hex string }{
 // themeAccent gives p the accent chosen and lets the window and the sidebar
 // take a breath of it, a little more of it on the sidebar.
 func themeAccent(p palette, chosen string) palette {
-	c := ui.Hex(chosen)
+	c := s.Hex(chosen)
 	p.accent = accentFor(c, p.dark)
 	p.onAccent = inkOnAccent(p.accent)
 	bg, side := float32(0.2), float32(0.26)
@@ -45,27 +46,27 @@ func themeAccent(p palette, chosen string) palette {
 // accentFor returns c as an accent for the light or the dark: bright colors
 // deepen on white, dark ones lift on black, and none takes more chroma than
 // an accent reads with.
-func accentFor(c ui.Color, dark bool) ui.Color {
+func accentFor(c s.Color, dark bool) s.Color {
 	l, ch, h := oklchOf(c)
 	if dark {
 		l = min(max(l, 0.64), 0.82)
 	} else {
 		l = min(max(l, 0.45), 0.6)
 	}
-	return ui.Oklch(float32(l), float32(min(ch, 0.2)), float32(h))
+	return s.Oklch(float32(l), float32(min(ch, 0.2)), float32(h))
 }
 
 // inkOnAccent returns the words to write on an accent: dark ones where the
 // accent is light enough to need them, and white otherwise.
-func inkOnAccent(accent ui.Color) ui.Color {
+func inkOnAccent(accent s.Color) s.Color {
 	if l, _, _ := oklchOf(accent); l > 0.72 {
-		return ui.Hex("#1F1E1D")
+		return s.Hex("#1F1E1D")
 	}
 	return white
 }
 
 // hexOf returns c as #RRGGBB.
-func hexOf(c ui.Color) string { return fmt.Sprintf("#%02X%02X%02X", c.R, c.G, c.B) }
+func hexOf(c s.Color) string { return fmt.Sprintf("#%02X%02X%02X", c.R, c.G, c.B) }
 
 // colorWheel paints a turn of hues in r, the way a color well shows that any
 // color is there: the dot the listener opens to pick one of their own.
@@ -74,7 +75,7 @@ func colorWheel(p *ui.Painter, r ui.Rect) {
 	for i := range 7 {
 		stops = append(stops, ui.GradientStop{
 			At:    float32(i) / 6,
-			Color: ui.Oklch(0.72, 0.16, float32(i*60)),
+			Color: s.Oklch(0.72, 0.16, float32(i*60)),
 		})
 	}
 	p.FillConicGradient(r, ui.ConicGradient{Stops: stops, Angle: 90}, 999)
@@ -85,31 +86,36 @@ func colorWheel(p *ui.Painter, r ui.Rect) {
 type accentPick struct {
 	open  bool
 	dirty bool
-	color ui.Color
+	color s.Color
 }
 
 // accentDialog picks a color of the listener's own: a color well as AppKit's,
 // whose color the app takes at once, and keeps when the well closes.
-func (a *app) accentDialog(c *ui.Context) {
+func (a *app) accentDialog() {
 	d := &a.settingsView.accentDraft
 	p := a.pal
-	a.dialog(c, "accent", 0.35, &d.open, func(panel ui.Element) {
+	a.dialog("accent", 0.35, &d.open, func(panel ui.Element) {
 		a.pane(panel, 20, false)
 		panel.Width(312).Padding(20).Gap(14)
-		ui.Text(c, "自定义主题色").FontSize(17).FontWeight(700)
-		picker := ui.ColorPicker(c, &d.color)
+		ui.Text("自定义主题色").Style(s.FontSize(17), s.FontWeight(700))
+		// TODO(mygo 1.0): ui.ColorPicker takes a signal in 1.0, not a pointer: keep d.color in a *ui.Signal and pass it
+		picker := ui.ColorPicker(&d.color)
+		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 		if picker.Changed() {
 			d.color.A = 255
 			a.settings.Accent, a.settings.AccentCover = hexOf(d.color), false
 			d.dirty = true
 			a.redraw()
 		}
-		ui.Text(c, "浅色和深色各自取合适的深浅，不会照搬这个颜色。").
-			FontSize(11.5).TextColor(p.muted).LineHeight(1.4)
-		ui.Row(c).Justify(ui.End).Children(func() {
-			if pillButton(c.Key("done"), nil, "完成", p.accent, p.onAccent).Clicked() {
+		// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text("浅色和深色各自取合适的深浅，不会照搬这个颜色。").
+			Style(s.FontSize(11.5), s.TextColor(p.muted), s.LineHeight(1.4))
+		ui.Row().Style(s.Justify(s.End)).Children(func() {
+			// TODO(mygo 1.0): this handler changes d.open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+			// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
+			pillButton(nil, "完成", p.accent, p.onAccent).OnClick(func() {
 				d.open = false
-			}
+			})
 		})
 	})
 	if !d.open && d.dirty {
@@ -120,7 +126,7 @@ func (a *app) accentDialog(c *ui.Context) {
 
 // oklchOf returns the lightness, from 0 to 1, chroma and hue of c, in
 // degrees, as Oklch takes them.
-func oklchOf(c ui.Color) (l, ch, h float64) {
+func oklchOf(c s.Color) (l, ch, h float64) {
 	lin := func(v uint8) float64 {
 		x := float64(v) / 255
 		if x <= 0.04045 {

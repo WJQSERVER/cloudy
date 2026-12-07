@@ -69,6 +69,7 @@ type trackRowPlace struct {
 // how far it stands aside for a song dragged past it: let go there, the rows
 // are where they stood aside to already.
 func (a *app) trackRowShift(row ui.Element, top, part float32) float32 {
+	// TODO(mygo 1.0): ui.Local is gone: make the state in the component with ui.NewSignal, and clean up with ui.OnCleanup
 	place := ui.Local(row, "song-place", func() trackRowPlace { return trackRowPlace{top, a.likeRevision + a.orderRevision} })
 	anim := ui.Animation{Duration: 280 * time.Millisecond, Ease: ui.CubicBezier(0.22, 0.8, 0.25, 1)}
 	if a.songDrag.on {

@@ -80,9 +80,10 @@ func TestNotchSettingsFrames(t *testing.T) {
 			a.notch = &notch{a: a}
 			a.settingsView.open = true
 			a.settingsView.tab = settingsSystem
-			view := func(c *ui.Context) {
+			view := func() {
+				c := ui.Current()
 				a.pal = paletteFor(c.Theme())
-				a.settingsPanel(c)
+				a.settingsPanel()
 			}
 			tt := ui.NewTester(view, 900, 1000)
 			tt.SetDark(dark)

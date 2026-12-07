@@ -4,6 +4,7 @@ import (
 	"math"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"netease-music-mygo/internal/lyrics"
@@ -67,16 +68,26 @@ func wordHeld(wd lyrics.Word, last bool, pos time.Duration) float32 {
 // has been sung where it has words, lit as the line is (paintLineSung) and
 // none of it past the singing, for nothing to glow ahead of the singer; a
 // word held swells in it (wordHeld).
-func (a *app) lineGlow(c *ui.Context, l lyrics.Line, st linesStyle) {
+func (a *app) lineGlow(l lyrics.Line, st linesStyle) {
 	gain := a.glowGain()
 	aura := lineAura * gain
 	if len(l.Words) == 0 {
-		line := ui.Text(c.Key("glow"), l.Text).TextColor(a.glowColor.Alpha(max(min(aura, 1), 0.02)))
+		// TODO(mygo 1.0): .TextColor(a.glowColor.Alpha(max(min(aura, 1), 0.02))) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		line := ui.Text(l.Text).Key("glow").Style(style.TextColor(a.glowColor.Alpha(max(min(aura, 1), 0.02))))
+		// TODO(mygo 1.0): .LetterSpacing is an attribute now: put s.LetterSpacing(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .LineHeight is an attribute now: put s.LineHeight(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .FontWeight is an attribute now: put s.FontWeight(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .FontSize is an attribute now: put s.FontSize(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Right is an attribute now: put s.Right(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Left is an attribute now: put s.Left(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Top is an attribute now: put s.Top(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Absolute is an attribute now: put s.Position(s.Absolute) in the element's Style, given a signal or a function of the state
 		line.Absolute().Top(0).Left(0).Right(0).FontSize(st.size).FontWeight(st.weight).LineHeight(st.lineHeight).LetterSpacing(npLyricSpacing).
 			Blur(st.size * 0.22).PassThrough()
 		if st.center {
 			// Over the line, wrapped and centered as it is.
-			line.TextAlign(ui.Center)
+			// TODO(mygo 1.0): .TextAlign is an attribute now: put s.TextAlign(…) in the element's Style, given a signal or a function of the state
+			line.TextAlign(style.Center)
 		}
 		return
 	}
@@ -85,8 +96,8 @@ func (a *app) lineGlow(c *ui.Context, l lyrics.Line, st linesStyle) {
 	// only, gone a word or so behind it. Both fade once the line is sung.
 	// A wide light lingering behind lit the words sung as a slab, a
 	// rectangle of light cut off where the singing was (test.42).
-	a.glowLayer(c, "glow", l, st, glowLayer{blur: 0.08, alpha: aura * 0.85, trail: 1.6, rest: 0.22, swell: gain})
-	a.glowLayer(c, "glow-far", l, st, glowLayer{blur: 0.18, alpha: aura * 0.35, trail: 0.9, rest: 0, swell: gain * 0.6})
+	a.glowLayer("glow", l, st, glowLayer{blur: 0.08, alpha: aura * 0.85, trail: 1.6, rest: 0.22, swell: gain})
+	a.glowLayer("glow-far", l, st, glowLayer{blur: 0.18, alpha: aura * 0.35, trail: 0.9, rest: 0, swell: gain * 0.6})
 }
 
 // A glowLayer is one light of a line's glow: blurred blur sizes, alpha at
@@ -99,9 +110,9 @@ type glowLayer struct {
 // lineAfter is how long a line's glow takes to fade once it is sung.
 const lineAfter = 900 * time.Millisecond
 
-func (a *app) glowLayer(c *ui.Context, key string, l lyrics.Line, st linesStyle, g glowLayer) {
+func (a *app) glowLayer(key string, l lyrics.Line, st linesStyle, g glowLayer) {
 	glow := a.glowColor
-	ui.Box(c.Key(key)).Absolute().Top(0).Left(0).Right(0).Bottom(0).Blur(st.size * g.blur).PassThrough().Draw(func(p *ui.Painter, r ui.Rect) {
+	ui.Box().Key(key).Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0)).Blur(st.size * g.blur).PassThrough(true).Draw(func(p *ui.Painter, r ui.Rect) {
 		lay, row, x, pos, i := a.sweepLaidIn(p, r, l, st)
 		if i < 0 {
 			return
@@ -140,7 +151,7 @@ func (a *app) glowLayer(c *ui.Context, key string, l lyrics.Line, st linesStyle,
 // what it has over its blur: from something as thin as a bar it needs a
 // spread near its blur to show at all, which is what makes these faint
 // rather than the alphas alone.
-func drawBarGlow(p *ui.Painter, fill ui.Rect, cy float32, color ui.Color, gain float32) {
+func drawBarGlow(p *ui.Painter, fill ui.Rect, cy float32, color style.Color, gain float32) {
 	if gain <= 0.01 {
 		return
 	}

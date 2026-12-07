@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/plugins/glass"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"netease-music-mygo/internal/netease"
@@ -52,7 +53,8 @@ const scrubTouch = 6
 // smoke color, the bar is a comet while music plays: what has played is a
 // streak brightening to the playhead, which glows and trails smoke that
 // rises and fades, thicker as the music is louder.
-func (a *app) scrubber(c *ui.Context, st *scrubState, track, fill ui.Color, height float32, smoke ui.Color) ui.Element {
+func (a *app) scrubber(st *scrubState, track, fill style.Color, height float32, smoke style.Color) ui.Element {
+	c := ui.Current()
 	pl := a.pl
 	dur := pl.Duration().Seconds()
 	if !st.active && !st.held {
@@ -60,10 +62,11 @@ func (a *app) scrubber(c *ui.Context, st *scrubState, track, fill ui.Color, heig
 	}
 	// It takes hold scrubTouch over and under what it takes up, for a
 	// finger on a touch screen: the thin bar was hard to catch.
-	s := ui.SliderBase(c, &st.v, 0, max(dur, 1)).Height(height+2*scrubTouch).Margin(-scrubTouch, 0, -scrubTouch, 0).
-		FocusRing(false).Label("播放进度").Cursor(ui.CursorPointer)
+	// TODO(mygo 1.0): ui.SliderBase takes a signal in 1.0, not a pointer: keep st.v in a *ui.Signal and pass it
+	s := ui.SliderBase(&st.v, 0, max(dur, 1)).Style(style.Height(height+2*scrubTouch), style.Margin(-scrubTouch, 0, -scrubTouch, 0), style.Cursor(style.CursorPointer)).FocusRing(false).Label("播放进度")
 	// The press and its release come to the bar wherever the pointer is,
 	// and go on to the slider, which follows the pointer.
+	// TODO(mygo 1.0): HandleInput is gone: use OnPointer, OnPointerMove, OnKey, OnScroll and OnTouch
 	s.HandleInput(func(ev ui.InputEvent) bool {
 		switch ev.Kind {
 		case ui.InputPointerDown:
@@ -74,6 +77,7 @@ func (a *app) scrubber(c *ui.Context, st *scrubState, track, fill ui.Color, heig
 		return false
 	})
 	pressed := st.held
+	// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 	switch {
 	case pressed:
 		st.active = true
@@ -85,11 +89,13 @@ func (a *app) scrubber(c *ui.Context, st *scrubState, track, fill ui.Color, heig
 	case s.Changed():
 		pl.Seek(secs(min(st.v, max(0, dur-1))))
 	}
+	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	hot := s.Hovered() || pressed
 	thick := float32(4)
 	if hot {
 		thick = 6
 	}
+	// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
 	thick = s.AnimateTo("thick", thick, ui.Snappy)
 	knob := float32(0)
 	if hot {
@@ -114,7 +120,9 @@ func (a *app) scrubber(c *ui.Context, st *scrubState, track, fill ui.Color, heig
 	// while the pointer is over it (#94).
 	choruses, chorusSince := a.choruses(c.Now())
 	named := float32(0)
+	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	if s.Hovered() && !pressed {
+		// TODO(mygo 1.0): PointerPosition is gone: .OnPointerMove(func(x, y float32) { … }), or X and Y of .OnPointer's ui.PointerEvent
 		if px, _, in := s.PointerPosition(); in {
 			if ch, ok := chorusUnder(choruses, px, 0, s.LayoutBounds().W, dur); ok {
 				st.chorusNamed, named = ch, 1
@@ -122,6 +130,7 @@ func (a *app) scrubber(c *ui.Context, st *scrubState, track, fill ui.Color, heig
 		}
 	}
 	named = s.AnimateTo("chorus-name", named, ui.Animation{Duration: 120 * time.Millisecond})
+	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	near := s.AnimateTo("chorus-near", b2f(s.Hovered() || pressed), motionHover)
 	chorusIn := chorusColor(fill, smoke)
 	s.Draw(func(p *ui.Painter, r ui.Rect) {
@@ -184,7 +193,7 @@ func (a *app) scrubber(c *ui.Context, st *scrubState, track, fill ui.Color, heig
 			p.Fill(k, white, h/2)
 		} else if knob > 0.01 {
 			k := 12 * knob
-			p.Shadow(ui.Rect{X: head - k/2, Y: r.Y + (r.H-k)/2, W: k, H: k}, k/2, 0, 1, 3, 0, ui.RGBA(0, 0, 0, 0.3))
+			p.Shadow(ui.Rect{X: head - k/2, Y: r.Y + (r.H-k)/2, W: k, H: k}, k/2, 0, 1, 3, 0, style.RGBA(0, 0, 0, 0.3))
 			p.Fill(ui.Rect{X: head - k/2, Y: r.Y + (r.H-k)/2, W: k, H: k}, solid(fill), k/2)
 		}
 		if pressed || st.active {
@@ -201,12 +210,12 @@ func (a *app) scrubber(c *ui.Context, st *scrubState, track, fill ui.Color, heig
 			// The smoke drifts slowly, under a point a frame at 30 frames
 			// a second, which show it smooth for a quarter of what a 120 Hz
 			// display would draw.
-			p.After(time.Second / 30)
+			p.RepaintAfter(time.Second / 30)
 		case pl.Playing() && !st.active && dur > 0:
 			// Again when the fill has moved a pixel of the screen, which
 			// takes a good part of a second, rather than every frame.
 			perPixel := dur / float64(r.W*p.Scale())
-			p.After(max(16*time.Millisecond, secs(perPixel)))
+			p.RepaintAfter(max(16*time.Millisecond, secs(perPixel)))
 		}
 	})
 	return s
@@ -221,14 +230,14 @@ func drawWave(p *ui.Painter, r ui.Rect, head, cy, height, thick float32, pl *pla
 	vals, filled := pl.Wave()
 	if filled < 2 {
 		if pl.Current() != nil {
-			p.After(300 * time.Millisecond)
+			p.RepaintAfter(300 * time.Millisecond)
 		}
 		return
 	}
 	drawWaveOf(p, r, head, cy, height, thick, &vals, filled)
 	if filled < player.WaveBuckets {
 		// Measuring still: it fills in as it goes.
-		p.After(250 * time.Millisecond)
+		p.RepaintAfter(250 * time.Millisecond)
 	}
 }
 
@@ -284,24 +293,25 @@ func drawScrubTime(p *ui.Painter, r ui.Rect, x, top float32, at float64) {
 	// 1.3.7-test.6: tenths were more than anyone drags to).
 	s := int(max(0, at))
 	text := fmt.Sprintf("%d:%02d", s/60, s%60)
-	sp := ui.Span{Text: text, Size: 12, Weight: 700, Color: white, Features: "tnum"}
+	sp := ui.Span{Text: text, Style: style.Of(style.FontSize(12), style.FontWeight(700), style.TextColor(white), style.FontFeatures("tnum"))}
+	// TODO(mygo 1.0): MeasureText is gone: lay the text out with ui.ShapeText (p.ShapeText in a Draw), or its spans with ui.ShapeRichText, and read its Width and Height
 	tw, th := p.MeasureText(200, sp)
 	w, h := tw+16, th+8
 	bx := min(max(x-w/2, r.X), r.X+r.W-w)
 	b := ui.Rect{X: bx, Y: top - 8 - h, W: w, H: h}
-	p.Shadow(b, h/2, 0, 2, 8, 0, ui.RGBA(0, 0, 0, 0.3))
-	p.Fill(b, ui.RGBA(24, 24, 28, 0.92), h/2)
+	p.Shadow(b, h/2, 0, 2, 8, 0, style.RGBA(0, 0, 0, 0.3))
+	p.Fill(b, style.RGBA(24, 24, 28, 0.92), h/2)
 	p.RichText(b.X+8, b.Y+4, 200, sp)
 }
 
 // solid is c with no transparency: a knob's color, the bar not showing
 // through it.
-func solid(c ui.Color) ui.Color { return ui.RGB(c.R, c.G, c.B) }
+func solid(c style.Color) style.Color { return style.RGB(c.R, c.G, c.B) }
 
 // drawStreak draws what has played, as music plays: a streak of light,
 // brightest at its head, with the smoke of the head and its glow, swelling
 // with the bass.
-func drawStreak(p *ui.Painter, played ui.Rect, head, cy, thick, bass float32, fill, smoke ui.Color, smoking float32) {
+func drawStreak(p *ui.Painter, played ui.Rect, head, cy, thick, bass float32, fill, smoke style.Color, smoking float32) {
 	p.FillGradient(played, ui.LinearGradient{Angle: 90, Oklab: true,
 		From: fill.Mix(smoke, smoking).Alpha(0.3), To: fill.Mix(smoke, 0.8*smoking)}, thick/2)
 	drawSmoke(p, head, cy, p.Now(), bass, smoke, smoking)
@@ -321,7 +331,7 @@ const (
 
 // drawSmoke draws the smoke of a playhead at (x, y) at now, thicker as
 // loud (0 to 1) is higher, at opacity shown.
-func drawSmoke(p *ui.Painter, x, y float32, now time.Time, loud float32, color ui.Color, shown float32) {
+func drawSmoke(p *ui.Painter, x, y float32, now time.Time, loud float32, color style.Color, shown float32) {
 	t := float64(now.UnixMilli()) / 1000
 	interval := smokeLife / smokeWisps
 	first := math.Floor(t / interval)
@@ -348,9 +358,11 @@ func drawSmoke(p *ui.Painter, x, y float32, now time.Time, loud float32, color u
 
 // tickTimes redraws the view as the next second of the track begins, for
 // the times shown.
-func (a *app) tickTimes(c *ui.Context) {
+func (a *app) tickTimes() {
+	c := ui.Current()
 	if a.pl.Playing() && a.pl.Ready() {
 		pos := a.pl.Position()
+		// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
 		c.After(time.Second - pos%time.Second + 10*time.Millisecond)
 	}
 }
@@ -360,34 +372,40 @@ func (a *app) tickTimes(c *ui.Context) {
 // percent over it. It opens as the pointer comes over the speaker, which
 // shows that the wheel there turns it, and closes a moment after the
 // pointer has left both; a click keeps it open until a click elsewhere.
-func (a *app) volumeButton(c *ui.Context, color ui.Color, size float32) {
-	b := iconButton(c.Key("volume-button"), crisp(volumeIcon(a.volume)), size, color, "音量").Size(size+18, size+18)
+func (a *app) volumeButton(color style.Color, size float32) {
+	c := ui.Current()
+	// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
+	b := iconButton(crisp(volumeIcon(a.volume)), size, color, "音量").Style(style.Width(size+18), style.Height(size+18))
 	h := &a.volumeHover
 	now := c.Now()
-	if b.Clicked() {
+	b.OnClick(func() {
 		// A click mutes, and another brings the volume back; the slider
 		// opens under the pointer.
 		a.toggleMute()
-	}
+	})
+	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	over := b.Hovered()
 	if over && !a.volumeOpen {
 		a.volumeOpen, h.byHover = true, true
 	}
+	// TODO(mygo 1.0): HandleInput is gone: use OnPointer, OnPointerMove, OnKey, OnScroll and OnTouch
 	b.HandleInput(func(ev ui.InputEvent) bool { return a.scrollVolume(ev) })
 	pop := popoverColors(a.pal.dark)
 	// It grows out of the speaker, up, as a capsule, and goes back into it:
 	// quicker than a pane a click opens, as the pointer passing opens it.
-	k := a.growK(c, "volume", a.volumeOpen, growQuick)
+	k := a.growK("volume", a.volumeOpen, growQuick)
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if r := b.Bounds(); (a.volumeOpen || k > growGone) && r.W > 0 && r.H > 0 {
 		const w, tall = 52, 172
 		full := ui.Rect{X: r.X + r.W/2 - w/2, Y: r.Y - 10 - tall, W: w, H: tall}
-		ui.Overlay(c, func() {
+		ui.Overlay(func() {
 			spec := growSpec{key: "volume", k: k, open: a.volumeOpen, from: r, fromRadius: min(r.H/2, 14), full: full, radius: 26}
-			shape, _ := a.growPane(c, spec, func(panel ui.Element) {
-				panel.Padding(11, 0, 12, 0).AlignItems(ui.Center).Gap(8).Label("音量")
+			shape, _ := a.growPane(spec, func(panel ui.Element) {
+				panel.Padding(11, 0, 12, 0).AlignItems(style.Center).Gap(8).Label("音量")
 				panel.Children(func() {
-					ui.Textf(c, "%d%%", int(a.volume*100+0.5)).FontSize(11).FontWeight(500).FontFeatures("tnum").TextColor(a.pal.muted)
-					a.nativeVolumeSlider(c, pop)
+					// TODO(mygo 1.0): .TextColor(a.pal.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Textf("%d%%", int(a.volume*100+0.5)).Style(style.FontSize(11), style.FontWeight(500), style.FontFeatures("tnum"), style.TextColor(a.pal.muted))
+					a.nativeVolumeSlider(pop)
 				})
 			})
 			if shape.Hovered() {
@@ -408,6 +426,7 @@ func (a *app) volumeButton(c *ui.Context, color ui.Color, size float32) {
 		if left := now.Sub(h.at); left >= volumeLinger {
 			a.volumeOpen, h.byHover = false, false
 		} else {
+			// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
 			c.After(volumeLinger - left)
 		}
 	}
@@ -427,32 +446,36 @@ const volumeLinger = 350 * time.Millisecond
 
 // popover holds the colors of a popover as AppKit draws them.
 type popover struct {
-	fill, edge, track, knob ui.Color
+	fill, edge, track, knob style.Color
 }
 
 func popoverColors(dark bool) popover {
 	if dark {
-		return popover{fill: ui.Hex("#2b2b2e"), edge: ui.RGBA(255, 255, 255, 0.14), track: ui.RGBA(255, 255, 255, 0.16), knob: ui.Hex("#ececec")}
+		return popover{fill: style.Hex("#2b2b2e"), edge: style.RGBA(255, 255, 255, 0.14), track: style.RGBA(255, 255, 255, 0.16), knob: style.Hex("#ececec")}
 	}
-	return popover{fill: ui.Hex("#f6f6f6"), edge: ui.RGBA(0, 0, 0, 0.12), track: ui.RGBA(0, 0, 0, 0.12), knob: ui.Hex("#ffffff")}
+	return popover{fill: style.Hex("#f6f6f6"), edge: style.RGBA(0, 0, 0, 0.12), track: style.RGBA(0, 0, 0, 0.12), knob: style.Hex("#ffffff")}
 }
 
 // nativeVolumeSlider is a vertical slider as AppKit draws one: a thin
 // track, filled with the accent from the foot to a round knob.
-func (a *app) nativeVolumeSlider(c *ui.Context, pop popover) {
+func (a *app) nativeVolumeSlider(pop popover) {
 	const knob, track = 20, 4
-	s := ui.SliderBase(c.Key("volume"), &a.volume, 0, 1).Vertical().Size(knob+8, 124).PaddingY(knob / 2).
-		Step(0.01).FocusRing(false).Label("音量")
+	// TODO(mygo 1.0): ui.SliderBase takes a signal in 1.0, not a pointer: keep a.volume in a *ui.Signal and pass it
+	s := ui.SliderBase(&a.volume, 0, 1, ui.SliderOptions{Orientation: ui.Vertical, Step: 0.01}).Key("volume").Style(style.Width(knob+8), style.Height(124), style.Padding(knob/2, 0, knob/2, 0)).
+		FocusRing(false).Label("音量")
 	// Opened by a click, the keys move it; opened by the pointer passing,
 	// it leaves the keys where they were, as in the search field.
 	if !a.volumeHover.byHover {
 		s.AutoFocus()
 	}
+	// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 	if s.Changed() {
 		a.pl.SetVolume(a.volume)
 		a.keepVolume()
 	}
+	// TODO(mygo 1.0): HandleInput is gone: use OnPointer, OnPointerMove, OnKey, OnScroll and OnTouch
 	s.HandleInput(func(ev ui.InputEvent) bool { return a.scrollVolume(ev) })
+	// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
 	pressed := s.Pressed()
 	v := float32(a.volume)
 	accent := a.pal.accent
@@ -463,19 +486,20 @@ func (a *app) nativeVolumeSlider(c *ui.Context, pop popover) {
 		p.Fill(ui.Rect{X: x, Y: top - track/2, W: track, H: foot - top + track}, pop.track, track/2)
 		p.Fill(ui.Rect{X: x, Y: y, W: track, H: foot - y + track/2}, accent, track/2)
 		k := ui.Rect{X: r.X + (r.W-knob)/2, Y: y - knob/2, W: knob, H: knob}
-		p.Shadow(k, knob/2, 0, 0.5, 1.5, 0, ui.RGBA(0, 0, 0, 0.3))
-		p.Shadow(k, knob/2, 0, 1, 4, 0, ui.RGBA(0, 0, 0, 0.12))
+		p.Shadow(k, knob/2, 0, 0.5, 1.5, 0, style.RGBA(0, 0, 0, 0.3))
+		p.Shadow(k, knob/2, 0, 1, 4, 0, style.RGBA(0, 0, 0, 0.12))
 		fill := pop.knob
 		if pressed {
-			fill = fill.Mix(ui.RGB(0, 0, 0), 0.06)
+			fill = fill.Mix(style.RGB(0, 0, 0), 0.06)
 		}
 		p.Fill(k, fill, knob/2)
-		p.Stroke(k, ui.RGBA(0, 0, 0, 0.08), knob/2, 0.5)
+		p.Border(k, style.RGBA(0, 0, 0, 0.08), 0.5, knob/2)
 	})
 }
 
 // scrollVolume turns the volume up as the wheel or the fingers scroll up.
 func (a *app) scrollVolume(ev ui.InputEvent) bool {
+	// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
 	if ev.Kind != ui.InputScroll {
 		return false
 	}
@@ -500,14 +524,15 @@ func volumeIcon(v float64) *ui.SVG {
 }
 
 // muteButton is the speaker, which mutes and unmutes.
-func (a *app) muteButton(c *ui.Context, color ui.Color) {
+func (a *app) muteButton(color style.Color) {
 	icon := iconVolume
 	if a.volume == 0 {
 		icon = iconMute
 	}
-	if iconButton(c.Key("mute"), icon, 16, color, "静音").Clicked() {
+	// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
+	iconButton(icon, 16, color, "静音").OnClick(func() {
 		a.toggleMute()
-	}
+	})
 }
 
 func (a *app) toggleMute() {
@@ -523,17 +548,17 @@ func (a *app) toggleMute() {
 }
 
 // transport is the row of controls: the play mode, previous, play, next.
-func (a *app) transport(c *ui.Context, color, dim, on ui.Color, size float32) {
-	a.transportRow(c, color, dim, on, size, false)
+func (a *app) transport(color, dim, on style.Color, size float32) {
+	a.transportRow(color, dim, on, size, false)
 }
 
 // transportRow keeps only previous/play/next in a bar too narrow for the
 // play mode (noMode): it moves to the details menu then, instead of
 // squeezing the song's title. A compact bar keeps it: listeners missed
 // 单曲循环 most of what a compact bar puts away.
-func (a *app) transportRow(c *ui.Context, color, dim, on ui.Color, size float32, noMode bool) {
+func (a *app) transportRow(color, dim, on style.Color, size float32, noMode bool) {
 	pl := a.pl
-	ui.Row(c).Gap(size * 0.5).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
+	ui.Row().Style(style.Gap(size*0.5), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
 		// One button goes through the modes, lit but in order.
 		mode := pl.Mode()
 		tint := on
@@ -541,27 +566,31 @@ func (a *app) transportRow(c *ui.Context, color, dim, on ui.Color, size float32,
 			tint = dim
 		}
 		if !noMode {
-			if iconButton(c.Key("mode"), modeIcon(mode), size*0.62, tint, mode.Name()).Clicked() {
+			// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
+			iconButton(modeIcon(mode), size*0.62, tint, mode.Name()).OnClick(func() {
 				a.say("mode", pl.CycleMode().Name())
-			}
+			})
 		}
-		if iconButton(c.Key("prev"), iconPrev, size*0.85, color, "上一首").Clicked() {
+		// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
+		iconButton(iconPrev, size*0.85, color, "上一首").OnClick(func() {
 			pl.Prev()
-		}
-		play := playButton(c.Key("play"), pl.Playing(), size*1.25, color)
+		})
+		// TODO(mygo 1.0): playButton no longer takes a context: give the key to the element it makes with .Key
+		play := playButton(pl.Playing(), size*1.25, color)
 		a.playSpot = play.LayoutBounds()
 		if a.playFlies != nil {
 			a.playFlies(play)
 		}
-		if play.Clicked() {
+		play.OnClick(func() {
 			pl.TogglePlay()
-		}
-		if iconButton(c.Key("next"), iconNext, size*0.85, color, "下一首").Clicked() {
+		})
+		// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
+		iconButton(iconNext, size*0.85, color, "下一首").OnClick(func() {
 			pl.Next()
-		}
+		})
 		// As wide as the mode's button, for play to stay in the middle.
 		if !noMode {
-			ui.Box(c).Width(size*0.62 + 16).Height(1)
+			ui.Box().Style(style.Width(size*0.62+16), style.Height(1))
 		}
 	})
 }
@@ -599,11 +628,12 @@ const (
 // playerBar runs along the foot of the content: what plays, its controls
 // and its progress, and the volume. With LiquidGlass, it floats over the
 // page as a capsule of glass, which what scrolls under it bends through.
-func (a *app) playerBar(c *ui.Context, foreground float32) {
+func (a *app) playerBar(foreground float32) {
+	c := ui.Current()
 	p := a.pal
 	pl := a.pl
 	tr := pl.Current()
-	a.tickTimes(c)
+	a.tickTimes()
 	if a.picked.id != 0 && (tr == nil || tr.ID != a.picked.id || pl.Playing()) {
 		// Played, or gone: it says what it is again.
 		a.picked = pickedUp{}
@@ -620,14 +650,16 @@ func (a *app) playerBar(c *ui.Context, foreground float32) {
 	if liquid {
 		muted, faint, track = p.text.Alpha(0.84), p.text.Alpha(0.74), p.text.Alpha(0.22)
 	}
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if floats {
 		cover = glassH/2 - glassBarInset - 8
 	} else {
 		// Over the foot of the page: while content is under it, its edge
 		// frosts it, with a hairline along the top.
-		edge := ui.Box(c.Key("bottom-edge")).Absolute().Left(0).Right(0).Bottom(0).Height(playerBarHeight).
+		edge := ui.Box().Key("bottom-edge").Style(style.Position(style.Absolute), style.Left(0), style.Right(0), style.Bottom(0), style.Height(playerBarHeight)).
 			Material(glass.ScrollEdge{Hard: true, Bottom: true, Background: p.bg})
-		edge.Opacity(edgeShown(edge, a.underBottom))
+		// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
+		edge.Style(ui.LiveOpacity(edgeShown(edge, a.underBottom)))
 	}
 	// A record, as it turns.
 	spinning := tr != nil && a.spins()
@@ -636,6 +668,7 @@ func (a *app) playerBar(c *ui.Context, foreground float32) {
 	}
 	// Budget the room INSIDE the bar, not the window (whose sidebar can
 	// grow). The title gets its own share before progress takes the rest.
+	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
 	ww, _ := c.Size()
 	available := ww - a.sideWidth(ww) - 40
 	if floats {
@@ -679,67 +712,90 @@ func (a *app) playerBar(c *ui.Context, foreground float32) {
 	} else {
 		middle, sideGrow = 160, 0
 	}
-	bar := ui.Row(c).Absolute().Gap(gap).AlignItems(ui.Center)
+	bar := ui.Row().Style(style.Position(style.Absolute), style.Gap(gap), style.Align(style.Center))
 	a.barBox = bar.LayoutBounds()
 	if floats {
+		// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Radius is an attribute now: put s.Radius(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Bottom is an attribute now: put s.Bottom(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Right is an attribute now: put s.Right(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Left is an attribute now: put s.Left(…) in the element's Style, given a signal or a function of the state
 		bar.Left(glassBarSide).Right(glassBarSide).Bottom(glassBarFoot).Height(glassH).Padding(0, 20, 0, glassBarInset).
-			Radius(glassH/2).Shadow(0, 6, 24, -6, ui.RGBA(0, 0, 0, 0.3))
+			Radius(glassH/2).Shadow(0, 6, 24, -6, style.RGBA(0, 0, 0, 0.3))
 		if liquid {
 			bar.Material(a.barMaterial(p.dark))
 		} else {
 			a.plainPane(bar, false)
 		}
 	} else {
+		// TODO(mygo 1.0): .PaddingX is an attribute now: put s.PaddingX(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Bottom is an attribute now: put s.Bottom(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Right is an attribute now: put s.Right(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Left is an attribute now: put s.Left(…) in the element's Style, given a signal or a function of the state
 		bar.Left(0).Right(0).Bottom(0).Height(playerBarHeight).PaddingX(20)
 	}
 	bar.Children(func() {
 		// What plays, with the heart and the comments.
-		ui.Row(c.Key("song-info")).Grow(sideGrow).Basis(0).MinWidth(songMin).Gap(4).AlignItems(ui.Center).Opacity(foreground).Children(func() {
+		// TODO(mygo 1.0): .MinWidth(songMin) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.MinWidth(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Row().Key("song-info").Style(style.Grow(sideGrow), style.Basis(0), style.MinWidth(songMin), style.Gap(4), style.Align(style.Center), style.Opacity(foreground)).Children(func() {
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if tr == nil {
-				ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
-					ui.Box(c).Size(48, 48).Radius(cover).Background(p.hover).Center().Children(func() {
-						ui.Icon(c, iconNote).Size(18, 18).TextColor(faint)
+				ui.Row().Style(style.Gap(12), style.Align(style.Center)).Children(func() {
+					// TODO(mygo 1.0): .Background(p.hover) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Box().Style(style.Width(48), style.Height(48), style.Radius(cover), style.Background(p.hover), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
+						// TODO(mygo 1.0): .TextColor(faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+						ui.Icon(iconNote).Style(style.Width(18), style.Height(18), style.TextColor(faint))
 					})
-					ui.Text(c, "未在播放").FontSize(13).TextColor(muted)
+					// TODO(mygo 1.0): .TextColor(muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Text("未在播放").Style(style.FontSize(13), style.TextColor(muted))
 				})
 				return
 			}
-			info := ui.ButtonBase(c.Key("info")).Grow(1).Gap(12).AlignItems(ui.Center).FocusRing(false).MinWidth(0).Label("打开正在播放")
+			info := ui.ButtonBase().Key("info").Style(style.Grow(1), style.Gap(12), style.Align(style.Center), style.MinWidth(0)).FocusRing(false).Label("打开正在播放")
+			// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 			hovered := info.Hovered()
 			info.Children(func() {
-				art := ui.Box(c).Size(48, 48).Shrink(0).Label("播放栏封面")
+				art := ui.Box().Style(style.Width(48), style.Height(48), style.NoShrink(true)).Label("播放栏封面")
 				// Its menu makes the cover clickable, which takes the click
 				// from info: it opens Now Playing itself.
 				a.coverContext(art, tr)
-				if art.Clicked() {
+				art.OnClick(func() {
 					a.nowPlaying = true
-				}
+				})
 				a.barSpot.cover = art.LayoutBounds()
 				a.lifted(art)
 				art.Children(func() {
 					// Another song's comes in over the last one's.
 					var shown ui.Element
 					if spinning {
-						shown = a.barDisc(c, tr, 48, discFrame)
+						shown = a.barDisc(tr, 48, discFrame)
 					} else {
-						shown = a.cover(c.Key(tr.ID), tr.Album.PicURL, 120, 48, cover)
+						// TODO(mygo 1.0): cover no longer takes a context: give the key to the element it makes with .Key
+						shown = a.cover(tr.Album.PicURL, 120, 48, cover)
 					}
+					// TODO(mygo 1.0): an element's transition is the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…) in 1.0: as the old one, name Position, Size, Colors and Shadow where it named nothing, and give it Animation: ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.EaseOut} where it had no Duration (see docs/ui/migration.md#animation)
+					// TODO(mygo 1.0): motion is gone: an element enters and exits with the attributes s.Enter(…) and s.Exit(…), animated by ui.Animate(…) (see docs/ui/migration.md#animation)
 					shown.Shadow(0, 2, 8, 0, p.cardShade).
-						Transition(ui.ElementTransition{Animation: &motionPane, Enter: &ui.Motion{Scale: 0.9}, Exit: &ui.Motion{Scale: 0.9}})
+						Transition(ui.ElementTransition{Animation: &motionPane, Enter: &motion{Scale: 0.9}, Exit: &motion{Scale: 0.9}})
+					// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 					if hovered {
-						ui.Box(c).Absolute().Top(0).Left(0).Right(0).Bottom(0).Radius(cover).Center().
-							Background(ui.RGBA(0, 0, 0, 0.35)).TextColor(ui.RGB(255, 255, 255)).Children(func() {
-							ui.Icon(c, iconDown).Size(18, 18).Rotate(180)
+						ui.Box().Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0), style.Radius(cover), style.Align(style.Center), style.Justify(style.Center), style.Background(style.RGBA(0, 0, 0, 0.35)), style.TextColor(style.RGB(255, 255, 255))).Children(func() {
+							// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
+							ui.Icon(iconDown).Style(style.Width(18), style.Height(18)).Rotate(180)
 						})
 					}
 				})
-				ui.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
-					line, title := a.marqueeLine(c.Key(tr.ID), "bar-title", tr.Name, 13.5, 600, 0)
+				ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(3)).Children(func() {
+					// TODO(mygo 1.0): marqueeLine no longer takes a context: give the key to the element it makes with .Key
+					line, title := a.marqueeLine("bar-title", tr.Name, 13.5, 600, 0)
 					line.Label("播放栏歌名").Tooltip(tr.Name).
-						Transition(ui.ElementTransition{Animation: &motionPane, Enter: &ui.Motion{Y: 10}, Exit: &ui.Motion{Y: -10}})
+						Transition(ui.ElementTransition{Animation: &motionPane, Enter: &motion{Y: 10}, Exit: &motion{Y: -10}})
 					a.barSpot.title = title.LayoutBounds()
 					if a.npTitleFlying() {
-						title.Opacity(0)
+						title.Style(ui.LiveOpacity(0))
 					}
 					// What it is waiting on shows in place of the artists.
 					var sub string
@@ -753,61 +809,73 @@ func (a *app) playerBar(c *ui.Context, foreground float32) {
 						sub, color = pl.Err(), p.accent
 					}
 					if sub == "" {
-						a.artistLinks(c, tr, muted, p.text).FontSize(12).SingleLine().Label("播放栏歌手").Tooltip(tr.ArtistNames())
+						a.artistLinks(tr, muted, p.text).Style(style.FontSize(12), style.SingleLine(true)).Label("播放栏歌手").Tooltip(tr.ArtistNames())
 					} else {
-						ui.Text(c, sub).FontSize(12).TextColor(color).SingleLine()
+						// TODO(mygo 1.0): .TextColor(color) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+						ui.Text(sub).Style(style.FontSize(12), style.TextColor(color), style.SingleLine(true))
 					}
 				})
 			})
-			if info.Clicked() {
+			// TODO(mygo 1.0): this handler changes a.nowPlaying, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+			info.OnClick(func() {
 				a.nowPlaying = true
-			}
+			})
 			// Each in a slot of one width, so that they stand at even
 			// steps; roomy, the counts sit in notches of their icons.
-			a.countedHeart(c.Key("like"), tr, 16, muted, !compact).Shrink(0)
-			a.barCommentButton(c.Key("comment-count"), tr, 16, muted, !compact).Shrink(0)
+			// TODO(mygo 1.0): countedHeart no longer takes a context: give the key to the element it makes with .Key
+			a.countedHeart(tr, 16, muted, !compact).Style(style.NoShrink(true))
+			// TODO(mygo 1.0): barCommentButton no longer takes a context: give the key to the element it makes with .Key
+			a.barCommentButton(tr, 16, muted, !compact).Style(style.NoShrink(true))
 		})
 
 		// Controls over the progress.
-		ui.Column(c.Key("transport")).Width(middle).Grow(1 - sideGrow).Shrink(0).Gap(0).AlignItems(ui.Stretch).Opacity(foreground).Children(func() {
+		// TODO(mygo 1.0): .Width(middle) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Column().Key("transport").Style(style.Width(middle), style.Grow(1-sideGrow), style.NoShrink(true), style.Gap(0), style.Align(style.Stretch), style.Opacity(foreground)).Children(func() {
 			a.playFlies = a.lifted
-			a.transportRow(c, p.text, muted, p.accent, 21, noMode)
+			a.transportRow(p.text, muted, p.accent, 21, noMode)
 			a.playFlies = nil
 			a.barSpot.play = a.playSpot
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if tr == nil {
 				// Nothing to show the progress of: what to do, where the
 				// times and an empty bar said 0:00 of nothing.
-				ui.Row(c).Height(14).Margin(-4, 0, 0, 0).Justify(ui.Center).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, "从左侧挑一张歌单，或搜索一首歌开始播放").FontSize(10.5).TextColor(faint).SingleLine()
+				ui.Row().Style(style.Height(14), style.Margin(-4, 0, 0, 0), style.Justify(style.Center), style.Align(style.Center)).Children(func() {
+					// TODO(mygo 1.0): .TextColor(faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Text("从左侧挑一张歌单，或搜索一首歌开始播放").Style(style.FontSize(10.5), style.TextColor(faint), style.SingleLine(true))
 				})
 				return
 			}
-			ui.Row(c).Gap(10).AlignItems(ui.Center).Margin(-4, 0, 0, 0).Children(func() {
-				ui.Text(c, clock(pl.Position())).FontSize(10.5).FontFeatures("tnum").TextColor(faint).Width(34).TextAlign(ui.End)
-				scrub := a.scrubber(c.Key("bar-scrub"), &a.barScrub, track, p.text.Alpha(0.75), 14, p.accent).Grow(1)
+			ui.Row().Style(style.Gap(10), style.Align(style.Center), style.Margin(-4, 0, 0, 0)).Children(func() {
+				// TODO(mygo 1.0): .TextColor(faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text(clock(pl.Position())).Style(style.FontSize(10.5), style.FontFeatures("tnum"), style.TextColor(faint), style.Width(34), style.TextAlign(style.End))
+				// TODO(mygo 1.0): scrubber no longer takes a context: give the key to the element it makes with .Key
+				scrub := a.scrubber(&a.barScrub, track, p.text.Alpha(0.75), 14, p.accent).Style(style.Grow(1))
 				a.barSpot.scrub = scrub.LayoutBounds()
 				a.barSpot.radius, a.barSpot.track, a.barSpot.fill, a.barSpot.smoke = cover, track, p.text.Alpha(0.75), p.accent
 				a.lifted(scrub)
-				ui.Text(c, clock(pl.Duration())).FontSize(10.5).FontFeatures("tnum").TextColor(faint).Width(34)
+				// TODO(mygo 1.0): .TextColor(faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text(clock(pl.Duration())).Style(style.FontSize(10.5), style.FontFeatures("tnum"), style.TextColor(faint), style.Width(34))
 			})
 		})
 
 		// The floating windows, the volume, and the song's details.
-		ui.Row(c.Key("bar-tools")).Grow(sideGrow).Basis(0).MinWidth(tools).Justify(ui.End).AlignItems(ui.Center).Gap(toolGap).Opacity(foreground).Children(func() {
+		ui.Row().Key("bar-tools").Style(style.Grow(sideGrow), style.Basis(0), style.MinWidth(tools), style.Justify(style.End), style.Align(style.Center), style.Gap(toolGap), style.Opacity(foreground)).Children(func() {
 			if a.inTogether() {
 				// In a room, the two, first: what opens it.
-				a.togetherAvatars(c.Key("together"), toolIcon+2, p.text, p.bg)
+				// TODO(mygo 1.0): togetherAvatars no longer takes a context: give the key to the element it makes with .Key
+				a.togetherAvatars(toolIcon+2, p.text, p.bg)
 			}
 			desk := muted
 			if a.settings.DeskLyrics {
 				desk = p.accent
 			}
 			if !compact {
-				deskBtn := iconButton(c.Key("desk-lyrics"), crisp(iconSubtitles), toolGlyph, desk, "桌面歌词").Size(toolButton, toolButton)
+				// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
+				deskBtn := iconButton(crisp(iconSubtitles), toolGlyph, desk, "桌面歌词").Style(style.Width(toolButton), style.Height(toolButton))
 				a.deskBtn = deskBtn.LayoutBounds()
-				if deskBtn.Clicked() {
+				deskBtn.OnClick(func() {
 					a.toggleDeskLyrics()
-				}
+				})
 			}
 			// The song's translation under each line of its lyrics, lit
 			// while it shows: Now Playing's and the desktop lyrics'.
@@ -815,22 +883,26 @@ func (a *app) playerBar(c *ui.Context, foreground float32) {
 			if a.settings.LyricTrans {
 				trans = p.accent
 			}
-			if iconButton(c.Key("lyric-trans"), crisp(iconTranslate), toolGlyph, trans, "歌词翻译").Size(toolButton, toolButton).Clicked() {
+			// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
+			iconButton(crisp(iconTranslate), toolGlyph, trans, "歌词翻译").Style(style.Width(toolButton), style.Height(toolButton)).OnClick(func() {
 				a.toggleLyricTrans()
-			}
+			})
 			if !compact && tr != nil && tr.ProgramID == 0 && tr.ID > 0 {
-				add := iconButton(c.Key("add-to-playlist"), crisp(iconBarAdd), toolGlyph, muted, "添加到歌单").Size(toolButton, toolButton)
-				if add.Clicked() {
+				// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
+				add := iconButton(crisp(iconBarAdd), toolGlyph, muted, "添加到歌单").Style(style.Width(toolButton), style.Height(toolButton))
+				add.OnClick(func() {
 					a.addToPlaylistMenu(add, tr)
-				}
+				})
 			}
-			a.queueButton(c, muted, toolGlyph)
-			a.volumeButton(c, p.text.Alpha(0.75), toolGlyph)
+			a.queueButton(muted, toolGlyph)
+			a.volumeButton(p.text.Alpha(0.75), toolGlyph)
 			if tr != nil {
 				if compact {
-					a.songMenuLabeled(c.Key("details"), tr, false, toolGlyph, muted, "歌曲详情", a.compactPlayerActions(tr)).Size(toolButton, toolButton)
+					// TODO(mygo 1.0): songMenuLabeled no longer takes a context: give the key to the element it makes with .Key
+					a.songMenuLabeled(tr, false, toolGlyph, muted, "歌曲详情", a.compactPlayerActions(tr)).Style(style.Width(toolButton), style.Height(toolButton))
 				} else {
-					a.songMenuLabeled(c.Key("details"), tr, false, toolGlyph, muted, "歌曲详情").Size(toolButton, toolButton)
+					// TODO(mygo 1.0): songMenuLabeled no longer takes a context: give the key to the element it makes with .Key
+					a.songMenuLabeled(tr, false, toolGlyph, muted, "歌曲详情").Style(style.Width(toolButton), style.Height(toolButton))
 				}
 			}
 		})

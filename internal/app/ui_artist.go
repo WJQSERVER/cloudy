@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"netease-music-mygo/internal/netease"
@@ -15,40 +16,48 @@ import (
 // with album, a link to its album. An artist NetEase has no page for,
 // credited by name alone, is plain text. An episode's host and podcast,
 // in its artists' and album's place, link to the podcast's page.
-func (a *app) artistLinks(c *ui.Context, tr *netease.Track, color, hover ui.Color, album ...bool) ui.Element {
+func (a *app) artistLinks(tr *netease.Track, color, hover style.Color, album ...bool) ui.Element {
 	podcast := route{page: pagePodcast, id: tr.PodcastID}
-	return ui.RichText(c).TextColor(color).Children(func() {
+	return ui.RichText(func() {
+		// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		for i, ar := range tr.Artists {
 			if i > 0 {
-				ui.Text(c, ", ")
+				ui.Text(", ")
 			}
 			switch {
 			case tr.PodcastID != 0:
-				a.link(c.Key(i), ar.Name, color, hover, podcast)
+				// TODO(mygo 1.0): link no longer takes a context: give the key to the element it makes with .Key
+				a.link(ar.Name, color, hover, podcast)
 			case ar.ID != 0:
-				a.link(c.Key(i), ar.Name, color, hover, route{page: pageArtist, id: ar.ID})
+				// TODO(mygo 1.0): link no longer takes a context: give the key to the element it makes with .Key
+				a.link(ar.Name, color, hover, route{page: pageArtist, id: ar.ID})
 			default:
-				ui.Text(c, ar.Name)
+				ui.Text(ar.Name)
 			}
 		}
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if len(album) > 0 && album[0] && tr.Album.Name != "" {
-			ui.Text(c, " — ")
+			ui.Text(" — ")
 			switch {
 			case tr.PodcastID != 0:
-				a.link(c.Key("album"), tr.Album.Name, color, hover, podcast)
+				// TODO(mygo 1.0): link no longer takes a context: give the key to the element it makes with .Key
+				a.link(tr.Album.Name, color, hover, podcast)
 			case tr.Album.ID != 0:
-				a.link(c.Key("album"), tr.Album.Name, color, hover, route{page: pageAlbum, id: tr.Album.ID})
+				// TODO(mygo 1.0): link no longer takes a context: give the key to the element it makes with .Key
+				a.link(tr.Album.Name, color, hover, route{page: pageAlbum, id: tr.Album.ID})
 			default:
-				ui.Text(c, tr.Album.Name)
+				ui.Text(tr.Album.Name)
 			}
 		}
-	})
+	}).Style(style.TextColor(color))
 }
 
 // link is text in a RichText that opens a page.
-func (a *app) link(c *ui.Context, text string, color, hover ui.Color, r route) {
-	link := ui.Link(c, text, "").TextColor(color)
+func (a *app) link(text string, color, hover style.Color, r route) {
+	link := ui.Link(text, "").Style(style.TextColor(color))
+	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	if link.Hovered() {
+		// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
 		link.TextColor(hover)
 	}
 	// Once built: a song's row is in a list, which a new page resets.
@@ -312,90 +321,94 @@ func (a *app) toggleFollow(id int64) {
 
 // artistPage shows who an artist is over their songs, the most popular or
 // the newest, their albums or their events.
-func (a *app) artistPage(c *ui.Context) {
+func (a *app) artistPage() {
 	id := a.route.id
 	d := a.artist(id)
 	if d.profile == nil {
 		if !d.loading {
-			a.centered(c, d.err, func() { a.loadArtist(id) })
+			a.centered(d.err, func() { a.loadArtist(id) })
 			return
 		}
-		s := a.pageShimmer(c)
-		a.trackSkeleton(c, s, true, func(c *ui.Context) { a.artistHeaderSkeleton(c, s) })
+		s := a.pageShimmer()
+		a.trackSkeleton(s, true, func() { a.artistHeaderSkeleton(s) })
 		return
 	}
-	header := func(c *ui.Context) { a.artistHeader(c, d) }
+	header := func() { a.artistHeader(d) }
 	switch a.artistTab {
 	case artistAlbums:
-		a.scrollPage(c, func() {
-			header(c)
-			a.albumGrid(c, d.albums)
-			a.pageFoot(c, &d.albumsPage, func() { a.loadAlbums(id) })
+		a.scrollPage(func() {
+			header()
+			a.albumGrid(d.albums)
+			a.pageFoot(&d.albumsPage, func() { a.loadAlbums(id) })
 			if d.albumsPage.loaded && len(d.albums) == 0 {
-				a.empty(c, "暂无专辑")
+				a.empty("暂无专辑")
 			}
 		})
 		return
 	case artistEvents:
-		a.scrollPage(c, func() {
-			header(c)
-			a.artistEvents(c, d)
+		a.scrollPage(func() {
+			header()
+			a.artistEvents(d)
 		})
 		return
 	}
 	songs := d.profile.Songs
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if a.artistTab == artistLatest {
 		switch {
 		case d.latest != nil:
 			songs = d.latest
 		case d.latestLoading:
-			a.trackSkeleton(c, a.pageShimmer(c), true, header)
+			a.trackSkeleton(a.pageShimmer(), true, header)
 			return
 		default:
 			songs = nil
-			header = func(c *ui.Context) {
-				a.artistHeader(c, d)
-				ui.Column(c).Padding(40, 0).Gap(12).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, d.latestErr).TextColor(a.pal.muted).FontSize(13)
-					if ui.Button(c.Key("retry"), "重试").Clicked() {
+			header = func() {
+				a.artistHeader(d)
+				ui.Column().Style(style.Padding(40, 0), style.Gap(12), style.Align(style.Center)).Children(func() {
+					// TODO(mygo 1.0): .TextColor(a.pal.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Text(d.latestErr).Style(style.TextColor(a.pal.muted), style.FontSize(13))
+					ui.Button("重试").Key("retry").OnClick(func() {
 						a.loadLatest(d.profile.ID)
-					}
+					})
 				})
 			}
 		}
 	}
 	if a.artistTab == artistLatest && d.latest != nil {
-		a.toolRows(c, songs, true, header, func(c *ui.Context) {
-			a.pageFoot(c, &d.latestPage, func() { a.loadLatest(d.profile.ID) })
+		a.toolRows(songs, true, header, func() {
+			a.pageFoot(&d.latestPage, func() { a.loadLatest(d.profile.ID) })
 		})
 		return
 	}
-	a.toolRows(c, songs, true, header)
+	a.toolRows(songs, true, header)
 }
 
 // scrollPage scrolls a page of cards and rows, inset as one of tracks is:
 // a tab of a page that lists tracks puts its header in the same place.
-func (a *app) scrollPage(c *ui.Context, content func()) {
-	top, bottom := a.insets(c)
-	ui.Scroll(c.Key(a.route)).TrackScroll(&a.pageScroll).Grow(1).Padding(top+pageGap, pagePad-12, bottom+32, pagePad-12).ScrollbarInsets(top, 0, bottom, 0).Children(func() {
-		a.startMark(c)
-		defer a.endMark(c)
+func (a *app) scrollPage(content func()) {
+	top, bottom := a.insets()
+	// TODO(mygo 1.0): .Padding(top + pageGap) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.ScrollView().Key(a.route).TrackScroll(&a.pageScroll).Style(style.Grow(1), style.Padding(top+pageGap, pagePad-12, bottom+32, pagePad-12)).ScrollbarInsets(style.Pad(top, 0, bottom, 0)).Children(func() {
+		a.startMark()
+		defer a.endMark()
 		content()
 	})
 }
 
 // empty says a list has nothing in it.
-func (a *app) empty(c *ui.Context, msg string) {
-	ui.Column(c).Padding(40, 0).Gap(12).AlignItems(ui.Center).AlignSelf(ui.Center).Children(func() {
-		mascotView(c, 72)
-		ui.Text(c, msg).FontSize(13).TextColor(a.pal.muted)
+func (a *app) empty(msg string) {
+	ui.Column().Style(style.Padding(40, 0), style.Gap(12), style.Align(style.Center), style.AlignSelf(style.Center)).Children(func() {
+		mascotView(72)
+		// TODO(mygo 1.0): .TextColor(a.pal.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(msg).Style(style.FontSize(13), style.TextColor(a.pal.muted))
 	})
 }
 
 // artistPhotoSize is the width of an artist's round photo on their page.
 const artistPhotoSize = 212
 
-func (a *app) artistHeader(c *ui.Context, d *artistData) {
+func (a *app) artistHeader(d *artistData) {
 	p := a.pal
 	ar := d.profile
 	// What the buttons play: the songs listed, or else the most popular.
@@ -403,19 +416,21 @@ func (a *app) artistHeader(c *ui.Context, d *artistData) {
 	if a.artistTab == artistLatest && d.latest != nil {
 		songs = d.latest
 	}
-	ui.Row(c).Gap(28).AlignItems(ui.End).Padding(0, 0, 8, 0).Children(func() {
+	ui.Row().Style(style.Gap(28), style.Align(style.End), style.Padding(0, 0, 8, 0)).Children(func() {
 		photo := ar.Avatar
 		if photo == "" {
 			photo = ar.PicURL
 		}
-		ui.Box(c).Size(artistPhotoSize, artistPhotoSize).Radius(artistPhotoSize/2).Shadow(0, 18, 40, -10, p.cardShade).Children(func() {
-			a.coverFill(c, photo, 600, artistPhotoSize/2)
+		// TODO(mygo 1.0): .Shadow(p.cardShade) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Shadow(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Box().Style(style.Width(artistPhotoSize), style.Height(artistPhotoSize), style.Radius(artistPhotoSize/2), style.Shadow(style.BoxShadow{X: 0, Y: 18, Blur: 40, Spread: -10, Color: p.cardShade})).Children(func() {
+			a.coverFill(photo, 600, artistPhotoSize/2)
 		})
-		info := ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(8)
+		info := ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(8))
 		a.loadedIn(info, 0)
 		info.Children(func() {
-			ui.Text(c, "歌手").FontSize(12).FontWeight(600).TextColor(p.accent)
-			ui.Text(c, ar.Name).FontSize(30).FontWeight(800).LetterSpacing(-0.6).MaxLines(2).LineHeight(1.2)
+			// TODO(mygo 1.0): .TextColor(p.accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text("歌手").Style(style.FontSize(12), style.FontWeight(600), style.TextColor(p.accent))
+			ui.Text(ar.Name).Style(style.FontSize(30), style.FontWeight(800), style.LetterSpacing(-0.6), style.MaxLines(2), style.LineHeight(1.2))
 			var meta []string
 			if aka := distinct(append([]string{ar.Trans}, ar.Alias...)); len(aka) > 0 {
 				meta = append(meta, strings.Join(aka, " / "))
@@ -426,29 +441,34 @@ func (a *app) artistHeader(c *ui.Context, d *artistData) {
 			if ar.AlbumSize > 0 {
 				meta = append(meta, fmt.Sprintf("%d 张专辑", ar.AlbumSize))
 			}
-			ui.Text(c, strings.Join(meta, " · ")).FontSize(13).TextColor(p.muted)
-			a.introLine(c, ar.Name+" 的介绍", ar.BriefDesc, ar.ID)
-			ui.Row(c).Gap(10).Margin(10, 0, 0, 0).Children(func() {
-				if pillButton(c.Key("play"), iconPlay, "播放", p.accent, p.onAccent).Clicked() {
+			// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(strings.Join(meta, " · ")).Style(style.FontSize(13), style.TextColor(p.muted))
+			a.introLine(ar.Name+" 的介绍", ar.BriefDesc, ar.ID)
+			ui.Row().Style(style.Gap(10), style.Margin(10, 0, 0, 0)).Children(func() {
+				// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
+				pillButton(iconPlay, "播放", p.accent, p.onAccent).OnClick(func() {
 					a.playList(songs, false)
-				}
-				if pillButton(c.Key("shuffle"), iconShuffle, "随机播放", p.hover.Over(p.bg), p.text).Clicked() {
+				})
+				// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
+				pillButton(iconShuffle, "随机播放", p.hover.Over(p.bg), p.text).OnClick(func() {
 					a.playList(songs, true)
-				}
+				})
 				icon, label := iconPlus, "关注"
 				if ar.Followed {
 					icon, label = iconCheck, "已关注"
 				}
-				if pillButton(c.Key("follow"), icon, label, p.hover.Over(p.bg), p.text).Clicked() {
+				// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
+				pillButton(icon, label, p.hover.Over(p.bg), p.text).OnClick(func() {
 					a.toggleFollow(ar.ID)
-				}
+				})
 			})
 		})
 	})
-	ui.Row(c).AlignItems(ui.Center).Margin(34, 0, 14, 0).Children(func() {
-		ui.Text(c, artistTabTitles[a.artistTab]).FontSize(19).FontWeight(700).LetterSpacing(-0.3)
-		ui.Spacer(c)
-		if a.segmented(c.Key("tab"), &a.artistTab, "热门", "最新", "专辑", "动态") {
+	ui.Row().Style(style.Align(style.Center), style.Margin(34, 0, 14, 0)).Children(func() {
+		ui.Text(artistTabTitles[a.artistTab]).Style(style.FontSize(19), style.FontWeight(700), style.LetterSpacing(-0.3))
+		ui.Spacer()
+		// TODO(mygo 1.0): segmented no longer takes a context: give the key to the element it makes with .Key
+		if a.segmented(&a.artistTab, "热门", "最新", "专辑", "动态") {
 			a.loadArtist(ar.ID)
 		}
 	})
@@ -456,24 +476,24 @@ func (a *app) artistHeader(c *ui.Context, d *artistData) {
 
 var artistTabTitles = [...]string{"歌曲", "歌曲", "专辑", "动态"}
 
-func (a *app) artistHeaderSkeleton(c *ui.Context, s shimmer) {
-	ui.Row(c).Gap(28).AlignItems(ui.End).Padding(0, 0, 8, 0).Children(func() {
-		s.bone(c, artistPhotoSize/2).Size(artistPhotoSize, artistPhotoSize)
-		ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(8).Children(func() {
-			s.text(c, 12, 1.3).Width(24)
-			s.text(c, 30, 1.2).WidthPercent(32)
-			s.text(c, 13, 1.3).Width(160)
-			ui.Column(c).Margin(2, 0, 0, 0).Children(func() {
-				s.text(c, 12.5, 1.45).WidthPercent(78)
-				s.text(c, 12.5, 1.45).WidthPercent(52)
+func (a *app) artistHeaderSkeleton(s shimmer) {
+	ui.Row().Style(style.Gap(28), style.Align(style.End), style.Padding(0, 0, 8, 0)).Children(func() {
+		s.bone(artistPhotoSize/2).Style(style.Width(artistPhotoSize), style.Height(artistPhotoSize))
+		ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(8)).Children(func() {
+			s.text(12, 1.3).Style(style.Width(24))
+			s.text(30, 1.2).Style(style.Width(style.Percent(32)))
+			s.text(13, 1.3).Style(style.Width(160))
+			ui.Column().Style(style.Margin(2, 0, 0, 0)).Children(func() {
+				s.text(12.5, 1.45).Style(style.Width(style.Percent(78)))
+				s.text(12.5, 1.45).Style(style.Width(style.Percent(52)))
 			})
-			ui.Row(c).Gap(10).Margin(10, 0, 0, 0).Children(func() {
-				s.bone(c, 18).Size(92, 36)
-				s.bone(c, 18).Size(120, 36)
+			ui.Row().Style(style.Gap(10), style.Margin(10, 0, 0, 0)).Children(func() {
+				s.bone(18).Style(style.Width(92), style.Height(36))
+				s.bone(18).Style(style.Width(120), style.Height(36))
 			})
 		})
 	})
-	a.section(c, "歌曲")
+	a.section("歌曲")
 }
 
 // distinct returns ss without empty strings, nor any after its first: an

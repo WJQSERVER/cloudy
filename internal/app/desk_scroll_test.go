@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	mygostyle "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"netease-music-mygo/internal/lyrics"
@@ -82,7 +83,7 @@ func TestDeskScrollEdgesFade(t *testing.T) {
 // its alpha was multiplied in twice, and the line sliding was dimmer than
 // the same line still.
 func TestDeskFaded(t *testing.T) {
-	for _, c := range []ui.Color{white, white.Alpha(0.62), ui.RGBA(0, 0, 0, 0.82)} {
+	for _, c := range []mygostyle.Color{white, white.Alpha(0.62), mygostyle.RGBA(0, 0, 0, 0.82)} {
 		if got := deskFaded(c, 1); got != c {
 			t.Errorf("%v shown whole is %v", c, got)
 		}
@@ -92,7 +93,7 @@ func TestDeskFaded(t *testing.T) {
 			}
 		}
 	}
-	if got := deskFaded(ui.Transparent, 1); got.A != 0 {
+	if got := deskFaded(mygostyle.Transparent, 1); got.A != 0 {
 		t.Errorf("clear became %v", got)
 	}
 	// The eight copies of an edge, one over another, show about as far as

@@ -3,6 +3,7 @@ package app
 import (
 	"math"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"netease-music-mygo/internal/netease"
@@ -50,7 +51,8 @@ func npPortraitCover(w, h float32) float32 {
 // plays and the controls, then the pane chosen under them, the width of
 // the view. Calm, the controls fold up beside the cover, which stays, as
 // do the lyrics.
-func (a *app) npPortrait(c *ui.Context, tr *netease.Track, art *artwork, accent ui.Color, w, h, calm float32) {
+func (a *app) npPortrait(tr *netease.Track, art *artwork, accent style.Color, w, h, calm float32) {
+	c := ui.Current()
 	padX := npSideX(w)
 	// The comments, out, take their room from the lyrics' right, where the
 	// window has it to spare; the head stays.
@@ -62,33 +64,38 @@ func (a *app) npPortrait(c *ui.Context, tr *netease.Track, art *artwork, accent 
 	// As tall as the cover, or as what goes beside it awake if that is
 	// taller: calming folds it up, and the lyrics under it would move.
 	headH := max(cover, a.more.npHeadH)
-	page := ui.Column(c.Key("np-portrait")).Grow(1).Padding(npTabsHeight+npTabsGap, 0, npPortraitFoot, 0)
+	page := ui.Column().Key("np-portrait").Style(style.Grow(1), style.Padding(npTabsHeight+npTabsGap, 0, npPortraitFoot, 0))
 	page.Children(func() {
 		var col ui.Element
-		ui.Row(c.Key("np-head")).Height(headH).Padding(0, padX, 0, padX).Gap(gap).AlignItems(ui.Center).Children(func() {
-			a.npCover(c, tr, art, cover)
-			col = ui.Column(c.Key("np-side")).Width(colW).Gap(0)
+		// TODO(mygo 1.0): .Height(headH) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Row().Key("np-head").Style(style.Height(headH), style.Padding(0, padX, 0, padX), style.Gap(gap), style.Align(style.Center)).Children(func() {
+			a.npCover(tr, art, cover)
+			// TODO(mygo 1.0): .Width(colW) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			col = ui.Column().Key("np-side").Style(style.Width(colW), style.Gap(0))
 			col.Children(func() {
-				ui.Column(c.Key("np-info")).Gap(4).Children(func() { a.npInfo(c, tr, 22) })
+				ui.Column().Key("np-info").Style(style.Gap(4)).Children(func() { a.npInfo(tr, 22) })
 				// The heart and the comments at the left, the menu at the
 				// right, as under a song in a list. Calm, they fold up.
-				a.npFold(c, "np-actions", calm, func() {
-					ui.Row(c.Key("np-actions")).Padding(6, 0, 10, 0).Margin(0, -6, 0, -6).Gap(14).AlignItems(ui.Center).Children(func() {
-						a.npActions(c, tr, 20)
-						ui.Spacer(c)
-						a.songMenu(c.Key("more"), tr, 20, white.Alpha(0.7))
+				a.npFold("np-actions", calm, func() {
+					ui.Row().Key("np-actions").Style(style.Padding(6, 0, 10, 0), style.Margin(0, -6, 0, -6), style.Gap(14), style.Align(style.Center)).Children(func() {
+						a.npActions(tr, 20)
+						ui.Spacer()
+						// TODO(mygo 1.0): songMenu no longer takes a context: give the key to the element it makes with .Key
+						a.songMenu(tr, 20, white.Alpha(0.7))
 					})
 				})
-				a.npControls(c, tr, accent, calm)
+				a.npControls(tr, accent, calm)
 			})
 		})
 		if b := col.LayoutBounds(); calm == 0 && b.H > 0 && math.Abs(float64(b.H-a.more.npHeadH)) > 0.5 {
 			a.more.npHeadH = b.H
+			// TODO(mygo 1.0): c.AnimationFrame is gone: an animated value (ui.NewAnimated, ui.Spring) or ui.OnFrame asks for frames while it moves; in a Draw, p.RepaintNext()
 			c.AnimationFrame()
 		}
 		tools := lyricToolsNone
-		pane := ui.Column(c.Key("pane")).Grow(1).Basis(0).MinWidth(0).MinHeight(0).Margin(npPortraitGap, padR, 0, padX)
-		pane.Children(func() { tools = a.npPaneBody(c, tr, h) })
+		// TODO(mygo 1.0): .Margin(padR) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Margin(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		pane := ui.Column().Key("pane").Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.MinHeight(0), style.Margin(npPortraitGap, padR, 0, padX))
+		pane.Children(func() { tools = a.npPaneBody(tr, h) })
 		// The lyrics' tools go under the lyrics, in the room the view
 		// leaves at its foot.
 		if tools != lyricToolsNone && calm < 0.5 {
@@ -97,7 +104,7 @@ func (a *app) npPortrait(c *ui.Context, tr *netease.Track, art *artwork, accent 
 				c.AnimationFrame() // not laid out yet: the next frame places them
 				return
 			}
-			a.lyricTools(c, tr.ID, ui.Rect{X: p.X - pg.X, Y: p.Y + p.H - pg.Y + 8, W: p.W}, tools)
+			a.lyricTools(tr.ID, ui.Rect{X: p.X - pg.X, Y: p.Y + p.H - pg.Y + 8, W: p.W}, tools)
 		}
 	})
 }

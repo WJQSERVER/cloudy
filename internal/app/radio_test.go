@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"netease-music-mygo/internal/netease"
@@ -159,7 +160,7 @@ func TestFMCoversKeepDepartingUntilFaded(t *testing.T) {
 	a := newTestApp()
 	a.pl.Cue([]netease.Track{{ID: 1, Name: "一"}, {ID: 2, Name: "二"}, {ID: 3, Name: "三"}, {ID: 4, Name: "四"}})
 	a.pl.AttachRadio(fmRadio(netease.FMDefault), func(func([]netease.Track)) {})
-	tt := ui.NewTester(func(c *ui.Context) { a.fmCovers(c, a.pl.Current()) }, 360, 300)
+	tt := ui.NewTester(func() { a.fmCovers(a.pl.Current()) }, 360, 300)
 	tt.Frame()
 	a.pl.Next()
 	tt.Frame()
@@ -266,7 +267,7 @@ func TestFMPageFrames(t *testing.T) {
 			for i := 0; i < len(img.Pix); i += 4 {
 				img.Pix[i], img.Pix[i+1], img.Pix[i+2], img.Pix[i+3] = 60, 180, 110, 255
 			}
-			a.art.add(netease.Sized(url, 600), &artwork{bmp: ui.NewBitmap(img), backdrop: ui.NewBitmap(img), tint: ui.RGB(60, 180, 110), used: time.Now(), size: 1})
+			a.art.add(netease.Sized(url, 600), &artwork{bmp: ui.NewBitmap(img), backdrop: ui.NewBitmap(img), tint: s.RGB(60, 180, 110), used: time.Now(), size: 1})
 			a.art.add(netease.Sized(url, 600)+"#backdrop", a.art.peek(netease.Sized(url, 600)))
 			a.pl.Cue([]netease.Track{{ID: 1, Name: "一", Album: netease.Album{PicURL: url}}})
 		}

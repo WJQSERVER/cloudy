@@ -508,9 +508,9 @@ func TestPrivateAvatarKeepsImageOnlyForSameIdentity(t *testing.T) {
 			draw.Draw(old, old.Bounds(), &image.Uniform{C: green}, image.Point{}, draw.Src)
 			a.art.add(user.AvatarURL, &artwork{bmp: ui.NewBitmap(old), used: time.Now()})
 			a.art.add("waiting-avatar", &artwork{failed: true, retryAt: time.Now().Add(time.Hour)})
-			tt := ui.NewTester(func(c *ui.Context) {
-				ui.Row(c).Children(func() {
-					a.privateAvatar(c, user, 40, a.inkOn(false).hover, true)
+			tt := ui.NewTester(func() {
+				ui.Row().Children(func() {
+					a.privateAvatar(user, 40, a.inkOn(false).hover, true)
 				})
 			}, 100, 100)
 			if got := tt.Image().RGBAAt(20, 20); got != green {

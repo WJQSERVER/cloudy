@@ -100,11 +100,11 @@ func TestPrivateLocalReopenCascade(t *testing.T) {
 	a.openPrivateMessages(&chat.user)
 	var oldProgress, localProgress float32
 	var out *privateOutgoing
-	tt := ui.NewTester(func(c *ui.Context) {
-		a.view(c)
+	tt := ui.NewTester(func() {
+		a.view()
 		if out != nil {
-			oldProgress = a.dm.messagesIn.progress(c, privateMessageID(chat.messages[0]), a.motion)
-			localProgress = a.dm.messagesIn.progress(c, privateMessageIdentity{local: out.key}, a.motion)
+			oldProgress = a.dm.messagesIn.progress(privateMessageID(chat.messages[0]), a.motion)
+			localProgress = a.dm.messagesIn.progress(privateMessageIdentity{local: out.key}, a.motion)
 		}
 	}, 1180, 780)
 	tt.Frame()
@@ -171,7 +171,7 @@ func TestPrivateScrolledContactReopen(t *testing.T) {
 	chat.draft = "keep draft"
 	a.openPrivateMessages(&chat.user)
 	var viewport ui.Rect
-	tt := ui.NewTester(func(c *ui.Context) { a.view(c); viewport = a.dm.listScroll.Bounds(c) }, 1180, 780)
+	tt := ui.NewTester(func() { a.view(); viewport = a.dm.listScroll.Bounds() }, 1180, 780)
 	tt.Frame()
 	privateShowContents(tt)
 	tt.Advance(time.Second)

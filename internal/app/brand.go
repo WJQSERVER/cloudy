@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -45,28 +46,28 @@ var (
 )
 
 // mascotView is who shows where a page has nothing to show.
-func mascotView(c *ui.Context, size float32) ui.Element {
-	return ui.Image(c, mascot()).Size(size, size).Fit(ui.Cover)
+func mascotView(size float32) ui.Element {
+	return ui.Image(mascot()).Fit(ui.Cover).Style(style.Width(size), style.Height(size))
 }
 
 // aboutCard says what the app is, and where its license, source and origin
 // are. The license itself is the only description here.
 func (a *app) aboutCard(k *settingsKit) {
 	c := k.c
-	ui.Row(c).Padding(16, 20).Gap(14).AlignItems(ui.Center).Children(func() {
-		ui.Image(c, brandIcon()).Size(52, 52).Fit(ui.Cover).Shrink(0)
-		ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(3).Children(func() {
-			ui.Text(c, mygo.App.Name()+" "+mygo.App.Version()).FontSize(14).FontWeight(700)
+	ui.Row(c).Style(style.Padding(16, 20), style.Gap(14), style.Align(style.Center)).Children(func() {
+		ui.Image(c, brandIcon()).Fit(ui.Cover).Style(style.Width(52), style.Height(52), style.NoShrink(true))
+		ui.Column(c).Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(3)).Children(func() {
+			ui.Text(c, mygo.App.Name()+" "+mygo.App.Version()).Style(style.FontSize(14), style.FontWeight(700))
 		})
-		if k.button("license", "许可证", iconExternal, false, false).Clicked() {
+		k.button("license", "许可证", iconExternal, false, false).OnClick(func() {
 			openLink(appLicense)
-		}
-		if k.button("source", "源码", iconExternal, false, false).Clicked() {
+		})
+		k.button("source", "源码", iconExternal, false, false).OnClick(func() {
 			openLink(appSource)
-		}
-		if k.button("origin", "原项目", iconExternal, false, false).Clicked() {
+		})
+		k.button("origin", "原项目", iconExternal, false, false).OnClick(func() {
 			openLink(appOrigin)
-		}
+		})
 	})
 }
 
@@ -98,7 +99,8 @@ const (
 
 // splash is the start of the app (above), over the window. It takes no
 // clicks, for nothing to wait on it.
-func (a *app) splash(c *ui.Context) {
+func (a *app) splash() {
+	c := ui.Current()
 	if a.splashed {
 		return
 	}
@@ -116,9 +118,10 @@ func (a *app) splash(c *ui.Context) {
 		return
 	}
 	// A build once it is over, to take it away; the frames until then only paint.
+	// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
 	c.After(splashTotal - gone)
 	bg, dark := a.pal.bg, a.pal.dark
-	ui.Box(c.Key("splash")).Absolute().Top(0).Left(0).Right(0).Bottom(0).PassThrough().Draw(func(p *ui.Painter, r ui.Rect) {
+	ui.Box().Key("splash").Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0)).PassThrough(true).Draw(func(p *ui.Painter, r ui.Rect) {
 		gone := p.Now().Sub(a.splashAt)
 		if gone < splashTotal {
 			p.AnimationFrame()
@@ -155,7 +158,7 @@ func splashCenter(r ui.Rect) (x, y float32) {
 }
 
 // drawSplash paints the start at t ms.
-func (a *app) drawSplash(p *ui.Painter, r ui.Rect, t float32, bg ui.Color, dark bool) {
+func (a *app) drawSplash(p *ui.Painter, r ui.Rect, t float32, bg style.Color, dark bool) {
 	S := float32(splashTile)
 	side := a.sideWidth(r.W)
 	// In the middle of the window, as the veil covers all of it, the
@@ -185,7 +188,7 @@ func (a *app) drawSplash(p *ui.Painter, r ui.Rect, t float32, bg ui.Color, dark 
 				g = .26
 			}
 			core := ui.Rect{X: cx - 60, Y: cy - 60, W: 120, H: 120}
-			p.Shadow(core, 60, 0, 0, 260, 60, ui.RGBA(242, 132, 96, g*glow))
+			p.Shadow(core, 60, 0, 0, 260, 60, style.RGBA(242, 132, 96, g*glow))
 		}
 	}
 
@@ -207,7 +210,7 @@ func (a *app) drawSplash(p *ui.Painter, r ui.Rect, t float32, bg ui.Color, dark 
 		rad := w * .3
 		in := w * .025
 		tile := ui.Rect{X: tile.X + in, Y: tile.Y + in, W: w - 2*in, H: w - 2*in}
-		p.Shadow(tile, rad, 0, 18, 46, 0, ui.RGBA(120, 70, 40, .30*baseAlpha))
+		p.Shadow(tile, rad, 0, 18, 46, 0, style.RGBA(120, 70, 40, .30*baseAlpha))
 		// The icon's picture has a margin round its square: drawn larger,
 		// its square fills the tile.
 		if b := brandIcon(); b != nil {
@@ -215,7 +218,7 @@ func (a *app) drawSplash(p *ui.Painter, r ui.Rect, t float32, bg ui.Color, dark 
 			pic := ui.Rect{X: tile.X - m, Y: tile.Y - m, W: w + 2*m - 2*in, H: w + 2*m - 2*in}
 			p.ImageRegion(b, ui.Rect{}, pic, ui.ImageOptions{Tint: white.Alpha(baseAlpha)})
 		} else {
-			p.Fill(tile, ui.Hex("#e9d2be").Alpha(baseAlpha), rad)
+			p.Fill(tile, style.Hex("#e9d2be").Alpha(baseAlpha), rad)
 		}
 		// A glint crossing it, corner to corner.
 		if g := span(180, 460); g > 0 && g < 1 {
@@ -247,7 +250,7 @@ func (a *app) drawSplash(p *ui.Painter, r ui.Rect, t float32, bg ui.Color, dark 
 	// Gone into the bar's own cover as it lands.
 	if land := span(1000, 1080); land < 1 && R > .5 {
 		disc := ui.Rect{X: rx - R, Y: ry - R, W: 2 * R, H: 2 * R}
-		p.Shadow(disc, R, 0, R*(.06+.08*shade), R*(.25+.25*shade), 0, ui.RGBA(0, 0, 0, .45*(1-land)))
+		p.Shadow(disc, R, 0, R*(.06+.08*shade), R*(.25+.25*shade), 0, style.RGBA(0, 0, 0, .45*(1-land)))
 		if land == 0 {
 			drawRecord(p, disc, mascot(), float32(math.Mod(float64(splashTurn(t)), 360)))
 		}
@@ -255,12 +258,13 @@ func (a *app) drawSplash(p *ui.Painter, r ui.Rect, t float32, bg ui.Color, dark 
 
 	// The name under the icon while it shows.
 	if name := out3(span(60, 200)) * (1 - out3(span(380, 560))) * veil; name > 0 {
-		ink := ui.RGBA(29, 29, 31, .82*name)
+		ink := style.RGBA(29, 29, 31, .82*name)
 		if dark {
-			ink = ui.RGBA(242, 242, 244, .86*name)
+			ink = style.RGBA(242, 242, 244, .86*name)
 		}
 		const size = 17
-		w, _ := p.MeasureText(0, ui.Span{Text: "Cloudy", Size: size})
+		// TODO(mygo 1.0): MeasureText is gone: lay the text out with ui.ShapeText (p.ShapeText in a Draw), or its spans with ui.ShapeRichText, and read its Width and Height
+		w, _ := p.MeasureText(0, ui.Span{Text: "Cloudy", Style: style.FontSize(size)})
 		p.Text(cx-w/2, cy+S*.5+28+8*(1-out3(span(60, 200))), "Cloudy", size, ink)
 	}
 
@@ -268,7 +272,7 @@ func (a *app) drawSplash(p *ui.Painter, r ui.Rect, t float32, bg ui.Color, dark 
 	if land := span(1000, 1180); land > 0 && land < 1 {
 		g := 18 * out3(land)
 		ring := ui.Rect{X: tx - tR - g, Y: ty - tR - g, W: 2 * (tR + g), H: 2 * (tR + g)}
-		p.Stroke(ring, ui.RGBA(238, 120, 82, .45*(1-land)), tR+g, 2)
+		p.Border(ring, style.RGBA(238, 120, 82, .45*(1-land)), 2, tR+g)
 	}
 }
 

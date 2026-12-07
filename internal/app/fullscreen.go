@@ -3,6 +3,7 @@ package app
 import (
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -45,7 +46,8 @@ const fullHintFor = 5 * time.Second
 // and out of full screen, and the settings right of it, left of the
 // window's own buttons. The first time
 // Now Playing opens in a run, a bubble under it tells of F11 for a while.
-func (a *app) fullScreenButton(c *ui.Context, shown bool) {
+func (a *app) fullScreenButton(shown bool) {
+	c := ui.Current()
 	now := c.Now()
 	if a.fullHintAt.IsZero() {
 		a.fullHintAt = now
@@ -53,6 +55,7 @@ func (a *app) fullScreenButton(c *ui.Context, shown bool) {
 	hint := false
 	if left := fullHintFor - now.Sub(a.fullHintAt); left > 0 && !a.npFull {
 		hint = true
+		// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
 		c.After(left)
 	}
 	icon, label := iconFullScreen, "全屏 (F11)"
@@ -60,25 +63,31 @@ func (a *app) fullScreenButton(c *ui.Context, shown bool) {
 		icon, label = iconLeaveFull, "退出全屏 (Esc)"
 	}
 	right := c.TitleBar().Right + 14
-	reveal(ui.Row(c.Key("full-reveal")).Absolute().Top(0).Right(right).Height(topBar(c)).Gap(npTopGap).AlignItems(ui.Center), shown || hint).Children(func() {
-		if iconButton(c.Key("full"), icon, 18, white.Alpha(0.7), label).Clicked() {
+	// TODO(mygo 1.0): .Right(right) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Right(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	reveal(ui.Row().Key("full-reveal").Style(s.Position(s.Absolute), s.Top(0), s.Right(right), s.Height(topBar()), s.Gap(npTopGap), s.Align(s.Center)), shown || hint).Children(func() {
+		// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
+		iconButton(icon, 18, white.Alpha(0.7), label).OnClick(func() {
 			a.setNpFull(!a.npFull)
-		}
+		})
 		// The settings at the corner, as on the main window: those of
 		// the tab showing (#111, whose pure music had no way there).
-		gear := iconButton(c.Key("np-settings"), iconSettings, 18, white.Alpha(0.7), "设置")
-		if gear.Clicked() {
+		// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
+		gear := iconButton(iconSettings, 18, white.Alpha(0.7), "设置")
+		gear.OnClick(func() {
 			a.growFrom("settings", gear, 14)
 			a.openSettingsAt(npSettingsFor(a.npPane))
-		}
+		})
 	})
 	if hint {
 		// Under the full screen button, left of the settings.
-		ui.Row(c.Key("full-hint")).Absolute().Top(topBar(c)-2).Right(right-8+npTopButton+npTopGap).Height(30).PaddingX(12).Radius(999).AlignItems(ui.Center).
-			Background(ui.RGBA(0, 0, 0, 0.55)).Border(0.5, white.Alpha(0.16)).PassThrough().
-			Transition(ui.ElementTransition{Animation: &motionPane, Enter: &ui.Motion{Y: -6}, Exit: &ui.Motion{Y: -6}}).
+		// TODO(mygo 1.0): .Right(right - 8 + npTopButton + npTopGap) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Right(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): transitions are the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…), in 1.0
+		// TODO(mygo 1.0): an element's transition is the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…) in 1.0: as the old one, name Position, Size, Colors and Shadow where it named nothing, and give it Animation: ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.EaseOut} where it had no Duration (see docs/ui/migration.md#animation)
+		// TODO(mygo 1.0): motion is gone: an element enters and exits with the attributes s.Enter(…) and s.Exit(…), animated by ui.Animate(…) (see docs/ui/migration.md#animation)
+		ui.Row().Key("full-hint").Style(s.Position(s.Absolute), s.Top(topBar()-2), s.Right(right-8+npTopButton+npTopGap), s.Height(30), s.Padding(0, 12, 0, 12), s.Radius(999), s.Align(s.Center), s.Background(s.RGBA(0, 0, 0, 0.55)), s.BorderWidth(0.5), s.BorderColor(white.Alpha(0.16))).PassThrough(true).
+			Transition(ui.ElementTransition{Animation: &motionPane, Enter: &motion{Y: -6}, Exit: &motion{Y: -6}}).
 			Children(func() {
-				ui.Text(c, "按 F11 全屏，Esc 退出").FontSize(12.5).TextColor(white.Alpha(0.92)).SingleLine()
+				ui.Text("按 F11 全屏，Esc 退出").Style(s.FontSize(12.5), s.TextColor(white.Alpha(0.92)), s.SingleLine(true))
 			})
 	}
 }

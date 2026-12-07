@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"netease-music-mygo/internal/netease"
 )
@@ -144,10 +145,10 @@ func TestPrivateUnreadFrames(t *testing.T) {
 		tt.Advance(time.Second)
 		save("conversations")
 	}
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Row(c).Grow(1).Padding(20).Gap(20).AlignItems(ui.Center).Background(ui.RGB(35, 35, 37)).Children(func() {
+	tt := ui.NewTester(func() {
+		ui.Row().Style(s.Grow(1), s.Padding(20), s.Gap(20), s.Align(s.Center), s.Background(s.RGB(35, 35, 37))).Children(func() {
 			for _, count := range []int{1, 2, 8, 10, 99, 108} {
-				privateUnreadBadge(c, count, fmt.Sprint(count))
+				privateUnreadBadge(count, fmt.Sprint(count))
 			}
 		})
 	}, 300, 60)

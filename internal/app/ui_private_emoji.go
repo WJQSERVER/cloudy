@@ -5,6 +5,7 @@ import (
 	"slices"
 	"unicode/utf8"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -19,14 +20,15 @@ var privateEmojiGlyphs = []string{
 	"🌙", "☀️", "☕", "🍕", "🎂", "🐱", "🐶",
 }
 
-func privateEmojiGlyph(c *ui.Context, glyph string, size float32) {
-	text := ui.Text(c, glyph).FontSize(size).SingleLine()
+func privateEmojiGlyph(glyph string, size float32) {
+	text := ui.Text(glyph).Style(s.FontSize(size), s.SingleLine(true))
 	if runtime.GOOS == "windows" {
+		// TODO(mygo 1.0): .Font is an attribute now: put s.Font(…) in the element's Style, given a signal or a function of the state
 		text.Font("Segoe UI Emoji")
 	}
 }
 
-func (a *app) privateEmojiGrid(c *ui.Context, chat *privateChat, ink paneInk) {
+func (a *app) privateEmojiGrid(chat *privateChat, ink paneInk) {
 	glyphs, key := privateEmojiGlyphs, "emoji-list"
 	small, classic := a.dm.stickers.smallEmoji, a.dm.stickers.classic
 	if small {
@@ -35,9 +37,10 @@ func (a *app) privateEmojiGrid(c *ui.Context, chat *privateChat, ink paneInk) {
 		glyphs, key = privateClassicEmojiMarkers, "classic-emoji-list"
 		small = true
 	}
-	ui.Scroll(c.Key(key)).Grow(1).MinHeight(0).Gap(3).Children(func() {
+	ui.ScrollView().Key(key).Style(s.Grow(1), s.MinHeight(0), s.Gap(3)).Children(func() {
+		// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		for row := range slices.Chunk(glyphs, 7) {
-			ui.Row(c).Height(35).Gap(4).Children(func() {
+			ui.Row().Style(s.Height(35), s.Gap(4)).Children(func() {
 				for _, glyph := range row {
 					open := a.dm.stickers.open
 					var tile ui.Element
@@ -46,9 +49,9 @@ func (a *app) privateEmojiGrid(c *ui.Context, chat *privateChat, ink paneInk) {
 						if small {
 							label = "插入表情：" + glyph
 						}
-						tile = ui.ButtonBase(c.Key(glyph)).Label(label)
+						tile = ui.ButtonBase().Key(glyph).Label(label)
 					} else {
-						tile = ui.Row(c.Key(glyph)).Center().Shrink(0)
+						tile = ui.Row().Key(glyph).Style(s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true))
 					}
 					tile.Size(40, 35).Radius(8).Clip()
 					if open && tile.Hovered() {
@@ -56,17 +59,17 @@ func (a *app) privateEmojiGrid(c *ui.Context, chat *privateChat, ink paneInk) {
 					}
 					tile.Children(func() {
 						if !small {
-							privateEmojiGlyph(c, glyph, 24)
+							privateEmojiGlyph(glyph, 24)
 						} else if bmp := a.privateSmallEmojiBitmap(glyph); bmp != nil {
 							size := float32(28)
 							if classic {
 								size = 22 // NetEase serves these at 21 pixels
 							}
-							ui.Image(c, bmp).Size(size, size).Fit(ui.Contain)
+							ui.Image(bmp).Fit(ui.Contain).Style(s.Width(size), s.Height(size))
 						}
 					})
 					if open {
-						tile.OnClick(func() { a.insertPrivateEmoji(c, chat, glyph) })
+						tile.OnClick(func() { a.insertPrivateEmoji(chat, glyph) })
 					}
 				}
 			})
@@ -74,10 +77,12 @@ func (a *app) privateEmojiGrid(c *ui.Context, chat *privateChat, ink paneInk) {
 	})
 }
 
-func (a *app) insertPrivateEmoji(c *ui.Context, chat *privateChat, glyph string) {
+func (a *app) insertPrivateEmoji(chat *privateChat, glyph string) {
+	c := ui.Current()
 	d := &a.dm
 	draft := []rune(chat.draft)
 	start, end := len(draft), len(draft)
+	// TODO(mygo 1.0): c.Resolve(h) is gone: keep the ui.Element itself (.Ref(&el))
 	if composer := c.Resolve(d.composer); composer.Valid() {
 		if composer.Composing() {
 			return
@@ -94,5 +99,5 @@ func (a *app) insertPrivateEmoji(c *ui.Context, chat *privateChat, glyph string)
 	caret := start + glyphSize
 	d.stickers.emojiCaret = &caret
 	d.stickers.open = false
-	d.composer.Focus(c)
+	d.composer.Focus()
 }

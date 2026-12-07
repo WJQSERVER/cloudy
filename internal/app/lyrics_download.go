@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"netease-music-mygo/internal/download"
@@ -35,17 +36,18 @@ func (a *app) openLyricDownload(song netease.Track) {
 	a.redraw()
 }
 
-func (a *app) lyricDownloadDialog(c *ui.Context) {
+func (a *app) lyricDownloadDialog() {
 	s := &a.lyricDownload
-	a.dialog(c, "download-lyrics", 0.25, &s.open, func(panel ui.Element) {
+	a.dialog("download-lyrics", 0.25, &s.open, func(panel ui.Element) {
 		ink := a.inkOn(a.nowPlaying)
 		panel.Width(480).Clip().TextColor(ink.text).Label("下载歌词")
 		// Animate layout heights directly: overlay layout runs again after
 		// Element.Transition and would otherwise snap the dialog to its new size.
 		reveal := func(key string, shown bool, height float32, build func() ui.Element) {
-			group := ui.Column(c.Key(key)).Shrink(0).Clip()
+			group := ui.Column().Key(key).Style(style.NoShrink(true), style.Overflow(style.Clip))
 			k := b2f(shown)
 			if a.motion > motionOff {
+				// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
 				k = clamp01(group.AnimateTo("expanded", k, motionPane))
 			}
 			if shown || k > 0 {
@@ -56,25 +58,30 @@ func (a *app) lyricDownloadDialog(c *ui.Context) {
 					}
 				})
 			}
-			group.Height((height + 18) * k).Opacity(k)
+			// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
+			// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
+			group.Height((height + 18) * k).Style(ui.LiveOpacity(k))
 		}
 		a.dialogPane(panel, 26, a.nowPlaying)
 		panel.Children(func() {
-			dialogHeader(c, ink, "下载歌词", s.song.Name, func() { s.open = false })
-			ui.Column(c.Key("options")).PaddingX(28).Children(func() {
-				ui.Row(c.Key("timestamp-row")).Justify(ui.SpaceBetween).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, "包含时间戳").FontSize(14)
-					ui.Switch(c.Key("timestamps"), &s.timestamps).Label("切换歌词时间戳")
+			dialogHeader(ink, "下载歌词", s.song.Name, func() { s.open = false })
+			ui.Column().Key("options").Style(style.Padding(0, 28, 0, 28)).Children(func() {
+				ui.Row().Key("timestamp-row").Style(style.Justify(style.SpaceBetween), style.Align(style.Center)).Children(func() {
+					ui.Text("包含时间戳").Style(style.FontSize(14))
+					// TODO(mygo 1.0): ui.Switch takes a signal in 1.0, not a pointer: keep s.timestamps in a *ui.Signal and pass it
+					// TODO(mygo 1.0): ui.Switch takes a label in 1.0, as Checkbox does: ui.Switch(on, "Label")
+					ui.Switch(&s.timestamps).Key("timestamps").Label("切换歌词时间戳")
 				})
 				reveal("format-section", s.timestamps, 32, func() ui.Element {
-					return ui.Row(c.Key("format-row")).Justify(ui.SpaceBetween).AlignItems(ui.Center).Children(func() {
-						ui.Text(c, "时间戳格式").FontSize(14)
+					return ui.Row().Key("format-row").Style(style.Justify(style.SpaceBetween), style.Align(style.Center)).Children(func() {
+						ui.Text("时间戳格式").Style(style.FontSize(14))
 						formats := []string{"LRC", "SRT"}
 						i := 0
 						if s.format == formats[1] {
 							i = 1
 						}
-						if a.segmentedNamed(c.Key("format"), "歌词文件格式", &i, formats...) {
+						// TODO(mygo 1.0): segmentedNamed no longer takes a context: give the key to the element it makes with .Key
+						if a.segmentedNamed("歌词文件格式", &i, formats...) {
 							s.format = formats[i]
 						}
 					})
@@ -85,26 +92,36 @@ func (a *app) lyricDownloadDialog(c *ui.Context) {
 				} else if s.format == "SRT" {
 					hint = "SRT 包含字幕起止时间，适合导入 PR、达芬奇等剪辑软件。"
 				}
-				ui.Text(c.Key("format-hint"), hint).Margin(18, 0, 0, 0).FontSize(12.5).LineHeight(1.5).TextColor(ink.muted)
-				ui.Row(c.Key("translation-row")).Margin(18, 0, 0, 0).Justify(ui.SpaceBetween).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, "包含翻译").FontSize(14)
-					ui.Switch(c.Key("translations"), &s.translations).Label("切换歌词翻译")
+				// TODO(mygo 1.0): .TextColor(ink.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text(hint).Key("format-hint").Style(style.Margin(18, 0, 0, 0), style.FontSize(12.5), style.LineHeight(1.5), style.TextColor(ink.muted))
+				ui.Row().Key("translation-row").Style(style.Margin(18, 0, 0, 0), style.Justify(style.SpaceBetween), style.Align(style.Center)).Children(func() {
+					ui.Text("包含翻译").Style(style.FontSize(14))
+					// TODO(mygo 1.0): ui.Switch takes a signal in 1.0, not a pointer: keep s.translations in a *ui.Signal and pass it
+					// TODO(mygo 1.0): ui.Switch takes a label in 1.0, as Checkbox does: ui.Switch(on, "Label")
+					ui.Switch(&s.translations).Key("translations").Label("切换歌词翻译")
 				})
 				reveal("translation-section", s.translations, 20, func() ui.Element {
-					return ui.Row(c.Key("separate-row")).Justify(ui.SpaceBetween).AlignItems(ui.Center).Children(func() {
-						ui.Text(c, "分离翻译").FontSize(14)
-						ui.Switch(c.Key("separate"), &s.separate).Label("切换分离翻译")
+					return ui.Row().Key("separate-row").Style(style.Justify(style.SpaceBetween), style.Align(style.Center)).Children(func() {
+						ui.Text("分离翻译").Style(style.FontSize(14))
+						// TODO(mygo 1.0): ui.Switch takes a signal in 1.0, not a pointer: keep s.separate in a *ui.Signal and pass it
+						// TODO(mygo 1.0): ui.Switch takes a label in 1.0, as Checkbox does: ui.Switch(on, "Label")
+						ui.Switch(&s.separate).Key("separate").Label("切换分离翻译")
 					})
 				})
 				reveal("separate-explanation", s.translations && s.separate, 20, func() ui.Element {
-					return ui.Text(c.Key("separate-hint"), "在所选文件夹中保存为“歌曲名-原词”和“歌曲名-翻译”两个文件。").FontSize(12.5).LineHeight(1.5).TextColor(ink.muted)
+					// TODO(mygo 1.0): .TextColor(ink.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					return ui.Text("在所选文件夹中保存为“歌曲名-原词”和“歌曲名-翻译”两个文件。").Key("separate-hint").Style(style.FontSize(12.5), style.LineHeight(1.5), style.TextColor(ink.muted))
 				})
 			})
-			dialogFooter(c, func() {
-				if settingButton(c.Key("cancel"), ink, "取消", nil, false, false).Clicked() {
+			dialogFooter(func() {
+				// TODO(mygo 1.0): this handler changes s.open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+				// TODO(mygo 1.0): settingButton no longer takes a context: give the key to the element it makes with .Key
+				settingButton(ink, "取消", nil, false, false).OnClick(func() {
 					s.open = false
-				}
-				if primaryButton(c.Key("save"), "选择保存位置", iconDownload, a.pal, false).Disabled(s.saving).Clicked() && !s.saving {
+				})
+				// TODO(mygo 1.0): primaryButton no longer takes a context: give the key to the element it makes with .Key
+				// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
+				if primaryButton("选择保存位置", iconDownload, a.pal, false).Disabled(s.saving).Clicked() && !s.saving {
 					format := "txt"
 					if s.timestamps {
 						format = strings.ToLower(s.format)

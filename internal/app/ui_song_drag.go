@@ -5,6 +5,7 @@ import (
 	"slices"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"netease-music-mygo/internal/netease"
@@ -145,7 +146,8 @@ func (d *songDrag) noteRow(row ui.Element, i int) {
 // songCard shows the song dragged over the list, with cells, the columns of
 // its row, the place in the list it is at, and how far it is lifted. The room
 // between top and bottom is where the list shows.
-func (a *app) songCard(c *ui.Context, pl *netease.Playlist, top, bottom float32, cells func(c *ui.Context, card ui.Element, tr *netease.Track, at int, lift float32)) {
+func (a *app) songCard(pl *netease.Playlist, top, bottom float32, cells func(card ui.Element, tr *netease.Track, at int, lift float32)) {
+	c := ui.Current()
 	d := &a.songDrag
 	if !d.on || pl == nil {
 		return
@@ -158,14 +160,18 @@ func (a *app) songCard(c *ui.Context, pl *netease.Playlist, top, bottom float32,
 	}
 	p := a.pal
 	tr := &pl.Tracks[at]
-	over := ui.Box(c.Key("song-drag")).Absolute().Top(0).Left(0).Right(0).Bottom(0).Inert()
+	// TODO(mygo 1.0): .Inert is not in 1.0: see docs/ui/migration.md
+	over := ui.Box().Key("song-drag").Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0)).Inert()
 	o := over.LayoutBounds()
 	if o.H <= 0 {
 		// Not laid out yet: its place is known in the next frame.
+		// TODO(mygo 1.0): c.AnimationFrame is gone: an animated value (ui.NewAnimated, ui.Spring) or ui.OnFrame asks for frames while it moves; in a Draw, p.RepaintNext()
 		c.AnimationFrame()
 	}
 	over.Children(func() {
-		card := ui.Box(c.Key(d.n)).Absolute().Height(songRowH).Width(d.width).Left(d.left - o.X)
+		// TODO(mygo 1.0): .Width(d.width) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Left(d.left - o.X) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		card := ui.Box().Key(d.n).Style(s.Position(s.Absolute), s.Height(songRowH), s.Width(d.width), s.Left(d.left-o.X))
 		// Where it is: in the hand, or on its way to its row, wherever the
 		// list scrolls that meanwhile.
 		y, shown, away := d.y, at, float32(0)
@@ -173,8 +179,10 @@ func (a *app) songCard(c *ui.Context, pl *netease.Playlist, top, bottom float32,
 			home := d.base + float32(at)*songRowH
 			if !d.jumped {
 				d.jumped = true
+				// TODO(mygo 1.0): animations keyed on an element are gone: Jump, Velocity and Settled are methods of the *ui.Animated made once (see docs/ui/migration.md#animation)
 				card.Jump("settle", d.y-home)
 			}
+			// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
 			off := card.AnimateTo("settle", 0, motionLand)
 			y, away = home+off, float32(math.Abs(float64(off)))
 		} else {
@@ -192,6 +200,7 @@ func (a *app) songCard(c *ui.Context, pl *netease.Playlist, top, bottom float32,
 			return
 		}
 		y = min(max(y, top-songRowH), bottom)
+		// TODO(mygo 1.0): .Top is an attribute now: put s.Top(…) in the element's Style, given a signal or a function of the state
 		card.Top(y - o.Y)
 		card.Children(func() {
 			reach := lift
@@ -199,25 +208,36 @@ func (a *app) songCard(c *ui.Context, pl *netease.Playlist, top, bottom float32,
 				reach = 0
 			}
 			// The sheets of those that go along, peeking out under it.
+			// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			for i := min(len(d.ids)-1, 2); i >= 1; i-- {
 				in, down := float32(i)*10-songLiftOut*reach, float32(i)*5
-				ui.Box(c.Key(-i)).Absolute().Left(in).Right(in).Top(down).Height(songRowH).Radius(14).
-					Background(p.hover.Over(p.bg)).Border(0.5, p.hairline).Shadow(0, 4, 12, -4, ui.RGBA(0, 0, 0, 0.18)).Opacity(lift)
+				// TODO(mygo 1.0): .Left(in) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				// TODO(mygo 1.0): .Right(in) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Right(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				// TODO(mygo 1.0): .Top(down) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				// TODO(mygo 1.0): .Background(p.hover.Over(p.bg)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				// TODO(mygo 1.0): .Border(p.hairline) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderWidth(…), s.BorderColor(…), or the style s.Dynamic(func() s.Attr {…})
+				// TODO(mygo 1.0): .Opacity(lift) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Opacity(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Box().Key(-i).Style(s.Position(s.Absolute), s.Left(in), s.Right(in), s.Top(down), s.Height(songRowH), s.Radius(14), s.Background(p.hover.Over(p.bg)), s.BorderWidth(0.5), s.BorderColor(p.hairline), s.Shadow(s.BoxShadow{X: 0, Y: 4, Blur: 12, Spread: -4, Color: s.RGBA(0, 0, 0, 0.18)}), s.Opacity(lift))
 			}
 			// The pane reaches out from under the row: by layout, as glass
 			// under a transform turns opaque.
-			pane := ui.Box(c.Key("pane")).Absolute().Left(-songLiftOut * reach).Right(-songLiftOut * reach).
-				Top(-songLiftUp * reach).Bottom(-songLiftUp * reach).Opacity(lift)
-			a.paneSurface(pane, 14, false).Shadow(0, 12, 30, -10, ui.RGBA(0, 0, 0, 0.36))
+			// TODO(mygo 1.0): .Left(-songLiftOut * reach) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			// TODO(mygo 1.0): .Right(-songLiftOut * reach) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Right(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			// TODO(mygo 1.0): .Top(-songLiftUp * reach) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			// TODO(mygo 1.0): .Bottom(-songLiftUp * reach) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Bottom(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			// TODO(mygo 1.0): .Opacity(lift) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Opacity(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			pane := ui.Box().Key("pane").Style(s.Position(s.Absolute), s.Left(-songLiftOut*reach), s.Right(-songLiftOut*reach), s.Top(-songLiftUp*reach), s.Bottom(-songLiftUp*reach), s.Opacity(lift))
+			a.paneSurface(pane, 14, false).Style(s.Shadow(s.BoxShadow{X: 0, Y: 12, Blur: 30, Spread: -10, Color: s.RGBA(0, 0, 0, 0.36)}))
 			pane.Children(func() {
 				// Its words are read over the rows it passes.
 				wash := p.bg.Alpha(0.55)
 				if tint, ok := a.rowTint(tr.Album.PicURL); ok {
 					wash = tint.Alpha(0.16).Over(p.bg).Alpha(0.62)
 				}
-				ui.Box(c).Absolute().Left(0).Right(0).Top(0).Bottom(0).Radius(14).Background(wash)
+				// TODO(mygo 1.0): .Background(wash) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Box().Style(s.Position(s.Absolute), s.Left(0), s.Right(0), s.Top(0), s.Bottom(0), s.Radius(14), s.Background(wash))
 			})
-			cells(c, card, tr, shown, lift)
+			cells(card, tr, shown, lift)
 		})
 	})
 }

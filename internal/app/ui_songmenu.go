@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
 
@@ -192,13 +193,14 @@ func (a *app) programActions(tr *netease.Track) [][]menuAction {
 }
 
 // songHead heads the menu of tr with what it is about.
-func (a *app) songHead(tr *netease.Track) func(c *ui.Context, ink paneInk) {
-	return func(c *ui.Context, ink paneInk) {
-		ui.Row(c).Height(58).Padding(0, 8, 0, 8).Gap(11).AlignItems(ui.Center).Children(func() {
-			a.cover(c, tr.Album.PicURL, 96, 40, 8).Shrink(0)
-			ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(2).Children(func() {
-				ui.Text(c, tr.Name).FontSize(13.5).FontWeight(600).SingleLine()
-				ui.Text(c, tr.ArtistNames()).FontSize(12).TextColor(ink.muted).SingleLine()
+func (a *app) songHead(tr *netease.Track) func(ink paneInk) {
+	return func(ink paneInk) {
+		ui.Row().Style(s.Height(58), s.Padding(0, 8, 0, 8), s.Gap(11), s.Align(s.Center)).Children(func() {
+			a.cover(tr.Album.PicURL, 96, 40, 8).Style(s.NoShrink(true))
+			ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinWidth(0), s.Gap(2)).Children(func() {
+				ui.Text(tr.Name).Style(s.FontSize(13.5), s.FontWeight(600), s.SingleLine(true))
+				// TODO(mygo 1.0): .TextColor(ink.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text(tr.ArtistNames()).Style(s.FontSize(12), s.TextColor(ink.muted), s.SingleLine(true))
 			})
 		})
 	}
@@ -207,23 +209,23 @@ func (a *app) songHead(tr *netease.Track) func(c *ui.Context, ink paneInk) {
 // songMenu is three dots that open the menu of tr, over Now Playing. Its
 // menu takes the theme, as the player bar's does: a dark glass in a light
 // theme stood out (the user, 1.3.7-test.6).
-func (a *app) songMenu(c *ui.Context, tr *netease.Track, size float32, color ui.Color) ui.Element {
-	return a.songMenuLabeled(c, tr, false, size, color, "更多")
+func (a *app) songMenu(tr *netease.Track, size float32, color s.Color) ui.Element {
+	return a.songMenuLabeled(tr, false, size, color, "更多")
 }
 
 // songMenuLabeled is songMenu with the name its button is known by: the
 // player bar calls it details. onDark makes its menu dark whatever the
 // theme; both take the theme now.
-func (a *app) songMenuLabeled(c *ui.Context, tr *netease.Track, onDark bool, size float32, color ui.Color, label string, extra ...[]menuAction) ui.Element {
-	b := iconButton(c, iconMore, size, color, label)
-	if b.Clicked() {
+func (a *app) songMenuLabeled(tr *netease.Track, onDark bool, size float32, color s.Color, label string, extra ...[]menuAction) ui.Element {
+	b := iconButton(iconMore, size, color, label)
+	b.OnClick(func() {
 		// The details of what plays, which the sound effects shape too.
 		fx := menuAction{label: "音效", icon: iconWave, note: a.effectsNote(), do: a.openEffects}
 		// 下一首播放, or 再听一遍, under 音质 (the user, 2026-12-03).
 		first := append([]menuAction{fx, a.qualityAction(tr)}, a.nextActions(*tr)...)
 		groups := append([][]menuAction{first}, extra...)
 		a.menuBelow(b, onDark, append(groups, a.songActionsNext(tr, 0, false)...), a.songHead(tr))
-	}
+	})
 	return b
 }
 

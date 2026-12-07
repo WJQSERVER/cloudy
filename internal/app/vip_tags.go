@@ -5,6 +5,7 @@ import (
 	"log"
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"netease-music-mygo/internal/netease"
@@ -16,18 +17,17 @@ import (
 
 // vipTag is a small mark: "VIP" or "SVIP" by a quality that needs it, or a
 // membership by the listener's name. SVIP takes the gold, VIP the black.
-func vipTag(c *ui.Context, text string, svip bool) ui.Element {
-	return vipTagSized(c, text, svip, 9.5)
+func vipTag(text string, svip bool) ui.Element {
+	return vipTagSized(text, svip, 9.5)
 }
 
 // vipTagSized is vipTag at size, its height that of a line of it.
-func vipTagSized(c *ui.Context, text string, svip bool, size float32) ui.Element {
-	bg, ink := ui.Hex("#2b2622"), ui.Hex("#f0d3a0")
+func vipTagSized(text string, svip bool, size float32) ui.Element {
+	bg, ink := s.Hex("#2b2622"), s.Hex("#f0d3a0")
 	if svip {
-		bg, ink = ui.Hex("#ecca90"), ui.Hex("#2b1f10")
+		bg, ink = s.Hex("#ecca90"), s.Hex("#2b1f10")
 	}
-	return ui.Text(c, text).FontSize(size).FontWeight(800).LetterSpacing(0.2).LineHeight(1.25).TextColor(ink).Background(bg).
-		Padding(0, size/2).Radius(4).Shrink(0).SingleLine()
+	return ui.Text(text).Style(s.FontSize(size), s.FontWeight(800), s.LetterSpacing(0.2), s.LineHeight(1.25), s.TextColor(ink), s.Background(bg), s.Padding(0, size/2), s.Radius(4), s.NoShrink(true), s.SingleLine(true))
 }
 
 // levelNeeds is the membership a stream level needs, as NetEase marks it
@@ -59,15 +59,15 @@ func optionNeeds(label string) string {
 }
 
 // needsTag marks an option that needs a membership.
-func needsTag(c *ui.Context, label string) {
+func needsTag(label string) {
 	if t := optionNeeds(label); t != "" {
-		vipTag(c, t, t == "SVIP")
+		vipTag(t, t == "SVIP")
 	}
 }
 
 // memberTag marks a membership by the listener's name: its name and level,
 // in full, or short where room is short ("SVIP 7").
-func memberTag(c *ui.Context, m netease.Membership, short bool) ui.Element {
+func memberTag(m netease.Membership, short bool) ui.Element {
 	name := m.Name
 	if short {
 		name = strings.TrimPrefix(name, "黑胶")
@@ -79,9 +79,9 @@ func memberTag(c *ui.Context, m netease.Membership, short bool) ui.Element {
 		}
 	}
 	if short {
-		return vipTagSized(c, name, m.SVIP(), 8.5)
+		return vipTagSized(name, m.SVIP(), 8.5)
 	}
-	return vipTag(c, name, m.SVIP())
+	return vipTag(name, m.SVIP())
 }
 
 // loadMemberships asks NetEase what memberships the listener signed in

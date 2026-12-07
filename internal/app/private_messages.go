@@ -23,6 +23,7 @@ type privateMessageBackend interface {
 
 var newPrivateMessageBackend = func(id int64) privateMessageBackend { return netease.NewPrivateMessageClient(id) }
 
+// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
 type privateChat struct {
 	user                           netease.MessageUser
 	messages                       []netease.PrivateMessage
@@ -50,6 +51,8 @@ type privateChat struct {
 	read                           privateReadState
 }
 
+// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
+// TODO(mygo 1.0): ui.Element is gone: an ui.Element lasts as long as the element; keep it with .Ref(&el)
 // privateMessagesState is memory-only and is discarded at every account change.
 type privateMessagesState struct {
 	open, loaded, loading, more bool
@@ -63,7 +66,7 @@ type privateMessagesState struct {
 	play                        *privatePlayRequest
 	contactsIn, messagesIn      privateRowEntrance
 	listScroll                  ui.ScrollState
-	searchBox, composer         ui.Handle
+	searchBox, composer         ui.Element
 	stickers                    privateStickerPicker
 	client                      privateMessageBackend
 	ctx                         context.Context

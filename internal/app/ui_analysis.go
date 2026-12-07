@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/plugins/glass"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"netease-music-mygo/internal/lyrics"
@@ -58,6 +59,7 @@ func anCols(W float32) (textW, rc, lw float32) {
 	return W - anTextX - 56, rc, rc - 48 - anLX
 }
 
+// TODO(mygo 1.0): motion is gone: an element enters and exits with the attributes s.Enter(…) and s.Exit(…), animated by ui.Animate(…) (see docs/ui/migration.md#animation)
 // anView is what the pane shows, eased and kept from frame to frame.
 type anView struct {
 	stepped time.Time
@@ -149,7 +151,7 @@ type anView struct {
 	// began to come out of its sleeve, zero when out.
 	sleeveTrack int64
 	sleeveAt    int
-	sleeveExit  *ui.Motion
+	sleeveExit  *motion
 	outAt       time.Time
 }
 
@@ -503,9 +505,10 @@ func anFloor(s float32) float32 { return min(0.85, 1.4*s) }
 
 // analysisPane fills Now Playing with the analysis of tr playing; calm,
 // its buttons fade.
-func (a *app) analysisPane(c *ui.Context, tr *netease.Track, art *artwork, accent ui.Color, w, h float32, pointerIn bool, calm float32) {
+func (a *app) analysisPane(tr *netease.Track, art *artwork, accent style.Color, w, h float32, pointerIn bool, calm float32) {
+	c := ui.Current()
 	pl := a.pl
-	top := topBar(c) + npTabsHeight + 16
+	top := topBar() + npTabsHeight + 16
 	s, tall := analysisScale(w, h, top)
 	fl := anFloor(s)
 	// Set by the height, it takes the width the window has to spare.
@@ -519,9 +522,16 @@ func (a *app) analysisPane(c *ui.Context, tr *netease.Track, art *artwork, accen
 	// The progress's row: the buttons, the time, the bar, the time.
 	const ctlW = 150
 	barX := float32(anTextX + ctlW + 58)
-	ui.Box(c.Key("an")).Absolute().Left(x0).Top(y0).Width(S(W)).Height(S(tall)).Children(func() {
+	// TODO(mygo 1.0): .Left(x0) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Top(y0) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Width(S(W)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Height(S(tall)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Box().Key("an").Style(style.Position(style.Absolute), style.Left(x0), style.Top(y0), style.Width(S(W)), style.Height(S(tall))).Children(func() {
 		// The top card, the record half out of its sleeve over it, the cover.
-		info := ui.Box(c.Key("an-info")).Absolute().Left(0).Top(S(anInfoY)).Width(S(W)).Height(S(anInfoH))
+		// TODO(mygo 1.0): .Top(S(anInfoY)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Width(S(W)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Height(S(anInfoH)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		info := ui.Box().Key("an-info").Style(style.Position(style.Absolute), style.Left(0), style.Top(S(anInfoY)), style.Width(S(W)), style.Height(S(anInfoH)))
 		glazed := a.anSurface(info, s, S(anInfoH))
 		info.Draw(func(p *ui.Painter, r ui.Rect) {
 			st.step(p.Now(), pl)
@@ -531,48 +541,63 @@ func (a *app) analysisPane(c *ui.Context, tr *netease.Track, art *artwork, accen
 			// The times either side of the progress, and the little
 			// spectrum under it.
 			ty := r.Y + S(262) - S(9)
-			t := ui.Span{Text: clock(pl.Position()), Size: max(13*fl, S(13)), Weight: 500, Color: white.Alpha(0.6), Features: "tnum"}
+			t := ui.Span{Text: clock(pl.Position()), Style: style.Of(style.FontSize(max(13*fl, S(13))), style.FontWeight(500), style.TextColor(white.Alpha(0.6)), style.FontFeatures("tnum"))}
 			p.RichText(r.X+S(anTextX+ctlW), ty, S(80), t)
 			t.Text = clock(pl.Duration())
+			// TODO(mygo 1.0): MeasureText is gone: lay the text out with ui.ShapeText (p.ShapeText in a Draw), or its spans with ui.ShapeRichText, and read its Width and Height
 			tw, _ := p.MeasureText(S(80), t)
 			p.RichText(r.X+S(anTextX+textW)-tw, ty, S(80), t)
 			anMiniSpectrum(p, ui.Rect{X: r.X + S(anTextX), Y: r.Y + S(298), W: S(textW), H: S(40)}, st, s)
 			if pl.Playing() {
 				// The clock again when its second turns.
-				p.After(time.Second - pl.Position()%time.Second)
+				p.RepaintAfter(time.Second - pl.Position()%time.Second)
 			}
 		})
 		// Another song: the sleeve before goes off the way the play order
 		// went, the new one comes in from the other side, as the cover in
 		// the lyrics' view, and its record comes out of it; what plays
 		// fades over.
-		var enter, textIn *ui.Motion
+		// TODO(mygo 1.0): motion is gone: an element enters and exits with the attributes s.Enter(…) and s.Exit(…), animated by ui.Animate(…) (see docs/ui/migration.md#animation)
+		var enter, textIn *motion
 		if order, at := pl.PlayOrder(); st.sleeveTrack != tr.ID {
 			if st.sleeveExit != nil && st.sleeveTrack != 0 {
 				dir := float32(stepDir(st.sleeveAt, at, len(order)))
 				// Its copy leaves from this frame on, which first knows the way.
 				st.sleeveExit.X = -dir * S(anCover) * 0.5
-				enter = &ui.Motion{X: dir * S(anCover) * 0.5, Scale: 0.92}
-				textIn = &ui.Motion{Y: S(12)}
+				enter = &motion{X: dir * S(anCover) * 0.5, Scale: 0.92}
+				textIn = &motion{Y: S(12)}
 				if !c.Preferences().ReduceMotion {
 					st.outAt = c.Now()
 				}
 			}
-			st.sleeveTrack, st.sleeveAt, st.sleeveExit = tr.ID, at, &ui.Motion{Scale: 0.92}
+			st.sleeveTrack, st.sleeveAt, st.sleeveExit = tr.ID, at, &motion{Scale: 0.92}
 		}
 		id := tr.ID
 		// The sleeves have a parent of their own, and what plays too: the
 		// copy of one going goes under its siblings, which would be the
 		// card's glass, blurring it as it went.
-		ui.Box(c.Key("an-sleeves")).Absolute().Left(S(anSleeveX)).Top(0).Width(S(anRecX + anRecD)).Height(S(anCover)).Children(func() {
-			ui.Box(c.Key(anSleeveKey{id})).Absolute().Left(0).Top(0).Width(S(anRecX + anRecD)).Height(S(anCover)).
+		// TODO(mygo 1.0): .Left(S(anSleeveX)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Width(S(anRecX + anRecD)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Height(S(anCover)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Box().Key("an-sleeves").Style(style.Position(style.Absolute), style.Left(S(anSleeveX)), style.Top(0), style.Width(S(anRecX+anRecD)), style.Height(S(anCover))).Children(func() {
+			// TODO(mygo 1.0): .Width(S(anRecX + anRecD)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			// TODO(mygo 1.0): .Height(S(anCover)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			// TODO(mygo 1.0): transitions are the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…), in 1.0
+			// TODO(mygo 1.0): an element's transition is the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…) in 1.0: as the old one, name Position, Size, Colors and Shadow where it named nothing, and give it Animation: ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.EaseOut} where it had no Duration (see docs/ui/migration.md#animation)
+			ui.Box().Key(anSleeveKey{id}).Style(style.Position(style.Absolute), style.Left(0), style.Top(0), style.Width(S(anRecX+anRecD)), style.Height(S(anCover))).
 				Transition(ui.ElementTransition{Animation: &coverSlide, Colors: true, Enter: enter, Exit: st.sleeveExit}).Children(func() {
-				ui.Box(c.Key("an-record")).Absolute().Left(S(anRecX)).Top(S(anRecY)).Width(S(anRecD)).Height(S(anRecD)).Draw(func(p *ui.Painter, r ui.Rect) {
+				// TODO(mygo 1.0): .Left(S(anRecX)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				// TODO(mygo 1.0): .Top(S(anRecY)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				// TODO(mygo 1.0): .Width(S(anRecD)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				// TODO(mygo 1.0): .Height(S(anRecD)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Box().Key("an-record").Style(style.Position(style.Absolute), style.Left(S(anRecX)), style.Top(S(anRecY)), style.Width(S(anRecD)), style.Height(S(anRecD))).Draw(func(p *ui.Painter, r ui.Rect) {
 					// The sleeve going draws its record as it was, still.
 					st.record(p, r, bmp, pl.Playing(), id != st.sleeveTrack, s)
 				})
-				ui.Box(c.Key("an-cover")).Absolute().Left(0).Top(0).Width(S(anCover)).Height(S(anCover)).Label("专辑封面").Draw(func(p *ui.Painter, r ui.Rect) {
-					p.Shadow(r, S(22), 0, S(16), S(40), 0, ui.RGBA(0, 0, 0, 0.42))
+				// TODO(mygo 1.0): .Width(S(anCover)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				// TODO(mygo 1.0): .Height(S(anCover)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Box().Key("an-cover").Style(style.Position(style.Absolute), style.Left(0), style.Top(0), style.Width(S(anCover)), style.Height(S(anCover))).Label("专辑封面").Draw(func(p *ui.Painter, r ui.Rect) {
+					p.Shadow(r, S(22), 0, S(16), S(40), 0, style.RGBA(0, 0, 0, 0.42))
 					if bmp == nil {
 						p.Fill(r, white.Alpha(0.08), S(22))
 						return
@@ -582,29 +607,45 @@ func (a *app) analysisPane(c *ui.Context, tr *netease.Track, art *artwork, accen
 			})
 		})
 		// What plays.
-		ui.Box(c.Key("an-whats")).Absolute().Left(S(anTextX)).Top(S(anInfoY + 46)).Width(S(textW)).Children(func() {
-			ui.Column(c.Key(anWhatKey{id})).Transition(ui.ElementTransition{Animation: &anTextSwap, Enter: textIn, Exit: &ui.Motion{}}).Width(S(textW)).Gap(S(6)).Children(func() {
-				ui.Row(c).Gap(S(8)).AlignItems(ui.Center).Children(func() {
-					ui.Box(c).Width(S(12)).Height(S(12)).Draw(func(p *ui.Painter, r ui.Rect) {
+		// TODO(mygo 1.0): .Left(S(anTextX)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Top(S(anInfoY + 46)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Width(S(textW)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Box().Key("an-whats").Style(style.Position(style.Absolute), style.Left(S(anTextX)), style.Top(S(anInfoY+46)), style.Width(S(textW))).Children(func() {
+			// TODO(mygo 1.0): .Width(S(textW)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			// TODO(mygo 1.0): .Gap(S(6)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Column().Key(anWhatKey{id}).Style(appear(anTextSwap, false, textIn, &motion{})...).Style(style.Width(S(textW)), style.Gap(S(6))).Children(func() {
+				// TODO(mygo 1.0): .Gap(S(8)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Row().Style(style.Gap(S(8)), style.Align(style.Center)).Children(func() {
+					// TODO(mygo 1.0): .Width(S(12)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					// TODO(mygo 1.0): .Height(S(12)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Box().Style(style.Width(S(12)), style.Height(S(12))).Draw(func(p *ui.Painter, r ui.Rect) {
 						// Three bars, the mark of something playing.
 						for i, hh := range [3]float32{0.55, 1, 0.75} {
 							bw := r.W / 5
 							p.Fill(ui.Rect{X: r.X + float32(i)*bw*2, Y: r.Y + r.H*(1-hh), W: bw, H: r.H * hh}, accent, 0)
 						}
 					})
-					ui.Text(c, "正在播放").FontSize(max(13*fl, S(13))).FontWeight(700).LetterSpacing(S(2)).TextColor(white.Alpha(0.6))
+					// TODO(mygo 1.0): .FontSize(max(13*fl, S(13))) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					// TODO(mygo 1.0): .LetterSpacing(S(2)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.LetterSpacing(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Text("正在播放").Style(style.FontSize(max(13*fl, S(13))), style.FontWeight(700), style.LetterSpacing(S(2)), style.TextColor(white.Alpha(0.6)))
 					// Where it plays from, at the row's right: its format, level,
 					// rate and bits, its bit rate, and how loud it is as a whole.
 					// Painted, for what comes as it loads to show without
 					// building the view.
-					ui.Box(c.Key("an-source")).Grow(1).Height(S(24)).Label("音源信息").Draw(func(p *ui.Painter, r ui.Rect) {
+					// TODO(mygo 1.0): .Height(S(24)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Box().Key("an-source").Style(style.Grow(1), style.Height(S(24))).Label("音源信息").Draw(func(p *ui.Painter, r ui.Rect) {
 						a.anSource(p, r, s)
 					})
 				})
-				ui.Text(c, tr.Name).FontSize(S(40)).FontWeight(800).SingleLine().Margin(S(14), 0, S(4), 0)
-				a.artistLinks(c, tr, white.Alpha(0.85), white).FontSize(S(22)).SingleLine()
+				// TODO(mygo 1.0): .FontSize(S(40)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				// TODO(mygo 1.0): .Margin(S(14)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Margin(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text(tr.Name).Style(style.FontSize(S(40)), style.FontWeight(800), style.SingleLine(true), style.Margin(S(14), 0, S(4), 0))
+				// TODO(mygo 1.0): .FontSize(S(22)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				a.artistLinks(tr, white.Alpha(0.85), white).Style(style.FontSize(S(22)), style.SingleLine(true))
+				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if tr.Album.Name != "" {
-					ui.Text(c, tr.Album.Name).FontSize(S(16)).TextColor(white.Alpha(0.5)).SingleLine()
+					// TODO(mygo 1.0): .FontSize(S(16)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Text(tr.Album.Name).Style(style.FontSize(S(16)), style.TextColor(white.Alpha(0.5)), style.SingleLine(true))
 				}
 			})
 		})
@@ -613,25 +654,39 @@ func (a *app) analysisPane(c *ui.Context, tr *netease.Track, art *artwork, accen
 		// No wider than the room left of the time: larger, the buttons ran
 		// over it (#98).
 		icon := min(max(25*fl, S(25)), S(ctlW)/3.6)
-		npFade(ui.Row(c.Key("an-transport")), npCalmFade(calm)).Absolute().Left(S(anTextX - 8)).Top(S(anInfoY+262) - icon).Height(2 * icon).
-			Gap(S(2)).AlignItems(ui.Center).Children(func() {
-			if iconButton(c.Key("an-prev"), iconPrev, icon*0.85, white.Alpha(0.85), "上一首").Clicked() {
+		// TODO(mygo 1.0): .Left(S(anTextX - 8)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Top(S(anInfoY+262) - icon) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Height(2 * icon) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Gap(S(2)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		npFade(ui.Row().Key("an-transport"), npCalmFade(calm)).Style(style.Position(style.Absolute), style.Left(S(anTextX-8)), style.Top(S(anInfoY+262)-icon), style.Height(2*icon), style.Gap(S(2)), style.Align(style.Center)).Children(func() {
+			// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
+			iconButton(iconPrev, icon*0.85, white.Alpha(0.85), "上一首").OnClick(func() {
 				pl.Prev()
-			}
-			if playButton(c.Key("an-play"), pl.Playing(), icon*1.15, white).Clicked() {
+			})
+			// TODO(mygo 1.0): playButton no longer takes a context: give the key to the element it makes with .Key
+			playButton(pl.Playing(), icon*1.15, white).OnClick(func() {
 				pl.TogglePlay()
-			}
-			if iconButton(c.Key("an-next"), iconNext, icon*0.85, white.Alpha(0.85), "下一首").Clicked() {
+			})
+			// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
+			iconButton(iconNext, icon*0.85, white.Alpha(0.85), "下一首").OnClick(func() {
 				pl.Next()
-			}
+			})
 		})
 		// Where it is: a bar to seek on, between the times painted on the
 		// card.
-		ui.Box(c.Key("an-progress")).Absolute().Left(S(barX)).Top(S(anInfoY + 262 - 8)).Width(S(anTextX+textW-58) - S(barX)).Height(S(16)).Children(func() {
-			a.scrubber(c.Key("an-scrub"), &a.anScrub, white.Alpha(0.2), accent, S(3), ui.Transparent)
+		// TODO(mygo 1.0): .Left(S(barX)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Top(S(anInfoY + 262 - 8)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Width(S(anTextX+textW-58) - S(barX)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Height(S(16)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Box().Key("an-progress").Style(style.Position(style.Absolute), style.Left(S(barX)), style.Top(S(anInfoY+262-8)), style.Width(S(anTextX+textW-58)-S(barX)), style.Height(S(16))).Children(func() {
+			// TODO(mygo 1.0): scrubber no longer takes a context: give the key to the element it makes with .Key
+			a.scrubber(&a.anScrub, white.Alpha(0.2), accent, S(3), style.Transparent)
 		})
 		// The analysis.
-		card := ui.Box(c.Key("an-card")).Absolute().Left(0).Top(S(anCardY)).Width(S(W)).Height(S(anCardH))
+		// TODO(mygo 1.0): .Top(S(anCardY)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Width(S(W)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Height(S(anCardH)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		card := ui.Box().Key("an-card").Style(style.Position(style.Absolute), style.Left(0), style.Top(S(anCardY)), style.Width(S(W)), style.Height(S(anCardH)))
 		cardGlazed := a.anSurface(card, s, S(anCardH))
 		card.Draw(func(p *ui.Painter, r ui.Rect) {
 			now := p.Now()
@@ -644,13 +699,17 @@ func (a *app) analysisPane(c *ui.Context, tr *netease.Track, art *artwork, accen
 				p.AnimationFrameRate(60)
 			}
 		})
-		card.Children(func() { anHints(c, s, W) })
+		card.Children(func() { anHints(s, W) })
 		// The line being sung, where there is room for it.
 		if tall < anH {
 			return
 		}
-		ui.Box(c.Key("an-lyrics")).Absolute().Left(S(48)).Top(S(anLyricY)).Width(S(W - 96)).Height(S(anH - anLyricY)).PassThrough().Children(func() {
-			a.anLyrics(c, s)
+		// TODO(mygo 1.0): .Left(S(48)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Top(S(anLyricY)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Width(S(W - 96)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Height(S(anH - anLyricY)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Box().Key("an-lyrics").Style(style.Position(style.Absolute), style.Left(S(48)), style.Top(S(anLyricY)), style.Width(S(W-96)), style.Height(S(anH-anLyricY))).PassThrough(true).Children(func() {
+			a.anLyrics(s)
 		})
 	})
 }
@@ -664,9 +723,9 @@ func (a *app) anSurface(e ui.Element, s, basis float32) bool {
 	if !a.settings.glassIn(sceneAnalysis) {
 		return false
 	}
-	e.Radius(34*s).Shadow(0, 18*s, 48*s, 0, ui.RGBA(0, 0, 0, 0.22))
+	e.Radius(34*s).Shadow(0, 18*s, 48*s, 0, style.RGBA(0, 0, 0, 0.22))
 	if a.settings.frosted(sceneAnalysis) {
-		e.Material(glass.Glass{Tint: ui.RGBA(255, 255, 255, 0.07), Basis: basis}).Border(1, white.Alpha(0.14))
+		e.Material(glass.Glass{Tint: style.RGBA(255, 255, 255, 0.07), Basis: basis}).Border(1, white.Alpha(0.14))
 	} else {
 		e.Material(a.paneGlass(true, basis, sceneAnalysis))
 	}
@@ -677,12 +736,12 @@ func (a *app) anSurface(e ui.Element, s, basis float32) bool {
 // along its top.
 func anCard(p *ui.Painter, r ui.Rect, s float32) {
 	rad := 34 * s
-	p.Shadow(r, rad, 0, 18*s, 48*s, 0, ui.RGBA(0, 0, 0, 0.22))
+	p.Shadow(r, rad, 0, 18*s, 48*s, 0, style.RGBA(0, 0, 0, 0.22))
 	p.Fill(r, white.Alpha(0.085), rad)
 	p.FillGradient(r, ui.LinearGradient{Angle: 180, Stops: []ui.GradientStop{
 		{Color: white.Alpha(0.07), At: 0}, {Color: white.Alpha(0), At: 0.5},
 	}}, rad)
-	p.Stroke(r, white.Alpha(0.14), rad, 1)
+	p.Border(r, white.Alpha(0.14), 1, rad)
 }
 
 // record paints the record in r, its label the cover, bmp, at scale s,
@@ -732,13 +791,13 @@ func (v *anView) record(p *ui.Painter, r ui.Rect, bmp *ui.Bitmap, playing, going
 	}
 	R := r.W / 2
 	cx, cy := r.X+R, r.Y+R
-	p.Shadow(r, R, 0, R*0.04, R*0.12, 0, ui.RGBA(0, 0, 0, 0.45))
-	p.Fill(r, ui.RGB(16, 16, 18), R)
+	p.Shadow(r, R, 0, R*0.04, R*0.12, 0, style.RGBA(0, 0, 0, 0.45))
+	p.Fill(r, style.RGB(16, 16, 18), R)
 	// The grooves.
 	for i := range 14 {
 		rr := R * (0.42 + 0.56*float32(i)/14)
 		g := ui.Rect{X: cx - rr, Y: cy - rr, W: 2 * rr, H: 2 * rr}
-		p.Stroke(g, white.Alpha(0.035+0.02*float32(i%3)), rr, 1)
+		p.Border(g, white.Alpha(0.035+0.02*float32(i%3)), 1, rr)
 	}
 	// Its sheen, which stays as the record turns under it.
 	p.FillConicGradient(r, ui.ConicGradient{Angle: 30, Stops: []ui.GradientStop{
@@ -752,12 +811,12 @@ func (v *anView) record(p *ui.Painter, r ui.Rect, bmp *ui.Bitmap, playing, going
 		p.Fill(label, white.Alpha(0.3), lr)
 	} else {
 		lb := v.labelFor(p, bmp, now)
-		p.Transform(ui.Rotation(float32(v.turn)), cx, cy, func() {
+		p.Transform(ui.Rotation(float32(v.turn)).Around(cx, cy), func() {
 			p.ImageRegion(lb.Bitmap(), ui.Rect{}, label, ui.ImageOptions{})
 		})
 	}
 	hole := R * 0.035
-	p.Fill(ui.Rect{X: cx - hole, Y: cy - hole, W: 2 * hole, H: 2 * hole}, ui.RGB(12, 12, 14), hole)
+	p.Fill(ui.Rect{X: cx - hole, Y: cy - hole, W: 2 * hole, H: 2 * hole}, style.RGB(12, 12, 14), hole)
 }
 
 // labelFor returns the label of bmp, cut round once, where nothing turns,
@@ -808,23 +867,24 @@ func anMiniSpectrum(p *ui.Painter, r ui.Rect, v *anView, s float32) {
 }
 
 // anDraw paints the analysis card's insides in r, the card, at scale s.
-func (a *app) anDraw(p *ui.Painter, r ui.Rect, s, W float32, accent ui.Color, now time.Time) {
+func (a *app) anDraw(p *ui.Painter, r ui.Rect, s, W float32, accent style.Color, now time.Time) {
 	v := &a.an
 	_, anRC, anLW := anCols(W)
 	S := func(x float32) float32 { return x * s }
 	// Small type keeps a size it can be read at, however small the rest.
 	small := func(size float32) float32 { return max(size*anFloor(s), S(size)) }
 	label := func(x, y float32, t string) {
-		p.RichText(r.X+S(x), r.Y+S(y), S(400), ui.Span{Text: t, Size: small(12.5), Weight: 700, LetterSpacing: S(1.5), Color: white.Alpha(0.6)})
+		p.RichText(r.X+S(x), r.Y+S(y), S(400), ui.Span{Text: t, Style: style.Of(style.FontSize(small(12.5)), style.FontWeight(700), style.LetterSpacing(S(1.5)), style.TextColor(white.Alpha(0.6)))})
 	}
-	right := func(x, y float32, t string, size float32, weight int, color ui.Color, spacing float32) {
-		sp := ui.Span{Text: t, Size: size, Weight: weight, Color: color, LetterSpacing: spacing, Features: "tnum"}
+	right := func(x, y float32, t string, size float32, weight int, color style.Color, spacing float32) {
+		sp := ui.Span{Text: t, Style: style.Of(style.FontSize(size), style.FontWeight(style.Weight(weight)), style.TextColor(color), style.LetterSpacing(spacing), style.FontFeatures("tnum"))}
+		// TODO(mygo 1.0): MeasureText is gone: lay the text out with ui.ShapeText (p.ShapeText in a Draw), or its spans with ui.ShapeRichText, and read its Width and Height
 		w, _ := p.MeasureText(S(600), sp)
 		p.RichText(r.X+S(x)-w, r.Y+S(y), S(600), sp)
 	}
 	note := func(x, y float32, t string) { right(x, y, t, small(11.5), 600, white.Alpha(0.5), S(1)) }
 	tiny := func(x, y float32, t string, align float32) {
-		sp := ui.Span{Text: t, Size: small(10), Weight: 600, Color: white.Alpha(0.42), Features: "tnum"}
+		sp := ui.Span{Text: t, Style: style.Of(style.FontSize(small(10)), style.FontWeight(600), style.TextColor(white.Alpha(0.42)), style.FontFeatures("tnum"))}
 		w, _ := p.MeasureText(S(200), sp)
 		p.RichText(x-w*align, y, S(200), sp)
 	}
@@ -949,12 +1009,12 @@ func (a *app) anDraw(p *ui.Painter, r ui.Rect, s, W float32, accent ui.Color, no
 	label(anRC, 32, "速度")
 	dot := S(8)
 	p.Fill(ui.Rect{X: r.X + S(anRC+44), Y: r.Y + S(36), W: dot, H: dot}, accent.Alpha(0.2+0.8*v.beat), dot/2)
-	measuring := ui.Span{Text: "测量中", Size: small(16), Weight: 500, Color: white.Alpha(0.5)}
+	measuring := ui.Span{Text: "测量中", Style: style.Of(style.FontSize(small(16)), style.FontWeight(500), style.TextColor(white.Alpha(0.5)))}
 	if v.bpm > 0 {
-		bp := ui.Span{Text: fmt.Sprint(int(v.bpm + 0.5)), Size: S(40), Weight: 300, Color: white, Features: "tnum"}
+		bp := ui.Span{Text: fmt.Sprint(int(v.bpm + 0.5)), Style: style.Of(style.FontSize(S(40)), style.FontWeight(300), style.TextColor(white), style.FontFeatures("tnum"))}
 		bw, _ := p.MeasureText(S(300), bp)
 		p.RichText(r.X+S(anRC), r.Y+S(52), S(300), bp)
-		p.RichText(r.X+S(anRC)+bw+S(6), r.Y+S(76), S(80), ui.Span{Text: "BPM", Size: small(11.5), Weight: 600, Color: white.Alpha(0.5), LetterSpacing: S(1)})
+		p.RichText(r.X+S(anRC)+bw+S(6), r.Y+S(76), S(80), ui.Span{Text: "BPM", Style: style.Of(style.FontSize(small(11.5)), style.FontWeight(600), style.TextColor(white.Alpha(0.5)), style.LetterSpacing(S(1)))})
 		// How sure, as the key says it: at the top of its column.
 		sure := "把握低"
 		switch {
@@ -970,7 +1030,7 @@ func (a *app) anDraw(p *ui.Painter, r ui.Rect, s, W float32, accent ui.Color, no
 	kx := anRC + 165
 	label(kx, 32, "调性")
 	if v.key != "" {
-		p.RichText(r.X+S(kx), r.Y+S(56), S(200), ui.Span{Text: v.key, Size: S(30), Weight: 400, Color: white})
+		p.RichText(r.X+S(kx), r.Y+S(56), S(200), ui.Span{Text: v.key, Style: style.Of(style.FontSize(S(30)), style.FontWeight(400), style.TextColor(white))})
 		sure := "把握低"
 		switch {
 		case v.keySure > 0.12:
@@ -1025,20 +1085,20 @@ func (a *app) anDraw(p *ui.Painter, r ui.Rect, s, W float32, accent ui.Color, no
 		x := anRC + anReadX[col]
 		y := float32(anReadY + anReadGap*row)
 		val := vals[i]
-		p.RichText(r.X+S(x), r.Y+S(y), S(120), ui.Span{Text: val, Size: S(22), Weight: 500, Color: white, Features: "tnum"})
+		p.RichText(r.X+S(x), r.Y+S(y), S(120), ui.Span{Text: val, Style: style.Of(style.FontSize(S(22)), style.FontWeight(500), style.TextColor(white), style.FontFeatures("tnum"))})
 		if i == anReadPeak && v.peak >= anFull && now.Sub(v.clipAt) < 2*time.Second {
 			// It reached full scale just now: a red light by it.
-			vw, _ := p.MeasureText(S(120), ui.Span{Text: val, Size: S(22), Weight: 500, Features: "tnum"})
+			vw, _ := p.MeasureText(S(120), ui.Span{Text: val, Style: style.Of(style.FontSize(S(22)), style.FontWeight(500), style.FontFeatures("tnum"))})
 			d := S(7)
-			p.Fill(ui.Rect{X: r.X + S(x) + vw + S(4), Y: r.Y + S(y+4), W: d, H: d}, ui.Hex("#ff453a"), d/2)
+			p.Fill(ui.Rect{X: r.X + S(x) + vw + S(4), Y: r.Y + S(y+4), W: d, H: d}, style.Hex("#ff453a"), d/2)
 		}
-		p.RichText(r.X+S(x), r.Y+S(y+28), S(120), ui.Span{Text: rd.name, Size: small(11.5), Weight: 600, Color: white.Alpha(0.55)})
+		p.RichText(r.X+S(x), r.Y+S(y+28), S(120), ui.Span{Text: rd.name, Style: style.Of(style.FontSize(small(11.5)), style.FontWeight(600), style.TextColor(white.Alpha(0.55)))})
 	}
 
 	// Paused, it all holds, greyed, and says so.
 	if k := v.paused; k > 0.01 {
-		p.Fill(r, ui.RGBA(18, 18, 22, 0.42*k), S(34))
-		pill := ui.Span{Text: "已暂停", Size: small(12.5), Weight: 700, Color: white.Alpha(0.9 * k), LetterSpacing: S(1)}
+		p.Fill(r, style.RGBA(18, 18, 22, 0.42*k), S(34))
+		pill := ui.Span{Text: "已暂停", Style: style.Of(style.FontSize(small(12.5)), style.FontWeight(700), style.TextColor(white.Alpha(0.9*k)), style.LetterSpacing(S(1)))}
 		pw, ph := p.MeasureText(S(200), pill)
 		b := ui.Rect{X: r.X + r.W/2 - pw/2 - S(12), Y: r.Y + S(14), W: pw + S(24), H: ph + S(8)}
 		p.Fill(b, white.Alpha(0.14*k), b.H/2)
@@ -1143,10 +1203,10 @@ func (a *app) anReadings() [12]string {
 // anHints puts boxes over what the analysis card paints, in the card r
 // wide at scale s, W the composition's width, each saying what it is when
 // the pointer rests on it.
-func anHints(c *ui.Context, s, W float32) {
+func anHints(s, W float32) {
 	_, rc, lw := anCols(W)
 	box := func(key string, x, y, w, h float32, hint string) {
-		ui.Box(c.Key(key)).Absolute().Left(x * s).Top(y * s).Width(w * s).Height(h * s).Tooltip(hint)
+		ui.Box().Key(key).Style(style.Position(style.Absolute), style.Left(x*s), style.Top(y*s), style.Width(w*s), style.Height(h*s)).Tooltip(hint)
 	}
 	box("an-h-spec", anLX, 26, lw, 168, "立体声频谱：每根柱子是一段频率，向上是左声道、向下是右声道，横线是刚才的峰值，左边低音、右边高音")
 	box("an-h-gram", anLX, 204, lw, 84, "频谱瀑布：最近 6 秒的频谱从右往左流过，越亮越响，下面低音、上面高音")
@@ -1164,7 +1224,7 @@ func anHints(c *ui.Context, s, W float32) {
 // anGram moves the spectrogram on a column when the music has moved on,
 // the new column the bands as they are, colored from accent, faint where
 // quiet, to white where loud.
-func (a *app) anGram(p *ui.Painter, now time.Time, accent ui.Color) {
+func (a *app) anGram(p *ui.Painter, now time.Time, accent style.Color) {
 	v := &a.an
 	if v.gram[0] == nil {
 		v.gram[0], v.gram[1] = ui.NewCanvas(anGramW, player.AnBands), ui.NewCanvas(anGramW, player.AnBands)
@@ -1192,7 +1252,8 @@ func (a *app) anGram(p *ui.Painter, now time.Time, accent ui.Color) {
 // anLyrics shows, under the cards, at scale s, the line sung and under it
 // what 原文下方 asks for or the next line, as the mini window does: the new
 // line rises into place as the one before rises away.
-func (a *app) anLyrics(c *ui.Context, s float32) {
+func (a *app) anLyrics(s float32) {
+	c := ui.Current()
 	lines, loaded := a.shownLyrics()
 	main, next := "", ""
 	switch {
@@ -1205,10 +1266,11 @@ func (a *app) anLyrics(c *ui.Context, s float32) {
 		main, next, cur = a.lyricPair(lines)
 		if cur+1 < len(lines) && a.pl.Playing() {
 			// Built again when the next line comes.
+			// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
 			c.After(lines[cur+1].At - a.lyricPos())
 		}
 	}
-	a.lyricLines(c, "an-lyric", main, next, 36*s, 4*s, 8*s, true)
+	a.lyricLines("an-lyric", main, next, 36*s, 4*s, 8*s, true)
 }
 
 // anLevels name NetEase's levels as its app does.
@@ -1274,7 +1336,7 @@ func (a *app) anSource(p *ui.Painter, r ui.Rect, s float32) {
 	chips, more := a.anSourceChips()
 	if more {
 		// Asked again until all is known.
-		p.After(time.Second)
+		p.RepaintAfter(time.Second)
 	}
 	gap := 6 * s
 	spans := make([]ui.Span, 0, len(chips))
@@ -1282,7 +1344,8 @@ func (a *app) anSource(p *ui.Painter, r ui.Rect, s float32) {
 	total := -gap
 	th := float32(0)
 	for _, t := range chips {
-		sp := ui.Span{Text: t, Size: max(12.5*anFloor(s), 12.5*s), Weight: 600, Color: white.Alpha(0.78), Features: "tnum"}
+		sp := ui.Span{Text: t, Style: style.Of(style.FontSize(max(12.5*anFloor(s), 12.5*s)), style.FontWeight(600), style.TextColor(white.Alpha(0.78)), style.FontFeatures("tnum"))}
+		// TODO(mygo 1.0): MeasureText is gone: lay the text out with ui.ShapeText (p.ShapeText in a Draw), or its spans with ui.ShapeRichText, and read its Width and Height
 		tw, h := p.MeasureText(r.W, sp)
 		if total+gap+tw+16*s > r.W {
 			break

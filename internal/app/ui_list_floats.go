@@ -3,6 +3,7 @@ package app
 import (
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -15,7 +16,8 @@ const listFloatAway = 12
 // it, and under it, to the song playing, when it is in the list and out of
 // view. Long playlists and the daily songs had no way back but scrolling
 // (viewers, 1.3.1).
-func (a *app) listFloats(c *ui.Context, bottom float32, grid bool) {
+func (a *app) listFloats(bottom float32, grid bool) {
+	c := ui.Current()
 	first, last := a.trackList.Visible()
 	if last < first {
 		return
@@ -34,11 +36,12 @@ func (a *app) listFloats(c *ui.Context, bottom float32, grid bool) {
 			a.listScroll.ScrollTo(0, max(0, min(y, a.listScroll.MaxY)), listGlide)
 			a.listLocate, a.listAim = a.listAim, 0
 		}
+		// TODO(mygo 1.0): c.AnimationFrame is gone: an animated value (ui.NewAnimated, ui.Spring) or ui.OnFrame asks for frames while it moves; in a Draw, p.RepaintNext()
 		c.AnimationFrame()
 	}
 	if a.listLocate > 0 && !a.listScroll.Scrolling() {
 		if row := a.listLocate; row < first || row > last {
-			a.trackList.ScrollTo(row, ui.Center)
+			a.trackList.ScrollTo(row, s.Center)
 		}
 		a.listLocate = -1
 	}
@@ -58,16 +61,25 @@ func (a *app) listFloats(c *ui.Context, bottom float32, grid bool) {
 		return
 	}
 	p := a.pal
-	ui.Column(c.Key("list-floats")).Absolute().Right(pagePad).Bottom(bottom + 16).Gap(10).Children(func() {
+	ui.Column().Key("list-floats").Style(s.Position(s.Absolute), s.Right(pagePad), s.Bottom(bottom+16), s.Gap(10)).Children(func() {
 		float := func(key string, label string, icon *ui.SVG, turn float32) ui.Element {
-			b := ui.ButtonBase(c.Key(key)).Size(40, 40).Center().Radius(999).TextColor(p.text.Alpha(0.8)).
+			// TODO(mygo 1.0): .TextColor(p.text.Alpha(0.8)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			b := ui.ButtonBase().Key(key).Style(s.Width(40), s.Height(40), s.Align(s.Center), s.Justify(s.Center), s.Radius(999), s.TextColor(p.text.Alpha(0.8))).
 				FocusRing(false).Label(label).Tooltip(label)
-			a.pane(b, 20, false).Shadow(0, 4, 14, -4, ui.RGBA(0, 0, 0, 0.3))
+			a.pane(b, 20, false).Style(s.Shadow(s.BoxShadow{X: 0, Y: 4, Blur: 14, Spread: -4, Color: s.RGBA(0, 0, 0, 0.3)}))
+			// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 			if b.Hovered() {
+				// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
 				b.TextColor(p.text)
 			}
-			b.Transition(ui.ElementTransition{Animation: &motionPane, Enter: &ui.Motion{Scale: 0.6}, Exit: &ui.Motion{Scale: 0.6}})
-			b.Children(func() { ui.Icon(c, icon).Size(16, 16).Rotate(turn) })
+			// TODO(mygo 1.0): transitions are the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…), in 1.0
+			// TODO(mygo 1.0): an element's transition is the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…) in 1.0: as the old one, name Position, Size, Colors and Shadow where it named nothing, and give it Animation: ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.EaseOut} where it had no Duration (see docs/ui/migration.md#animation)
+			// TODO(mygo 1.0): motion is gone: an element enters and exits with the attributes s.Enter(…) and s.Exit(…), animated by ui.Animate(…) (see docs/ui/migration.md#animation)
+			b.Style(appear(motionPane, false, &motion{Scale: 0.6}, &motion{Scale: 0.6})...)
+			b.Children(func() {
+				// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
+				ui.Icon(icon).Style(s.Width(16), s.Height(16)).Rotate(turn)
+			})
 			return b
 		}
 		// Both glide there, rather than jump (the user, 1.3.2-test.1).
@@ -75,6 +87,7 @@ func (a *app) listFloats(c *ui.Context, bottom float32, grid bool) {
 		// which starts from where it shows.
 		if top && float("to-top", "回到顶部", iconDown, 180).Clicked() {
 			a.listLocate, a.listAim = -1, 0
+			// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 			a.listScroll = ui.ScrollState{}
 			a.listScroll.ScrollTo(0, 0, listGlide)
 		}

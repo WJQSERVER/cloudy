@@ -1,9 +1,9 @@
 package app
 
 import (
-	"fmt"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"netease-music-mygo/internal/netease"
@@ -79,7 +79,7 @@ func (a *app) albumMoved(now time.Time) {
 			}
 		}
 		v.album = m.key
-		a.trackList.ScrollTo(0, ui.Start)
+		a.trackList.ScrollTo(0, s.Start)
 		a.albumSlide(48, now)
 		if m.cover != "" && m.from.W > 0 && a.motion == motionFull {
 			a.flight = coverFlight{url: m.cover, from: m.from, rFrom: 14}
@@ -87,7 +87,7 @@ func (a *app) albumMoved(now time.Time) {
 	default:
 		g, open := a.albumOpen()
 		v.album = ""
-		a.trackList.ScrollTo(max(0, v.backRow), ui.Start)
+		a.trackList.ScrollTo(max(0, v.backRow), s.Start)
 		v.backRow = 0
 		a.albumSlide(-48, now)
 		if open && g.cover != "" && a.motion == motionFull && m.from.W > 0 {
@@ -104,52 +104,67 @@ func (a *app) albumSlide(dx float32, now time.Time) {
 
 // albumHeadIn has e, the head of the list, come in as the rows do while an
 // album opens or closes.
-func (a *app) albumHeadIn(c *ui.Context, e ui.Element) {
+func (a *app) albumHeadIn(e ui.Element) {
+	c := ui.Current()
 	if a.motion == motionOff || a.more.slideX == 0 || c.Now().Sub(a.more.switchedAt) > 600*time.Millisecond {
 		return
 	}
-	e.Transition(ui.ElementTransition{Animation: &viewSlide, Enter: &ui.Motion{X: a.more.slideX}})
+	// TODO(mygo 1.0): an element's transition is the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…) in 1.0: as the old one, name Position, Size, Colors and Shadow where it named nothing, and give it Animation: ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.EaseOut} where it had no Duration (see docs/ui/migration.md#animation)
+	// TODO(mygo 1.0): motion is gone: an element enters and exits with the attributes s.Enter(…) and s.Exit(…), animated by ui.Animate(…) (see docs/ui/migration.md#animation)
+	e.Style(appear(viewSlide, false, &motion{X: a.more.slideX}, nil)...)
 }
 
 // albumHead heads the album open: back to the albums, its cover, name and
 // what it holds, and what plays it.
-func (a *app) albumHead(c *ui.Context, g albumGroup, tracks []netease.Track) {
+func (a *app) albumHead(g albumGroup, tracks []netease.Track) {
 	p := a.pal
 	// It slides in with the rows under it (the list's head, albumSlideIn).
-	head := ui.Column(c.Key("album-open-"+g.key)).Gap(14).Padding(0, 0, 26, 0)
+	head := ui.Column().Key("album-open-"+g.key).Style(s.Gap(14), s.Padding(0, 0, 26, 0))
 	head.Children(func() {
-		back := ui.ButtonBase(c.Key("album-back")).Height(30).PaddingX(10).Gap(4).Radius(999).AlignItems(ui.Center).
-			AlignSelf(ui.Start).FocusRing(false).Label("返回全部专辑").Margin(0, 0, 0, -10)
+		back := ui.ButtonBase().Key("album-back").Style(s.Height(30), s.Padding(0, 10, 0, 10), s.Gap(4), s.Radius(999), s.Align(s.Center), s.AlignSelf(s.Start), s.Margin(0, 0, 0, -10)).FocusRing(false).Label("返回全部专辑")
+		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 		if back.Hovered() {
+			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 			back.Background(p.hover)
 		}
 		back.Children(func() {
-			ui.Icon(c, iconDown).Size(14, 14).Rotate(90).TextColor(p.muted)
-			ui.Text(c, "全部专辑").FontSize(12.5).TextColor(p.muted)
+			// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
+			ui.Icon(iconDown).Style(s.Width(14), s.Height(14), s.TextColor(p.muted)).Rotate(90)
+			// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text("全部专辑").Style(s.FontSize(12.5), s.TextColor(p.muted))
 		})
-		if back.Clicked() {
+		back.OnClick(func() {
 			a.closeAlbum()
-		}
-		ui.Row(c).Gap(28).AlignItems(ui.End).Children(func() {
+		})
+		ui.Row().Style(s.Gap(28), s.Align(s.End)).Children(func() {
 			if g.cover != "" {
-				a.headCover(c, g.cover)
+				a.headCover(g.cover)
 			} else {
-				ui.Box(c).Size(212, 212).Radius(14).Background(p.hover).Center().AlignSelf(ui.Start).Children(func() {
-					ui.Icon(c, iconAlbum).Size(64, 64).TextColor(p.muted)
+				// TODO(mygo 1.0): .Background(p.hover) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Box().Style(s.Width(212), s.Height(212), s.Radius(14), s.Background(p.hover), s.Align(s.Center), s.Justify(s.Center), s.AlignSelf(s.Start)).Children(func() {
+					// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Icon(iconAlbum).Style(s.Width(64), s.Height(64), s.TextColor(p.muted))
 				})
 			}
-			ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(8).Children(func() {
-				ui.Text(c, "专辑").FontSize(12).FontWeight(600).TextColor(p.accent)
-				ui.Text(c, g.name).FontSize(30).FontWeight(800).LetterSpacing(-0.6).MaxLines(2).LineHeight(1.2)
-				ui.Text(c, fmt.Sprintf("%s · %d 首 · %s", g.artist, g.n, albumLength(g.length))).FontSize(13).TextColor(p.muted).SingleLine()
-				ui.Row(c).Gap(10).Margin(10, 0, 0, 0).Children(func() {
-					if pillButton(c.Key("play"), iconPlay, "播放", p.accent, p.onAccent).Clicked() {
+			ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinWidth(0), s.Gap(8)).Children(func() {
+				// TODO(mygo 1.0): .TextColor(p.accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text("专辑").Style(s.FontSize(12), s.FontWeight(600), s.TextColor(p.accent))
+				ui.Text(g.name).Style(s.FontSize(30), s.FontWeight(800), s.LetterSpacing(-0.6), s.MaxLines(2), s.LineHeight(1.2))
+				// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Textf("%s · %d 首 · %s", g.artist, g.n, albumLength(g.length)).Style(s.FontSize(13), s.TextColor(p.muted), s.SingleLine(true))
+				ui.Row().Style(s.Gap(10), s.Margin(10, 0, 0, 0)).Children(func() {
+					// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
+					pillButton(iconPlay, "播放", p.accent, p.onAccent).OnClick(func() {
 						a.playList(tracks, false)
-					}
-					if pillButton(c.Key("shuffle"), iconShuffle, "随机播放", p.hover.Over(p.bg), p.text).Clicked() {
+					})
+					// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
+					pillButton(iconShuffle, "随机播放", p.hover.Over(p.bg), p.text).OnClick(func() {
 						a.playList(tracks, true)
-					}
-					if g.id > 0 && pillButton(c.Key("netease"), iconAlbum, "网易云专辑页", p.hover.Over(p.bg), p.text).Clicked() {
+					})
+					// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
+					// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
+					if g.id > 0 && pillButton(iconAlbum, "网易云专辑页", p.hover.Over(p.bg), p.text).Clicked() {
 						a.open(route{page: pageAlbum, id: g.id})
 					}
 				})

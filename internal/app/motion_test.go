@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"netease-music-mygo/internal/netease"
@@ -22,7 +23,7 @@ func markArt(a *app, url string, px int) {
 	for i := 0; i < len(img.Pix); i += 4 {
 		img.Pix[i], img.Pix[i+1], img.Pix[i+2], img.Pix[i+3] = 255, 0, 255, 255
 	}
-	a.art.add(netease.Sized(url, px), &artwork{bmp: ui.NewBitmap(img), tint: ui.RGB(120, 60, 120), used: time.Now(), size: 1})
+	a.art.add(netease.Sized(url, px), &artwork{bmp: ui.NewBitmap(img), tint: style.RGB(120, 60, 120), used: time.Now(), size: 1})
 }
 
 // A mark is where that color shows in a frame, in DIPs, and how much of it.

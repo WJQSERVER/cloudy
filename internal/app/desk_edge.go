@@ -84,6 +84,7 @@ func (a *app) setDeskPlace(p deskPlace) {
 	}
 	a.desk.place = p
 	if a.deskWin != nil {
+		// TODO(mygo 1.0): w.Invalidate() only repaints in 1.0, and runs no view again: keep what the view shows in signals, and set them (from a goroutine, in c.Post or w.Update)
 		a.deskWin.Invalidate()
 	}
 }
@@ -299,6 +300,7 @@ func (a *app) deskDraggable(e ui.Element) ui.Element {
 	at := e.LayoutBounds()
 	return e.HandleInput(func(ev ui.InputEvent) bool {
 		d := &a.desk.drag
+		// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
 		switch ev.Kind {
 		case ui.InputPointerDown:
 			if ev.Button != 0 || a.settings.DeskLock || a.deskOnTools(at.X+ev.X, at.Y+ev.Y) {

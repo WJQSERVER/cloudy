@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -120,62 +121,81 @@ func (a *app) noteVersion(current string) {
 
 // whatsNewDialog is that pane: the version updated to, what it brought,
 // and once, that the cover backgrounds are on and where they are turned off.
-func (a *app) whatsNewDialog(c *ui.Context) {
+func (a *app) whatsNewDialog() {
 	w := &a.whatsNew
 	p, ink := a.pal, a.inkOn(false)
-	a.dialog(c, "whats-new", 0.35, &w.open, func(panel ui.Element) {
+	a.dialog("whats-new", 0.35, &w.open, func(panel ui.Element) {
 		a.dialogPane(panel, 26, false)
 		panel.Width(560).TextColor(ink.text).Label("更新内容")
 		title := "已更新到 "
 		if w.back {
 			title = "已回到稳定版 "
 		}
-		dialogHeader(c, ink, title+strings.TrimPrefix(w.version, "v"), "本次更新内容", func() { w.open = false })
-		ui.Column(c).Padding(0, 28).Gap(12).Children(func() {
+		dialogHeader(ink, title+strings.TrimPrefix(w.version, "v"), "本次更新内容", func() { w.open = false })
+		ui.Column().Style(style.Padding(0, 28), style.Gap(12)).Children(func() {
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if w.cover {
-				ui.Row(c).Gap(8).AlignItems(ui.Start).Padding(10, 12).Radius(14).Background(p.accent.Alpha(0.1)).Children(func() {
-					ui.Icon(c, iconSparkles).Size(16, 16).Shrink(0).TextColor(p.accent)
-					ui.Text(c, "侧栏和主界面的封面色背景已默认开启，开启时不再使用所选的主题色。不需要的话，可以在「设置 → 外观 → 材质」里关闭。").
-						FontSize(13).LineHeight(1.5).TextColor(ink.text).Shrink(1).MinWidth(0)
+				// TODO(mygo 1.0): .Background(p.accent.Alpha(0.1)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Row().Style(style.Gap(8), style.Align(style.Start), style.Padding(10, 12), style.Radius(14), style.Background(p.accent.Alpha(0.1))).Children(func() {
+					// TODO(mygo 1.0): .TextColor(p.accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Icon(iconSparkles).Style(style.Width(16), style.Height(16), style.NoShrink(true), style.TextColor(p.accent))
+					// TODO(mygo 1.0): .TextColor(ink.text) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Text("侧栏和主界面的封面色背景已默认开启，开启时不再使用所选的主题色。不需要的话，可以在「设置 → 外观 → 材质」里关闭。").
+						Style(style.FontSize(13), style.LineHeight(1.5), style.TextColor(ink.text), style.Shrink(1), style.MinWidth(0))
 				})
 			}
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if w.try {
-				ui.Column(c).Gap(10).Padding(14, 16).Radius(14).Background(p.accent.Alpha(0.1)).Children(func() {
+				// TODO(mygo 1.0): .Background(p.accent.Alpha(0.1)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Column().Style(style.Gap(10), style.Padding(14, 16), style.Radius(14), style.Background(p.accent.Alpha(0.1))).Children(func() {
 					tip := func(text string) {
-						ui.Row(c).Gap(8).AlignItems(ui.Start).Children(func() {
-							ui.Icon(c, iconSparkles).Size(16, 16).Shrink(0).TextColor(p.accent)
-							ui.Text(c, text).FontSize(13.5).LineHeight(1.6).TextColor(ink.text).Shrink(1).MinWidth(0)
+						ui.Row().Style(style.Gap(8), style.Align(style.Start)).Children(func() {
+							// TODO(mygo 1.0): .TextColor(p.accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+							ui.Icon(iconSparkles).Style(style.Width(16), style.Height(16), style.NoShrink(true), style.TextColor(p.accent))
+							// TODO(mygo 1.0): .TextColor(ink.text) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+							ui.Text(text).Style(style.FontSize(13.5), style.LineHeight(1.6), style.TextColor(ink.text), style.Shrink(1), style.MinWidth(0))
 						})
 					}
 					tip("液态玻璃更新了：会随背景调整浓淡、边缘折射。菜单、对话框和设置默认还是毛玻璃，想试试可以在「设置 → 外观 → 自定义材质」里改成液态玻璃。")
 					tip("播放页新增「分析」：打开播放页，点上方的「分析」，可以看立体声频谱、频谱瀑布、响度、速度（BPM）等。")
 				})
 			}
+			// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			switch {
 			case w.loading:
-				ui.Text(c, "正在获取更新内容…").FontSize(13).TextColor(ink.muted)
+				// TODO(mygo 1.0): .TextColor(ink.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text("正在获取更新内容…").Style(style.FontSize(13), style.TextColor(ink.muted))
 			case len(updateNotesLines(w.notes)) > 0:
-				a.notesBoxSized(c, w.version, w.notes, ink, 340, 13)
+				a.notesBoxSized(w.version, w.notes, ink, 340, 13)
 			default:
-				ui.Text(c, "没能获取更新内容，可以到 GitHub 查看。").FontSize(13).TextColor(ink.muted)
+				// TODO(mygo 1.0): .TextColor(ink.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text("没能获取更新内容，可以到 GitHub 查看。").Style(style.FontSize(13), style.TextColor(ink.muted))
 			}
 		})
 		// The foot: the buttons on the right.
-		ui.Row(c).Padding(16, 28, 22, 28).Gap(10).AlignItems(ui.Center).Children(func() {
-			if (w.cover || w.try) && settingButton(c.Key("open-effects"), ink, "去设置", nil, false, false).Clicked() {
+		ui.Row().Style(style.Padding(16, 28, 22, 28), style.Gap(10), style.Align(style.Center)).Children(func() {
+			// TODO(mygo 1.0): settingButton no longer takes a context: give the key to the element it makes with .Key
+			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
+			if (w.cover || w.try) && settingButton(ink, "去设置", nil, false, false).Clicked() {
 				w.open = false
 				a.openSettingsAt(settingsAppearance)
 			}
-			if w.try && a.pl.Current() != nil && settingButton(c.Key("open-analysis"), ink, "打开分析页", nil, false, false).Clicked() {
+			// TODO(mygo 1.0): settingButton no longer takes a context: give the key to the element it makes with .Key
+			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
+			if w.try && a.pl.Current() != nil && settingButton(ink, "打开分析页", nil, false, false).Clicked() {
 				w.open = false
 				a.nowPlaying, a.npPane = true, paneAnalysis
 			}
-			if !w.loading && w.notes == "" && settingButton(c.Key("github"), ink, "在 GitHub 查看", nil, false, false).Clicked() {
+			// TODO(mygo 1.0): settingButton no longer takes a context: give the key to the element it makes with .Key
+			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
+			if !w.loading && w.notes == "" && settingButton(ink, "在 GitHub 查看", nil, false, false).Clicked() {
 				mygo.Shell.OpenExternal("https://github.com/" + releaseRepo + "/releases/tag/" + releaseTag(w.version))
 			}
-			if primaryButton(c.Key("ok"), "知道了", nil, p, false).Clicked() {
+			// TODO(mygo 1.0): this handler changes w.open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+			// TODO(mygo 1.0): primaryButton no longer takes a context: give the key to the element it makes with .Key
+			primaryButton("知道了", nil, p, false).OnClick(func() {
 				w.open = false
-			}
+			})
 		})
 	})
 }

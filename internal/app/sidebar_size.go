@@ -1,11 +1,13 @@
 package app
 
-import "github.com/egoist/mygo/ui"
-
-// The sidebar is as wide as the listener drags its edge, to read the long
-// names of playlists in full, and its rows as large as they choose in the
-// settings, to read them at all on a large display: two things, so that a
-// wider sidebar shows more of a name rather than larger letters of as much.
+import (
+	"github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+	// The sidebar is as wide as the listener drags its edge, to read the long
+	// names of playlists in full, and its rows as large as they choose in the
+	// settings, to read them at all on a large display: two things, so that a
+	// wider sidebar shows more of a name rather than larger letters of as much.
+)
 
 const (
 	sidebarMin = 200 // the search field and the account still fit
@@ -28,16 +30,17 @@ func (a *app) sideWidth(w float32) float32 {
 
 // sidebarResizer is the sidebar's right edge, which the pointer drags to
 // widen or narrow it; a double click makes it as it was.
-func (a *app) sidebarResizer(c *ui.Context, w float32) {
+func (a *app) sidebarResizer(w float32) {
 	// Inside the sidebar: over its edge, the page, drawn after it, would
 	// take the press.
-	edge := ui.Box(c.Key("sidebar-edge")).Absolute().Right(0).Top(0).Bottom(0).Width(6).
-		Cursor(ui.CursorResizeEW).Label("调整侧边栏宽度")
+	edge := ui.Box().Key("sidebar-edge").Style(style.Position(style.Absolute), style.Right(0), style.Top(0), style.Bottom(0), style.Width(6), style.Cursor(style.CursorResizeEW)).Label("调整侧边栏宽度")
+	// TODO(mygo 1.0): DoubleClicked() is gone: use .OnPointer and the event's click count
 	if edge.DoubleClicked() {
 		a.settings.SidebarWidth = 0
 		a.settings.save()
 		return
 	}
+	// TODO(mygo 1.0): Dragged is gone: .OnPointer gets the moves of a press on the element (Kind ui.PointerMove, X and Y in its box) wherever the pointer goes; .Draggable(offset, ui.DraggableOptions{…}) moves it with a *ui.Signal[ui.Point]
 	if dx, _, ok := edge.Dragged(); ok {
 		if dx != 0 {
 			a.settings.SidebarWidth = int(a.sideWidth(w) + dx)
@@ -51,6 +54,7 @@ func (a *app) sidebarResizer(c *ui.Context, w float32) {
 		a.settings.SidebarWidth = int(a.sideWidth(w))
 		a.settings.save()
 	}
+	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	if edge.Hovered() {
 		// A line along the edge shows what the pointer may drag.
 		edge.Draw(func(p *ui.Painter, r ui.Rect) {

@@ -3,6 +3,7 @@ package app
 import (
 	"strconv"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"netease-music-mygo/internal/netease"
@@ -89,20 +90,22 @@ func (a *app) setPodcastSpeed(v float64) {
 
 // speedButton is an episode's speed in Now Playing: a click goes to the
 // next of podcastSpeeds, after the last back to the first.
-func (a *app) speedButton(c *ui.Context) {
+func (a *app) speedButton() {
 	cur := a.settings.PodcastSpeed
 	if cur <= 0 {
 		cur = 1
 	}
-	b := ui.ButtonBase(c.Key("np-speed")).Height(18).PaddingX(7).Radius(999).AlignItems(ui.Center).FocusRing(false).Label("播放速度")
+	b := ui.ButtonBase().Key("np-speed").Style(style.Height(18), style.Padding(0, 7, 0, 7), style.Radius(999), style.Align(style.Center)).FocusRing(false).Label("播放速度")
 	bg := white.Alpha(0.12)
+	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	if b.Hovered() {
 		bg = white.Alpha(0.2)
 	}
+	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 	b.Background(bg).Children(func() {
-		ui.Text(c, speedLabel(cur)).FontSize(10.5).FontWeight(600).FontFeatures("tnum").TextColor(white.Alpha(0.85))
+		ui.Text(speedLabel(cur)).Style(style.FontSize(10.5), style.FontWeight(600), style.FontFeatures("tnum"), style.TextColor(white.Alpha(0.85)))
 	})
-	if b.Clicked() {
+	b.OnClick(func() {
 		next := podcastSpeeds[0]
 		for i, v := range podcastSpeeds {
 			if v == cur && i+1 < len(podcastSpeeds) {
@@ -111,18 +114,19 @@ func (a *app) speedButton(c *ui.Context) {
 		}
 		a.setPodcastSpeed(next)
 		a.say("speed", "播放速度 "+speedLabel(next))
-	}
+	})
 }
 
 // podcastSpeedRow chooses the speed of episodes in the settings.
-func (a *app) podcastSpeedRow(c *ui.Context, row func(string, string, func())) {
+func (a *app) podcastSpeedRow(row func(string, string, func())) {
 	row("播客播放速度", "加快或放慢节目，声音的音调保持不变；也可以在播放页点速度切换", func() {
 		labels := make([]string, len(podcastSpeeds))
 		chosen := speedLabel(a.settings.PodcastSpeed)
 		for i, v := range podcastSpeeds {
 			labels[i] = speedLabel(v)
 		}
-		if a.valueSelect(c.Key("podcast-speed"), "播客播放速度", &chosen, labels) {
+		// TODO(mygo 1.0): valueSelect no longer takes a context: give the key to the element it makes with .Key
+		if a.valueSelect("播客播放速度", &chosen, labels) {
 			for _, v := range podcastSpeeds {
 				if speedLabel(v) == chosen {
 					a.setPodcastSpeed(v)

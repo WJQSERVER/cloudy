@@ -4,6 +4,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -31,7 +32,7 @@ type rowLeave struct {
 	since time.Time
 	key   any
 	item  any // what it shows, for a list drawing it itself
-	draw  func(c *ui.Context)
+	draw  func()
 }
 
 // rowGone is a row taken out of a list: where it was among the items,
@@ -42,7 +43,7 @@ type rowGone struct {
 	h     float32
 	key   any
 	item  any
-	draw  func(c *ui.Context)
+	draw  func()
 }
 
 // leaveKey keys a row leaving apart from the rows of the items left.
@@ -89,7 +90,8 @@ func rowLeaveTimes(m int) (fade, close time.Duration) {
 // leavingRows returns the rows on their way out of list, those whose way
 // is over gone, in the order they show, and asks for the frames they move
 // in.
-func (a *app) leavingRows(c *ui.Context, list string) []*rowLeave {
+func (a *app) leavingRows(list string) []*rowLeave {
+	c := ui.Current()
 	ls := a.leaves[list]
 	if len(ls) == 0 {
 		return nil
@@ -102,6 +104,7 @@ func (a *app) leavingRows(c *ui.Context, list string) []*rowLeave {
 		return nil
 	}
 	a.leaves[list] = ls
+	// TODO(mygo 1.0): c.AnimationFrame is gone: an animated value (ui.NewAnimated, ui.Spring) or ui.OnFrame asks for frames while it moves; in a Draw, p.RepaintNext()
 	c.AnimationFrame()
 	return ls
 }
@@ -169,7 +172,8 @@ func (a *app) leaveShift(ls []*rowLeave, item int, gap float32, now time.Time) f
 // apart: taking no room, the rows after it rising over it, it fades where
 // it was, a little smaller and softer, and takes neither the pointer nor
 // the focus.
-func (a *app) leaveGhost(c *ui.Context, ls []*rowLeave, l *rowLeave, gap float32) {
+func (a *app) leaveGhost(ls []*rowLeave, l *rowLeave, gap float32) {
+	c := ui.Current()
 	now := c.Now()
 	fade, _ := rowLeaveTimes(a.motion)
 	k := easeOutCubic(clamp01(float32(now.Sub(l.since)) / float32(fade)))
@@ -183,16 +187,20 @@ func (a *app) leaveGhost(c *ui.Context, ls []*rowLeave, l *rowLeave, gap float32
 		shift += (x.h + gap) * a.rowLeaveClosing(x, now)
 	}
 	// The list puts gap on both sides of a row: it takes none of them.
-	ui.Box(c.Key(leaveKey{l.key})).Height(0).Margin(-gap, 0, 0, 0).Children(func() {
-		ghost := ui.Column(c.Key("ghost")).Absolute().Top(shift + gap).Left(0).Right(0).Height(l.h).Inert().Opacity(1 - k)
+	ui.Box().Key(leaveKey{l.key}).Style(style.Height(0), style.Margin(-gap, 0, 0, 0)).Children(func() {
+		// TODO(mygo 1.0): .Height(l.h) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Opacity(1 - k) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Opacity(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Inert is not in 1.0: see docs/ui/migration.md
+		ghost := ui.Column().Key("ghost").Style(style.Position(style.Absolute), style.Top(shift+gap), style.Left(0), style.Right(0), style.Height(l.h), style.Opacity(1-k)).Inert()
 		if a.motion == motionFull {
 			s := 1 - 0.03*k
+			// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
 			ghost.Scale(s, s)
 			if k > 0.01 {
 				ghost.Blur(3 * k)
 			}
 		}
-		ghost.Children(func() { l.draw(c) })
+		ghost.Children(func() { l.draw() })
 	})
 }
 
@@ -211,7 +219,8 @@ type keyedSeen struct {
 // the item i is, and returns the rows on their way out of it: those gone,
 // if the rest are there in their order and nothing came, no more than
 // most, each leaving as its row was laid out last.
-func (a *app) keyedRowsLeaving(c *ui.Context, list, view string, keys []any, item func(i int) any, most int) []*rowLeave {
+func (a *app) keyedRowsLeaving(list, view string, keys []any, item func(i int) any, most int) []*rowLeave {
+	c := ui.Current()
 	if a.seen == nil {
 		a.seen = map[string]*keyedSeen{}
 	}
@@ -246,7 +255,7 @@ func (a *app) keyedRowsLeaving(c *ui.Context, list, view string, keys []any, ite
 		}
 		*s = keyedSeen{view: view, keys: slices.Clone(keys), items: items, h: h}
 	}
-	return a.leavingRows(c, list)
+	return a.leavingRows(list)
 }
 
 // keyedRowLaid notes that the row of key in list was laid out h tall.

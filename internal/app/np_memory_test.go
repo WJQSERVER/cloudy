@@ -48,8 +48,8 @@ func TestNowPlayingSettleSurvivesRedraw(t *testing.T) {
 	a.pl.Cue([]netease.Track{{ID: 1}})
 	a.nowPlaying = true
 	closed := false
-	tt := ui.NewTester(func(c *ui.Context) {
-		open, settled := a.npState(c)
+	tt := ui.NewTester(func() {
+		open, settled := a.npState()
 		closed = !open && settled
 	}, 160, 100)
 	tt.Advance(time.Second)

@@ -3,16 +3,17 @@ package app
 import (
 	"strconv"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
 // countBadge is how many wait in what a capsule opens, as a small capsule
 // of the accent: the caller places it.
-func countBadge(c *ui.Context, n int, bg, ink ui.Color) ui.Element {
-	box := ui.Box(c).MinWidth(15).Height(15).PaddingX(4).Shrink(0).Radius(999).Background(bg).Center().PassThrough()
+func countBadge(n int, bg, ink s.Color) ui.Element {
+	box := ui.Box().Style(s.MinWidth(15), s.Height(15), s.Padding(0, 4, 0, 4), s.NoShrink(true), s.Radius(999), s.Background(bg), s.Align(s.Center), s.Justify(s.Center)).PassThrough(true)
 	box.Children(func() {
-		ui.Text(c, countText(n)).FontSize(10.5).FontWeight(600).LineHeight(1).TextAlign(ui.Center).
-			TextColor(ink).SingleLine().Translate(0, -0.5)
+		// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
+		ui.Text(countText(n)).Style(s.FontSize(10.5), s.FontWeight(600), s.LineHeight(1), s.TextAlign(s.Center), s.TextColor(ink), s.SingleLine(true)).Translate(0, -0.5)
 	})
 	return box
 }
@@ -34,7 +35,7 @@ func countText(n int) string {
 }
 
 // One quiet NetEase-style badge for conversations.
-func privateUnreadBadge(c *ui.Context, count int, label string) {
+func privateUnreadBadge(count int, label string) {
 	if count <= 0 {
 		return
 	}
@@ -42,11 +43,10 @@ func privateUnreadBadge(c *ui.Context, count int, label string) {
 	if count >= 100 {
 		text = "99+"
 	}
-	ui.Box(c).MinWidth(18).Height(18).PaddingX(4).Shrink(0).Radius(999).
-		Background(dangerColor).Center().Label(label).PassThrough().Children(func() {
+	ui.Box().Style(s.MinWidth(18), s.Height(18), s.Padding(0, 4, 0, 4), s.NoShrink(true), s.Radius(999), s.Background(dangerColor), s.Align(s.Center), s.Justify(s.Center)).Label(label).PassThrough(true).Children(func() {
 		// Digits have no descenders: optically center their ink rather than
 		// the font's line box, which reserves space below the baseline.
-		ui.Text(c, text).FontSize(10.5).FontWeight(600).LineHeight(1).TextAlign(ui.Center).
-			TextColor(ui.RGB(255, 255, 255)).SingleLine().Translate(0, -0.5)
+		// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
+		ui.Text(text).Style(s.FontSize(10.5), s.FontWeight(600), s.LineHeight(1), s.TextAlign(s.Center), s.TextColor(s.RGB(255, 255, 255)), s.SingleLine(true)).Translate(0, -0.5)
 	})
 }

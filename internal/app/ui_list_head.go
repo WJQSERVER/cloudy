@@ -1,6 +1,7 @@
 package app
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"netease-music-mygo/internal/netease"
@@ -25,58 +26,65 @@ type listHead struct {
 	hint string
 	// buttons are the page's own, after 播放 and 随机播放; words says
 	// whether they keep theirs.
-	buttons func(c *ui.Context, words bool)
+	buttons func(words bool)
 	// more is what the ⋯ at the row's end opens; none, no ⋯.
 	more func() [][]menuAction
 	// below is under the buttons: a download on its way.
-	below func(c *ui.Context)
+	below func()
 }
 
 // listHeader draws h as the head of a page of songs.
-func (a *app) listHeader(c *ui.Context, h listHead) {
+func (a *app) listHeader(h listHead) {
 	p := a.pal
-	ui.Row(c).Gap(28).AlignItems(ui.End).Padding(0, 0, 26, 0).Children(func() {
-		a.headCover(c, h.cover)
-		info := ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(8)
+	ui.Row().Style(s.Gap(28), s.Align(s.End), s.Padding(0, 0, 26, 0)).Children(func() {
+		a.headCover(h.cover)
+		info := ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinWidth(0), s.Gap(8))
 		a.loadedIn(info, 0)
 		info.Children(func() {
-			ui.Text(c, h.kind).FontSize(12).FontWeight(600).TextColor(p.accent)
-			ui.Text(c, h.title).FontSize(30).FontWeight(800).LetterSpacing(-0.6).MaxLines(2).LineHeight(1.2)
-			ui.Text(c, h.meta).FontSize(13).TextColor(p.muted)
+			// TODO(mygo 1.0): .TextColor(p.accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(h.kind).Style(s.FontSize(12), s.FontWeight(600), s.TextColor(p.accent))
+			ui.Text(h.title).Style(s.FontSize(30), s.FontWeight(800), s.LetterSpacing(-0.6), s.MaxLines(2), s.LineHeight(1.2))
+			// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(h.meta).Style(s.FontSize(13), s.TextColor(p.muted))
 			if h.warn != "" {
-				ui.Text(c, h.warn).FontSize(12.5).TextColor(p.accent)
+				// TODO(mygo 1.0): .TextColor(p.accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text(h.warn).Style(s.FontSize(12.5), s.TextColor(p.accent))
 			}
 			if h.hint != "" {
-				ui.Text(c, h.hint).FontSize(12.5).TextColor(p.muted).Margin(10, 0, 0, 0)
+				// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text(h.hint).Style(s.FontSize(12.5), s.TextColor(p.muted), s.Margin(10, 0, 0, 0))
 			} else {
-				tight := playlistTight(a.pageWidth(c))
-				buttons, _ := a.headRow(c, a.pageWidth(c), tight)
+				tight := playlistTight(a.pageWidth())
+				buttons, _ := a.headRow(a.pageWidth(), tight)
 				a.loadedIn(buttons, 2)
 				buttons.Children(func() {
 					if len(h.tracks) > 0 {
-						if pillButton(c.Key("play"), iconPlay, "播放", p.accent, p.onAccent).Clicked() {
+						// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
+						pillButton(iconPlay, "播放", p.accent, p.onAccent).OnClick(func() {
 							a.playList(h.tracks, false)
-						}
-						if a.wordPill(c.Key("shuffle"), iconShuffle, "随机播放", !tight).Clicked() {
+						})
+						// TODO(mygo 1.0): wordPill no longer takes a context: give the key to the element it makes with .Key
+						a.wordPill(iconShuffle, "随机播放", !tight).OnClick(func() {
 							a.playList(h.tracks, true)
-						}
+						})
 					}
 					if h.buttons != nil {
-						h.buttons(c, !tight)
+						h.buttons(!tight)
 					}
 					if h.more != nil {
-						more := iconButton(c.Key("more"), iconMore, 18, p.muted, "更多")
-						if more.Clicked() {
+						// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
+						more := iconButton(iconMore, 18, p.muted, "更多")
+						more.OnClick(func() {
 							a.menuBelow(more, false, h.more(), nil)
-						}
+						})
 					}
 				})
 			}
 			if h.below != nil {
-				h.below(c)
+				h.below()
 			}
 		})
-		a.coverStackURLs(c, h.covers)
+		a.coverStackURLs(h.covers)
 	})
 }
 

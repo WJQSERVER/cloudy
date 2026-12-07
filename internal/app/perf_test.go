@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"netease-music-mygo/internal/lyrics"
@@ -16,7 +17,12 @@ func TestLyricDownloadStopsAnimating(t *testing.T) {
 	a := newTestApp()
 	a.settings = defaultSettings()
 	a.openLyricDownload(netease.Track{Name: "song"})
-	tt := ui.NewTester(func(c *ui.Context) { a.pal = paletteFor(c.Theme()); a.motion = motionFull; a.lyricDownloadDialog(c) }, 600, 620)
+	tt := ui.NewTester(func() {
+		c := ui.Current()
+		a.pal = paletteFor(c.Theme())
+		a.motion = motionFull
+		a.lyricDownloadDialog()
+	}, 600, 620)
 	tt.SetScale(0.3)
 	for _, control := range []string{"切换歌词时间戳", "切换歌词翻译", "切换歌词翻译", "切换分离翻译", "切换歌词时间戳", "切换分离翻译"} {
 		if err := tt.Click(control); err != nil {
@@ -75,7 +81,7 @@ func TestNowPlayingRestoresHiddenPlaylist(t *testing.T) {
 	tt := ui.NewTester(a.view, 1200, 800)
 	tt.Frame()
 	tt.Advance(time.Second)
-	a.trackList.ScrollTo(25, ui.Start)
+	a.trackList.ScrollTo(25, style.Start)
 	tt.Frame()
 	first, _ := a.trackList.Visible()
 	if first <= 0 {
@@ -155,7 +161,7 @@ func playingApp() (*app, *ui.Tester, *int) {
 	a.pl.SetLyrics(lines)
 	a.pl.Hold(0)
 	builds := 0
-	tt := ui.NewTester(func(c *ui.Context) { builds++; a.view(c) }, 1200, 800)
+	tt := ui.NewTester(func() { builds++; a.view() }, 1200, 800)
 	return a, tt, &builds
 }
 
@@ -256,8 +262,8 @@ func TestStageStillFrames(t *testing.T) {
 // go, so that the backdrop stops asking for frames.
 func TestBackdropFadeEnds(t *testing.T) {
 	a, tt, _ := coverApp(t)
-	a.art.art[netease.Sized("a", 600)+"#backdrop"] = &artwork{tint: ui.RGB(200, 40, 40)}
-	a.art.art[netease.Sized("b", 600)+"#backdrop"] = &artwork{tint: ui.RGB(40, 40, 200)}
+	a.art.art[netease.Sized("a", 600)+"#backdrop"] = &artwork{tint: style.RGB(200, 40, 40)}
+	a.art.art[netease.Sized("b", 600)+"#backdrop"] = &artwork{tint: style.RGB(40, 40, 200)}
 	q := a.pl.Queue()
 	q[1].Album.PicURL, q[2].Album.PicURL = "a", "b"
 	tt.Frame()
@@ -278,7 +284,7 @@ func TestFMCoverRestFrames(t *testing.T) {
 	a := newTestApp()
 	a.pl.Cue([]netease.Track{{ID: 1}, {ID: 2}, {ID: 3}})
 	a.pl.AttachRadio(fmRadio(netease.FMDefault), func(func([]netease.Track)) {})
-	tt := ui.NewTester(func(c *ui.Context) { a.fmCovers(c, a.pl.Current()) }, 360, 300)
+	tt := ui.NewTester(func() { a.fmCovers(a.pl.Current()) }, 360, 300)
 	tt.Frame()
 	a.pl.Next()
 	tt.Frame()
@@ -298,9 +304,10 @@ func TestPlaylistFilterRestFrames(t *testing.T) {
 	a.settings = defaultSettings()
 	a.motion = motionFull
 	a.featured = []netease.Playlist{{ID: 1}}
-	tt := ui.NewTester(func(c *ui.Context) {
+	tt := ui.NewTester(func() {
+		c := ui.Current()
 		a.pal = paletteFor(c.Theme())
-		a.recommendedPlaylists(c)
+		a.recommendedPlaylists()
 	}, 1180, 700)
 	tt.Frame()
 	tt.Frame()

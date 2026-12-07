@@ -7,6 +7,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"netease-music-mygo/internal/netease"
@@ -160,12 +161,16 @@ func (fit headFit) eased(a *app, row ui.Element) headFit {
 
 // headRow is the row of a header's buttons on a page w wide, in a line
 // where they fit in one.
-func (a *app) headRow(c *ui.Context, w float32, tight bool) (ui.Element, headFit) {
-	row := ui.Row(c.Key("head-buttons"))
+func (a *app) headRow(w float32, tight bool) (ui.Element, headFit) {
+	row := ui.Row().Key("head-buttons")
 	fit := headFitFor(w, tight).eased(a, row)
 	if w < 860 {
+		// TODO(mygo 1.0): .Wrap is an attribute now: put s.Wrap(…) in the element's Style, given a signal or a function of the state
 		row.Wrap()
 	}
+	// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
+	// TODO(mygo 1.0): .GapY is an attribute now: put s.GapY(…) in the element's Style, given a signal or a function of the state
+	// TODO(mygo 1.0): .GapX is an attribute now: put s.GapX(…) in the element's Style, given a signal or a function of the state
 	return row.GapX(fit.gap).GapY(8).Margin(10, 0, 0, 0), fit
 }
 
@@ -177,33 +182,36 @@ func playlistTight(w float32) bool {
 
 // wordPill is a pillButton that closes up round its icon, its words going,
 // where there is no room for them.
-func (a *app) wordPill(c *ui.Context, icon *ui.SVG, label string, words bool) ui.Element {
-	return a.countPill(c, icon, label, 0, words)
+func (a *app) wordPill(icon *ui.SVG, label string, words bool) ui.Element {
+	return a.countPill(icon, label, 0, words)
 }
 
 // countPill is a wordPill with how many things wait in what it opens (下载队列,
 // 上传列表) as a badge: after its words, or on the corner of its icon once
 // they go. A plain number after the words read as which queue it was.
-func (a *app) countPill(c *ui.Context, icon *ui.SVG, label string, n int, words bool) ui.Element {
+func (a *app) countPill(icon *ui.SVG, label string, n int, words bool) ui.Element {
 	p := a.pal
 	name := label
 	if n > 0 {
 		name = fmt.Sprintf("%s，%d 首", label, n)
 	}
-	b := pillBase(c, p.hover.Over(p.bg), p.text).Gap(0).Label(name)
+	b := pillBase(p.hover.Over(p.bg), p.text).Style(style.Gap(0)).Label(name)
 	k := b2f(words)
 	if a.motion == motionFull {
+		// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
 		k = b.AnimateTo("words", k, npDrawerMove)
 	}
+	// TODO(mygo 1.0): .PaddingX is an attribute now: put s.PaddingX(…) in the element's Style, given a signal or a function of the state
 	b.PaddingX(lerp(11, 18, k))
 	if !words {
 		b.Tooltip(name)
 	}
 	b.Children(func() {
-		ui.Box(c.Key("icon")).Size(14, 14).Shrink(0).Children(func() {
-			ui.Icon(c, icon).Size(14, 14)
+		ui.Box().Key("icon").Style(style.Width(14), style.Height(14), style.NoShrink(true)).Children(func() {
+			ui.Icon(icon).Style(style.Width(14), style.Height(14))
 			if n > 0 && k < 0.5 {
-				countBadge(c.Key("corner"), n, p.accent, p.onAccent).Absolute().Top(-7).Left(9)
+				// TODO(mygo 1.0): countBadge no longer takes a context: give the key to the element it makes with .Key
+				countBadge(n, p.accent, p.onAccent).Style(style.Position(style.Absolute), style.Top(-7), style.Left(9))
 			}
 		})
 		if k <= 0.01 {
@@ -211,14 +219,17 @@ func (a *app) countPill(c *ui.Context, icon *ui.SVG, label string, n int, words 
 		}
 		// The words stay whole, cut off by the pill as it closes.
 		room := max(0, (wordPillText(label)+8+countBadgeWidth(n))*k)
-		row := ui.Row(c.Key("words")).Width(room).Height(20).Shrink(0).Clip().AlignItems(ui.Center).Opacity(easeRange(k, 0.2, 0.9))
+		// TODO(mygo 1.0): .Width(room) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		row := ui.Row().Key("words").Style(style.Width(room), style.Height(20), style.NoShrink(true), style.Overflow(style.Clip), style.Align(style.Center), style.Opacity(easeRange(k, 0.2, 0.9)))
 		if k < 0.99 {
 			row.Effect(sideEdgeFade{depth: 22 * clamp01((1-k)*5)})
 		}
 		row.Children(func() {
-			ui.Text(c, label).FontSize(14).FontWeight(600).SingleLine().Width(wordPillText(label)).Shrink(0).Margin(0, 0, 0, 8)
+			// TODO(mygo 1.0): .Width(wordPillText(label)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(label).Style(style.FontSize(14), style.FontWeight(600), style.SingleLine(true), style.Width(wordPillText(label)), style.NoShrink(true), style.Margin(0, 0, 0, 8))
 			if n > 0 && k >= 0.5 {
-				countBadge(c.Key("after"), n, p.accent, p.onAccent).Margin(0, 0, 0, 6)
+				// TODO(mygo 1.0): countBadge no longer takes a context: give the key to the element it makes with .Key
+				countBadge(n, p.accent, p.onAccent).Style(style.Margin(0, 0, 0, 6))
 			}
 		})
 	})
@@ -292,7 +303,9 @@ func (a *app) pageRoomNow(w float32) float32 {
 // pageWidth is how wide the page is, beside the sidebar and the drawer, as
 // it will be once the drawer has come to rest: what shows for a width
 // changes as the drawer starts, not somewhere on its way.
-func (a *app) pageWidth(c *ui.Context) float32 {
+func (a *app) pageWidth() float32 {
+	c := ui.Current()
+	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
 	w, _ := c.Size()
 	w -= a.sideWidth(w)
 	return w - pageRoom(w, b2f(a.pageCommentsOut()))
@@ -300,12 +313,14 @@ func (a *app) pageWidth(c *ui.Context) float32 {
 
 // stackFits reports whether the covers beside a playlist have room: those
 // showing stay while the drawer moves, others come once it made room.
-func (a *app) stackFits(c *ui.Context) bool {
+func (a *app) stackFits() bool {
+	c := ui.Current()
 	s := &a.more.social
-	to := a.pageWidth(c)
+	to := a.pageWidth()
 	if to < playlistStack {
 		return false
 	}
+	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
 	w, _ := c.Size()
 	w -= a.sideWidth(w)
 	kept := s.stackOf == a.route && s.stackFrame+1 >= a.mk.frame
@@ -340,21 +355,24 @@ func (a *app) pageDrawerStep(main ui.Element) {
 
 // pageDrawer is the drawer of the page's comments, over the page and under
 // the player's bar.
-func (a *app) pageDrawer(c *ui.Context, foreground float32) {
+func (a *app) pageDrawer(foreground float32) {
+	c := ui.Current()
 	s := &a.more.social
 	if s.k <= 0.001 || foreground == 0 {
 		return
 	}
 	out := a.pageCommentsOut()
+	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
 	w, _ := c.Size()
-	a.drawComments(c, commentDrawerLook{
+	a.drawComments(commentDrawerLook{
 		key: "page-comments", k: s.k, opacity: foreground, out: out,
-		w: pageDrawerWidth(w - a.sideWidth(w)), top: topBar(c) + 4, bottom: playerBarHeight + 12 + s.lift,
+		w: pageDrawerWidth(w - a.sideWidth(w)), top: topBar() + 4, bottom: playerBarHeight + 12 + s.lift,
 		still: a.motion == motionLite,
 		cs:    &s.cs, count: s.cs.total, roll: &s.head, close: func() { s.out = false },
 		about: a.drawerAbout(),
 	})
 	if out && !a.nowPlaying && !a.menu.open && !a.batch.on {
+		// TODO(mygo 1.0): c.OnShortcut is gone: ui.Shortcut(mods, key, fn), for as long as the component is shown; for the keys while the focus is inside an element, el.OnShortcut(mods, key, fn)
 		c.OnShortcut(0, ui.KeyEscape, func() { s.out = false })
 	}
 }
@@ -362,7 +380,7 @@ func (a *app) pageDrawer(c *ui.Context, foreground float32) {
 // socialPill is a button of a page's header with how many did what it does:
 // the label where none did, or NetEase has not said. what is said of the
 // number as the pointer rests on it, as 人收藏.
-func (a *app) socialPill(c *ui.Context, key string, icon *ui.SVG, label string, n int, what string, fg ui.Color, on bool, fit headFit) ui.Element {
+func (a *app) socialPill(key string, icon *ui.SVG, label string, n int, what string, fg style.Color, on bool, fit headFit) ui.Element {
 	p, s := a.pal, &a.more.social
 	bg := p.hover.Over(p.bg)
 	if on {
@@ -376,19 +394,22 @@ func (a *app) socialPill(c *ui.Context, key string, icon *ui.SVG, label string, 
 		st = &rollState{n: n}
 		s.rolls[key] = st
 	}
-	b := pillBase(c.Key(key), bg, fg).Label(label)
+	// TODO(mygo 1.0): pillBase no longer takes a context: give the key to the element it makes with .Key
+	b := pillBase(bg, fg).Label(label)
+	// TODO(mygo 1.0): .PaddingX is an attribute now: put s.PaddingX(…) in the element's Style, given a signal or a function of the state
 	b.PaddingX(fit.pad)
 	b.Children(func() {
-		ui.Icon(c, icon).Size(15, 15)
+		ui.Icon(icon).Style(style.Width(15), style.Height(15))
 		text := label
 		if n > 0 {
 			text = count(n)
 		}
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if a.motion != motionFull {
-			ui.Text(c, text).FontSize(14).FontWeight(600).FontFeatures("tnum").SingleLine()
+			ui.Text(text).Style(style.FontSize(14), style.FontWeight(600), style.FontFeatures("tnum"), style.SingleLine(true))
 			return
 		}
-		rollText(c, st, n, text, fg, 14)
+		rollText(st, n, text, fg, 14)
 	})
 	if n > 0 {
 		b.Tooltip(grouped(n) + " " + what)
@@ -408,27 +429,27 @@ func grouped(n int) string {
 }
 
 // commentPill brings out the comments of the page, n of them.
-func (a *app) commentPill(c *ui.Context, n int, fit headFit) {
-	if a.socialPill(c, "comments", iconComment, "评论", a.pageCommentCount(n), "条评论", a.pal.text, a.ownCommentsOut(), fit).Clicked() {
+func (a *app) commentPill(n int, fit headFit) {
+	a.socialPill("comments", iconComment, "评论", a.pageCommentCount(n), "条评论", a.pal.text, a.ownCommentsOut(), fit).OnClick(func() {
 		a.togglePageComments()
-	}
+	})
 }
 
 // sharePill offers the link of a page, of kind, named name, shared n times.
-func (a *app) sharePill(c *ui.Context, kind, name, url string, n int, fit headFit) {
-	b := a.socialPill(c, "share", iconShare, "分享", n, "次分享", a.pal.text, false, fit)
-	if b.Clicked() {
+func (a *app) sharePill(kind, name, url string, n int, fit headFit) {
+	b := a.socialPill("share", iconShare, "分享", n, "次分享", a.pal.text, false, fit)
+	b.OnClick(func() {
 		a.menuBelow(b, false, [][]menuAction{a.linkActions(kind, name, url)}, nil)
-	}
+	})
 }
 
 // savePill saves what the page shows or unsaves it, saved by n listeners.
-func (a *app) savePill(c *ui.Context, saved bool, n int, fit headFit) ui.Element {
+func (a *app) savePill(saved bool, n int, fit headFit) ui.Element {
 	label, icon, color, what := "收藏", iconHeart, a.pal.text, "人收藏"
 	if saved {
 		label, icon, color, what = "已收藏", iconHeartFill, a.pal.accent, "人收藏，你已收藏"
 	}
-	return a.socialPill(c, "save", icon, label, n, what, color, false, fit)
+	return a.socialPill("save", icon, label, n, what, color, false, fit)
 }
 
 // linkActions are what there is to do with the link of a kind of page, as

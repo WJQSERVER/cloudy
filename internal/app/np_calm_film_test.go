@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"netease-music-mygo/internal/lyrics"
@@ -224,7 +225,7 @@ func TestNowPlayingCalmHidesPointerEverywhere(t *testing.T) {
 	x, y := r.X+r.W/2, r.Y+r.H/2
 	tt.Move(x, y)
 	tt.Frame()
-	if tt.Cursor() == ui.CursorNone {
+	if tt.Cursor() == style.CursorNone {
 		t.Fatal("pointer hidden while awake")
 	}
 	for i := 0; i < 40; i++ {
@@ -234,7 +235,7 @@ func TestNowPlayingCalmHidesPointerEverywhere(t *testing.T) {
 	if !a.more.npCalm.calm {
 		t.Fatal("not calm after 4 s still")
 	}
-	if c := tt.Cursor(); c != ui.CursorNone {
+	if c := tt.Cursor(); c != style.CursorNone {
 		t.Fatalf("pointer over a line while calm is %v, want none", c)
 	}
 	tt.ClickAt(x, y)

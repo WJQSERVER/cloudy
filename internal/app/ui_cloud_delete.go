@@ -88,9 +88,9 @@ func (a *app) cloudDeleteConfirmed() {
 	a.redraw()
 }
 
-func (a *app) cloudDeleteDialog(c *ui.Context) {
+func (a *app) cloudDeleteDialog() {
 	d := &a.cloud.deletion
-	a.dialog(c, "cloud-delete", 0.35, &d.open, func(panel ui.Element) {
+	a.dialog("cloud-delete", 0.35, &d.open, func(panel ui.Element) {
 		ink := a.inkOn(false)
 		panel.Width(420).TextColor(ink.text)
 		a.dialogPane(panel, 26, false)
@@ -104,22 +104,25 @@ func (a *app) cloudDeleteDialog(c *ui.Context) {
 				body += "，共 " + cloudBytes(d.size)
 			}
 			body += "。"
-			dialogHeader(c, ink, "从云盘删除", body, func() {
+			dialogHeader(ink, "从云盘删除", body, func() {
 				if !d.busy {
 					d.open = false
 				}
 			})
-			dialogFooter(c, func() {
-				if settingButton(c.Key("cancel"), ink, "取消", nil, d.busy, false).Clicked() && !d.busy {
+			dialogFooter(func() {
+				// TODO(mygo 1.0): settingButton no longer takes a context: give the key to the element it makes with .Key
+				// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
+				if settingButton(ink, "取消", nil, d.busy, false).Clicked() && !d.busy {
 					d.open = false
 				}
 				label := "删除"
 				if d.busy {
 					label = "正在删除…"
 				}
-				if dangerButton(c.Key("delete"), label, iconTrash, d.busy).Clicked() {
+				// TODO(mygo 1.0): dangerButton no longer takes a context: give the key to the element it makes with .Key
+				dangerButton(label, iconTrash, d.busy).OnClick(func() {
 					a.cloudDeleteConfirmed()
-				}
+				})
 			})
 		})
 	})

@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"netease-music-mygo/internal/netease"
@@ -135,7 +136,7 @@ func coverMenuApp(nowPlaying bool) (*app, *ui.Tester) {
 	a.dl.loaded = true
 	tr := netease.Track{ID: 7, Name: "雨后的岛屿", Artists: []netease.Artist{{Name: "测试歌手"}}, Album: netease.Album{Name: "海边来信", PicURL: "cover-fixture"}, Duration: 240000}
 	for _, key := range []string{"cover-fixture", "cover-fixture#backdrop"} {
-		a.art.add(key, &artwork{bmp: ui.NewBitmap(coverTestImage()), tint: ui.RGB(70, 120, 180), used: time.Now(), size: 1})
+		a.art.add(key, &artwork{bmp: ui.NewBitmap(coverTestImage()), tint: s.RGB(70, 120, 180), used: time.Now(), size: 1})
 	}
 	a.pl.Cue([]netease.Track{tr})
 	a.pl.SetLyrics(nil)

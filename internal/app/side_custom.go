@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -140,11 +141,11 @@ func (a *app) sideReorder(shown []string) {
 // sideList lists the sidebar's entries and groups as the settings have
 // them; the search results, while there are some, after the entries before
 // the first group.
-func (a *app) sideList(c *ui.Context) {
+func (a *app) sideList() {
 	searched := false
 	search := func() {
 		if !searched && a.searched.query != "" {
-			a.navItem(c, iconSearch, "搜索结果", a.searched)
+			a.navItem(iconSearch, "搜索结果", a.searched)
 		}
 		searched = true
 	}
@@ -158,29 +159,29 @@ func (a *app) sideList(c *ui.Context) {
 		}
 		switch id {
 		case "home":
-			a.navItem(c, it.icon, it.label, route{page: pageHome})
+			a.navItem(it.icon, it.label, route{page: pageHome})
 		case "fm":
-			a.navItem(c, it.icon, it.label, route{page: pageFM})
+			a.navItem(it.icon, it.label, route{page: pageFM})
 		case "charts":
-			a.navItem(c, it.icon, it.label, route{page: pageCharts})
+			a.navItem(it.icon, it.label, route{page: pageCharts})
 		case "podcasts":
-			a.navItem(c, it.icon, it.label, route{page: pagePodcasts})
+			a.navItem(it.icon, it.label, route{page: pagePodcasts})
 		case "downloads":
-			a.navItem(c, it.icon, it.label, route{page: pageDownloads})
+			a.navItem(it.icon, it.label, route{page: pageDownloads})
 		case "local":
-			a.navItem(c, it.icon, it.label, route{page: pageLocal})
+			a.navItem(it.icon, it.label, route{page: pageLocal})
 		case "recent":
-			a.navItem(c, it.icon, it.label, route{page: pageRecent})
+			a.navItem(it.icon, it.label, route{page: pageRecent})
 		case "cloud":
 			if a.profile != nil {
-				a.navItem(c, it.icon, it.label, route{page: pageCloud})
+				a.navItem(it.icon, it.label, route{page: pageCloud})
 			}
 		case "mine":
-			a.myPlaylists(c, it.label, a.mine, true, &a.mineCollapsed)
+			a.myPlaylists(it.label, a.mine, true, &a.mineCollapsed)
 		case "saved":
-			a.myPlaylists(c, it.label, a.saved, false, &a.savedCollapsed)
+			a.myPlaylists(it.label, a.saved, false, &a.savedCollapsed)
 		case "albums":
-			a.myAlbumsSection(c)
+			a.myAlbumsSection()
 		}
 	}
 	search()
@@ -258,7 +259,7 @@ func (a *app) sideSettings(k *settingsKit) {
 		return
 	}
 	drawer(c, "side-drawer", open, func() {
-		ui.Box(c).Padding(0, 20, 16, 20).Children(func() { a.sideManager(c, k.ink) })
+		ui.Box(c).Style(style.Padding(0, 20, 16, 20)).Children(func() { a.sideManager(c, k.ink) })
 	})
 }
 
@@ -274,7 +275,7 @@ type sideSort struct {
 // with a button that hides it (为你推荐 none), the groups a switch that
 // folds them at the start; and those hidden, each with a button that shows
 // it again, after the rest. As the calendar's (deckManager).
-func (a *app) sideManager(c *ui.Context, ink paneInk) {
+func (a *app) sideManager(ink paneInk) {
 	s := &a.settings
 	var shown, hidden []string
 	for _, id := range s.sideOrder() {
@@ -285,12 +286,15 @@ func (a *app) sideManager(c *ui.Context, ink paneInk) {
 		}
 	}
 	caption := func(words string) {
-		ui.Text(c, words).FontSize(12).FontWeight(600).TextColor(ink.muted).Margin(10, 0, 4, 4)
+		// TODO(mygo 1.0): .TextColor(ink.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(words).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(ink.muted), style.Margin(10, 0, 4, 4))
 	}
 	words := func(it sideItem) {
-		ui.Icon(c, it.icon).Size(16, 16).TextColor(ink.muted).Shrink(0)
-		ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(2).Children(func() {
-			ui.Text(c, it.label).FontSize(13.5).FontWeight(600).TextColor(ink.text).SingleLine()
+		// TODO(mygo 1.0): .TextColor(ink.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Icon(it.icon).Style(style.Width(16), style.Height(16), style.TextColor(ink.muted), style.NoShrink(true))
+		ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(2)).Children(func() {
+			// TODO(mygo 1.0): .TextColor(ink.text) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(it.label).Style(style.FontSize(13.5), style.FontWeight(600), style.TextColor(ink.text), style.SingleLine(true))
 			desc := "入口"
 			switch {
 			case it.fixed:
@@ -298,7 +302,8 @@ func (a *app) sideManager(c *ui.Context, ink paneInk) {
 			case it.group:
 				desc = "歌单分组"
 			}
-			ui.Text(c, desc).FontSize(12).TextColor(ink.muted).SingleLine()
+			// TODO(mygo 1.0): .TextColor(ink.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(desc).Style(style.FontSize(12), style.TextColor(ink.muted), style.SingleLine(true))
 		})
 	}
 	const rowH, rowGap = float32(52), float32(6)
@@ -326,9 +331,10 @@ func (a *app) sideManager(c *ui.Context, ink paneInk) {
 	glide := ui.Animation{Spring: ui.SpringOptions{Duration: 320 * time.Millisecond, Bounce: 0.15}}
 	row := func(i int, id string) {
 		it, _ := sideItemOf(id)
-		r := ui.Row(c.Key(id)).Absolute().Top(0).Left(0).Right(0).Height(rowH).Gap(10).Padding(6, 8, 6, 8).Radius(14).
-			Background(ink.hover).AlignItems(ui.Center).Label("拖动排序 " + it.label).Cursor(ui.CursorGrab)
+		// TODO(mygo 1.0): .Background(ink.hover) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		r := ui.Row().Key(id).Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Height(rowH), style.Gap(10), style.Padding(6, 8, 6, 8), style.Radius(14), style.Background(ink.hover), style.Align(style.Center), style.Cursor(style.CursorGrab)).Label("拖动排序 " + it.label)
 		dragged := d.dragging && d.id == id
+		// TODO(mygo 1.0): Dragged is gone: .OnPointer gets the moves of a press on the element (Kind ui.PointerMove, X and Y in its box) wherever the pointer goes; .Draggable(offset, ui.DraggableOptions{…}) moves it with a *ui.Signal[ui.Point]
 		if _, dy, ok := r.Dragged(); ok {
 			if !d.dragging || d.id != id {
 				*d = sideSort{id: id, dragging: true}
@@ -336,6 +342,7 @@ func (a *app) sideManager(c *ui.Context, ink paneInk) {
 			d.dy += dy
 			dragged = true
 		}
+		// TODO(mygo 1.0): DragEnded() is gone: use .OnDragging(func(bool) { … })
 		if _, _, ok := r.DragEnded(); ok && d.dragging && d.id == id {
 			if from >= 0 && to != from {
 				moved := slices.Delete(slices.Clone(shown), from, from+1)
@@ -344,21 +351,25 @@ func (a *app) sideManager(c *ui.Context, ink paneInk) {
 			}
 			d.dragging, dragged = false, false
 		}
-		pose := ui.Pose{Y: float32(slot(i)) * step}
+		pose := style.Transform{Y: float32(slot(i)) * step}
 		if dragged {
 			lo, hi := -float32(i)*step-6, float32(len(shown)-1-i)*step+6
-			pose = ui.Pose{Y: float32(i)*step + max(lo, min(hi, d.dy)), Scale: 1.02}
-			lifted := ui.Hex("#ffffff")
+			pose = style.Transform{Y: float32(i)*step + max(lo, min(hi, d.dy)), Scale: 1.02}
+			lifted := style.Hex("#ffffff")
 			if a.pal.dark {
-				lifted = ui.Hex("#323238")
+				lifted = style.Hex("#323238")
 			}
-			r.Cursor(ui.CursorGrabbing).Shadow(0, 10, 24, -8, ui.RGBA(0, 0, 0, 0.35)).Background(lifted)
+			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+			// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(…) in the element's Style, given a signal or a function of the state
+			// TODO(mygo 1.0): .Cursor is an attribute now: put s.Cursor(…) in the element's Style, given a signal or a function of the state
+			r.Cursor(style.CursorGrabbing).Shadow(0, 10, 24, -8, style.RGBA(0, 0, 0, 0.35)).Background(lifted)
+			// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
 			r.AnimatePose(pose, ui.Animation{Spring: ui.SpringOptions{Duration: 70 * time.Millisecond}})
 		} else {
 			r.AnimatePose(pose, glide)
 		}
 		r.Children(func() {
-			ui.Box(c).Size(14, 20).Shrink(0).Draw(func(p *ui.Painter, b ui.Rect) {
+			ui.Box().Style(style.Width(14), style.Height(20), style.NoShrink(true)).Draw(func(p *ui.Painter, b ui.Rect) {
 				for x := range 2 {
 					for y := range 3 {
 						p.Fill(ui.Rect{X: b.X + 3 + float32(x)*6, Y: b.Y + 3 + float32(y)*6, W: 2.5, H: 2.5}, ink.faint, 1.25)
@@ -368,19 +379,25 @@ func (a *app) sideManager(c *ui.Context, ink paneInk) {
 			words(it)
 			if it.group {
 				folded := s.sideFolded(id)
-				ui.Text(c, "默认收起").FontSize(12).TextColor(ink.muted).Shrink(0)
-				if settingSwitch(c.Key("fold"), &folded).Label("默认收起 " + it.label).Changed() {
+				// TODO(mygo 1.0): .TextColor(ink.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text("默认收起").Style(style.FontSize(12), style.TextColor(ink.muted), style.NoShrink(true))
+				// TODO(mygo 1.0): settingSwitch no longer takes a context: give the key to the element it makes with .Key
+				// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
+				if settingSwitch(&folded).Label("默认收起 " + it.label).Changed() {
 					a.setSideFolded(id, folded)
 				}
 			}
-			if !it.fixed && iconButton(c.Key("hide"), iconEyeOff, 16, ink.muted, "隐藏 "+it.label).Clicked() {
+			// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
+			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
+			if !it.fixed && iconButton(iconEyeOff, 16, ink.muted, "隐藏 "+it.label).Clicked() {
 				a.setSideShown(id, false)
 			}
 		})
 	}
-	ui.Column(c).Gap(6).Children(func() {
+	ui.Column().Style(style.Gap(6)).Children(func() {
 		caption("显示中 · 拖动调整顺序，从上到下就是侧栏的顺序")
-		ui.Box(c.Key("shown")).Height(float32(len(shown))*step - rowGap).Children(func() {
+		// TODO(mygo 1.0): .Height(float32(len(shown))*step - rowGap) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Box().Key("shown").Style(style.Height(float32(len(shown))*step - rowGap)).Children(func() {
 			for i, id := range shown {
 				if !(d.dragging && d.id == id) {
 					row(i, id)
@@ -394,12 +411,14 @@ func (a *app) sideManager(c *ui.Context, ink paneInk) {
 			caption("已隐藏")
 			for _, id := range hidden {
 				it, _ := sideItemOf(id)
-				ui.Row(c.Key(id)).Height(rowH).Gap(10).Padding(6, 8, 6, 8).Radius(14).Background(ink.hover).AlignItems(ui.Center).Children(func() {
-					ui.Box(c).Size(14, 20).Shrink(0)
+				// TODO(mygo 1.0): .Background(ink.hover) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Row().Key(id).Style(style.Height(rowH), style.Gap(10), style.Padding(6, 8, 6, 8), style.Radius(14), style.Background(ink.hover), style.Align(style.Center)).Children(func() {
+					ui.Box().Style(style.Width(14), style.Height(20), style.NoShrink(true))
 					words(it)
-					if settingButton(c.Key("show"), ink, "显示", iconPlus, false, false).Label("显示 " + it.label).Clicked() {
+					// TODO(mygo 1.0): settingButton no longer takes a context: give the key to the element it makes with .Key
+					settingButton(ink, "显示", iconPlus, false, false).Label("显示 " + it.label).OnClick(func() {
 						a.setSideShown(id, true)
-					}
+					})
 				})
 			}
 		}

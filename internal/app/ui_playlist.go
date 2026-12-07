@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	mygostyle "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"netease-music-mygo/internal/netease"
@@ -329,14 +330,15 @@ func (a *app) sortShown(tracks []netease.Track) {
 
 // toolRows lists tracks as trackRows does, with listTools under the header,
 // and footer, if any, after them.
-func (a *app) toolRows(c *ui.Context, tracks []netease.Track, covers bool, header func(c *ui.Context), footer ...func(c *ui.Context)) {
+func (a *app) toolRows(tracks []netease.Track, covers bool, header func(), footer ...func()) {
+	c := ui.Current()
 	if a.plView.route == a.route {
 		a.albumMoved(c.Now())
 	}
 	shown := a.listShown(tracks)
-	var foot []func(c *ui.Context)
+	var foot []func()
 	if len(shown) == 0 && len(tracks) > 0 {
-		foot = append(foot, func(c *ui.Context) { a.empty(c, "没有匹配的歌曲") })
+		foot = append(foot, func() { a.empty("没有匹配的歌曲") })
 	}
 	foot = append(foot, footer...)
 	groups := a.plView.groups
@@ -345,15 +347,15 @@ func (a *app) toolRows(c *ui.Context, tracks []netease.Track, covers bool, heade
 		// The album's own head says which it is: no title over its songs.
 		groups = nil
 	}
-	withTools := func(c *ui.Context) {
+	withTools := func() {
 		if open {
-			a.albumHead(c, g, shown)
+			a.albumHead(g, shown)
 		} else {
-			header(c)
+			header()
 		}
-		a.listTools(c, tracks, shown)
+		a.listTools(tracks, shown)
 	}
-	a.trackRowsGrouped(c, shown, groups, covers, withTools, foot...)
+	a.trackRowsGrouped(shown, groups, covers, withTools, foot...)
 }
 
 // pageArt is the picture a page opens under, if it has one: a cover held from
@@ -405,11 +407,12 @@ func (a *app) pageArt() string {
 // headCover is the cover in a page's header, which a flight lands on and
 // leaves from. From the top: the words beside it grow down, or a long name
 // would push it from where its skeleton and the flight to it put it.
-func (a *app) headCover(c *ui.Context, url string) {
-	cover := ui.Box(c).Size(212, 212).Radius(14).Shadow(0, 18, 40, -10, a.pal.cardShade).AlignSelf(ui.Start)
+func (a *app) headCover(url string) {
+	// TODO(mygo 1.0): .Shadow(a.pal.cardShade) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Shadow(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	cover := ui.Box().Style(mygostyle.Width(212), mygostyle.Height(212), mygostyle.Radius(14), mygostyle.Shadow(mygostyle.BoxShadow{X: 0, Y: 18, Blur: 40, Spread: -10, Color: a.pal.cardShade}), mygostyle.AlignSelf(mygostyle.Start))
 	a.headAt = cover.LayoutBounds()
-	a.landCover(c, cover)
-	cover.Children(func() { a.pageCover(c, url) })
+	a.landCover(cover)
+	cover.Children(func() { a.pageCover(url) })
 }
 
 // trackWords is what a song can be found by, in lower case.
@@ -551,7 +554,7 @@ type stackCover struct {
 // coverStack piles the covers of the first songs beside what a playlist says,
 // and fans them out under the pointer, as the daily card's. A narrow window
 // has no room for it, nor a list of a single album.
-func (a *app) coverStack(c *ui.Context, pl *netease.Playlist) {
+func (a *app) coverStack(pl *netease.Playlist) {
 	var items []stackCover
 	for i := range pl.Tracks {
 		url := pl.Tracks[i].Album.PicURL
@@ -563,58 +566,64 @@ func (a *app) coverStack(c *ui.Context, pl *netease.Playlist) {
 			break
 		}
 	}
-	if !a.stackFits(c) {
+	if !a.stackFits() {
 		return // the buttons need the room
 	}
-	a.coverStackItems(c, items)
+	a.coverStackItems(items)
 }
 
 // coverStackURLs piles the covers of a page's first songs, where there is
 // room for three.
-func (a *app) coverStackURLs(c *ui.Context, urls []string) {
+func (a *app) coverStackURLs(urls []string) {
 	items := make([]stackCover, len(urls))
 	for i, url := range urls {
 		items[i] = stackCover{url: url}
 	}
-	a.coverStackItems(c, items)
+	a.coverStackItems(items)
 }
 
-func (a *app) coverStackItems(c *ui.Context, items []stackCover) {
-	if a.pageWidth(c) < 860 {
+func (a *app) coverStackItems(items []stackCover) {
+	if a.pageWidth() < 860 {
 		return
 	}
 	if len(items) < 3 {
 		return
 	}
-	stack := ui.Box(c.Key("stack")).Size(204, 164).Shrink(0).AlignSelf(ui.Center).Label("页面中的封面")
+	stack := ui.Box().Key("stack").Style(mygostyle.Width(204), mygostyle.Height(164), mygostyle.NoShrink(true), mygostyle.AlignSelf(mygostyle.Center)).Label("页面中的封面")
 	if a.motion != motionOff {
-		stack.Transition(ui.ElementTransition{Animation: &motionFade, Colors: true, Enter: &ui.Motion{}, Exit: &ui.Motion{}})
+		// TODO(mygo 1.0): transitions are the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…), in 1.0
+		// TODO(mygo 1.0): an element's transition is the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…) in 1.0: as the old one, name Position, Size, Colors and Shadow where it named nothing, and give it Animation: ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.EaseOut} where it had no Duration (see docs/ui/migration.md#animation)
+		// TODO(mygo 1.0): motion is gone: an element enters and exits with the attributes s.Enter(…) and s.Exit(…), animated by ui.Animate(…) (see docs/ui/migration.md#animation)
+		stack.Style(appear(motionFade, true, &motion{}, &motion{})...)
 	}
+	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	fanned := stack.Hovered()
 	spring := ui.Animation{Spring: ui.SpringOptions{Duration: 460 * time.Millisecond, Bounce: 0.18}}
 	stack.Children(func() {
 		for i := 2; i >= 0; i-- {
 			k := float32(i)
-			pose := ui.Pose{Rotate: -6 * k, X: -20 * k}
+			pose := mygostyle.Transform{Rotate: -6 * k, X: -20 * k}
 			if fanned {
-				pose = ui.Pose{Rotate: -11 * k, X: -36 * k, Y: -4 * k}
+				pose = mygostyle.Transform{Rotate: -11 * k, X: -36 * k, Y: -4 * k}
 			}
-			cov := ui.Box(c.Key(i)).Absolute().Right(0).Top(16).Size(132, 132).Radius(14).
-				Opacity(1-0.14*k).Shadow(0, 10, 22, -6, ui.RGBA(0, 0, 0, 0.4))
+			// TODO(mygo 1.0): .Opacity(1 - 0.14*k) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Opacity(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			cov := ui.Box().Key(i).Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Right(0), mygostyle.Top(16), mygostyle.Width(132), mygostyle.Height(132), mygostyle.Radius(14), mygostyle.Opacity(1-0.14*k), mygostyle.Shadow(mygostyle.BoxShadow{X: 0, Y: 10, Blur: 22, Spread: -6, Color: mygostyle.RGBA(0, 0, 0, 0.4)}))
+			// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
 			cov.AnimatePose(pose, spring)
-			cov.Children(func() { a.coverFillBox(c, items[i].key, items[i].url, 240, 96, 14) })
+			cov.Children(func() { a.coverFillBox(items[i].key, items[i].url, 240, 96, 14) })
 		}
 	})
 }
 
 // listTools are over a list of songs: how many there are and how long they
 // play, a search among them, and how they are sorted.
-func (a *app) listTools(c *ui.Context, tracks, shown []netease.Track) {
+func (a *app) listTools(tracks, shown []netease.Track) {
+	c := ui.Current()
 	if len(tracks) == 0 {
 		return
 	}
 	p, v := a.pal, &a.plView
-	ui.Row(c.Key("tools")).MinHeight(32).Gap(10).AlignItems(ui.Center).Margin(0, 12, 10, 12).Children(func() {
+	ui.Row().Key("tools").Style(mygostyle.MinHeight(32), mygostyle.Gap(10), mygostyle.Align(mygostyle.Center), mygostyle.Margin(0, 12, 10, 12)).Children(func() {
 		// An album open counts its own songs (ui_album_open.go).
 		_, open := a.albumOpen()
 		counted := tracks
@@ -633,7 +642,8 @@ func (a *app) listTools(c *ui.Context, tracks, shown []netease.Track) {
 		if strings.TrimSpace(v.query) != "" {
 			line = fmt.Sprintf("找到 %d 首", len(shown))
 		}
-		count := ui.Text(c, line).FontSize(12.5).TextColor(p.muted).Grow(1).Shrink(1).MinWidth(0).SingleLine()
+		// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		count := ui.Text(line).Style(mygostyle.FontSize(12.5), mygostyle.TextColor(p.muted), mygostyle.Grow(1), mygostyle.Shrink(1), mygostyle.MinWidth(0), mygostyle.SingleLine(true))
 		if a.orderable(tracks) != nil {
 			count.Tooltip("拖动歌曲可调整顺序")
 		}
@@ -645,52 +655,67 @@ func (a *app) listTools(c *ui.Context, tracks, shown []netease.Track) {
 		// (listFloats), as it scrolls out of view.
 		// A playlist's and the downloads' own menus start theirs.
 		if pg := a.route.page; pg != pagePlaylist && pg != pageDownloads && pg != pageLocal {
-			a.batchEntry(c)
+			a.batchEntry()
 		}
-		field := ui.Row(c).Width(210).Height(32).PaddingX(12).Gap(7).Radius(999).AlignItems(ui.Center)
+		field := ui.Row().Style(mygostyle.Width(210), mygostyle.Height(32), mygostyle.Padding(0, 12, 0, 12), mygostyle.Gap(7), mygostyle.Radius(999), mygostyle.Align(mygostyle.Center))
+		// TODO(mygo 1.0): c.Focused(h) is gone: el.Focused() in a binding, or .OnFocus(fn), on the ui.Element itself
 		if c.Focused(a.filterBox) {
+			// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
+			// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(…) in the element's Style, given a signal or a function of the state
+			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 			field.Background(p.bg).Shadow(0, 0, 0, 3, p.accent.Alpha(0.25)).Border(1, p.accent.Alpha(0.6))
 		} else {
+			// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
+			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 			field.Background(p.hover).Border(1, p.hairline)
 		}
 		field.Children(func() {
-			ui.Icon(c, iconSearch).Size(13, 13).TextColor(p.muted)
-			ui.TextInputBase(c.Key("filter"), &v.query).Bind(&a.filterBox).Grow(1).MinWidth(0).
-				Placeholder("在列表内搜索").FontSize(12.5).Label("在列表内搜索")
-			if v.query != "" && iconButton(c.Key("clear"), iconX, 11, p.muted, "清除搜索").Size(20, 20).Clicked() {
+			// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Icon(iconSearch).Style(mygostyle.Width(13), mygostyle.Height(13), mygostyle.TextColor(p.muted))
+			// TODO(mygo 1.0): ui.TextInputBase takes a signal in 1.0, not a pointer: keep v.query in a *ui.Signal and pass it
+			// TODO(mygo 1.0): Bind is gone: keep the element with .Ref(&el)
+			ui.TextInputBase(&v.query).
+				Placeholder("在列表内搜索").Key("filter").Ref(&a.filterBox).Style(mygostyle.Grow(1), mygostyle.MinWidth(0), mygostyle.FontSize(12.5)).Label("在列表内搜索")
+			// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
+			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
+			if v.query != "" && iconButton(iconX, 11, p.muted, "清除搜索").Style(mygostyle.Width(20), mygostyle.Height(20)).Clicked() {
 				v.query = ""
 			}
 		})
-		sort := ui.ButtonBase(c.Key("sort")).Height(32).PaddingX(12).Gap(6).Radius(999).AlignItems(ui.Center).FocusRing(false).Label("排序")
+		sort := ui.ButtonBase().Key("sort").Style(mygostyle.Height(32), mygostyle.Padding(0, 12, 0, 12), mygostyle.Gap(6), mygostyle.Radius(999), mygostyle.Align(mygostyle.Center)).FocusRing(false).Label("排序")
 		bg := p.hover
+		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 		if sort.Hovered() {
 			bg = p.press
 		}
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
 		sort.Background(sort.AnimateColor("bg", bg, ui.Animation{Duration: 100 * time.Millisecond}))
 		sort.Children(func() {
-			ui.Text(c, plSorts[v.sort]).FontSize(12.5).SingleLine()
-			ui.Icon(c, iconDown).Size(12, 12).TextColor(p.muted)
+			ui.Text(plSorts[v.sort]).Style(mygostyle.FontSize(12.5), mygostyle.SingleLine(true))
+			// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Icon(iconDown).Style(mygostyle.Width(12), mygostyle.Height(12), mygostyle.TextColor(p.muted))
 		})
 		if len(v.all) > 1 {
-			a.albumIndexButton(c, v)
+			a.albumIndexButton(v)
 			if v.sort == sortAlbum && a.albumGridPage() && !open {
-				a.albumViewSwitch(c)
+				a.albumViewSwitch()
 			}
 		}
-		if sort.Clicked() {
+		sort.OnClick(func() {
 			acts := make([]menuAction, len(plSorts))
 			for i, label := range plSorts {
 				acts[i] = menuAction{label: label, checked: i == v.sort, do: func() { v.sort = i }}
 			}
 			a.menuBelow(sort, false, [][]menuAction{acts}, nil)
-		}
+		})
 	})
 }
 
 // playlistTop is a playlist over the page once its header has scrolled away,
 // in the strip along the window's top, by the back button: a click goes back
 // to the header, and the button plays it.
-func (a *app) playlistTop(c *ui.Context) {
+func (a *app) playlistTop() {
 	pl := a.playlists[a.route.id]
 	if a.route.page != pagePlaylist || pl == nil {
 		return
@@ -699,32 +724,37 @@ func (a *app) playlistTop(c *ui.Context) {
 		return
 	}
 	p := a.pal
-	bar := ui.Row(c.Key("list-top")).Gap(10).AlignItems(ui.Center).Margin(0, 0, 0, 8).Padding(4, 4, 4, 4)
+	bar := ui.Row().Key("list-top").Style(mygostyle.Gap(10), mygostyle.Align(mygostyle.Center), mygostyle.Margin(0, 0, 0, 8), mygostyle.Padding(4, 4, 4, 4))
 	k := b2f(a.headGone > 250)
 	if a.motion != motionOff {
+		// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
 		k = bar.AnimateTo("in", k, motionPane)
 	}
 	if k <= 0 {
 		return
 	}
 	// On a pane of its own: the songs scroll under it.
-	a.pane(bar, 20, false).Opacity(k)
+	// TODO(mygo 1.0): .Opacity(k) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Opacity(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	a.pane(bar, 20, false).Style(mygostyle.Opacity(k))
 	if a.motion == motionFull {
+		// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
 		bar.Translate(0, 6*(1-k))
 	}
 	bar.Children(func() {
-		up := ui.ButtonBase(c.Key("up")).Gap(10).AlignItems(ui.Center).FocusRing(false).Label("回到歌单开头")
+		up := ui.ButtonBase().Key("up").Style(mygostyle.Gap(10), mygostyle.Align(mygostyle.Center)).FocusRing(false).Label("回到歌单开头")
 		up.Children(func() {
-			a.cover(c, pl.Cover(), 96, 28, 8)
-			ui.Text(c, pl.Name).FontSize(13.5).FontWeight(700).SingleLine().MaxWidth(320)
+			a.cover(pl.Cover(), 96, 28, 8)
+			ui.Text(pl.Name).Style(mygostyle.FontSize(13.5), mygostyle.FontWeight(700), mygostyle.SingleLine(true), mygostyle.MaxWidth(320))
 		})
-		if up.Clicked() {
-			a.trackList.ScrollTo(0, ui.Start)
-		}
-		play := iconButton(c.Key("list-play"), iconPlay, 13, p.onAccent, "播放").Size(28, 28).Background(p.accent)
-		if play.Clicked() {
+		up.OnClick(func() {
+			a.trackList.ScrollTo(0, mygostyle.Start)
+		})
+		// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
+		// TODO(mygo 1.0): .Background(p.accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		play := iconButton(iconPlay, 13, p.onAccent, "播放").Style(mygostyle.Width(28), mygostyle.Height(28), mygostyle.Background(p.accent))
+		play.OnClick(func() {
 			a.playList(pl.Tracks, false)
-		}
+		})
 	})
 }
 
@@ -742,7 +772,8 @@ const (
 
 // rowsWaitedOut drops the entrance once the rows have waited for the
 // list's layout too long.
-func (a *app) rowsWaitedOut(c *ui.Context) bool {
+func (a *app) rowsWaitedOut() bool {
+	c := ui.Current()
 	if a.rowsPending && c.Now().Sub(a.rowsWaited) > rowsWaitMost {
 		a.rowsPending, a.rowsStart, a.rowsCount = false, 0, 0
 		return true
@@ -753,7 +784,8 @@ func (a *app) rowsWaitedOut(c *ui.Context) bool {
 // listOpened prepares the one-time entrance for the tracks visible when this
 // page's list first lays out: a cover on its way gets a head start, and back
 // to a list, it is there already.
-func (a *app) listOpened(c *ui.Context, items []int, grid bool) {
+func (a *app) listOpened(items []int, grid bool) {
+	c := ui.Current()
 	if a.rowsRoute != a.route {
 		if len(items) == 0 {
 			return
@@ -771,14 +803,16 @@ func (a *app) listOpened(c *ui.Context, items []int, grid bool) {
 		// An empty list shown earlier on this route may already have laid out
 		// trackList; reset it so Visible waits for these tracks to lay out.
 		if first, last := a.trackList.Visible(); last >= first {
+			// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
 			a.trackList = ui.ListState{}
 			a.trackList.Visible()
 		}
 		a.rowsPending, a.rowsWaited = true, c.Now()
+		// TODO(mygo 1.0): c.AnimationFrame is gone: an animated value (ui.NewAnimated, ui.Spring) or ui.OnFrame asks for frames while it moves; in a Draw, p.RepaintNext()
 		c.AnimationFrame()
 		return
 	}
-	if !a.rowsPending || a.rowsWaitedOut(c) {
+	if !a.rowsPending || a.rowsWaitedOut() {
 		return
 	}
 	if grid || len(items) == 0 || a.motion != motionFull {
@@ -819,11 +853,13 @@ func visibleTrackRange(items []int, first, last int) (start, count int) {
 }
 
 // rowIn returns how far song i has come in, from 0 to 1.
-func (a *app) rowIn(c *ui.Context, i int) float32 {
+func (a *app) rowIn(i int) float32 {
+	c := ui.Current()
 	if a.motion != motionFull {
 		return 1
 	}
-	if a.rowsPending && !a.rowsWaitedOut(c) {
+	if a.rowsPending && !a.rowsWaitedOut() {
+		// TODO(mygo 1.0): c.AnimationFrame is gone: an animated value (ui.NewAnimated, ui.Spring) or ui.OnFrame asks for frames while it moves; in a Draw, p.RepaintNext()
 		c.AnimationFrame()
 		return 0
 	}
@@ -848,14 +884,14 @@ func (a *app) rowIn(c *ui.Context, i int) float32 {
 
 // rowTint is the color of a song's cover for its row under the pointer, if
 // the cover is here and has one.
-func (a *app) rowTint(url string) (ui.Color, bool) {
+func (a *app) rowTint(url string) (mygostyle.Color, bool) {
 	art := a.art.peek(netease.Sized(url, 96))
 	if art == nil || art.failed {
-		return ui.Color{}, false
+		return mygostyle.Color{}, false
 	}
 	h, s, _ := hsv(float64(art.tint.R)/255, float64(art.tint.G)/255, float64(art.tint.B)/255)
 	if s < 0.15 {
-		return ui.Color{}, false
+		return mygostyle.Color{}, false
 	}
 	v := 0.55
 	if a.pal.dark {

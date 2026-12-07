@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"netease-music-mygo/internal/netease"
@@ -109,12 +110,15 @@ func (a *app) saveRecognized() {
 }
 
 // recognizedList is the songs recognized, in the dialog.
-func (a *app) recognizedList(c *ui.Context, ink paneInk) {
+func (a *app) recognizedList(ink paneInk) {
+	c := ui.Current()
 	a.loadRecognized()
 	songs := a.recognized.songs
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if len(songs) == 0 {
-		ui.Column(c.Key("no-records")).Padding(4, 28, 4, 28).MinHeight(72).Justify(ui.Center).Children(func() {
-			ui.Text(c, "还没有识曲记录：认出来的歌会出现在这里").FontSize(13).TextColor(ink.muted)
+		ui.Column().Key("no-records").Style(s.Padding(4, 28, 4, 28), s.MinHeight(72), s.Justify(s.Center)).Children(func() {
+			// TODO(mygo 1.0): .TextColor(ink.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text("还没有识曲记录：认出来的歌会出现在这里").Style(s.FontSize(13), s.TextColor(ink.muted))
 		})
 		return
 	}
@@ -124,23 +128,27 @@ func (a *app) recognizedList(c *ui.Context, ink paneInk) {
 	}
 	// What was kept may have become playable since, or not.
 	a.knownPrivileges(tracks)
-	ui.Scroll(c.Key("records")).MaxHeight(max(a.winHeight(c)-300, 150)).Padding(4, 28, 4, 28).Gap(8).Children(func() {
+	// TODO(mygo 1.0): .MaxHeight(max(a.winHeight()-300, 150)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.MaxHeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.ScrollView().Key("records").Style(s.MaxHeight(max(a.winHeight()-300, 150)), s.Padding(4, 28, 4, 28), s.Gap(8)).Children(func() {
 		for i := range tracks {
 			when := commentTime(time.UnixMilli(songs[i].At), c.Now())
-			a.recognizedRow(c, i, recognition.Result{Track: tracks[i]}, when, ink)
+			a.recognizedRow(i, recognition.Result{Track: tracks[i]}, when, ink)
 		}
 	})
 }
 
 // recognizedFooter is the foot of the dialog as it shows the songs recognized.
-func (a *app) recognizedFooter(c *ui.Context, ink paneInk) {
+func (a *app) recognizedFooter(ink paneInk) {
 	r := &a.recognized
 	if len(r.songs) > 0 {
 		label, color := "清空记录", ink.muted
 		if r.sure {
 			label, color = "再点一次清空", dangerColor
 		}
-		clear := a.footText(c.Key("clear-records"), label, color, ink)
+		// TODO(mygo 1.0): footText no longer takes a context: give the key to the element it makes with .Key
+		clear := a.footText(label, color, ink)
+		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … }) (left as it is: the if has an init, an else, or leaves the function)
+		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 		if clear.Clicked() {
 			if r.sure {
 				a.clearRecognized()
@@ -151,17 +159,21 @@ func (a *app) recognizedFooter(c *ui.Context, ink paneInk) {
 			r.sure = false
 		}
 	}
-	ui.Spacer(c)
-	fillButton(c.Key("back"), "返回", nil, ink.hover, ink.text, !a.songRecognition.open).OnClick(func() { r.open, r.sure = false, false })
+	ui.Spacer()
+	// TODO(mygo 1.0): fillButton no longer takes a context: give the key to the element it makes with .Key
+	fillButton("返回", nil, ink.hover, ink.text, !a.songRecognition.open).OnClick(func() { r.open, r.sure = false, false })
 }
 
 // footText is a word in a dialog's foot that is pressed, with no capsule.
-func (a *app) footText(c *ui.Context, label string, color ui.Color, ink paneInk) ui.Element {
-	b := ui.ButtonBase(c).Height(32).PaddingX(2).Center().FocusRing(false).Label(label)
+func (a *app) footText(label string, color s.Color, ink paneInk) ui.Element {
+	b := ui.ButtonBase().Style(s.Height(32), s.Padding(0, 2, 0, 2), s.Align(s.Center), s.Justify(s.Center)).FocusRing(false).Label(label)
+	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	if b.Hovered() && color == ink.muted {
 		color = ink.text
 	}
+	// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
+	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
 	b.TextColor(b.AnimateColor("ink", color, motionHover))
-	b.Children(func() { ui.Text(c, label).FontSize(13).FontWeight(600) })
+	b.Children(func() { ui.Text(label).Style(s.FontSize(13), s.FontWeight(600)) })
 	return b
 }

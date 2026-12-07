@@ -5,6 +5,7 @@ import (
 	"runtime"
 	"time"
 
+	mygostyle "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -18,31 +19,35 @@ import (
 // picture thumb builds over its label, with nothing about it but, on
 // the one chosen, a ring: chosen is the one chosen now, or none of them
 // for -1. It returns the one picked, if one was.
-func (a *app) choiceCards(c *ui.Context, key, what string, labels []string, chosen, perRow int, thumb func(i int)) (int, bool) {
+func (a *app) choiceCards(key, what string, labels []string, chosen, perRow int, thumb func(i int)) (int, bool) {
 	ink := a.inkOn(false)
 	picked, ok := 0, false
 	accent := a.pal.accent
-	ui.Column(c.Key(key)).Padding(16, 16, 10, 16).Gap(12).Children(func() {
+	ui.Column().Key(key).Style(mygostyle.Padding(16, 16, 10, 16), mygostyle.Gap(12)).Children(func() {
 		for from := 0; from < len(labels); from += perRow {
-			ui.Row(c.Key(from)).Gap(14).AlignItems(ui.Stretch).Children(func() {
+			ui.Row().Key(from).Style(mygostyle.Gap(14), mygostyle.Align(mygostyle.Stretch)).Children(func() {
 				for i := from; i < from+perRow; i++ {
 					if i >= len(labels) {
 						// The last row's cards are as wide as the others'.
 						// Padded as they are, to come out as wide.
-						ui.Box(c.Key(i)).Grow(1).Basis(0).MinWidth(0).Padding(4)
+						ui.Box().Key(i).Style(mygostyle.Grow(1), mygostyle.Basis(0), mygostyle.MinWidth(0), mygostyle.Padding(4))
 						continue
 					}
 					l, on := labels[i], i == chosen
-					card := ui.ButtonBase(c.Key(i)).Grow(1).Basis(0).MinWidth(0).Padding(4).Radius(14).FocusRing(false).
-						Label(what + "：" + l).Selected(on).Background(ui.Transparent)
+					card := ui.ButtonBase().Key(i).Style(mygostyle.Grow(1), mygostyle.Basis(0), mygostyle.MinWidth(0), mygostyle.Padding(4), mygostyle.Radius(14), mygostyle.Background(mygostyle.Transparent)).FocusRing(false).
+						Label(what + "：" + l).Selected(on)
+					// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
 					ring := card.AnimateTo("ring", b2f(on), ui.Snappy)
-					pose := ui.Pose{}
+					pose := mygostyle.Transform{}
+					// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
+					// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 					switch {
 					case card.Pressed():
 						pose.Scale = 0.97
 					case card.Hovered():
 						pose.Scale = 1.04
 					}
+					// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
 					card.AnimatePose(pose, ui.Snappy)
 					card.Draw(func(p *ui.Painter, r ui.Rect) {
 						if ring > 0.01 {
@@ -50,22 +55,24 @@ func (a *app) choiceCards(c *ui.Context, key, what string, labels []string, chos
 							// round: the card's padding of 4 is the gap and the
 							// ring, inside its edge, and its corners are the
 							// picture's, 8, as far out.
-							p.Stroke(ui.Rect{X: r.X, Y: r.Y, W: r.W, H: thumbHeight + 8}, accent.Alpha(ring), 8+4, 2)
+							p.Border(ui.Rect{X: r.X, Y: r.Y, W: r.W, H: thumbHeight + 8}, accent.Alpha(ring), 2, 8+4)
 						}
 					})
 					card.Children(func() {
-						ui.Column(c).Grow(1).Basis(0).MinWidth(0).Gap(9).Children(func() {
+						ui.Column().Style(mygostyle.Grow(1), mygostyle.Basis(0), mygostyle.MinWidth(0), mygostyle.Gap(9)).Children(func() {
 							thumb(i)
 							color, weight := ink.muted, 400
 							if on {
 								color, weight = ink.text, 600
 							}
-							ui.Text(c, l).FontSize(12.5).FontWeight(weight).TextColor(color).TextAlign(ui.Center).SingleLine()
+							// TODO(mygo 1.0): .TextColor(color) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+							ui.Text(l).Style(mygostyle.FontSize(12.5), mygostyle.FontWeight(mygostyle.Weight(weight)), mygostyle.TextColor(color), mygostyle.TextAlign(mygostyle.Center), mygostyle.SingleLine(true))
 						})
 					})
-					if card.Clicked() {
+					// TODO(mygo 1.0): this handler changes picked, ok, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+					card.OnClick(func() {
 						picked, ok = i, true
-					}
+					})
 				}
 			})
 		}
@@ -75,26 +82,30 @@ func (a *app) choiceCards(c *ui.Context, key, what string, labels []string, chos
 
 // settingSwitch is the switch of the settings: larger than the theme's,
 // its knob springing across.
-func settingSwitch(c *ui.Context, on *bool) ui.Element {
+func settingSwitch(on *bool) ui.Element {
+	c := ui.Current()
 	t := c.Theme()
-	sw := ui.SwitchBase(c, on).Size(44, 26).Radius(13).Shrink(0).FocusRing(false)
+	sw := ui.SwitchBase(on).Style(mygostyle.Width(44), mygostyle.Height(26), mygostyle.Radius(13), mygostyle.NoShrink(true)).FocusRing(false)
+	// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
 	pos := sw.AnimateTo("knob", b2f(*on), ui.Snappy)
 	// Held, the knob stretches toward the side it would go to, as iOS's.
 	held := float32(0)
+	// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
 	if sw.Pressed() {
 		held = 1
 	}
 	stretch := switchStretch * max(0, sw.AnimateTo("held", held, motionPress))
-	off := ui.RGBA(120, 120, 128, 0.3)
+	off := mygostyle.RGBA(120, 120, 128, 0.3)
 	if t.Dark {
-		off = ui.RGBA(120, 120, 128, 0.42)
+		off = mygostyle.RGBA(120, 120, 128, 0.42)
 	}
+	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 	sw.Background(off.Mix(t.Accent, min(max(pos, 0), 1)))
 	sw.Draw(func(p *ui.Painter, r ui.Rect) {
 		const in = 2
 		d := r.H - 2*in
 		knob := switchKnob(r, in, pos, stretch)
-		p.Shadow(knob, d/2, 0, 1.5, 4, 0, ui.RGBA(0, 0, 0, 0.28))
+		p.Shadow(knob, d/2, 0, 1.5, 4, 0, mygostyle.RGBA(0, 0, 0, 0.28))
 		p.Fill(knob, white, d/2)
 	})
 	return sw
@@ -118,13 +129,13 @@ const thumbHeight = 58
 // a cover's color, by the scene's own shaders, into a small canvas.
 type sceneThumb struct {
 	canvas *ui.Canvas
-	tint   ui.Color
+	tint   mygostyle.Color
 	done   bool
 }
 
 // thumbTint is the color the cards' pictures are painted in: that of
 // the cover Now Playing last showed, or the accent before any.
-func (a *app) thumbTint() ui.Color {
+func (a *app) thumbTint() mygostyle.Color {
 	if t := a.backdropCache.cover; t.A > 0 {
 		return t
 	}
@@ -133,7 +144,7 @@ func (a *app) thumbTint() ui.Color {
 
 // sceneThumbnail is the picture of the backdrop of id on its card, the
 // still one for still.
-func (a *app) sceneThumbnail(c *ui.Context, id string, still bool) {
+func (a *app) sceneThumbnail(id string, still bool) {
 	key := "scene-" + id
 	if still {
 		key = "still"
@@ -148,7 +159,7 @@ func (a *app) sceneThumbnail(c *ui.Context, id string, still bool) {
 		sv.thumbs[key] = th
 	}
 	tint := a.settings.tintOf(id, a.thumbTint())
-	box := ui.Box(c.Key(key)).Height(thumbHeight).Radius(8).Background(white.Alpha(0.06))
+	box := ui.Box().Key(key).Style(mygostyle.Height(thumbHeight), mygostyle.Radius(8), mygostyle.Background(white.Alpha(0.06)))
 	box.Draw(func(p *ui.Painter, r ui.Rect) {
 		const w, h = 176, 96
 		if th.canvas == nil {
@@ -171,16 +182,17 @@ func (a *app) sceneThumbnail(c *ui.Context, id string, still bool) {
 		// The canvas shows from the next frame on.
 		p.AnimationFrame()
 	})
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if th.done {
 		box.Children(func() {
-			ui.Image(c, th.canvas.Bitmap()).Absolute().Top(0).Left(0).Right(0).Bottom(0).Fit(ui.Cover).Radius(8)
+			ui.Image(th.canvas.Bitmap()).Fit(ui.Cover).Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Top(0), mygostyle.Left(0), mygostyle.Right(0), mygostyle.Bottom(0), mygostyle.Radius(8))
 		})
 	}
 }
 
 // backdropCards choose Now Playing's backdrop: the still one, or a
 // scene of the living one.
-func (a *app) backdropCards(c *ui.Context) {
+func (a *app) backdropCards() {
 	s := &a.settings
 	labels := []string{"静态"}
 	chosen := 0
@@ -190,12 +202,12 @@ func (a *app) backdropCards(c *ui.Context) {
 			chosen = i + 1
 		}
 	}
-	picked, ok := a.choiceCards(c, "backdrop-cards", "播放页背景", labels, chosen, 5, func(i int) {
+	picked, ok := a.choiceCards("backdrop-cards", "播放页背景", labels, chosen, 5, func(i int) {
 		if i == 0 {
-			a.sceneThumbnail(c, "", true)
+			a.sceneThumbnail("", true)
 			return
 		}
-		a.sceneThumbnail(c, backdropScenes[i-1].id, false)
+		a.sceneThumbnail(backdropScenes[i-1].id, false)
 	})
 	if !ok {
 		return
@@ -387,12 +399,12 @@ func (s *settings) material() int {
 
 // materialThumb paints the picture of a material: a window, its
 // sidebar and its bar.
-func materialThumb(p *ui.Painter, r ui.Rect, kind int, tint ui.Color, dark bool) {
-	base, bar := ui.RGB(236, 236, 239), ui.RGBA(0, 0, 0, 0.1)
+func materialThumb(p *ui.Painter, r ui.Rect, kind int, tint mygostyle.Color, dark bool) {
+	base, bar := mygostyle.RGB(236, 236, 239), mygostyle.RGBA(0, 0, 0, 0.1)
 	if dark {
-		base, bar = ui.RGB(42, 42, 46), white.Alpha(0.12)
+		base, bar = mygostyle.RGB(42, 42, 46), white.Alpha(0.12)
 	}
-	main, side := base, base.Mix(ui.RGB(128, 128, 128), 0.1)
+	main, side := base, base.Mix(mygostyle.RGB(128, 128, 128), 0.1)
 	switch kind {
 	case materialCover:
 		main, side = base.Mix(tint, 0.3), base.Mix(tint, 0.42)
@@ -405,7 +417,7 @@ func materialThumb(p *ui.Painter, r ui.Rect, kind int, tint ui.Color, dark bool)
 	p.Fill(ui.Rect{X: r.X, Y: r.Y, W: sw, H: r.H}, side, 8)
 	line := white.Alpha(0.28)
 	if !dark {
-		line = ui.RGBA(0, 0, 0, 0.16)
+		line = mygostyle.RGBA(0, 0, 0, 0.16)
 	}
 	for i := range 3 {
 		p.Fill(ui.Rect{X: r.X + 8, Y: r.Y + 10 + float32(i)*9, W: sw - 16 - float32(i)*5, H: 3}, line, 1.5)
@@ -413,7 +425,7 @@ func materialThumb(p *ui.Painter, r ui.Rect, kind int, tint ui.Color, dark bool)
 	pill := ui.Rect{X: r.X + sw + 8, Y: r.Y + r.H - 17, W: r.W - sw - 16, H: 10}
 	p.Fill(pill, bar, 5)
 	if kind == materialGlass {
-		p.Stroke(pill, white.Alpha(0.55), 5, 1)
+		p.Border(pill, white.Alpha(0.55), 1, 5)
 	}
 }
 
@@ -426,7 +438,7 @@ func (a *app) materialGroup(k *settingsKit) {
 		k.block("材质 纯色 封面色 液态玻璃 玻璃 背景", func() {
 			tint, dark := a.thumbTint(), a.pal.dark
 			picked, ok := a.choiceCards(c, "material-cards", "材质", []string{"纯色", "封面色", "液态玻璃"}, s.material(), 3, func(i int) {
-				ui.Box(c.Key("material")).Height(thumbHeight).Draw(func(p *ui.Painter, r ui.Rect) {
+				ui.Box(c.Key("material")).Style(mygostyle.Height(thumbHeight)).Draw(func(p *ui.Painter, r ui.Rect) {
 					materialThumb(p, r, i, tint, dark)
 				})
 			})
@@ -461,6 +473,7 @@ func (a *app) materialGroup(k *settingsKit) {
 		parts := func() {
 			k.sub("全局液态玻璃", "通透的封面色背景，播放栏、菜单和对话框都用玻璃", true, func() {
 				on := s.GlobalGlass
+				// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 				if settingSwitch(c.Key("global-glass"), &on).Label("切换全局液态玻璃").Changed() {
 					if on {
 						sv.confirmGlass = true
@@ -608,6 +621,7 @@ func (a *app) materialGroup(k *settingsKit) {
 		})
 		k.row("省电模式", "一键关闭玻璃、封面旋转、微光和动态背景；再关一次恢复原样", func() {
 			on := s.PowerSaver
+			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 			if settingSwitch(c.Key("power-saver"), &on).Label("省电模式").Changed() {
 				a.setPowerSaver(on)
 			}
@@ -635,6 +649,7 @@ func (a *app) settingsAppearancePage(k *settingsKit) {
 		})
 		k.row("启动动画", "关闭后每次启动直接进主界面，省下约 2.5 秒；只影响启动，不影响播放", func() {
 			on := !s.NoSplash
+			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 			if settingSwitch(c.Key("splash"), &on).Label("启动动画").Changed() {
 				s.NoSplash = !on
 				a.changed()
@@ -702,14 +717,19 @@ func (k *settingsKit) opens(key, name, label, desc string, open bool, toggle fun
 	o := &rowOpens{key: key, name: name, open: open, toggle: toggle}
 	k.rowOf(settingRow{label: label, desc: desc, opens: o}, func() {
 		c := k.c
-		bg := ui.Color{}
+		bg := mygostyle.Color{}
 		if o.hovered {
 			bg = k.ink.hover
 		}
-		chevron := ui.Box(c.Key(key+"-chevron")).Size(30, 30).Radius(999).Center().Shrink(0)
+		chevron := ui.Box(c.Key(key+"-chevron")).Style(mygostyle.Width(30), mygostyle.Height(30), mygostyle.Radius(999), mygostyle.Align(mygostyle.Center), mygostyle.Justify(mygostyle.Center), mygostyle.NoShrink(true))
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
 		chevron.Background(chevron.AnimateColor("bg", bg, motionHover))
 		chevron.Children(func() {
-			ui.Icon(c, iconDown).Size(15, 15).TextColor(k.ink.muted).Rotate(chevron.AnimateTo("turn", -90*(1-b2f(open)), motionFast))
+			// TODO(mygo 1.0): .TextColor(k.ink.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
+			// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
+			ui.Icon(c, iconDown).Style(mygostyle.Width(15), mygostyle.Height(15), mygostyle.TextColor(k.ink.muted)).Rotate(chevron.AnimateTo("turn", -90*(1-b2f(open)), motionFast))
 		})
 	})
 }
@@ -721,17 +741,21 @@ func (k *settingsKit) rowOpening(o *rowOpens) ui.Element {
 		return ui.Row(k.c)
 	}
 	row := ui.Row(k.c.Key(o.key)).Role(ui.RoleDisclosure).Label(o.name).Expanded(o.open).FocusRing(false)
+	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	o.hovered, o.at = row.Hovered(), row.Bounds()
-	if row.Clicked() {
+	row.OnClick(func() {
 		o.toggle()
-	}
-	lit := ui.Color{}
+	})
+	lit := mygostyle.Color{}
+	// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
+	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	switch {
 	case row.Pressed():
 		lit = k.ink.press
 	case row.Hovered():
 		lit = k.ink.hover
 	}
+	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
 	o.lit = row.AnimateColor("lit", lit, motionHover)
 	return row
 }
@@ -755,7 +779,7 @@ type npPreview struct {
 
 type previewBackdrop struct {
 	style       string
-	tint        ui.Color
+	tint        mygostyle.Color
 	fog, moving bool
 }
 
@@ -776,7 +800,8 @@ func previewDrops(drift float32) []float32 {
 
 // nowPlayingPreview shows Now Playing in small: what the settings under
 // it change, as they change it.
-func (a *app) nowPlayingPreview(c *ui.Context) {
+func (a *app) nowPlayingPreview() {
+	c := ui.Current()
 	s := &a.settings
 	pv := &a.settingsView.preview
 	still := c.Preferences().ReduceMotion
@@ -789,7 +814,7 @@ func (a *app) nowPlayingPreview(c *ui.Context) {
 	}
 	fog := s.Fog
 	backdrop := previewBackdrop{style: style, tint: tint, fog: fog, moving: fog && !still}
-	box := ui.Box(c.Key("np-preview")).Height(196).Radius(20).Margin(18, 0, 0, 0).Background(white.Alpha(0.06)).Label("播放页预览")
+	box := ui.Box().Key("np-preview").Style(mygostyle.Height(196), mygostyle.Radius(20), mygostyle.Margin(18, 0, 0, 0), mygostyle.Background(white.Alpha(0.06))).Label("播放页预览")
 	box.Draw(func(p *ui.Painter, r ui.Rect) {
 		w, h := int(r.W), int(r.H)
 		if w < 2 || h < 2 {
@@ -827,7 +852,7 @@ func (a *app) nowPlayingPreview(c *ui.Context) {
 			})
 		}
 		if backdrop.moving {
-			p.After(backdropFrame)
+			p.RepaintAfter(backdropFrame)
 		}
 	})
 	glow := float32(0)
@@ -839,18 +864,19 @@ func (a *app) nowPlayingPreview(c *ui.Context) {
 		scale = 1
 	}
 	box.Children(func() {
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if pv.canvas != nil {
-			ui.Image(c, pv.canvas.Bitmap()).Absolute().Top(0).Left(0).Right(0).Bottom(0).Fit(ui.Cover).Radius(20)
+			ui.Image(pv.canvas.Bitmap()).Fit(ui.Cover).Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Top(0), mygostyle.Left(0), mygostyle.Right(0), mygostyle.Bottom(0), mygostyle.Radius(20))
 		}
-		ui.Row(c).Absolute().Top(0).Left(0).Right(0).Bottom(0).Padding(0, 36).Gap(32).AlignItems(ui.Center).Children(func() {
-			ui.Column(c).Width(132).Shrink(0).Gap(10).Children(func() {
-				ui.Box(c).Size(104, 104).Radius(14).Background(cover.Mix(white, 0.3)).Center().
-					Shadow(0, 10, 24, 0, ui.RGBA(0, 0, 0, 0.35)).Children(func() {
-					ui.Icon(c, iconSparkles).Size(30, 30).TextColor(white.Alpha(0.85))
+		ui.Row().Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Top(0), mygostyle.Left(0), mygostyle.Right(0), mygostyle.Bottom(0), mygostyle.Padding(0, 36), mygostyle.Gap(32), mygostyle.Align(mygostyle.Center)).Children(func() {
+			ui.Column().Style(mygostyle.Width(132), mygostyle.NoShrink(true), mygostyle.Gap(10)).Children(func() {
+				// TODO(mygo 1.0): .Background(cover.Mix(white, 0.3)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Box().Style(mygostyle.Width(104), mygostyle.Height(104), mygostyle.Radius(14), mygostyle.Background(cover.Mix(white, 0.3)), mygostyle.Align(mygostyle.Center), mygostyle.Justify(mygostyle.Center), mygostyle.Shadow(mygostyle.BoxShadow{X: 0, Y: 10, Blur: 24, Spread: 0, Color: mygostyle.RGBA(0, 0, 0, 0.35)})).Children(func() {
+					ui.Icon(iconSparkles).Style(mygostyle.Width(30), mygostyle.Height(30), mygostyle.TextColor(white.Alpha(0.85)))
 				})
 				// The bar: with the glow, and the smoke's point of light.
 				smoke := s.Smoke
-				ui.Box(c).Height(12).Draw(func(p *ui.Painter, r ui.Rect) {
+				ui.Box().Style(mygostyle.Height(12)).Draw(func(p *ui.Painter, r ui.Rect) {
 					y := r.Y + r.H/2
 					p.Fill(ui.Rect{X: r.X, Y: y - 1.5, W: r.W, H: 3}, white.Alpha(0.22), 1.5)
 					fill := ui.Rect{X: r.X, Y: y - 1.5, W: r.W * 0.42, H: 3}
@@ -871,8 +897,11 @@ func (a *app) nowPlayingPreview(c *ui.Context) {
 					p.Fill(dot, white, d/2)
 				})
 			})
-			lines := ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(8).AlignItems(ui.Start)
+			lines := ui.Column().Style(mygostyle.Grow(1), mygostyle.Shrink(1), mygostyle.MinWidth(0), mygostyle.Gap(8), mygostyle.Align(mygostyle.Start))
 			if s.LyricPerspective {
+				// TODO(mygo 1.0): 3D transforms are attributes in 1.0 (s.Perspective)
+				// TODO(mygo 1.0): 3D transforms are attributes in 1.0 (s.RotateY), with s.Perspective
+				// TODO(mygo 1.0): a transform's origin is an attribute in 1.0 (s.Origin(x, y), fractions of the box, its center when not set)
 				lines.TransformOrigin(0, 0.5).RotateY(-19 * float32(s.LyricTilt)).Perspective(700)
 			}
 			lines.Children(func() {
@@ -885,11 +914,14 @@ func (a *app) nowPlayingPreview(c *ui.Context) {
 					if d == 0 {
 						size, weight, alpha = 17*scale, 700, 1
 					}
-					line := ui.Text(c.Key(i), text).FontSize(size).FontWeight(weight).TextColor(white.Alpha(alpha)).SingleLine()
+					// TODO(mygo 1.0): .FontSize(size) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					// TODO(mygo 1.0): .TextColor(white.Alpha(alpha)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					line := ui.Text(text).Key(i).Style(mygostyle.FontSize(size), mygostyle.FontWeight(mygostyle.Weight(weight)), mygostyle.TextColor(white.Alpha(alpha)), mygostyle.SingleLine(true))
 					blur := float32(0)
 					if d > 0 && (s.LyricBlur || s.LyricPerspective) {
 						blur = d * float32(0.6+2.4*s.LyricBlurLevel)
 					}
+					// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
 					line.Blur(line.AnimateTo("blur", blur, ui.Animation{Duration: 220 * time.Millisecond}))
 				}
 			})

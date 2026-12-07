@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -243,16 +244,20 @@ func (a *app) pageImageRows(k *settingsKit) {
 		}
 	}
 	k.rowOf(settingRow{label: "自定义背景", desc: "用自己的图片作为主界面的背景，铺在侧栏和页面后面；播放页仍用封面", opens: o}, func() {
-		bg := ui.Color{}
+		bg := style.Color{}
 		if o.hovered {
 			bg = k.ink.hover
 		}
-		ui.Row(c.Key("page-gallery-value")).Gap(4).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, value).FontSize(13).TextColor(k.ink.muted).SingleLine().MaxWidth(180)
-			chevron := ui.Box(c.Key("page-gallery-chevron")).Size(30, 30).Radius(999).Center().Shrink(0)
+		ui.Row(c.Key("page-gallery-value")).Style(style.Gap(4), style.Align(style.Center)).Children(func() {
+			// TODO(mygo 1.0): .TextColor(k.ink.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(c, value).Style(style.FontSize(13), style.TextColor(k.ink.muted), style.SingleLine(true), style.MaxWidth(180))
+			chevron := ui.Box(c.Key("page-gallery-chevron")).Style(style.Width(30), style.Height(30), style.Radius(999), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true))
+			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+			// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
 			chevron.Background(chevron.AnimateColor("bg", bg, motionHover))
 			chevron.Children(func() {
-				ui.Icon(c, iconForward).Size(13, 13).TextColor(k.ink.muted)
+				// TODO(mygo 1.0): .TextColor(k.ink.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Icon(c, iconForward).Style(style.Width(13), style.Height(13), style.TextColor(k.ink.muted))
 			})
 		})
 	})
@@ -281,7 +286,8 @@ const (
 // pageGalleryPane is the gallery, grown out of the row that opens it, from:
 // 不使用, then the pictures kept, each as the window would look over it,
 // the one chosen ringed, then 添加图片.
-func (a *app) pageGalleryPane(c *ui.Context, from ui.Rect) {
+func (a *app) pageGalleryPane(from ui.Rect) {
+	c := ui.Current()
 	g := &a.pageGallery
 	// A picture on its way ends with its motion, or as the gallery shuts,
 	// which takes 撤销删除 with it.
@@ -289,53 +295,63 @@ func (a *app) pageGalleryPane(c *ui.Context, from ui.Rect) {
 	if u := g.undo; u != nil && (!g.open || c.Now().Sub(u.at) >= pageUndoFor) {
 		a.settlePageUndo()
 	}
-	k := a.growK(c, "page-gallery", g.open, growOpen)
+	k := a.growK("page-gallery", g.open, growOpen)
 	if !g.open && k <= growGone {
 		return
 	}
 	if g.leave != nil {
+		// TODO(mygo 1.0): c.AnimationFrame is gone: an animated value (ui.NewAnimated, ui.Spring) or ui.OnFrame asks for frames while it moves; in a Draw, p.RepaintNext()
 		c.AnimationFrame()
 	}
 	ink := a.inkOn(false)
+	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
 	ww, wh := c.Size()
 	w := min(float32(pageGalleryW), ww-48)
-	h := a.growEasedH(c, "page-gallery")
+	h := a.growEasedH("page-gallery")
 	if h <= 0 {
 		h = 420
 	}
 	full := ui.Rect{X: (ww - w) / 2, Y: max(24, (wh-h)/2), W: w}
-	ui.Overlay(c, func() {
+	ui.Overlay(func() {
 		spec := growSpec{key: "page-gallery", k: k, open: g.open, from: from, fromRadius: 14, full: full, guess: h, radius: 26, easeH: true}
-		shape, _ := a.growPane(c, spec, func(panel ui.Element) {
+		shape, _ := a.growPane(spec, func(panel ui.Element) {
 			// Solid, not glass: it opens over the settings, a pane of their
 			// own, and a light glass over another let their rows read
 			// through it.
 			panel.Radius(26).Background(a.pal.bg).Padding(14, 16, 18, 16).Gap(12).TextColor(ink.text).Label("自定义背景")
 			panel.Children(func() {
-				ui.Row(c).Height(32).AlignItems(ui.Center).PaddingX(4).Children(func() {
-					ui.Text(c, "自定义背景").FontSize(17).FontWeight(700).LetterSpacing(-0.2).Grow(1)
+				ui.Row().Style(style.Height(32), style.Align(style.Center), style.Padding(0, 4, 0, 4)).Children(func() {
+					ui.Text("自定义背景").Style(style.FontSize(17), style.FontWeight(700), style.LetterSpacing(-0.2), style.Grow(1))
 					// The picture last deleted can be put back for a while.
-					undo := ui.Box(c.Key("page-undo-room"))
+					undo := ui.Box().Key("page-undo-room")
+					// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
 					offered := undo.AnimateTo("in", b2f(g.undo != nil), motionFast)
 					if g.undo != nil {
+						// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
 						c.After(time.Until(g.undo.at.Add(pageUndoFor)))
 					}
 					if offered > 0.01 {
-						undo.Opacity(offered).Margin(0, 4, 0, 0).Children(func() {
-							b := settingAction(c.Key("page-undo"), ink, a.pal.accent, "撤销删除", nil, g.undo == nil, false)
-							if b.Clicked() {
+						// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
+						// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
+						undo.Style(ui.LiveOpacity(offered)).Margin(0, 4, 0, 0).Children(func() {
+							// TODO(mygo 1.0): settingAction no longer takes a context: give the key to the element it makes with .Key
+							b := settingAction(ink, a.pal.accent, "撤销删除", nil, g.undo == nil, false)
+							b.OnClick(func() {
 								a.undoPageDelete(c.Now())
-							}
+							})
 						})
 					}
-					if iconButton(c.Key("page-gallery-close"), iconX, 12, ink.muted, "关闭").Size(28, 28).Clicked() {
+					// TODO(mygo 1.0): this handler changes g.open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+					// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
+					iconButton(iconX, 12, ink.muted, "关闭").Style(style.Width(28), style.Height(28)).OnClick(func() {
 						g.open = false
 						a.growShut("page-gallery")
-					}
+					})
 				})
 				items := a.pageImages()
 				cols := max(1, int((w-32-8+14)/(pageCardW+14)))
-				ui.Scroll(c.Key("page-gallery-cards")).MaxHeight(min(wh-160, 3*(pageCardH+46))).Children(func() {
+				// TODO(mygo 1.0): .MaxHeight(min(wh-160, 3*(pageCardH+46))) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.MaxHeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.ScrollView().Key("page-gallery-cards").Style(style.MaxHeight(min(wh-160, 3*(pageCardH+46)))).Children(func() {
 					// Room about the cards for the ring of the one chosen, and
 					// their shadow, which the scroll would cut.
 					// The cards after one on its way slide up a place into
@@ -356,14 +372,15 @@ func (a *app) pageGalleryPane(c *ui.Context, from ui.Rect) {
 						return dx, dy, j
 					}
 					g.cols = cols
-					ui.Grid(c.Key("page-gallery-grid")).Columns(cols).GapX(14).GapY(14).Padding(4).Children(func() {
-						if col := a.pageCard(c, pageImageItem{}, ink, shift); col.LayoutBounds().H > 0 {
+					// TODO(mygo 1.0): .Columns(cols) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Columns(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Box().Key("page-gallery-grid").Style(style.Columns(style.Repeat(cols, style.Fr(1))), style.GapX(14), style.GapY(14), style.Padding(4)).Children(func() {
+						if col := a.pageCard(pageImageItem{}, ink, shift); col.LayoutBounds().H > 0 {
 							g.cellH = col.LayoutBounds().H + 14
 						}
 						for _, it := range items {
-							a.pageCard(c, it, ink, shift)
+							a.pageCard(it, ink, shift)
 						}
-						a.pageAddCard(c, ink, shift)
+						a.pageAddCard(ink, shift)
 					})
 				})
 			})
@@ -380,7 +397,8 @@ func (a *app) pageGalleryPane(c *ui.Context, from ui.Rect) {
 // it rises a little and offers to delete it, which a second click does.
 // shift says how far it stands from its place, as the cards about one on
 // its way slide (pageSlotShift); it returns the card's column.
-func (a *app) pageCard(c *ui.Context, it pageImageItem, ink paneInk, shift func() (float32, float32, int)) ui.Element {
+func (a *app) pageCard(it pageImageItem, ink paneInk, shift func() (float32, float32, int)) ui.Element {
+	c := ui.Current()
 	s, g := &a.settings, &a.pageGallery
 	chosen := s.PageImage == it.Path
 	label := it.Label
@@ -392,7 +410,7 @@ func (a *app) pageCard(c *ui.Context, it pageImageItem, ink paneInk, shift func(
 		thumb = a.pageThumbOf(it.Path)
 	}
 	look, leaving := a.pageLeaving(it, c.Now())
-	col := ui.Column(c.Key("page-card-" + it.Path)).Gap(8)
+	col := ui.Column().Key("page-card-" + it.Path).Style(style.Gap(8))
 	dx, dy, j := shift()
 	// Near a card burning, lit on the side facing it, leaning away.
 	heat, fire := a.pageBurnLight(j, g.cols, c.Now())
@@ -403,17 +421,22 @@ func (a *app) pageCard(c *ui.Context, it pageImageItem, ink paneInk, shift func(
 			dx, dy = dx+ax/n*lean, dy+ay/n*lean
 		}
 		k := 1 - 0.006*heat/0.42
+		// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
 		col.Scale(k, k)
 	}
 	if dx != 0 || dy != 0 {
 		col.Translate(dx, dy)
 	}
 	col.Children(func() {
-		card := ui.ButtonBase(c.Key("card")).Size(pageCardW, pageCardH).Radius(14).FocusRing(false).
+		card := ui.ButtonBase().Key("card").Style(style.Width(pageCardW), style.Height(pageCardH), style.Radius(14)).FocusRing(false).
 			Role(ui.RoleRadio).Checked(chosen).Label("背景：" + label)
+		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 		hot := card.Hovered() && !leaving
+		// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
+		// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
 		lift := card.AnimateTo("lift", b2f(hot && !card.Pressed()), motionFast)
-		press := ui.Pose{}
+		press := style.Transform{}
+		// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
 		if card.Pressed() && !leaving {
 			press.Scale = 0.97
 		}
@@ -430,39 +453,47 @@ func (a *app) pageCard(c *ui.Context, it pageImageItem, ink paneInk, shift func(
 				g.gpuAt = p.Now()
 			}
 			if lift > 0.01 {
-				p.Shadow(r, 14, 0, 4+6*lift, 10+12*lift, -4, ui.RGBA(0, 0, 0, 0.14+0.14*lift))
+				p.Shadow(r, 14, 0, 4+6*lift, 10+12*lift, -4, style.RGBA(0, 0, 0, 0.14+0.14*lift))
 			}
 			p.Clip(r, 14, func() {
 				drawPagePreview(p, r, thumb, show, soft, dark, bg, text)
 			})
 			drawBurnLight(p, r, heat, fire, dark)
-			p.Stroke(r, text.Alpha(0.08), 14, 1)
+			p.Border(r, text.Alpha(0.08), 1, 14)
 			if ring > 0.01 {
 				o := ui.Rect{X: r.X - 3, Y: r.Y - 3, W: r.W + 6, H: r.H + 6}
-				p.Stroke(o, accent.Alpha(ring), 17, 2)
+				p.Border(o, accent.Alpha(ring), 2, 17)
 			}
 		})
 		card.Children(func() {
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if chosen {
-				ui.Box(c.Key("check")).Absolute().Right(8).Top(8).Size(20, 20).Radius(999).Center().Background(accent).
-					PassThrough().Children(func() { ui.Icon(c, iconCheck).Size(11, 11).TextColor(a.pal.onAccent) })
+				// TODO(mygo 1.0): .Background(accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Box().Key("check").Style(style.Position(style.Absolute), style.Right(8), style.Top(8), style.Width(20), style.Height(20), style.Radius(999), style.Align(style.Center), style.Justify(style.Center), style.Background(accent)).
+					PassThrough(true).Children(func() {
+					// TODO(mygo 1.0): .TextColor(a.pal.onAccent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Icon(iconCheck).Style(style.Width(11), style.Height(11), style.TextColor(a.pal.onAccent))
+				})
 			}
 			if it.Path != "" && !leaving && (hot || g.deleting == it.Path) {
-				a.pageDeleteButton(c, it)
+				a.pageDeleteButton(it)
 			}
 			// Burning, its 删除 burns first, with the card.
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if leaving && look.burning {
-				ui.Box(c.Key("delete")).Absolute().Left(8).Top(8).Height(24).Width(max(g.leave.dotW, 24)).Radius(999).Center().
-					PassThrough().Background(dangerColor).Children(func() {
-					ui.Text(c, "删除").FontSize(12).FontWeight(600).TextColor(white).SingleLine()
+				// TODO(mygo 1.0): .Width(max(g.leave.dotW, 24)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Box().Key("delete").Style(style.Position(style.Absolute), style.Left(8), style.Top(8), style.Height(24), style.Width(max(g.leave.dotW, 24)), style.Radius(999), style.Align(style.Center), style.Justify(style.Center), style.Background(dangerColor)).PassThrough(true).Children(func() {
+					ui.Text("删除").Style(style.FontSize(12), style.FontWeight(600), style.TextColor(white), style.SingleLine(true))
 				})
 			}
 			if thumb != nil && thumb.failed {
-				ui.Box(c).Absolute().Left(0).Right(0).Top(0).Bottom(0).Center().PassThrough().Children(func() {
-					ui.Text(c, "读取失败").FontSize(12).TextColor(ink.muted)
+				ui.Box().Style(style.Position(style.Absolute), style.Left(0), style.Right(0), style.Top(0), style.Bottom(0), style.Align(style.Center), style.Justify(style.Center)).PassThrough(true).Children(func() {
+					// TODO(mygo 1.0): .TextColor(ink.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Text("读取失败").Style(style.FontSize(12), style.TextColor(ink.muted))
 				})
 			}
 		})
+		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 		if card.Clicked() && !chosen && !leaving {
 			a.choosePageImage(it.Path)
 		}
@@ -470,11 +501,13 @@ func (a *app) pageCard(c *ui.Context, it pageImageItem, ink paneInk, shift func(
 		if chosen {
 			weight = 600
 		}
-		name := ui.Text(c, label).FontSize(12.5).FontWeight(weight).TextColor(ink.text.Alpha(0.86)).SingleLine().MaxWidth(pageCardW).TextAlign(ui.Center).Width(pageCardW)
+		// TODO(mygo 1.0): .TextColor(ink.text.Alpha(0.86)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		name := ui.Text(label).Style(style.FontSize(12.5), style.FontWeight(style.Weight(weight)), style.TextColor(ink.text.Alpha(0.86)), style.SingleLine(true), style.MaxWidth(pageCardW), style.TextAlign(style.Center), style.Width(pageCardW))
 		if leaving {
-			name.Opacity(1 - look.name)
+			// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
+			name.Style(ui.LiveOpacity(1 - look.name))
 			// Its sparks, over it, not burnt with it.
-			a.pageBurnSparks(c, look)
+			a.pageBurnSparks(look)
 		}
 	})
 	return col
@@ -482,31 +515,40 @@ func (a *app) pageCard(c *ui.Context, it pageImageItem, ink paneInk, shift func(
 
 // pageDeleteButton deletes the picture it of the gallery: once clicked it
 // says 删除 in red, and a second click in pageDeleteFor deletes it.
-func (a *app) pageDeleteButton(c *ui.Context, it pageImageItem) {
+func (a *app) pageDeleteButton(it pageImageItem) {
+	c := ui.Current()
 	g := &a.pageGallery
 	asking := g.deleting == it.Path && time.Since(g.deleteAt) < pageDeleteFor
 	if g.deleting == it.Path && !asking {
 		g.deleting = ""
 	}
-	b := ui.ButtonBase(c.Key("delete")).Absolute().Left(8).Top(8).Height(24).Radius(999).Center().FocusRing(false)
-	fill := ui.RGBA(20, 20, 24, 0.62)
+	b := ui.ButtonBase().Key("delete").Style(style.Position(style.Absolute), style.Left(8), style.Top(8), style.Height(24), style.Radius(999), style.Align(style.Center), style.Justify(style.Center)).FocusRing(false)
+	fill := style.RGBA(20, 20, 24, 0.62)
 	if asking {
 		fill = dangerColor
+		// TODO(mygo 1.0): .PaddingX is an attribute now: put s.PaddingX(…) in the element's Style, given a signal or a function of the state
 		b.PaddingX(10).Label("确认删除 " + it.Label)
+		// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
 		c.After(time.Until(g.deleteAt.Add(pageDeleteFor)))
 	} else {
+		// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
 		b.Width(24).Label("删除 " + it.Label)
 	}
+	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	if b.Hovered() && !asking {
-		fill = ui.RGBA(20, 20, 24, 0.8)
+		fill = style.RGBA(20, 20, 24, 0.8)
 	}
+	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
 	b.Background(b.AnimateColor("bg", fill, motionHover)).Children(func() {
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if asking {
-			ui.Text(c, "删除").FontSize(12).FontWeight(600).TextColor(white)
+			ui.Text("删除").Style(style.FontSize(12), style.FontWeight(600), style.TextColor(white))
 		} else {
-			ui.Icon(c, iconX).Size(10, 10).TextColor(white)
+			ui.Icon(iconX).Style(style.Width(10), style.Height(10), style.TextColor(white))
 		}
 	})
+	// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … }) (left as it is: the if has an init, an else, or leaves the function)
 	if b.Clicked() {
 		if asking {
 			g.deleting = ""
@@ -518,39 +560,46 @@ func (a *app) pageDeleteButton(c *ui.Context, it pageImageItem) {
 }
 
 // pageAddCard adds pictures to the gallery.
-func (a *app) pageAddCard(c *ui.Context, ink paneInk, shift func() (float32, float32, int)) {
-	col := ui.Column(c.Key("page-card-add")).Gap(8)
+func (a *app) pageAddCard(ink paneInk, shift func() (float32, float32, int)) {
+	col := ui.Column().Key("page-card-add").Style(style.Gap(8))
 	if dx, dy, _ := shift(); dx != 0 || dy != 0 {
+		// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
 		col.Translate(dx, dy)
 	}
 	col.Children(func() {
-		card := ui.ButtonBase(c.Key("card")).Size(pageCardW, pageCardH).Radius(14).FocusRing(false).Center().Label("添加图片")
+		card := ui.ButtonBase().Key("card").Style(style.Width(pageCardW), style.Height(pageCardH), style.Radius(14), style.Align(style.Center), style.Justify(style.Center)).FocusRing(false).Label("添加图片")
 		fill := ink.hover.Alpha(0)
+		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 		if card.Hovered() {
 			fill = ink.hover
 		}
-		press := ui.Pose{}
+		press := style.Transform{}
+		// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
 		if card.Pressed() {
 			press.Scale = 0.97
 		}
 		card.AnimatePose(press, ui.Snappy)
 		line := ink.faint
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
 		card.Background(card.AnimateColor("bg", fill, motionHover)).Draw(func(p *ui.Painter, r ui.Rect) {
-			p.Stroke(r, line, 14, 1)
+			p.Border(r, line, 1, 14)
 		}).Children(func() {
-			ui.Icon(c, iconPlus).Size(20, 20).TextColor(ink.muted)
+			// TODO(mygo 1.0): .TextColor(ink.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Icon(iconPlus).Style(style.Width(20), style.Height(20), style.TextColor(ink.muted))
 		})
-		if card.Clicked() {
+		card.OnClick(func() {
 			a.pickPageImage()
-		}
-		ui.Text(c, "添加图片").FontSize(12.5).TextColor(ink.muted).Width(pageCardW).TextAlign(ui.Center)
+		})
+		// TODO(mygo 1.0): .TextColor(ink.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text("添加图片").Style(style.FontSize(12.5), style.TextColor(ink.muted), style.Width(pageCardW), style.TextAlign(style.Center))
 	})
 }
 
 // drawPagePreview draws, in r, the window as it would look over the picture
 // of thumb (none, plain), shown show of the way, soft or sharp: its
 // sidebar, a page of cards, the bar floating at its foot.
-func drawPagePreview(p *ui.Painter, r ui.Rect, thumb *pageThumb, show float32, soft, dark bool, bg, text ui.Color) {
+func drawPagePreview(p *ui.Painter, r ui.Rect, thumb *pageThumb, show float32, soft, dark bool, bg, text style.Color) {
 	p.Fill(r, bg, 0)
 	if thumb != nil && !thumb.failed {
 		bmp := thumb.sharp
@@ -585,5 +634,5 @@ func drawPagePreview(p *ui.Painter, r ui.Rect, thumb *pageThumb, show float32, s
 	// The bar, floating.
 	bar := ui.Rect{X: px - 4, Y: r.Y + r.H - 20, W: r.X + r.W - 6 - (px - 4), H: 12}
 	p.Fill(bar, bg.Alpha(0.82), 6)
-	p.Stroke(bar, text.Alpha(0.08), 6, 0.5)
+	p.Border(bar, text.Alpha(0.08), 0.5, 6)
 }

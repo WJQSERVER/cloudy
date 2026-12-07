@@ -6,6 +6,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"netease-music-mygo/internal/netease"
@@ -24,10 +25,11 @@ var (
 // commentLimit is how long a comment NetEase takes, in characters.
 const commentLimit = 140
 
+// TODO(mygo 1.0): ui.Element is gone: an ui.Element lasts as long as the element; keep it with .Ref(&el)
 // commentDraft is the comment being written, in the thread it is kept with.
 type commentDraft struct {
 	text    string
-	box     ui.Handle
+	box     ui.Element
 	sending bool
 	// armed is the comment of the listener's a first click on 删除 asked
 	// about, until when a second deletes it.
@@ -42,38 +44,48 @@ func commentable(tr *netease.Track) bool {
 
 // commentComposer is the field to write a comment in, over the comments,
 // with its button to send it. Signed out, it asks the listener to sign in.
-func (a *app) commentComposer(c *ui.Context, cs *commentState) {
+func (a *app) commentComposer(cs *commentState) {
 	ink := a.cmInk()
 	d := &cs.draft
 	n := utf8.RuneCountInString(d.text)
 	over := n > commentLimit
-	ui.Row(c.Key("compose")).Margin(4, 8, 6, 12).Padding(4, 4, 4, 16).Gap(8).Radius(999).AlignItems(ui.Center).
-		Background(ink.Alpha(0.08)).Border(1, ink.Alpha(0.1)).Children(func() {
+	// TODO(mygo 1.0): .Background(ink.Alpha(0.08)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Border(ink.Alpha(0.1)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderWidth(…), s.BorderColor(…), or the style s.Dynamic(func() s.Attr {…})
+	ui.Row().Key("compose").Style(s.Margin(4, 8, 6, 12), s.Padding(4, 4, 4, 16), s.Gap(8), s.Radius(999), s.Align(s.Center), s.Background(ink.Alpha(0.08)), s.BorderWidth(1), s.BorderColor(ink.Alpha(0.1))).Children(func() {
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if a.profile == nil {
-			b := ui.ButtonBase(c.Key("compose-login")).Grow(1).Height(32).AlignItems(ui.Center).FocusRing(false).Label("登录后发表评论")
+			b := ui.ButtonBase().Key("compose-login").Style(s.Grow(1), s.Height(32), s.Align(s.Center)).FocusRing(false).Label("登录后发表评论")
 			b.Children(func() {
-				ui.Text(c, "登录后发表评论，评论会同步到网易云音乐").FontSize(13).TextColor(ink.Alpha(0.5))
+				// TODO(mygo 1.0): .TextColor(ink.Alpha(0.5)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text("登录后发表评论，评论会同步到网易云音乐").Style(s.FontSize(13), s.TextColor(ink.Alpha(0.5)))
 			})
-			if b.Clicked() {
+			b.OnClick(func() {
 				a.openLogin()
-			}
+			})
 			return
 		}
-		in := ui.TextInputBase(c.Key("compose-input"), &d.text).Bind(&d.box).Grow(1).MinWidth(0).
-			Placeholder("说点什么，评论会同步到网易云音乐").FontSize(13.5).TextColor(ink).Label("发表评论")
+		// TODO(mygo 1.0): ui.TextInputBase takes a signal in 1.0, not a pointer: keep d.text in a *ui.Signal and pass it
+		// TODO(mygo 1.0): .TextColor(ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): Bind is gone: keep the element with .Ref(&el)
+		in := ui.TextInputBase(&d.text).
+			Placeholder("说点什么，评论会同步到网易云音乐").Key("compose-input").Ref(&d.box).Style(s.Grow(1), s.MinWidth(0), s.FontSize(13.5), s.TextColor(ink)).Label("发表评论")
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if n > 0 {
 			fg := ink.Alpha(0.4)
 			if over {
 				fg = a.pal.accent
 			}
-			ui.Text(c, fmt.Sprintf("%d/%d", n, commentLimit)).FontSize(11).FontFeatures("tnum").TextColor(fg)
+			// TODO(mygo 1.0): .TextColor(fg) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Textf("%d/%d", n, commentLimit).Style(s.FontSize(11), s.FontFeatures("tnum"), s.TextColor(fg))
 		}
 		ready := n > 0 && !over && !d.sending
 		bg := ink.Alpha(0.1)
 		if ready {
 			bg = a.pal.accent
 		}
-		send := ui.ButtonBase(c.Key("compose-send")).Height(32).PaddingX(16).Radius(999).AlignItems(ui.Center).FocusRing(false).Label("发送")
+		send := ui.ButtonBase().Key("compose-send").Style(s.Height(32), s.Padding(0, 16, 0, 16), s.Radius(999), s.Align(s.Center)).FocusRing(false).Label("发送")
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
 		send.Background(send.AnimateColor("bg", bg, motionHover))
 		send.Children(func() {
 			label := "发送"
@@ -84,8 +96,11 @@ func (a *app) commentComposer(c *ui.Context, cs *commentState) {
 			if ready {
 				fg = white // on the accent
 			}
-			ui.Text(c, label).FontSize(13).FontWeight(600).TextColor(fg)
+			// TODO(mygo 1.0): .TextColor(fg) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(label).Style(s.FontSize(13), s.FontWeight(600), s.TextColor(fg))
 		})
+		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
+		// TODO(mygo 1.0): Submitted() is gone: run the code in .OnSubmit(func() { … })
 		if (send.Clicked() || in.Submitted()) && ready {
 			a.sendComment(cs)
 		}
@@ -147,7 +162,8 @@ func commentFailure(err error) string {
 
 // commentDelete is the button on a comment of the listener's own that
 // deletes it: a first click asks, a second within a few seconds deletes.
-func (a *app) commentDelete(c *ui.Context, cs *commentState, cm *netease.Comment) {
+func (a *app) commentDelete(cs *commentState, cm *netease.Comment) {
+	c := ui.Current()
 	ink := a.cmInk()
 	if a.profile == nil || cm.User.ID != a.profile.UserID || cm.ID == 0 {
 		return
@@ -156,25 +172,31 @@ func (a *app) commentDelete(c *ui.Context, cs *commentState, cm *netease.Comment
 	now := c.Now()
 	armed := d.armed == cm.ID && now.Before(d.armedTill)
 	if armed {
+		// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
 		c.After(d.armedTill.Sub(now))
 	}
 	label, fg := "删除", ink.Alpha(0.42)
 	if armed {
 		label, fg = "确认删除", a.pal.accent
 	}
-	b := ui.ButtonBase(c.Key("delete")).Padding(3, 6).Margin(-3, 0).Radius(999).FocusRing(false).Label(label + "评论")
+	b := ui.ButtonBase().Key("delete").Style(s.Padding(3, 6), s.Margin(-3, 0), s.Radius(999)).FocusRing(false).Label(label + "评论")
+	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	if b.Hovered() && !armed {
 		fg = ink.Alpha(0.8)
 	}
-	b.Children(func() { ui.Text(c, label).FontSize(12).TextColor(fg) })
-	if b.Clicked() {
+	b.Children(func() {
+		// TODO(mygo 1.0): .TextColor(fg) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(label).Style(s.FontSize(12), s.TextColor(fg))
+	})
+	// TODO(mygo 1.0): this handler changes d.armed, d.armedTill, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+	b.OnClick(func() {
 		if armed {
 			d.armed = 0
 			a.removeComment(cs, cm.ID)
 		} else {
 			d.armed, d.armedTill = cm.ID, now.Add(4*time.Second)
 		}
-	}
+	})
 }
 
 // removeComment deletes the listener's comment id, from the list at once,
@@ -218,30 +240,33 @@ func (a *app) removeComment(cs *commentState, id int64) {
 // commentCountButton is a speech bubble with how many comments the song
 // has, by its heart in Now Playing: a click brings the comments out in
 // their drawer, at the right, and another puts them away.
-func (a *app) commentCountButton(c *ui.Context, tr *netease.Track, size float32, color ui.Color) ui.Element {
+func (a *app) commentCountButton(tr *netease.Track, size float32, color s.Color) ui.Element {
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if !commentable(tr) {
-		return ui.Box(c)
+		return ui.Box()
 	}
 	n := 0
 	if cs := a.commentsFor(tr); cs.loaded {
 		n = cs.total
 	}
-	wrap := ui.Box(c).Width(countSlot(size, true)).Height(size + 16).AlignItems(ui.Start)
+	wrap := ui.Box().Style(s.Width(countSlot(size, true)), s.Height(size+16), s.Align(s.Start))
 	wrap.Children(func() {
 		on := a.npCommentsOut()
 		tint := color
 		if on {
 			tint = white
 		}
-		if commentIcon(c, size, tint, n > 0).Clicked() {
+		// TODO(mygo 1.0): this handler changes a.npComments, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+		commentIcon(size, tint, n > 0).OnClick(func() {
 			if on {
 				a.npComments = false
 			} else {
 				a.openNpComments()
 			}
-		}
+		})
 		if n > 0 {
-			notchCount(c.Key("comment-count"), commentBadge(n), size, tint)
+			// TODO(mygo 1.0): notchCount no longer takes a context: give the key to the element it makes with .Key
+			notchCount(commentBadge(n), size, tint)
 		}
 	})
 	return wrap
@@ -268,9 +293,10 @@ func commentBadge(n int) string {
 // button does, and again puts them away; on Now Playing, they come out in
 // its own drawer.
 // Without counted, the count is only in its tooltip.
-func (a *app) barCommentButton(c *ui.Context, tr *netease.Track, size float32, color ui.Color, counted bool) ui.Element {
+func (a *app) barCommentButton(tr *netease.Track, size float32, color s.Color, counted bool) ui.Element {
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if !commentable(tr) {
-		return ui.Box(c)
+		return ui.Box()
 	}
 	cs := a.commentsFor(tr)
 	n := 0
@@ -281,24 +307,25 @@ func (a *app) barCommentButton(c *ui.Context, tr *netease.Track, size float32, c
 	if !counted {
 		shown = 0
 	}
-	wrap := ui.Box(c).Width(countSlot(size, counted)).Height(size + 16).AlignItems(ui.Start).Label("播放栏评论")
+	wrap := ui.Box().Style(s.Width(countSlot(size, counted)), s.Height(size+16), s.Align(s.Start)).Label("播放栏评论")
 	wrap.Children(func() {
 		if !a.nowPlaying && a.songCommentsOut(tr.ID) {
 			color = a.pal.text
 		}
-		button := commentIcon(c, size, color, shown > 0)
+		button := commentIcon(size, color, shown > 0)
 		if cs.loaded {
 			button.Tooltip(fmt.Sprintf("%d 条评论", n))
 		}
-		if button.Clicked() {
+		button.OnClick(func() {
 			if a.nowPlaying {
 				a.openNpComments()
 			} else {
 				a.toggleSongComments(*tr)
 			}
-		}
+		})
 		if shown > 0 {
-			notchCount(c.Key("comment-count"), commentBadge(n), size, color)
+			// TODO(mygo 1.0): notchCount no longer takes a context: give the key to the element it makes with .Key
+			notchCount(commentBadge(n), size, color)
 		}
 	})
 	return wrap
@@ -307,10 +334,11 @@ func (a *app) barCommentButton(c *ui.Context, tr *netease.Track, size float32, c
 // commentIcon is the speech bubble of the comments, a little smaller than
 // the heart beside it, in a button as big as the heart's; notched, its
 // upper right is open for the count.
-func commentIcon(c *ui.Context, size float32, color ui.Color, notched bool) ui.Element {
+func commentIcon(size float32, color s.Color, notched bool) ui.Element {
 	icon := iconComment
 	if notched {
 		icon = iconCommentNotch
 	}
-	return iconButton(c.Key("comments"), icon, size*0.9, color, "评论").Size(size+16, size+16)
+	// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
+	return iconButton(icon, size*0.9, color, "评论").Style(s.Width(size+16), s.Height(size+16))
 }

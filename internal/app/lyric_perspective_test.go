@@ -92,10 +92,11 @@ func TestLyricPerspectiveSettingsKeepZero(t *testing.T) {
 func TestLyricGlideBounce(t *testing.T) {
 	overshoot := func(strength float32) float64 {
 		var glide lyricGlide
+		// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 		var scroll ui.ScrollState
-		tt := ui.NewTester(func(c *ui.Context) {
+		tt := ui.NewTester(func() {
 			if glide.start.IsZero() {
-				glide.to(c, &scroll, 100, strength)
+				glide.to(&scroll, 100, strength)
 			}
 		}, 100, 100)
 		tt.Frame()
@@ -123,8 +124,8 @@ func TestLyricToolsWheelValues(t *testing.T) {
 	a.settings.path = filepath.Join(t.TempDir(), "settings.json")
 	a.npPointer = true
 	const id = 1
-	tt := ui.NewTester(func(c *ui.Context) {
-		a.lyricTools(c, id, ui.Rect{X: 20, Y: 60, W: 430, H: 32}, lyricToolsAll)
+	tt := ui.NewTester(func() {
+		a.lyricTools(id, ui.Rect{X: 20, Y: 60, W: 430, H: 32}, lyricToolsAll)
 	}, 470, 160)
 	tt.Frame()
 	click := func(label string) {

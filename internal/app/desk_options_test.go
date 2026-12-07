@@ -51,11 +51,12 @@ func TestDeskLinesAlign(t *testing.T) {
 func TestDeskLineSwaps(t *testing.T) {
 	a := deskTestApp("夜空中最亮的星")
 	a.motion = motionFull
-	tt := ui.NewTester(func(c *ui.Context) {
+	tt := ui.NewTester(func() {
 		m, next := a.deskLines()
-		in, out := a.deskSwapping(c, m, next, false)
+		in, out := a.deskSwapping(m, next, false)
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if in < 1 || out < 1 {
-			ui.Text(c, "swapping")
+			ui.Text("swapping")
 		}
 	}, 200, 100)
 	tt.Frame()
@@ -84,10 +85,11 @@ func TestDeskLineSwaps(t *testing.T) {
 		a := deskTestApp("夜空中最亮的星")
 		a.motion = motionFull
 		set(a)
-		tt := ui.NewTester(func(c *ui.Context) {
+		tt := ui.NewTester(func() {
 			m, next := a.deskLines()
-			if in, out := a.deskSwapping(c, m, next, false); in < 1 || out < 1 {
-				ui.Text(c, "swapping")
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+			if in, out := a.deskSwapping(m, next, false); in < 1 || out < 1 {
+				ui.Text("swapping")
 			}
 		}, 200, 100)
 		tt.Frame()

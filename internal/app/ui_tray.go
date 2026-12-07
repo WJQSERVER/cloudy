@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -172,6 +173,7 @@ func (a *app) toggleTrayPopup() {
 	if crop != nil {
 		if img := crop(hwnd); img != nil {
 			a.trayBackdrop = ui.NewBitmap(img)
+			// TODO(mygo 1.0): w.Invalidate() only repaints in 1.0, and runs no view again: keep what the view shows in signals, and set them (from a goroutine, in c.Post or w.Update)
 			w.Invalidate()
 		}
 	}
@@ -254,17 +256,19 @@ func (a *app) trayCommands() [][]trayCommand {
 
 // trayPopupView shares the account menu's row metrics and colors. Its standalone
 // card uses pane's solid fallback, since a desktop flyout has no app glass behind it.
-func (a *app) trayPopupView(c *ui.Context) {
-	a.floatTheme(c)
+func (a *app) trayPopupView() {
+	c := ui.Current()
+	a.floatTheme()
 	p := a.pal
-	bg, edge := ui.Hex("#f6f6f8"), ui.RGBA(0, 0, 0, .12)
+	bg, edge := style.Hex("#f6f6f8"), style.RGBA(0, 0, 0, .12)
 	if p.dark {
-		bg, edge = ui.Hex("#232327"), white.Alpha(.12)
+		bg, edge = style.Hex("#232327"), white.Alpha(.12)
 	}
+	// TODO(mygo 1.0): c.OnShortcut is gone: ui.Shortcut(mods, key, fn), for as long as the component is shown; for the keys while the focus is inside an element, el.OnShortcut(mods, key, fn)
 	c.OnShortcut(0, ui.KeyEscape, a.closeTrayPopup)
-	ui.Box(c).Fill().Children(func() {
+	ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
 		// Under the card: a press on the transparent margin around it.
-		ui.ButtonBase(c.Key("dismiss")).Absolute().Top(0).Left(0).Right(0).Bottom(0).
+		ui.ButtonBase().Key("dismiss").Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0)).
 			Label("关闭托盘菜单").FocusRing(false).OnClick(a.closeTrayPopup)
 		inset := func(e ui.Element) ui.Element {
 			return e.Absolute().Top(trayPopupMargin).Left(trayPopupMargin).Right(trayPopupMargin).Bottom(trayPopupMargin)
@@ -272,15 +276,15 @@ func (a *app) trayPopupView(c *ui.Context) {
 		// Match the panes' enter curve and scale using Jump+AnimateTo: a brand-new
 		// flyout window has no prior-frame parent, so ElementTransition.Enter does
 		// not run on frame 1.
-		sheet := inset(ui.Box(c.Key("tray-sheet")))
-		if level := a.motionLevel(c); level != motionOff {
+		sheet := inset(ui.Box().Key("tray-sheet"))
+		if level := a.motionLevel(); level != motionOff {
 			if a.trayPopupEnter {
 				a.trayPopupEnter = false
 				sheet.Jump("enter", 0)
 			}
 			k := clamp01(sheet.AnimateTo("enter", 1, motionPane))
 			if k < 1 {
-				sheet.Opacity(k)
+				sheet.Style(ui.LiveOpacity(k))
 				if level == motionFull {
 					s := lerp(0.86, 1, k)
 					sheet.TransformOrigin(a.trayPopupOrigin.X, a.trayPopupOrigin.Y).Scale(s, s)
@@ -290,42 +294,50 @@ func (a *app) trayPopupView(c *ui.Context) {
 			a.trayPopupEnter = false
 		}
 		sheet.Children(func() {
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if a.trayPopupGlass && a.trayBackdrop != nil {
 				// The desktop as it was under the card, which the card's glass
 				// takes as the app's glass takes the page.
-				ui.Box(c.Key("tray-behind")).Absolute().Top(0).Left(0).Right(0).Bottom(0).Radius(20).Clip().Children(func() {
-					ui.Image(c, a.trayBackdrop).Absolute().Top(-trayPopupMargin).Left(-trayPopupMargin).
-						Size(trayPopupWidth, trayPopupHeight)
+				ui.Box().Key("tray-behind").Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0), style.Radius(20), style.Overflow(style.Clip)).Children(func() {
+					ui.Image(a.trayBackdrop).Style(style.Position(style.Absolute), style.Top(-trayPopupMargin), style.Left(-trayPopupMargin), style.Width(trayPopupWidth), style.Height(trayPopupHeight))
 				})
 			}
-			card := ui.Column(c.Key("tray-card")).Absolute().Top(0).Left(0).Right(0).Bottom(0)
+			card := ui.Column().Key("tray-card").Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0))
 			if a.trayPopupGlass {
 				a.paneSurface(card, 20, false)
 			} else {
+				// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
+				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+				// TODO(mygo 1.0): .Radius is an attribute now: put s.Radius(…) in the element's Style, given a signal or a function of the state
 				card.Radius(20).Background(bg).Border(.5, edge)
 			}
 			// Its shadow ends within the window's margin: the panes' own, of
 			// a window with room around it, was cut off square at its edges (#22).
-			card.Shadow(0, trayShadowY, trayShadowBlur, trayShadowSpread, ui.RGBA(0, 0, 0, .3))
+			// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(…) in the element's Style, given a signal or a function of the state
+			card.Shadow(0, trayShadowY, trayShadowBlur, trayShadowSpread, style.RGBA(0, 0, 0, .3))
+			// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
 			card.TextColor(p.text).Children(func() {
-				ui.Scroll(c.Key("tray-commands")).Fill().Padding(6).Gap(1).
+				ui.ScrollView().Key("tray-commands").Style(style.Width(style.Fill), style.Height(style.Fill), style.Padding(6), style.Gap(1)).
 					Role(ui.RoleMenu).Label("托盘菜单").FocusGroup(ui.Vertical).Children(func() {
+					// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 					for i, group := range a.trayCommands() {
 						if i > 0 {
-							ui.Box(c).Height(.5).Margin(4, 8).Background(popoverColors(p.dark).edge)
+							// TODO(mygo 1.0): .Background(popoverColors(p.dark).edge) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+							ui.Box().Style(style.Height(.5), style.Margin(4, 8), style.Background(popoverColors(p.dark).edge))
 						}
 						if i == 1 {
-							a.trayNowPlaying(c)
-							ui.Box(c).Height(.5).Margin(4, 8).Background(popoverColors(p.dark).edge)
+							a.trayNowPlaying()
+							// TODO(mygo 1.0): .Background(popoverColors(p.dark).edge) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+							ui.Box().Style(style.Height(.5), style.Margin(4, 8), style.Background(popoverColors(p.dark).edge))
 						}
 						for j, command := range group {
-							b := a.menuItem(c, command.icon, command.label, command.status).Disabled(command.disabled)
+							b := a.menuItem(command.icon, command.label, command.status).Disabled(command.disabled)
 							if i == 0 && j == 0 {
 								b.AutoFocus()
 							}
-							if b.Clicked() {
+							b.OnClick(func() {
 								a.finishTrayPopup(command.run)
-							}
+							})
 						}
 					}
 				})
@@ -338,74 +350,84 @@ func (a *app) trayPopupView(c *ui.Context) {
 // previous, play and next in a row, as a player's own (#212). Its buttons
 // leave the menu open, for one press after another; the rows under them
 // close it as they act.
-func (a *app) trayNowPlaying(c *ui.Context) {
+func (a *app) trayNowPlaying() {
 	p := a.pal
 	tr := a.pl.Current()
 	stay := func(fn func()) {
 		fn()
 		a.redraw()
 	}
-	ui.Column(c.Key("tray-now")).Padding(4, 8, 2, 8).Gap(4).Children(func() {
-		ui.Row(c.Key("tray-song")).Height(40).Gap(10).AlignItems(ui.Center).Children(func() {
+	ui.Column().Key("tray-now").Style(style.Padding(4, 8, 2, 8), style.Gap(4)).Children(func() {
+		ui.Row().Key("tray-song").Style(style.Height(40), style.Gap(10), style.Align(style.Center)).Children(func() {
 			name, artists := "未在播放", ""
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if tr != nil {
 				name, artists = tr.Name, tr.ArtistNames()
-				a.cover(c, tr.Album.PicURL, 96, 32, 8).Shrink(0)
+				a.cover(tr.Album.PicURL, 96, 32, 8).Style(style.NoShrink(true))
 			} else {
-				ui.Box(c).Size(32, 32).Radius(8).Shrink(0).Center().Background(p.hover).TextColor(p.faint).Children(func() {
-					ui.Icon(c, iconNote).Size(15, 15)
+				// TODO(mygo 1.0): .Background(p.hover) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Box().Style(style.Width(32), style.Height(32), style.Radius(8), style.NoShrink(true), style.Align(style.Center), style.Justify(style.Center), style.Background(p.hover), style.TextColor(p.faint)).Children(func() {
+					ui.Icon(iconNote).Style(style.Width(15), style.Height(15))
 				})
 			}
-			ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(1).Children(func() {
-				ui.Text(c, name).FontSize(13).FontWeight(600).SingleLine()
+			ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(1)).Children(func() {
+				ui.Text(name).Style(style.FontSize(13), style.FontWeight(600), style.SingleLine(true))
 				if artists != "" {
-					ui.Text(c, artists).FontSize(11.5).TextColor(p.muted).SingleLine()
+					// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Text(artists).Style(style.FontSize(11.5), style.TextColor(p.muted), style.SingleLine(true))
 				}
 			})
 			if tr != nil && !heartless(tr) {
 				liked := a.isLiked(tr)
 				icon, label, ink := iconHeart, "喜欢", p.muted
 				if liked {
-					icon, label, ink = iconHeartFill, "取消喜欢", ui.Hex("#ff3b43")
+					icon, label, ink = iconHeartFill, "取消喜欢", style.Hex("#ff3b43")
 				}
-				heart := a.trayButton(c, "tray-like", icon, label, 16, ink, 32)
-				if heart.Clicked() {
+				heart := a.trayButton("tray-like", icon, label, 16, ink, 32)
+				heart.OnClick(func() {
 					stay(a.likeCurrent)
-				}
+				})
 			}
 		})
-		ui.Row(c.Key("tray-transport")).Height(44).Gap(10).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
+		ui.Row().Key("tray-transport").Style(style.Height(44), style.Gap(10), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
 			none := tr == nil
-			if a.trayButton(c, "tray-prev", iconPrev, "上一首", 16, p.text, 36).Disabled(none).Clicked() {
+			a.trayButton("tray-prev", iconPrev, "上一首", 16, p.text, 36).Disabled(none).OnClick(func() {
 				stay(a.pl.Prev)
-			}
-			play := roundButton(c.Key("tray-play"), 18, p.text, "播放/暂停").Size(40, 40).Role(ui.RoleMenuItem).Disabled(none)
+			})
+			// TODO(mygo 1.0): roundButton no longer takes a context: give the key to the element it makes with .Key
+			play := roundButton(18, p.text, "播放/暂停").Style(style.Width(40), style.Height(40)).Role(ui.RoleMenuItem).Disabled(none)
+			// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 			if play.Hovered() || play.FocusVisible() {
+				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 				play.Background(p.press)
 			} else {
+				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 				play.Background(p.hover)
 			}
-			play.Children(func() { playPause(c, play, a.pl.Playing(), 18) })
+			play.Children(func() { playPause(play, a.pl.Playing(), 18) })
 			label := "播放"
 			if a.pl.Playing() {
 				label = "暂停"
 			}
 			play.Label(label)
-			if play.Clicked() {
+			play.OnClick(func() {
 				stay(a.pl.TogglePlay)
-			}
-			if a.trayButton(c, "tray-next", iconNext, "下一首", 16, p.text, 36).Disabled(none).Clicked() {
+			})
+			a.trayButton("tray-next", iconNext, "下一首", 16, p.text, 36).Disabled(none).OnClick(func() {
 				stay(a.pl.Next)
-			}
+			})
 		})
 	})
 }
 
 // trayButton is a round button of the tray menu's player, size across, its
 // icon icon wide: a menu's item, for the keys that go through it.
-func (a *app) trayButton(c *ui.Context, key string, icon *ui.SVG, label string, iconSize float32, ink ui.Color, size float32) ui.Element {
-	b := iconButton(c.Key(key), icon, iconSize, ink, label).Size(size, size).Role(ui.RoleMenuItem).Tooltip(label)
+func (a *app) trayButton(key string, icon *ui.SVG, label string, iconSize float32, ink style.Color, size float32) ui.Element {
+	// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
+	b := iconButton(icon, iconSize, ink, label).Style(style.Width(size), style.Height(size)).Role(ui.RoleMenuItem).Tooltip(label)
 	if b.FocusVisible() {
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		b.Background(a.pal.press)
 	}
 	return b

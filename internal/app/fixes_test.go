@@ -97,11 +97,13 @@ func TestRoamStyleLanguageToggle(t *testing.T) {
 			a.roam.dealing[label] = append(a.roam.dealing[label], netease.Track{ID: int64(100*i + j + 1)})
 		}
 	}
-	tt := ui.NewTester(func(c *ui.Context) {
+	tt := ui.NewTester(func() {
+		c := ui.Current()
 		a.pal = paletteFor(c.Theme())
-		ui.Column(c).Children(func() {
+		ui.Column().Children(func() {
 			for _, label := range []string{"伤感", "摇滚", "日语"} {
-				a.styleTile(c.Key(label), &roamStyle{label: label, glyph: label})
+				// TODO(mygo 1.0): styleTile no longer takes a context: give the key to the element it makes with .Key
+				a.styleTile(&roamStyle{label: label, glyph: label})
 			}
 		})
 	}, 600, 600)
@@ -187,9 +189,10 @@ func TestRoamDeselectPlayingStyle(t *testing.T) {
 	a.settings = defaultSettings()
 	a.pl.Cue([]netease.Track{{ID: 1, Name: "current"}, {ID: 2}})
 	a.pl.AttachRadio(styleRadio("伤感"), func(func([]netease.Track)) {})
-	tt := ui.NewTester(func(c *ui.Context) {
+	tt := ui.NewTester(func() {
+		c := ui.Current()
 		a.pal = paletteFor(c.Theme())
-		a.styleTile(c, &roamStyle{label: "伤感", glyph: "心"})
+		a.styleTile(&roamStyle{label: "伤感", glyph: "心"})
 	}, 200, 150)
 	tt.Frame()
 	if err := tt.Click("伤感"); err != nil {

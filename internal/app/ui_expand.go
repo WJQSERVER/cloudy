@@ -4,6 +4,7 @@ import (
 	"math"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"netease-music-mygo/internal/netease"
@@ -29,7 +30,8 @@ const (
 
 // motionLevel is how much the app moves: not at all while the system asks
 // for less motion.
-func (a *app) motionLevel(c *ui.Context) int {
+func (a *app) motionLevel() int {
+	c := ui.Current()
 	switch {
 	case c.Preferences().ReduceMotion || a.settings.Motion == "off":
 		return motionOff
@@ -43,11 +45,11 @@ func (a *app) motionLevel(c *ui.Context) int {
 // looks there: in the bar it grows out of, and in the view it grows into.
 type flightSpot struct {
 	cover, title, scrub, play ui.Rect
-	radius                    float32  // of the cover
-	tilt                      ui.Point // the cover's current depth tilt
-	glare                     ui.Point // the cover's current glare center
-	shine                     float32  // the cover's current glare opacity
-	track, fill, smoke        ui.Color // of the progress
+	radius                    float32     // of the cover
+	tilt                      ui.Point    // the cover's current depth tilt
+	glare                     ui.Point    // the cover's current glare center
+	shine                     float32     // the cover's current glare opacity
+	track, fill, smoke        style.Color // of the progress
 }
 
 // lerpRect is the rectangle k of the way from a to b.
@@ -88,8 +90,9 @@ func (a *app) npTitleFlying() bool {
 // the view to the bar it grew from: as those of the bar leave it, and until
 // those of the view are there, they are all there is of them. So they look
 // at either end as what they take over from does.
-func (a *app) flights(c *ui.Context, tr *netease.Track, k float32) {
-	a.npFlightShadow(c, k)
+func (a *app) flights(tr *netease.Track, k float32) {
+	c := ui.Current()
+	a.npFlightShadow(k)
 	if !a.npFlying() {
 		return
 	}
@@ -109,39 +112,57 @@ func (a *app) flights(c *ui.Context, tr *netease.Track, k float32) {
 	if bmp == nil {
 		bmp = bitmap(a.art.get(netease.Sized(tr.Album.PicURL, 120), false))
 	}
-	box := ui.Box(c.Key("fly-cover")).Absolute().Left(cover.X).Top(cover.Y).Size(cover.W, cover.H).Radius(radius).Opacity(shown)
+	// TODO(mygo 1.0): .Left(cover.X) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Top(cover.Y) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Size(cover.W) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(…), s.Height(…), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Radius(radius) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Opacity(shown) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Opacity(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	box := ui.Box().Key("fly-cover").Style(style.Position(style.Absolute), style.Left(cover.X), style.Top(cover.Y), style.Width(cover.W), style.Height(cover.H), style.Radius(radius), style.Opacity(shown))
 	if a.spins() {
 		// Unwinding the short way, from however the record stood.
+		// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
 		box.Rotate(float32(math.Remainder(float64(a.spin.at(c.Now())), 360)) * (1 - k))
 	}
 	if tx, ty := to.tilt.X*k, to.tilt.Y*k; math.Abs(float64(tx))+math.Abs(float64(ty)) > 0.05 {
+		// TODO(mygo 1.0): 3D transforms are attributes in 1.0 (s.Perspective)
+		// TODO(mygo 1.0): 3D transforms are attributes in 1.0 (s.RotateY), with s.Perspective
+		// TODO(mygo 1.0): 3D transforms are attributes in 1.0 (s.RotateX), with s.Perspective
 		box.RotateX(tx).RotateY(ty).Perspective(900 * max(s, 0.1))
 	}
 	if bmp == nil {
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		box.Background(white.Alpha(0.08))
 	}
 	box.Children(func() {
-		artImage(c, bmp, radius, 1)
+		artImage(bmp, radius, 1)
 		if glare := to.shine * k; glare > 0.01 && to.cover.W > 0 && to.cover.H > 0 {
-			drawCoverGlare(c, to.glare.X*cover.W/to.cover.W, to.glare.Y*cover.H/to.cover.H, radius, glare)
+			drawCoverGlare(to.glare.X*cover.W/to.cover.W, to.glare.Y*cover.H/to.cover.H, radius, glare)
 		}
 	})
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if a.npTitleFlying() {
 		t := lerpRect(from.title, to.title, k)
 		s := lerp(13.5/22, 1, k)
 		// As wide as it is where it is, for it to break off as it does there.
-		title := ui.Text(c.Key("fly-title"), tr.Name).Absolute().Left(t.X).Top(t.Y).Width(t.W/s).FontSize(22).
-			LetterSpacing(lerp(0, -0.3, k)).SingleLine().TextColor(ink).TransformOrigin(0, 0).Scale(s, s)
+		// TODO(mygo 1.0): .Left(t.X) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Top(t.Y) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Width(t.W / s) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .TextColor(ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): a transform's origin is an attribute in 1.0 (s.Origin(x, y), fractions of the box, its center when not set)
+		title := ui.Text(tr.Name).Key("fly-title").Style(style.Position(style.Absolute), style.Left(t.X), style.Top(t.Y), style.Width(t.W/s), style.FontSize(22), style.LetterSpacing(lerp(0, -0.3, k)), style.SingleLine(true), style.TextColor(ink)).TransformOrigin(0, 0).Scale(s, s)
 		if k < 0.3 {
+			// TODO(mygo 1.0): .FontWeight is an attribute now: put s.FontWeight(…) in the element's Style, given a signal or a function of the state
 			title.FontWeight(600)
 		} else {
+			// TODO(mygo 1.0): .FontWeight is an attribute now: put s.FontWeight(…) in the element's Style, given a signal or a function of the state
 			title.FontWeight(700)
 		}
 	}
 	if to.scrub.W > 0 {
 		// The gray track keeps the playback view's color throughout its flight.
-		a.flyScrub(c, lerpRect(from.scrub, to.scrub, k), to.track, from.fill.Mix(to.fill, k), from.smoke.Mix(to.smoke, k), k, shown)
+		a.flyScrub(lerpRect(from.scrub, to.scrub, k), to.track, from.fill.Mix(to.fill, k), from.smoke.Mix(to.smoke, k), k, shown)
 	}
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if to.play.W > 0 {
 		r := lerpRect(from.play, to.play, k)
 		icon := iconPlay
@@ -149,7 +170,12 @@ func (a *app) flights(c *ui.Context, tr *netease.Track, k float32) {
 			icon = iconPause
 		}
 		// A round button has its icon 8 DIPs in, whatever its size.
-		ui.Icon(c.Key("fly-play"), icon).Absolute().Left(r.X+8).Top(r.Y+8).Size(r.W-16, r.H-16).TextColor(ink).Opacity(shown)
+		// TODO(mygo 1.0): .Left(r.X + 8) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Top(r.Y + 8) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Size(r.W - 16) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(…), s.Height(…), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .TextColor(ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Opacity(shown) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Opacity(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Icon(icon).Key("fly-play").Style(style.Position(style.Absolute), style.Left(r.X+8), style.Top(r.Y+8), style.Width(r.W-16), style.Height(r.H-16), style.TextColor(ink), style.Opacity(shown))
 	}
 }
 
@@ -157,7 +183,8 @@ func (a *app) flights(c *ui.Context, tr *netease.Track, k float32) {
 // two images fading into one another. Keep its pose alive even at rest, so a
 // pause or hover spring has the same history as the real cover's pose. At the
 // endpoint its caster, tilt and scaled shadow meet that original cover exactly.
-func (a *app) npFlightShadow(c *ui.Context, k float32) {
+func (a *app) npFlightShadow(k float32) {
+	c := ui.Current()
 	from, to, s := a.barSpot, a.npSpot, a.npCoverScale
 	if from.cover.W <= 0 || to.cover.W <= 0 || s <= 0 {
 		return
@@ -166,23 +193,32 @@ func (a *app) npFlightShadow(c *ui.Context, k float32) {
 	start := from.cover
 	start = ui.Rect{X: start.X + start.W*(1-1/s)/2, Y: start.Y + start.H*(1-1/s)/2, W: start.W / s, H: start.H / s}
 	r := lerpRect(start, to.cover, k)
-	shadow := ui.Box(c.Key("fly-cover-shadow")).Absolute().Left(r.X).Top(r.Y).Size(r.W, r.H).
-		Radius(lerp(from.radius/s, 14, k)).PassThrough().Opacity(b2f(a.npFlying())).
-		Shadow(0, 30, 60, -12, ui.RGBA(0, 0, 0, 0.55))
+	// TODO(mygo 1.0): .Left(r.X) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Top(r.Y) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Size(r.W) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(…), s.Height(…), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Radius(lerp(from.radius/s, 14, k)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Opacity(b2f(a.npFlying())) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Opacity(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	shadow := ui.Box().Key("fly-cover-shadow").Style(style.Position(style.Absolute), style.Left(r.X), style.Top(r.Y), style.Width(r.W), style.Height(r.H), style.Radius(lerp(from.radius/s, 14, k)), style.Opacity(b2f(a.npFlying())), style.Shadow(style.BoxShadow{X: 0, Y: 30, Blur: 60, Spread: -12, Color: style.RGBA(0, 0, 0, 0.55)})).PassThrough(true)
+
 	if a.spins() {
+		// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
 		shadow.Rotate(float32(math.Remainder(float64(a.spin.at(c.Now())), 360)) * (1 - k))
 	}
 	if tx, ty := to.tilt.X*k, to.tilt.Y*k; math.Abs(float64(tx))+math.Abs(float64(ty)) > 0.05 {
+		// TODO(mygo 1.0): 3D transforms are attributes in 1.0 (s.Perspective)
+		// TODO(mygo 1.0): 3D transforms are attributes in 1.0 (s.RotateY), with s.Perspective
+		// TODO(mygo 1.0): 3D transforms are attributes in 1.0 (s.RotateX), with s.Perspective
 		shadow.RotateX(tx).RotateY(ty).Perspective(900)
 	}
-	shadow.AnimatePose(ui.Pose{Scale: s}, ui.Animation{Spring: ui.SpringOptions{Duration: 600 * time.Millisecond, Bounce: 0.25}})
+	shadow.AnimatePose(style.Transform{Scale: s}, ui.Animation{Spring: ui.SpringOptions{Duration: 600 * time.Millisecond, Bounce: 0.25}})
 }
 
 // flyScrub draws the progress on its way at r, as a scrubber draws it,
 // choruses and all: they go with it from the player bar to Now Playing and
 // back, stretching as it does, rather than leave with the bar and show up
 // on Now Playing once it is there (#94).
-func (a *app) flyScrub(c *ui.Context, r ui.Rect, track, fill, smoke ui.Color, k, shown float32) {
+func (a *app) flyScrub(r ui.Rect, track, fill, smoke style.Color, k, shown float32) {
+	c := ui.Current()
 	track = flyScrubTrack(track, k)
 	pl, st := a.pl, &a.npScrub
 	dur := pl.Duration().Seconds()
@@ -195,7 +231,10 @@ func (a *app) flyScrub(c *ui.Context, r ui.Rect, track, fill, smoke ui.Color, k,
 	if a.settings.Smoke && pl.Playing() && !pl.Loading() {
 		smoking = 1
 	}
-	ui.Box(c.Key("fly-scrub")).Absolute().Left(r.X).Top(r.Y).Size(r.W, r.H).Opacity(shown).Draw(func(p *ui.Painter, b ui.Rect) {
+	// TODO(mygo 1.0): .Left(r.X) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Top(r.Y) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Size(r.W) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(…), s.Height(…), or the style s.Dynamic(func() s.Attr {…})
+	ui.Box().Key("fly-scrub").Style(style.Position(style.Absolute), style.Left(r.X), style.Top(r.Y), style.Width(r.W), style.Height(r.H), style.Opacity(shown)).Draw(func(p *ui.Painter, b ui.Rect) {
 		const thick = 4
 		y := b.Y + (b.H-thick)/2
 		head, cy := b.X+b.W*at, b.Y+b.H/2
@@ -234,7 +273,7 @@ func (a *app) flyScrub(c *ui.Context, r ui.Rect, track, fill, smoke ui.Color, k,
 // flyScrubTrack hands the gray track to the real scrubber before the flight
 // fades. Alpha-over must stay at a, not rise to a+a*(1-a) as both tracks show:
 // a*land + flight*(1-a*land) = a. The played fill keeps its original fade.
-func flyScrubTrack(track ui.Color, k float32) ui.Color {
+func flyScrubTrack(track style.Color, k float32) style.Color {
 	land := easeRange(k, 1-flightEnd, 1-flightTouch)
 	if land == 1 {
 		return track.Alpha(0)
@@ -257,7 +296,7 @@ func flyChorusIn(k, a float32) float32 {
 // about to land on it.
 func (a *app) flown(e ui.Element) {
 	if a.npFlying() {
-		e.Opacity(easeRange(a.npK, 1-flightEnd, 1-flightTouch))
+		e.Style(ui.LiveOpacity(easeRange(a.npK, 1-flightEnd, 1-flightTouch)))
 	}
 }
 
@@ -265,7 +304,7 @@ func (a *app) flown(e ui.Element) {
 // lifted off it, and until it is about to land on it again.
 func (a *app) lifted(e ui.Element) {
 	if a.npFlying() {
-		e.Opacity(1 - easeRange(a.npK, flightTouch, flightEnd))
+		e.Style(ui.LiveOpacity(1 - easeRange(a.npK, flightTouch, flightEnd)))
 	}
 }
 
@@ -287,7 +326,8 @@ func (a *app) pageMotion(page ui.Element) {
 		return
 	}
 	// With no exit: two pages showing through each other read as neither.
-	in := &ui.Motion{}
+	// TODO(mygo 1.0): motion is gone: an element enters and exits with the attributes s.Enter(…) and s.Exit(…), animated by ui.Animate(…) (see docs/ui/migration.md#animation)
+	in := &motion{}
 	// Under a cover flying to it, the page stays where the cover lands.
 	if a.motion == motionFull && a.flight.url == "" {
 		switch {
@@ -301,7 +341,8 @@ func (a *app) pageMotion(page ui.Element) {
 	}
 	// Its size follows the window and the comments' drawer at once: eased
 	// again, the page ran behind the drawer it makes room for.
-	page.Transition(ui.ElementTransition{Animation: &motionPage, Colors: true, Enter: in})
+	// TODO(mygo 1.0): an element's transition is the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…) in 1.0: as the old one, name Position, Size, Colors and Shadow where it named nothing, and give it Animation: ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.EaseOut} where it had no Duration (see docs/ui/migration.md#animation)
+	page.Style(appear(motionPage, true, in, nil)...)
 }
 
 // scalingBody holds what is in a dialog's panel. While the panel grows in,
@@ -310,14 +351,15 @@ func (a *app) pageMotion(page ui.Element) {
 // on the CPU at every frame, and opening the settings stuttered (#20). The
 // panel keeps its glass, which sees through as it goes. Flying out of what
 // opened it, the content shows once the glass has come some way.
-func (a *app) scalingBody(c *ui.Context, fn func()) {
-	body := ui.Column(c.Key("scaling-body")).Grow(1).MinHeight(0).AlignItems(ui.Stretch)
+func (a *app) scalingBody(fn func()) {
+	body := ui.Column().Key("scaling-body").Style(style.Grow(1), style.MinHeight(0), style.Align(style.Stretch))
 	if a.dialogScaling {
 		body.Cache()
 	}
 	if a.dialogFlying {
 		if f := smoothstep(0.15, 0.6, a.dialogFlyK); f < 1 {
-			body.Opacity(f)
+			// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
+			body.Style(ui.LiveOpacity(f))
 		}
 	}
 	body.Children(fn)
@@ -328,34 +370,35 @@ func (a *app) scalingBody(c *ui.Context, fn func()) {
 // so a dialog's Enter and Exit never show: it moves by hand. The backdrop fades
 // by its color, dim at most, not its opacity: that would take the panel with
 // it, whose glass would see nothing through it until the last frame.
-func (a *app) dialog(c *ui.Context, key string, dim float32, open *bool, fn func(panel ui.Element)) {
-	a.dialogProgress(c, key, dim, open, func(panel ui.Element, _ float32, _ bool) { fn(panel) })
+func (a *app) dialog(key string, dim float32, open *bool, fn func(panel ui.Element)) {
+	a.dialogProgress(key, dim, open, func(panel ui.Element, _ float32, _ bool) { fn(panel) })
 }
 
 // Progress belongs to the same channel that paints the dialog. The result
 // reports whether the panel was built, including during its exit. A dialog
 // opened from a control (growFrom with its key) flies out of it, its glass
 // growing as it goes, and back into it as it closes.
-func (a *app) dialogProgress(c *ui.Context, key string, dim float32, open *bool, fn func(panel ui.Element, progress float32, dismissed bool)) bool {
+func (a *app) dialogProgress(key string, dim float32, open *bool, fn func(panel ui.Element, progress float32, dismissed bool)) bool {
 	from, fromR, fly := a.growSource(key, *open)
 	fly = fly && a.motion == motionFull
 	var k float32
 	if fly {
 		if g := a.growKeep(key); *open && !g.laid {
-			k = a.growHold(c, key)
+			k = a.growHold(key)
 		} else {
-			k = a.growK(c, key, *open, growOpen)
+			k = a.growK(key, *open, growOpen)
 		}
 	} else {
-		k = a.paneProgress(c, key, *open, a.growKeep(key).edge)
+		k = a.paneProgress(key, *open, a.growKeep(key).edge)
 	}
 	if k <= 0 && !*open || fly && k <= growGone && !*open {
 		return false
 	}
 	a.dialogsUp++
 	shown := true
-	ui.DialogBase(c.Key(key), &shown, func(backdrop, panel ui.Element) {
-		backdrop.Background(ui.RGBA(0, 0, 0, dim*clamp01(k)))
+	// TODO(mygo 1.0): ui.DialogBase takes a signal in 1.0, not a pointer: keep shown in a *ui.Signal and pass it
+	ui.DialogBase(&shown, func(backdrop, panel ui.Element) {
+		backdrop.Background(style.RGBA(0, 0, 0, dim*clamp01(k)))
 		a.dialogScaling = k < 1 && a.motion == motionFull || fly && (k < 0.999 || k > 1.001)
 		a.dialogFlying, a.dialogFlyK = fly, k
 		fn(panel, clamp01(k), !shown)
@@ -368,7 +411,8 @@ func (a *app) dialogProgress(c *ui.Context, key string, dim float32, open *bool,
 		} else {
 			a.stylePaneProgress(panel, k)
 		}
-	})
+	}).Key(key)
+
 	if !shown {
 		*open = false
 	}
@@ -383,7 +427,7 @@ func (a *app) dialogProgress(c *ui.Context, key string, dim float32, open *bool,
 func flyPanel(panel ui.Element, from ui.Rect, fromR, k float32, open bool) {
 	full := panel.LayoutBounds()
 	if full.W <= 0 || full.H <= 0 {
-		panel.Opacity(0)
+		panel.Style(ui.LiveOpacity(0))
 		return
 	}
 	if k >= 1 && k < 1.0005 {
@@ -407,17 +451,19 @@ func flyPanel(panel ui.Element, from ui.Rect, fromR, k float32, open bool) {
 		f = 0.35 + 0.65*f
 	}
 	if f < 1 {
-		panel.Opacity(f)
+		panel.Style(ui.LiveOpacity(f))
 	}
 }
 
-func (a *app) paneProgress(c *ui.Context, key string, open bool, again ...bool) float32 {
-	stage := ui.Box(c.Key(key+"-stage")).Absolute().Size(0, 0).PassThrough()
+func (a *app) paneProgress(key string, open bool, again ...bool) float32 {
+	stage := ui.Box().Key(key+"-stage").Style(style.Position(style.Absolute), style.Width(0), style.Height(0)).PassThrough(true)
 	if len(again) > 0 && again[0] {
+		// TODO(mygo 1.0): animations keyed on an element are gone: Jump, Velocity and Settled are methods of the *ui.Animated made once (see docs/ui/migration.md#animation)
 		stage.Jump("in", 0) // opening again, from closed, not where it was left
 	}
 	k := b2f(open)
 	if a.motion != motionOff {
+		// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
 		k = clamp01(stage.AnimateTo("in", k, motionPane))
 	}
 	return k
@@ -425,7 +471,7 @@ func (a *app) paneProgress(c *ui.Context, key string, open bool, again ...bool) 
 
 func (a *app) stylePaneProgress(panel ui.Element, k float32) {
 	if k < 1 {
-		panel.Opacity(k)
+		panel.Style(ui.LiveOpacity(k))
 		if a.motion == motionFull {
 			s := lerp(0.92, 1, k)
 			panel.Scale(s, s)
@@ -455,7 +501,8 @@ type cardOrigin struct {
 }
 
 // flyFrom sends a cover from its card, at from, to the page about to open.
-func (a *app) flyFrom(c *ui.Context, url string, from ui.Rect, radius float32) {
+func (a *app) flyFrom(url string, from ui.Rect, radius float32) {
+	c := ui.Current()
 	a.cameFrom = cardOrigin{route: a.route, url: url, y: a.pageScroll.Y, radius: radius}
 	if a.motion == motionFull {
 		a.flight = coverFlight{url: url, from: from, rFrom: radius, asked: c.Now()}
@@ -476,9 +523,9 @@ func (a *app) flyBack(r route) {
 }
 
 // landBack gives a cover going back its card, e, the card of url.
-func (a *app) landBack(c *ui.Context, e ui.Element, url string) {
+func (a *app) landBack(e ui.Element, url string) {
 	if a.flight.back && a.flight.url == url {
-		a.landCover(c, e)
+		a.landCover(e)
 	}
 }
 
@@ -504,7 +551,8 @@ func (a *app) heldCover() string {
 
 // landCover gives the flight of a cover, if there is one, where it lands: e,
 // wherever e is by now, which it hides until it has.
-func (a *app) landCover(c *ui.Context, e ui.Element) {
+func (a *app) landCover(e ui.Element) {
+	c := ui.Current()
 	f := &a.flight
 	if f.url == "" {
 		return
@@ -516,16 +564,18 @@ func (a *app) landCover(c *ui.Context, e ui.Element) {
 		f.to = to
 	}
 	f.here = true
-	e.Opacity(0)
+	e.Style(ui.LiveOpacity(0))
 }
 
 // coverFlightView draws the cover on its way, if one is. It draws the frame
 // it lands on too, which still hides what it lands on.
-func (a *app) coverFlightView(c *ui.Context) {
+func (a *app) coverFlightView() {
+	c := ui.Current()
 	f := &a.flight
 	if f.url == "" {
 		return
 	}
+	// TODO(mygo 1.0): c.AnimationFrame is gone: an animated value (ui.NewAnimated, ui.Spring) or ui.OnFrame asks for frames while it moves; in a Draw, p.RepaintNext()
 	c.AnimationFrame()
 	now := c.Now()
 	if f.asked.IsZero() {
@@ -551,14 +601,19 @@ func (a *app) coverFlightView(c *ui.Context) {
 		r = f.from
 	}
 	corner := lerp(or14(f.rFrom), or14(f.rTo), k)
-	ui.Box(c.Key("cover-flight")).Absolute().Left(r.X).Top(r.Y).Size(r.W, r.H).Radius(corner).PassThrough().Opacity(shown).
-		Shadow(0, lerp(12, 18, k), lerp(28, 40, k), lerp(-6, -10, k), a.pal.cardShade).Children(func() {
-		bmp := bitmap(a.art.get(netease.Sized(f.url, 600), false))
-		if bmp == nil {
-			bmp = bitmap(a.art.peek(netease.Sized(f.url, 400)))
-		}
-		artImage(c, bmp, corner, 1)
-	})
+	// TODO(mygo 1.0): .Left(r.X) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Top(r.Y) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Size(r.W) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(…), s.Height(…), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Radius(corner) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Shadow(a.pal.cardShade) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Shadow(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Box().Key("cover-flight").Style(style.Position(style.Absolute), style.Left(r.X), style.Top(r.Y), style.Width(r.W), style.Height(r.H), style.Radius(corner), style.Opacity(shown), style.Shadow(style.BoxShadow{X: 0, Y: lerp(12, 18, k), Blur: lerp(28, 40, k), Spread: lerp(-6, -10, k), Color: a.pal.cardShade})).PassThrough(true).
+		Children(func() {
+			bmp := bitmap(a.art.get(netease.Sized(f.url, 600), false))
+			if bmp == nil {
+				bmp = bitmap(a.art.peek(netease.Sized(f.url, 400)))
+			}
+			artImage(bmp, corner, 1)
+		})
 	if done {
 		*f = coverFlight{}
 	}
@@ -605,27 +660,29 @@ func (a *app) spins() bool { return a.settings.BarSpin && a.motion == motionFull
 // barDisc is the cover in the bar as a record, which turns as music plays and
 // coasts to a stop as it pauses. It is drawn alone, a few times a second, for
 // nothing else to be painted for it.
-func (a *app) barDisc(c *ui.Context, tr *netease.Track, size float32, frame time.Duration) ui.Element {
+func (a *app) barDisc(tr *netease.Track, size float32, frame time.Duration) ui.Element {
+	c := ui.Current()
 	s, now, playing := &a.spin, c.Now(), a.pl.Playing()
 	if playing != s.on {
 		s.angle, s.since, s.on = s.at(now), now, playing
 	}
 	bmp := bitmap(a.art.get(netease.Sized(tr.Album.PicURL, 120), false))
-	box := ui.Box(c.Key(tr.ID)).Size(size, size).Radius(999)
+	box := ui.Box().Key(tr.ID).Style(style.Width(size), style.Height(size), style.Radius(999))
 	in := artIn(box, bmp)
 	if in < 1 {
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		box.Background(a.pal.hover)
 	}
 	box.Draw(func(p *ui.Painter, r ui.Rect) {
 		now := p.Now()
 		if s.on || now.Sub(s.since) < time.Duration(4*discCoast*float64(time.Second)) {
-			p.After(frame)
+			p.RepaintAfter(frame)
 		}
 		if bmp == nil {
 			return
 		}
 		p.Clip(r, r.W/2, func() {
-			p.Transform(ui.Rotation(s.at(now)), r.X+r.W/2, r.Y+r.H/2, func() {
+			p.Transform(ui.Rotation(s.at(now)).Around(r.X+r.W/2, r.Y+r.H/2), func() {
 				p.ImageRegion(bmp, ui.Rect{}, r, ui.ImageOptions{Tint: white.Alpha(in)})
 			})
 		})
@@ -635,18 +692,19 @@ func (a *app) barDisc(c *ui.Context, tr *netease.Track, size float32, frame time
 
 // pageCover fills a page's header with its cover: the card's, which a cover
 // flying here shows, holds its place until the larger one comes in over it.
-func (a *app) pageCover(c *ui.Context, url string) {
+func (a *app) pageCover(url string) {
 	big, small := bitmap(a.art.get(netease.Sized(url, 600), false)), bitmap(a.art.peek(netease.Sized(url, 400)))
-	box := ui.Box(c).Absolute().Top(0).Left(0).Right(0).Bottom(0).Radius(14)
+	box := ui.Box().Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0), style.Radius(14))
 	in := artIn(box, big)
 	if in < 1 && small == nil {
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		box.Background(a.pal.hover)
 	}
 	box.Children(func() {
 		if in < 1 {
-			artImage(c, small, 14, 1)
+			artImage(small, 14, 1)
 		}
-		artImage(c, big, 14, in)
+		artImage(big, 14, in)
 	})
 }
 
@@ -654,13 +712,12 @@ func (a *app) pageCover(c *ui.Context, url string) {
 type navPillMatch struct{}
 
 // navRowContent keeps row content above the flat selection tint.
-func (a *app) navRowContent(c *ui.Context, button ui.Element, selected bool, padding float32, content func()) {
-	button.AlignSelf(ui.Stretch).Children(func() {
+func (a *app) navRowContent(button ui.Element, selected bool, padding float32, content func()) {
+	button.AlignSelf(style.Stretch).Children(func() {
 		if selected {
-			a.navPill(c)
+			a.navPill()
 		}
-		ui.Row(c.Key("nav-content")).Absolute().Top(0).Left(0).Right(0).Bottom(0).
-			PaddingX(padding).Gap(10).AlignItems(ui.Center).PassThrough().Children(content)
+		ui.Row().Key("nav-content").Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0), style.Padding(0, padding, 0, padding), style.Gap(10), style.Align(style.Center)).PassThrough(true).Children(content)
 	})
 }
 
@@ -674,28 +731,31 @@ func navMotion(level int) ui.Animation {
 }
 
 // navPill is that pill, which slides from the page chosen before.
-func (a *app) navPill(c *ui.Context) {
+func (a *app) navPill() {
 	alpha := float32(0.12)
 	if a.pal.dark {
 		alpha = 0.16
 	}
-	pill := ui.Box(c.Key("nav-pill")).Absolute().Top(0).Left(0).Right(0).Bottom(0).Radius(8).PassThrough().Background(a.pal.accent.Alpha(alpha))
+	// TODO(mygo 1.0): .Background(a.pal.accent.Alpha(alpha)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	pill := ui.Box().Key("nav-pill").Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0), style.Radius(8), style.Background(a.pal.accent.Alpha(alpha))).PassThrough(true)
 	if a.motion == motionFull {
 		anim := navMotion(a.motion)
+		// TODO(mygo 1.0): transitions are the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…), in 1.0
+		// TODO(mygo 1.0): an element's transition is the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…) in 1.0: as the old one, name Position, Size, Colors and Shadow where it named nothing, and give it Animation: ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.EaseOut} where it had no Duration (see docs/ui/migration.md#animation)
 		pill.Transition(ui.ElementTransition{Animation: &anim, Match: navPillMatch{}})
 	}
 }
 
 // coverAccent is the accent the cover playing gives, if it gives one: a
 // color of its hue, as rich as an accent needs to be.
-func (a *app) coverAccent() (ui.Color, bool) {
+func (a *app) coverAccent() (style.Color, bool) {
 	art := a.npArt
 	if art == nil || art.failed {
-		return ui.Color{}, false
+		return style.Color{}, false
 	}
 	h, s, _ := hsv(float64(art.tint.R)/255, float64(art.tint.G)/255, float64(art.tint.B)/255)
 	if s < 0.12 {
-		return ui.Color{}, false
+		return style.Color{}, false
 	}
 	return hsvColor(h, min(max(s, 0.5), 0.8), 0.8), true
 }
@@ -717,7 +777,7 @@ func (a *app) followCover() {
 // sidebarColor is the color of the sidebar: the theme's own. It used to take
 // a little of the cover playing, which tinted the sidebar with whatever was
 // on, so that it changed color with every song.
-func (a *app) sidebarColor() ui.Color {
+func (a *app) sidebarColor() style.Color {
 	return a.pal.sidebar
 }
 

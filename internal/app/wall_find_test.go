@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"netease-music-mygo/internal/netease"
@@ -162,7 +163,7 @@ func TestWallFindFrames(t *testing.T) {
 	for _, width := range []int{1100, 1600} {
 		a, tt := wallApp(t, 300, 40)
 		tt.SetSize(width, 800)
-		colors := []ui.Color{ui.RGB(220, 120, 160), ui.RGB(90, 140, 220), ui.RGB(240, 200, 110), ui.RGB(120, 200, 170), ui.RGB(170, 120, 230)}
+		colors := []style.Color{style.RGB(220, 120, 160), style.RGB(90, 140, 220), style.RGB(240, 200, 110), style.RGB(120, 200, 170), style.RGB(170, 120, 230)}
 		q := a.pl.Queue()
 		for i := range q {
 			url := fmt.Sprintf("art%d", i)

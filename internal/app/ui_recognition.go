@@ -8,6 +8,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"netease-music-mygo/internal/netease"
@@ -39,11 +40,13 @@ var recognizeSong = recognition.Recognize
 // before them and the asks.
 const recognitionLimit = 45 * time.Second
 
-func (a *app) songRecognitionButton(c *ui.Context, field ui.Element) {
+func (a *app) songRecognitionButton(field ui.Element) {
 	if recognition.Available {
 		// Its tip goes after the field, whose popup opens below it.
-		iconButton(c.Key("song-recognition"), iconRecognition, 15, a.pal.muted, "听歌识曲").Size(24, 28).
-			TooltipAt("听歌识曲", field, ui.AnchorEnd, ui.AnchorStart).OnClick(func() {
+		// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
+		// TODO(mygo 1.0): .TooltipAt is not in 1.0: see docs/ui/migration.md
+		iconButton(iconRecognition, 15, a.pal.muted, "听歌识曲").Style(style.Width(24), style.Height(28)).
+			TooltipAt("听歌识曲", field, style.AnchorEnd, style.AnchorStart).OnClick(func() {
 			a.openSongRecognition()
 			a.startSongRecognition()
 		})
@@ -219,58 +222,68 @@ func recognizedTracks(ctx context.Context, results []recognition.Result) []netea
 
 // recognizedRow is a song found: its cover and name go to its album, its
 // artists to theirs. when is when it was, for a record.
-func (a *app) recognizedRow(c *ui.Context, order int, result recognition.Result, when string, ink paneInk) {
+func (a *app) recognizedRow(order int, result recognition.Result, when string, ink paneInk) {
+	c := ui.Current()
 	track := result.Track
 	playable := track.Playable()
-	row := ui.Row(c.Key(track.ID)).AlignItems(ui.Center).Gap(10)
+	row := ui.Row().Key(track.ID).Style(style.Align(style.Center), style.Gap(10))
 	anim := motionLand
 	anim.Delay = time.Duration(min(order, 6)) * 40 * time.Millisecond
-	a.enterAfterPaint(row, ui.Pose{Fade: 1, Y: 4}, anim)
+	// TODO(mygo 1.0): style.Transform has no Fade: fade with s.Opacity(1 - fade) (Fade 1 was left out)
+	a.enterAfterPaint(row, style.Transform{Y: 4}, anim)
 	row.Children(func() {
 		album := track.Album.ID != 0
-		cover := ui.ButtonBase(c.Key("album-cover")).Size(40, 40).Radius(8).FocusRing(false).Label("查看专辑 " + track.Album.Name).Disabled(!album)
-		cover.Children(func() { a.coverBox(c, "cover", track.Album.PicURL, 96, 40, 8) })
+		cover := ui.ButtonBase().Key("album-cover").Style(style.Width(40), style.Height(40), style.Radius(8)).FocusRing(false).Label("查看专辑 " + track.Album.Name).Disabled(!album)
+		cover.Children(func() { a.coverBox("cover", track.Album.PicURL, 96, 40, 8) })
 		if album {
 			cover.Tooltip("查看专辑：" + track.Album.Name)
 			a.pressPose(cover, 0.97)
 			cover.OnClick(func() { a.openPage(route{page: pageAlbum, id: track.Album.ID}) })
 		}
-		words := ui.Column(c).Grow(1).MinWidth(0).Gap(2)
+		words := ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(2))
 		if !playable {
-			cover.Opacity(0.42)
-			words.Opacity(0.42)
+			// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
+			cover.Style(ui.LiveOpacity(0.42))
+			// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
+			words.Style(ui.LiveOpacity(0.42))
 		}
 		words.Children(func() {
 			// In a row, the link is as wide as its words.
-			ui.Row(c.Key("title")).MinWidth(0).Children(func() {
-				ui.RichText(c).SingleLine().FontSize(14).FontWeight(600).Shrink(1).MinWidth(0).Children(func() {
+			ui.Row().Key("title").Style(style.MinWidth(0)).Children(func() {
+				ui.RichText(func() {
 					if album {
-						a.link(c.Key("name"), track.Name, ink.text, a.pal.accent, route{page: pageAlbum, id: track.Album.ID})
+						// TODO(mygo 1.0): link no longer takes a context: give the key to the element it makes with .Key
+						a.link(track.Name, ink.text, a.pal.accent, route{page: pageAlbum, id: track.Album.ID})
 					} else {
-						ui.Text(c, track.Name)
+						ui.Text(track.Name)
 					}
-				})
+				}).Style(style.SingleLine(true), style.FontSize(14), style.FontWeight(600), style.Shrink(1), style.MinWidth(0))
 			})
-			ui.Row(c.Key("by")).Gap(6).AlignItems(ui.Center).MinWidth(0).Children(func() {
+			ui.Row().Key("by").Style(style.Gap(6), style.Align(style.Center), style.MinWidth(0)).Children(func() {
 				if track.Explicit() {
-					explicitBadge(c, ink.muted, a.pal.bg, 13)
+					explicitBadge(ink.muted, a.pal.bg, 13)
 				}
 				if !playable {
-					ui.Text(c, "VIP").FontSize(9).FontWeight(800).TextColor(a.pal.accent).Padding(0, 4).Radius(3).Border(1, a.pal.accent.Alpha(0.6))
+					// TODO(mygo 1.0): .TextColor(a.pal.accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					// TODO(mygo 1.0): .Border(a.pal.accent.Alpha(0.6)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderWidth(…), s.BorderColor(…), or the style s.Dynamic(func() s.Attr {…})
+					ui.Text("VIP").Style(style.FontSize(9), style.FontWeight(800), style.TextColor(a.pal.accent), style.Padding(0, 4), style.Radius(3), style.BorderWidth(1), style.BorderColor(a.pal.accent.Alpha(0.6)))
 				}
-				a.artistLinks(c, &track, ink.muted, ink.text).FontSize(12).SingleLine().Shrink(1).MinWidth(0)
+				a.artistLinks(&track, ink.muted, ink.text).Style(style.FontSize(12), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
 			})
 		})
 		label := "播放 " + track.Name
 		if when != "" {
-			ui.Text(c.Key("when"), when).FontSize(12).FontFeatures("tnum").TextColor(ink.muted)
+			// TODO(mygo 1.0): .TextColor(ink.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(when).Key("when").Style(style.FontSize(12), style.FontFeatures("tnum"), style.TextColor(ink.muted))
 		}
 		if pos, ok := result.Position(time.Now()); ok {
 			// Where the song has got to since it was heard, counting on.
 			at := clock(pos)
-			ui.Text(c.Key("match-time"), at).FontSize(12).FontFeatures("tnum").TextColor(ink.muted)
+			// TODO(mygo 1.0): .TextColor(ink.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(at).Key("match-time").Style(style.FontSize(12), style.FontFeatures("tnum"), style.TextColor(ink.muted))
 			label = "从 " + at + " 播放 " + track.Name
 			if !result.HeardAt.IsZero() {
+				// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
 				c.After(time.Second)
 			}
 		}
@@ -278,11 +291,13 @@ func (a *app) recognizedRow(c *ui.Context, order int, result recognition.Result,
 		if !playable {
 			color = ink.muted
 		}
-		iconButton(c.Key("play"), iconPlay, 16, color, label).Tooltip(label).OnClick(func() { a.playRecognized(result) })
-		more := iconButton(c.Key("more"), iconMore, 16, ink.muted, "更多操作 "+track.Name).Tooltip("更多")
-		if more.Clicked() {
+		// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
+		iconButton(iconPlay, 16, color, label).Tooltip(label).OnClick(func() { a.playRecognized(result) })
+		// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
+		more := iconButton(iconMore, 16, ink.muted, "更多操作 "+track.Name).Tooltip("更多")
+		more.OnClick(func() {
 			a.menuBelow(more, false, a.songActions(&track, 0), a.songHead(&track))
-		}
+		})
 	})
 }
 
@@ -307,14 +322,16 @@ func (a *app) playRecognized(result recognition.Result) {
 
 // easedHeight builds a part of a dialog that grows and shrinks to what build
 // puts in it, rather than jumping.
-func (a *app) easedHeight(c *ui.Context, key string, build func()) {
-	box := ui.Column(c.Key(key)).Shrink(0).Clip()
+func (a *app) easedHeight(key string, build func()) {
+	box := ui.Column().Key(key).Style(style.NoShrink(true), style.Overflow(style.Clip))
 	var inner ui.Element
 	box.Children(func() {
-		inner = ui.Column(c.Key("inner")).Shrink(0)
+		inner = ui.Column().Key("inner").Style(style.NoShrink(true))
 		inner.Children(build)
 	})
 	if h := inner.LayoutBounds().H; h > 0 && a.motion > motionOff {
+		// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
 		box.Height(box.AnimateTo("height", h, motionPane))
 	}
 }
@@ -369,13 +386,13 @@ func (m *levelMeter) step(now time.Time, level float32) {
 
 // recognitionMeter shows what is being heard moving past, for the listener
 // to see that something is. With motion off the words alone say it.
-func (a *app) recognitionMeter(c *ui.Context) {
+func (a *app) recognitionMeter() {
 	if a.motion == motionOff {
 		return
 	}
 	s := &a.songRecognition
 	color := a.pal.accent
-	ui.Box(c.Key("meter")).Height(36).Draw(func(p *ui.Painter, r ui.Rect) {
+	ui.Box().Key("meter").Style(style.Height(36)).Draw(func(p *ui.Painter, r ui.Rect) {
 		if s.level == nil {
 			return
 		}
@@ -399,57 +416,65 @@ func (a *app) recognitionMeter(c *ui.Context) {
 	})
 }
 
-func (a *app) songRecognitionDialog(c *ui.Context) {
+func (a *app) songRecognitionDialog() {
+	c := ui.Current()
 	if !recognition.Available {
 		return
 	}
 	s := &a.songRecognition
-	a.dialog(c, "recognition", 0.25, &s.open, func(panel ui.Element) {
+	a.dialog("recognition", 0.25, &s.open, func(panel ui.Element) {
 		ink := a.inkOn(false)
+		// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
 		width, _ := c.Size()
 		a.dialogPane(panel.Width(min(460, width-32)).Clip().TextColor(ink.text).Label("听歌识曲"), 26, false)
 		panel.Children(func() {
 			if a.recognized.open {
-				dialogHeader(c, ink, "识曲记录", "只保存在这台电脑上，最多 50 首。", a.closeSongRecognition)
-				a.easedHeight(c, "recognition-body", func() { a.recognizedList(c, ink) })
-				dialogFooter(c, func() { a.recognizedFooter(c, ink) })
+				dialogHeader(ink, "识曲记录", "只保存在这台电脑上，最多 50 首。", a.closeSongRecognition)
+				a.easedHeight("recognition-body", func() { a.recognizedList(ink) })
+				dialogFooter(func() { a.recognizedFooter(ink) })
 				return
 			}
-			dialogHeader(c, ink, "听歌识曲", "边听边认，最多 15 秒。只发送音频指纹给网易云。", a.closeSongRecognition)
-			a.easedHeight(c, "recognition-body", func() {
-				ui.Row(c.Key("source")).Padding(0, 28, 12, 28).Children(func() {
+			dialogHeader(ink, "听歌识曲", "边听边认，最多 15 秒。只发送音频指纹给网易云。", a.closeSongRecognition)
+			a.easedHeight("recognition-body", func() {
+				ui.Row().Key("source").Style(style.Padding(0, 28, 12, 28)).Children(func() {
 					at := 0
 					if a.settings.RecognizeMic {
 						at = 1
 					}
-					a.segmentedControl(c.Key("recognition-source"), &at, []string{"系统声音", "麦克风"}, true, func(i int) { a.setRecognitionSource(i == 1) })
+					// TODO(mygo 1.0): segmentedControl no longer takes a context: give the key to the element it makes with .Key
+					a.segmentedControl(&at, []string{"系统声音", "麦克风"}, true, func(i int) { a.setRecognitionSource(i == 1) })
 				})
-				ui.Column(c.Key("results")).Padding(4, 28, 4, 28).Gap(8).MinHeight(72).Justify(ui.Center).Children(func() {
+				ui.Column().Key("results").Style(style.Padding(4, 28, 4, 28), style.Gap(8), style.MinHeight(72), style.Justify(style.Center)).Children(func() {
 					if s.cancel != nil {
-						a.recognitionMeter(c)
+						a.recognitionMeter()
 					}
+					// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 					if status := a.recognitionWords(); status != "" {
-						ui.Text(c.Key("status"), status).FontSize(13).TextColor(ink.muted).LineHeight(1.5)
+						// TODO(mygo 1.0): .TextColor(ink.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+						ui.Text(status).Key("status").Style(style.FontSize(13), style.TextColor(ink.muted), style.LineHeight(1.5))
 					}
 					for i, result := range s.results {
-						a.recognizedRow(c, i, result, "", ink)
+						a.recognizedRow(i, result, "", ink)
 					}
 				})
 			})
-			dialogFooter(c, func() {
-				a.footText(c.Key("records"), "识曲记录", ink.muted, ink).OnClick(func() {
+			dialogFooter(func() {
+				// TODO(mygo 1.0): footText no longer takes a context: give the key to the element it makes with .Key
+				a.footText("识曲记录", ink.muted, ink).OnClick(func() {
 					a.cancelSongRecognition()
 					a.recognized.open = true
 				})
-				ui.Spacer(c)
+				ui.Spacer()
 				if s.cancel != nil {
-					fillButton(c.Key("cancel"), "取消识别", nil, ink.hover, ink.text, !s.open).OnClick(a.cancelSongRecognition)
+					// TODO(mygo 1.0): fillButton no longer takes a context: give the key to the element it makes with .Key
+					fillButton("取消识别", nil, ink.hover, ink.text, !s.open).OnClick(a.cancelSongRecognition)
 				} else {
 					label := "开始识曲"
 					if s.status != "" || len(s.results) != 0 {
 						label = "再识别一次"
 					}
-					primaryButton(c.Key("start"), label, iconRecognition, a.pal, !s.open).OnClick(a.startSongRecognition)
+					// TODO(mygo 1.0): primaryButton no longer takes a context: give the key to the element it makes with .Key
+					primaryButton(label, iconRecognition, a.pal, !s.open).OnClick(a.startSongRecognition)
 				}
 			})
 		})

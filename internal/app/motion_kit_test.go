@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"netease-music-mygo/internal/netease"
@@ -145,9 +146,10 @@ func TestSettingsFlyFromTheGear(t *testing.T) {
 func TestEnterAfterPaint(t *testing.T) {
 	a := newTestApp()
 	a.motion = motionFull
-	tt := ui.NewTester(func(c *ui.Context) {
-		box := ui.Box(c.Key("in")).Size(100, 100).Background(ui.RGB(255, 0, 0))
-		a.enterAfterPaint(box, ui.Pose{Fade: 1, Y: 6}, motionPush)
+	tt := ui.NewTester(func() {
+		box := ui.Box().Key("in").Style(style.Width(100), style.Height(100), style.Background(style.RGB(255, 0, 0)))
+		// TODO(mygo 1.0): style.Transform has no Fade: fade with s.Opacity(1 - fade) (Fade 1 was left out)
+		a.enterAfterPaint(box, style.Transform{Y: 6}, motionPush)
 	}, 200, 200)
 	tt.Frame()
 	if px := tt.Image().RGBAAt(50, 50); px.G < 200 {
@@ -166,12 +168,12 @@ func TestLoadedInFollowsTheSkeleton(t *testing.T) {
 	a.motion = motionFull
 	a.route = route{page: pagePlaylist, id: 1}
 	shown := false
-	tt := ui.NewTester(func(c *ui.Context) {
+	tt := ui.NewTester(func() {
 		if !shown {
 			a.sawSkeleton()
 			return
 		}
-		box := ui.Box(c.Key("head")).Size(100, 100).Background(ui.RGB(255, 0, 0))
+		box := ui.Box().Key("head").Style(style.Width(100), style.Height(100), style.Background(style.RGB(255, 0, 0)))
 		a.loadedIn(box, 0)
 	}, 200, 200)
 	tt.Frame()
@@ -181,8 +183,8 @@ func TestLoadedInFollowsTheSkeleton(t *testing.T) {
 		t.Errorf("after a skeleton, the content shows at once: %v", px)
 	}
 	a.route = route{page: pagePlaylist, id: 2}
-	tt2 := ui.NewTester(func(c *ui.Context) {
-		box := ui.Box(c.Key("head")).Size(100, 100).Background(ui.RGB(255, 0, 0))
+	tt2 := ui.NewTester(func() {
+		box := ui.Box().Key("head").Style(style.Width(100), style.Height(100), style.Background(style.RGB(255, 0, 0)))
 		a.loadedIn(box, 0)
 	}, 200, 200)
 	tt2.Frame()
@@ -196,9 +198,9 @@ func TestMenuHeld(t *testing.T) {
 	a := newTestApp()
 	var rowID uint64
 	var heldRow, heldOther bool
-	tt := ui.NewTester(func(c *ui.Context) {
-		row := ui.Box(c.Key("row")).Size(100, 40)
-		other := ui.Box(c.Key("other")).Size(100, 40)
+	tt := ui.NewTester(func() {
+		row := ui.Box().Key("row").Style(style.Width(100), style.Height(40))
+		other := ui.Box().Key("other").Style(style.Width(100), style.Height(40))
 		rowID = row.ID()
 		heldRow, heldOther = a.menuHeld(row), a.menuHeld(other)
 	}, 200, 200)
@@ -282,11 +284,12 @@ func TestSelectGrowsWhereItShowsAndGoesBack(t *testing.T) {
 	a.settings = defaultSettings()
 	chosen := "标准"
 	options := []string{"标准", "较高", "极高", "无损"}
-	tt := ui.NewTester(func(c *ui.Context) {
+	tt := ui.NewTester(func() {
 		a.mk.frame++
-		a.motion = a.motionLevel(c)
-		ui.Column(c).Width(400).Height(400).Justify(ui.End).Padding(10, 10, 90, 10).Children(func() {
-			a.paneSelect(c.Key("q"), "音质", &chosen, options)
+		a.motion = a.motionLevel()
+		ui.Column().Style(style.Width(400), style.Height(400), style.Justify(style.End), style.Padding(10, 10, 90, 10)).Children(func() {
+			// TODO(mygo 1.0): paneSelect no longer takes a context: give the key to the element it makes with .Key
+			a.paneSelect("音质", &chosen, options)
 		})
 	}, 400, 400)
 	tt.Frame()
@@ -355,11 +358,12 @@ func TestSelectLensLandsWithTheHighlight(t *testing.T) {
 	a.settings = defaultSettings()
 	chosen := "标准"
 	options := []string{"标准", "较高", "极高", "无损"}
-	tt := ui.NewTester(func(c *ui.Context) {
+	tt := ui.NewTester(func() {
 		a.mk.frame++
-		a.motion = a.motionLevel(c)
-		ui.Column(c).Width(400).Height(400).Padding(10).Children(func() {
-			a.paneSelect(c.Key("q"), "音质", &chosen, options)
+		a.motion = a.motionLevel()
+		ui.Column().Style(style.Width(400), style.Height(400), style.Padding(10)).Children(func() {
+			// TODO(mygo 1.0): paneSelect no longer takes a context: give the key to the element it makes with .Key
+			a.paneSelect("音质", &chosen, options)
 		})
 	}, 400, 400)
 	tt.Frame()
@@ -392,11 +396,12 @@ func TestSelectHighlightShowsAtRest(t *testing.T) {
 	a.settings = defaultSettings()
 	chosen := "标准"
 	options := []string{"标准", "较高", "极高", "无损"}
-	tt := ui.NewTester(func(c *ui.Context) {
+	tt := ui.NewTester(func() {
 		a.mk.frame++
-		a.motion = a.motionLevel(c)
-		ui.Column(c).Width(400).Height(400).Padding(10).Children(func() {
-			a.paneSelect(c.Key("q"), "音质", &chosen, options)
+		a.motion = a.motionLevel()
+		ui.Column().Style(style.Width(400), style.Height(400), style.Padding(10)).Children(func() {
+			// TODO(mygo 1.0): paneSelect no longer takes a context: give the key to the element it makes with .Key
+			a.paneSelect("音质", &chosen, options)
 		})
 	}, 400, 400)
 	tt.Frame()

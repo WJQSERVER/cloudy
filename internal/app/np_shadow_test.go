@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"netease-music-mygo/internal/netease"
@@ -34,14 +35,15 @@ func shadowCover(playing bool) (*app, *ui.Tester, *float32) {
 	}
 	a.barSpot = flightSpot{cover: ui.Rect{X: 100, Y: 610, W: 48, H: 48}, radius: 24}
 	k := float32(1)
-	tt := ui.NewTester(func(c *ui.Context) {
+	tt := ui.NewTester(func() {
+		c := ui.Current()
 		a.pal = paletteFor(c.Theme())
 		a.npK = k
-		ui.Box(c).Fill().Background(ui.RGB(192, 192, 192)).Children(func() {
-			ui.Box(c.Key("target")).Absolute().Left(250).Top(90).Size(360, 360).Children(func() {
-				a.npCover(c, a.pl.Current(), art, 360)
+		ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(style.RGB(192, 192, 192))).Children(func() {
+			ui.Box().Key("target").Style(style.Position(style.Absolute), style.Left(250), style.Top(90), style.Width(360), style.Height(360)).Children(func() {
+				a.npCover(a.pl.Current(), art, 360)
 			})
-			a.flights(c, a.pl.Current(), k)
+			a.flights(a.pl.Current(), k)
 		})
 	}, 900, 700)
 	tt.Frame()

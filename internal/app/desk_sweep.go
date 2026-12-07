@@ -4,6 +4,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"netease-music-mygo/internal/lyrics"
@@ -57,7 +58,7 @@ func (a *app) deskSweepX(words []lyrics.Word, font ui.Font, pos time.Duration) (
 // deskSwept lays the line twice, by lay: not lit (0), and over it lit (1)
 // as far as at across it, from a little before the line's start, its edge
 // in deskSweepBands steps between the two over feather.
-func deskSwept(c *ui.Context, at, feather, reach float32, lay func(key any, lit float32) ui.Element) {
+func deskSwept(at, feather, reach float32, lay func(key any, lit float32) ui.Element) {
 	lay("unsung", 0).Absolute().Left(0).Top(0)
 	if at < 0 {
 		return
@@ -66,9 +67,9 @@ func deskSwept(c *ui.Context, at, feather, reach float32, lay func(key any, lit 
 		if x1 <= x0 {
 			return
 		}
-		ui.Box(c.Key(key)).Absolute().Left(x0).Top(0).Bottom(0).Width(x1 - x0).ClipX().PassThrough().Children(func() {
+		ui.Box().Key(key).Style(s.Position(s.Absolute), s.Left(x0), s.Top(0), s.Bottom(0), s.Width(x1-x0), s.Overflow(s.ClipX)).PassThrough(true).Children(func() {
 			// Laid as wide as the line, not the cut: never cut short.
-			ui.Box(c.Key("whole")).Absolute().Left(-x0).Top(0).Bottom(0).Width(deskSweptRoom).PassThrough().Children(func() {
+			ui.Box().Key("whole").Style(s.Position(s.Absolute), s.Left(-x0), s.Top(0), s.Bottom(0), s.Width(deskSweptRoom)).PassThrough(true).Children(func() {
 				lay(key, lit).Absolute().Left(0).Top(0)
 			})
 		})

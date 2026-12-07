@@ -3,6 +3,7 @@ package app
 import (
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"netease-music-mygo/internal/netease"
@@ -37,13 +38,13 @@ func npDrawerRoom(w float32) float32 {
 
 // commentDrawer is the drawer of tr's comments, as far out as a.npDrawer
 // says, in a view w wide.
-func (a *app) commentDrawer(c *ui.Context, tr *netease.Track, w float32) {
+func (a *app) commentDrawer(tr *netease.Track, w float32) {
 	if a.npDrawer <= 0.001 {
 		return
 	}
-	a.drawComments(c, commentDrawerLook{
+	a.drawComments(commentDrawerLook{
 		key: "comment-drawer", k: a.npDrawer, opacity: 1, out: a.npCommentsOut(),
-		w: npDrawerWidth(w), top: topBar(c) + 4, bottom: 16,
+		w: npDrawerWidth(w), top: topBar() + 4, bottom: 16,
 		// The count rolls as it changes, from one song's to the next, and
 		// holds the last song's while the next one's loads.
 		cs: a.commentsFor(tr), count: a.commentCount(), roll: &a.tabCount, close: func() { a.npComments = false },
@@ -66,13 +67,18 @@ type commentDrawerLook struct {
 }
 
 // drawComments is a drawer of comments at the right of a view.
-func (a *app) drawComments(c *ui.Context, l commentDrawerLook) {
+func (a *app) drawComments(l commentDrawerLook) {
 	slide := (1 - l.k) * (l.w + 40)
 	if l.still {
 		slide = 0
 	}
-	drawer := ui.Column(c.Key(l.key)).Absolute().Top(l.top).Bottom(l.bottom).Width(l.w).
-		Right(16-slide).Padding(20, 14, 0, 20).Opacity(clamp01(l.k*1.6) * l.opacity).Label("评论").TextColor(a.cmInk())
+	// TODO(mygo 1.0): .Top(l.top) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Bottom(l.bottom) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Bottom(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Width(l.w) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Right(16 - slide) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Right(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Opacity(clamp01(l.k*1.6) * l.opacity) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Opacity(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .TextColor(a.cmInk()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	drawer := ui.Column().Key(l.key).Style(s.Position(s.Absolute), s.Top(l.top), s.Bottom(l.bottom), s.Width(l.w), s.Right(16-slide), s.Padding(20, 14, 0, 20), s.Opacity(clamp01(l.k*1.6)*l.opacity), s.TextColor(a.cmInk())).Label("评论")
 	a.paneSurfaceAt(drawer, 26, false, l.w, sceneMenu)
 	if !l.out {
 		// Going back, it takes no clicks.
@@ -84,10 +90,11 @@ func (a *app) drawComments(c *ui.Context, l commentDrawerLook) {
 			text = " " + count(l.count)
 			label += text
 		}
-		ui.Row(c.Key("comment-drawer-head")).Label(label).Gap(4).AlignItems(ui.Center).Padding(0, 6, 6, 0).Children(func() {
-			ui.Text(c, "评论").FontSize(18).FontWeight(800).TextColor(a.cmInk())
-			rollCount(c, l.roll, l.count, text, a.cmInk().Alpha(0.55))
-			ui.Spacer(c)
+		ui.Row().Key("comment-drawer-head").Label(label).Style(s.Gap(4), s.Align(s.Center), s.Padding(0, 6, 6, 0)).Children(func() {
+			// TODO(mygo 1.0): .TextColor(a.cmInk()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text("评论").Style(s.FontSize(18), s.FontWeight(800), s.TextColor(a.cmInk()))
+			rollCount(l.roll, l.count, text, a.cmInk().Alpha(0.55))
+			ui.Spacer()
 			// The best, or the latest: once there are best ones to
 			// choose, the switch fades in.
 			if cs := l.cs; cs.choosable() {
@@ -95,37 +102,41 @@ func (a *app) drawComments(c *ui.Context, l commentDrawerLook) {
 				if cs.showsNewest() {
 					at = 1
 				}
-				views := ui.Box(c.Key("comment-views")).Margin(0, 6, 0, 0)
-				a.enterAfterPaint(views, ui.Pose{Fade: 1}, motionFade)
+				views := ui.Box().Key("comment-views").Style(s.Margin(0, 6, 0, 0))
+				// TODO(mygo 1.0): style.Transform has no Fade: fade with s.Opacity(1 - fade) (Fade 1 was left out)
+				a.enterAfterPaint(views, s.Transform{}, motionFade)
 				views.Children(func() {
-					a.segmentedControl(c.Key("comment-view"), &at, commentViews, true, func(i int) { cs.showNewest(i == 1) })
+					// TODO(mygo 1.0): segmentedControl no longer takes a context: give the key to the element it makes with .Key
+					a.segmentedControl(&at, commentViews, true, func(i int) { cs.showNewest(i == 1) })
 				})
 			}
-			if iconButton(c.Key("close-comments"), iconX, 16, a.cmInk().Alpha(0.75), "收起评论").Clicked() {
+			// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
+			iconButton(iconX, 16, a.cmInk().Alpha(0.75), "收起评论").OnClick(func() {
 				l.close()
-			}
+			})
 		})
 		if l.about != "" {
 			// Whose they are: a song's, from its row. Another song's
 			// comes in where the last one's was.
-			about := ui.Text(c.Key(commentAbout{l.about}), l.about).FontSize(12.5).TextColor(a.cmInk().Alpha(0.55)).
-				SingleLine().Margin(-4, 6, 6, 0)
-			a.enterAfterPaint(about, ui.Pose{Fade: 1, Y: 4}, motionSwap)
+			// TODO(mygo 1.0): .TextColor(a.cmInk().Alpha(0.55)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			about := ui.Text(l.about).Key(commentAbout{l.about}).Style(s.FontSize(12.5), s.TextColor(a.cmInk().Alpha(0.55)), s.SingleLine(true), s.Margin(-4, 6, 6, 0))
+			// TODO(mygo 1.0): style.Transform has no Fade: fade with s.Opacity(1 - fade) (Fade 1 was left out)
+			a.enterAfterPaint(about, s.Transform{Y: 4}, motionSwap)
 		}
-		ui.Column(c.Key("comment-drawer-body")).Grow(1).MinHeight(0).ClipY().Children(func() {
-			a.commentsPane(c, l.cs)
+		ui.Column().Key("comment-drawer-body").Style(s.Grow(1), s.MinHeight(0), s.Overflow(s.ClipY)).Children(func() {
+			a.commentsPane(l.cs)
 		})
 	})
 }
 
 // cmInk is the ink of the comments, on the drawer: a pane that takes the
 // theme, dark ink in a light one (the user, 1.3.7-test.6: it stayed dark).
-func (a *app) cmInk() ui.Color { return a.inkOn(false).text }
+func (a *app) cmInk() s.Color { return a.inkOn(false).text }
 
 // cmShimmer is the skeleton of comments loading, in the drawer's ink.
-func (a *app) cmShimmer(c *ui.Context) shimmer {
+func (a *app) cmShimmer() shimmer {
 	ink := a.cmInk()
-	return shimmer{base: ink.Alpha(0.1), sheen: ink.Alpha(0.2)}.in(c)
+	return shimmer{base: ink.Alpha(0.1), sheen: ink.Alpha(0.2)}.in()
 }
 
 // npCommentsHere reports whether the pane Now Playing shows is where the

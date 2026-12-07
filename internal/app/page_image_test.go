@@ -148,7 +148,7 @@ func TestPageGallery(t *testing.T) {
 		t.Fatalf("added two: chose %q of %d", a.settings.PageImage, len(a.pageImages()))
 	}
 	a.pageGallery.open = true
-	tt := ui.NewTester(func(c *ui.Context) { a.pageGalleryPane(c, ui.Rect{}) }, 900, 700)
+	tt := ui.NewTester(func() { a.pageGalleryPane(ui.Rect{}) }, 900, 700)
 	tt.Frame()
 	tt.Frame()
 	if err := tt.Click("背景：two.png"); err != nil {
@@ -308,9 +308,10 @@ func TestPageGalleryFrames(t *testing.T) {
 			a.pageGallery.thumbs[it.Path] = readPageThumb(it.Path)
 		}
 		a.pageGallery.open = true
-		tt := ui.NewTester(func(c *ui.Context) {
+		tt := ui.NewTester(func() {
+			c := ui.Current()
 			a.pal = paletteFor(c.Theme())
-			a.settingsBody(c)
+			a.settingsBody()
 		}, 900, 760)
 		tt.SetDark(dark)
 		for range 5 {

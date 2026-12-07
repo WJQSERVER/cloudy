@@ -1,6 +1,7 @@
 package app
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"netease-music-mygo/internal/netease"
@@ -40,15 +41,16 @@ func (a *app) rowActsHeld(tr *netease.Track) bool {
 
 // rowActs are tr's buttons in its row, listed in pid if set, shown as far
 // as shown says, 0 to 1. A file NetEase knows nothing of has its menu only.
-func (a *app) rowActs(c *ui.Context, row ui.Element, tr *netease.Track, pid int64, show bool) {
+func (a *app) rowActs(row ui.Element, tr *netease.Track, pid int64, show bool) {
 	p := a.pal
 	k := b2f(show)
 	if a.motion != motionOff {
 		k = row.AnimateTo("acts", k, motionHover)
 	}
-	acts := ui.Row(c.Key("acts")).Width(rowActsW).Shrink(0).Margin(0, 10, 0, 0).Gap(2).AlignItems(ui.Center).Justify(ui.End)
+	acts := ui.Row().Key("acts").Style(s.Width(rowActsW), s.NoShrink(true), s.Margin(0, 10, 0, 0), s.Gap(2), s.Align(s.Center), s.Justify(s.End))
 	if k < 0.999 {
-		acts.Opacity(k)
+		// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
+		acts.Style(ui.LiveOpacity(k))
 	}
 	if !show {
 		// Away, they take no clicks: the row's are its own.
@@ -69,23 +71,29 @@ func (a *app) rowActs(c *ui.Context, row ui.Element, tr *netease.Track, pid int6
 	}
 	acts.Children(func() {
 		netEase := tr.ID > 0 && tr.ProgramID == 0
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if netEase {
+			// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
 			if a.downloadedSong(tr) {
-				done := menu(iconButton(c.Key("downloaded"), iconRowDownloaded, rowActsSize, p.accent.Alpha(0.85), "已下载"))
+				// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
+				done := menu(iconButton(iconRowDownloaded, rowActsSize, p.accent.Alpha(0.85), "已下载"))
 				done.Tooltip("已下载")
-			} else if b := menu(iconButton(c.Key("download"), iconRowDownload, rowActsSize, ink, "下载")).Tooltip("下载"); b.Clicked() {
+			} else if b := menu(iconButton(iconRowDownload, rowActsSize, ink, "下载")).Tooltip("下载"); b.Clicked() {
 				a.startDownload(song)
 			}
-			add := menu(iconButton(c.Key("add"), iconRowAdd, rowActsSize, ink, "添加到歌单")).Tooltip("添加到歌单")
+			// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
+			add := menu(iconButton(iconRowAdd, rowActsSize, ink, "添加到歌单")).Tooltip("添加到歌单")
 			if add.Clicked() {
 				a.rowAddTo(add, song, pid)
 			}
 		} else {
 			// Their room kept, the rows' columns stay in line.
-			ui.Box(c).Size(2*(rowActsSize+12)+2, rowActsSize+12)
+			ui.Box().Style(s.Width(2*(rowActsSize+12)+2), s.Height(rowActsSize+12))
 		}
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if commentable(tr) {
-			cm := menu(iconButton(c.Key("comments"), iconComment, rowActsSize-1, ink, "查看评论")).Tooltip("评论")
+			// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
+			cm := menu(iconButton(iconComment, rowActsSize-1, ink, "查看评论")).Tooltip("评论")
 			if a.songCommentsOut(tr.ID) {
 				cm.TextColor(p.text)
 			}
@@ -93,9 +101,10 @@ func (a *app) rowActs(c *ui.Context, row ui.Element, tr *netease.Track, pid int6
 				a.toggleSongComments(song)
 			}
 		} else {
-			ui.Box(c).Size(rowActsSize+12, rowActsSize+12)
+			ui.Box().Style(s.Width(rowActsSize+12), s.Height(rowActsSize+12))
 		}
-		more := menu(iconButton(c.Key("more"), iconMore, rowActsSize, ink, "更多")).Tooltip("更多")
+		// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
+		more := menu(iconButton(iconMore, rowActsSize, ink, "更多")).Tooltip("更多")
 		if more.Clicked() {
 			a.more.rowActs = song.ID
 			a.menuBelow(more, false, a.songActions(&song, pid), a.songHead(&song))

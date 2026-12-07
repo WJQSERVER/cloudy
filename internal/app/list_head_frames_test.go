@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"netease-music-mygo/internal/download"
@@ -118,7 +119,7 @@ func TestListHeadFrames(t *testing.T) {
 					img, _ := os.Open(c)
 					decoded, _ := png.Decode(img)
 					img.Close()
-					a.art.add(c, &artwork{bmp: ui.NewBitmap(decoded), tint: ui.RGB(tints[i].R, tints[i].G, tints[i].B), used: time.Now(), size: 1})
+					a.art.add(c, &artwork{bmp: ui.NewBitmap(decoded), tint: s.RGB(tints[i].R, tints[i].G, tints[i].B), used: time.Now(), size: 1})
 				}
 				pg.set(a)
 				tt := ui.NewTester(a.view, width, 640)

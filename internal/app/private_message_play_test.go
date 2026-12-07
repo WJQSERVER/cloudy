@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"netease-music-mygo/internal/netease"
 )
@@ -137,9 +138,10 @@ func TestPrivateCoverPlayKeyboardAndMotion(t *testing.T) {
 	called := make(chan int64, 2)
 	albumDetail = func(id int64) (*netease.AlbumProfile, error) { called <- id; return nil, errors.New("offline") }
 	media := netease.PrivateMessageMedia{Kind: "album", ID: 89}
-	tt := ui.NewTester(func(c *ui.Context) {
+	tt := ui.NewTester(func() {
+		c := ui.Current()
 		a.pal = paletteFor(c.Theme())
-		ui.Box(c).Padding(24).Children(func() { a.privateMediaCover(c, media) })
+		ui.Box().Style(s.Padding(24)).Children(func() { a.privateMediaCover(media) })
 	}, 160, 140)
 	tt.Frame()
 	tt.Move(25, 25)

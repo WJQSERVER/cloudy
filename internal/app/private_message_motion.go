@@ -96,7 +96,8 @@ func privateRowProgress(elapsed, duration time.Duration) float32 {
 	return 1 - t*t*t
 }
 
-func (in *privateRowEntrance) progress(c *ui.Context, key privateMessageIdentity, mode int) float32 {
+func (in *privateRowEntrance) progress(key privateMessageIdentity, mode int) float32 {
+	c := ui.Current()
 	if len(in.order) == 0 {
 		return 1
 	}
@@ -112,12 +113,14 @@ func (in *privateRowEntrance) progress(c *ui.Context, key privateMessageIdentity
 	}
 	elapsed := c.Now().Sub(in.at) - time.Duration(i)*step
 	if elapsed < rowTime {
+		// TODO(mygo 1.0): c.AnimationFrame is gone: an animated value (ui.NewAnimated, ui.Spring) or ui.OnFrame asks for frames while it moves; in a Draw, p.RepaintNext()
 		c.AnimationFrame()
 	}
 	return privateRowProgress(elapsed, rowTime)
 }
 
-func (a *app) preparePrivateContactsIn(c *ui.Context, query string, keys []privateMessageIdentity, laidOut bool) {
+func (a *app) preparePrivateContactsIn(query string, keys []privateMessageIdentity, laidOut bool) {
+	c := ui.Current()
 	d, in := &a.dm, &a.dm.contactsIn
 	if !in.pending {
 		if in.query != query {
@@ -133,6 +136,7 @@ func (a *app) preparePrivateContactsIn(c *ui.Context, query string, keys []priva
 		return
 	}
 	if !laidOut {
+		// TODO(mygo 1.0): c.AnimationFrame is gone: an animated value (ui.NewAnimated, ui.Spring) or ui.OnFrame asks for frames while it moves; in a Draw, p.RepaintNext()
 		c.AnimationFrame()
 		return
 	}
@@ -140,7 +144,8 @@ func (a *app) preparePrivateContactsIn(c *ui.Context, query string, keys []priva
 	in.start(keys, c.Now())
 }
 
-func (a *app) preparePrivateMessagesIn(c *ui.Context, chat *privateChat, historyReady bool) {
+func (a *app) preparePrivateMessagesIn(chat *privateChat, historyReady bool) {
+	c := ui.Current()
 	in := &a.dm.messagesIn
 	if !in.pending || !a.dm.open {
 		return
@@ -160,6 +165,7 @@ func (a *app) preparePrivateMessagesIn(c *ui.Context, chat *privateChat, history
 		in.at = c.Now()
 	}
 	if !c.Now().After(in.at) {
+		// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
 		c.After(time.Millisecond) // Same-frame rebuilds can still see the old viewport.
 		return
 	}
@@ -193,17 +199,17 @@ func (a *app) privateEntranceStyle(e ui.Element, shown, rise float32) {
 	if a.motion == motionFull {
 		e.Translate(0, rise*(1-shown))
 	}
-	e.Opacity(shown)
+	e.Style(ui.LiveOpacity(shown))
 }
 
-func (a *app) privateMessageMotion(c *ui.Context, e ui.Element, chat *privateChat, msg netease.PrivateMessage) {
+func (a *app) privateMessageMotion(e ui.Element, chat *privateChat, msg netease.PrivateMessage) {
 	key := privateMessageID(msg)
 	if in := chat.arriving[key]; in != nil {
-		a.privateBubbleMotion(c, e, in, &chat.history)
+		a.privateBubbleMotion(e, in, &chat.history)
 		if in.done {
 			delete(chat.arriving, key)
 		}
 		return
 	}
-	a.privateEntranceStyle(e, a.dm.messagesIn.progress(c, key, a.motion), 8)
+	a.privateEntranceStyle(e, a.dm.messagesIn.progress(key, a.motion), 8)
 }

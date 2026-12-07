@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -24,14 +25,14 @@ func (a *app) deskOpacity() float32 {
 }
 
 // deskAlign is where lying lines line up.
-func (a *app) deskAlign() ui.Align {
+func (a *app) deskAlign() style.Alignment {
 	switch a.settings.DeskAlign {
 	case "left":
-		return ui.Start
+		return style.Start
 	case "right":
-		return ui.End
+		return style.End
 	}
-	return ui.Center
+	return style.Center
 }
 
 // deskAligns are DeskAlign's choices, as the panel offers them.
@@ -75,7 +76,8 @@ const (
 // returns how far in the new line is and how far out the old one, 1 for
 // none changing. The line changes at once with motion off, the switch off,
 // or while it flies out of its button or back.
-func (a *app) deskSwapping(c *ui.Context, m deskMain, next string, flying bool) (in, out float32) {
+func (a *app) deskSwapping(m deskMain, next string, flying bool) (in, out float32) {
+	c := ui.Current()
 	s := &a.desk.swap
 	now := c.Now()
 	key := fmt.Sprintf("%d\x00%s", m.at, m.text)
@@ -104,6 +106,7 @@ func (a *app) deskSwapping(c *ui.Context, m deskMain, next string, flying bool) 
 		s.at = time.Time{}
 		return 1, 1
 	}
+	// TODO(mygo 1.0): c.AnimationFrame is gone: an animated value (ui.NewAnimated, ui.Spring) or ui.OnFrame asks for frames while it moves; in a Draw, p.RepaintNext()
 	c.AnimationFrame()
 	return clamp01(float32(gone) / float32(dur)), clamp01(float32(gone) / float32(outDur))
 }
@@ -122,36 +125,43 @@ func (a *app) deskSwapPose(in, out float32) (inAlpha, inY, outAlpha, outY float3
 
 // deskSwapOld is the line before, going: over where the new one comes, at
 // alpha, risen y, lit whole as it was by its end.
-func (a *app) deskSwapOld(c *ui.Context, look deskLook, scale float32, align ui.Align, pill bool, alpha, y float32) {
+func (a *app) deskSwapOld(look deskLook, scale float32, align style.Alignment, pill bool, alpha, y float32) {
 	s := &a.desk.swap
 	m := s.old
 	sung := m.end + time.Minute
 	// As wide as it was, not the new line: it reaches past it, toward the
 	// side the lines grow to.
-	was := ui.Column(c.Key("was")).Absolute().Top(0).Gap(3).AlignItems(align).
-		Opacity(alpha).Translate(0, y).PassThrough()
+	// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
+	was := ui.Column().Key("was").Style(style.Position(style.Absolute), style.Top(0), style.Gap(3), style.Align(align), style.Opacity(alpha)).Translate(0, y).PassThrough(true)
 	switch align {
-	case ui.Start:
+	case style.Start:
+		// TODO(mygo 1.0): .Right is an attribute now: put s.Right(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Left is an attribute now: put s.Left(…) in the element's Style, given a signal or a function of the state
 		was.Left(0).Right(-deskW)
-	case ui.End:
+	case style.End:
+		// TODO(mygo 1.0): .Right is an attribute now: put s.Right(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Left is an attribute now: put s.Left(…) in the element's Style, given a signal or a function of the state
 		was.Left(-deskW).Right(0)
 	default:
+		// TODO(mygo 1.0): .Right is an attribute now: put s.Right(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Left is an attribute now: put s.Left(…) in the element's Style, given a signal or a function of the state
 		was.Left(-deskW).Right(-deskW)
 	}
 	if pill {
+		// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
 		was.Padding(10, 28)
 	}
 	was.Children(func() {
 		if m.reading != "" {
-			a.deskLine(c, "reading", m.reading, nil, sung, a.deskNextSize(m.reading, deskReadingSize*scale), look, false, false)
+			a.deskLine("reading", m.reading, nil, sung, a.deskNextSize(m.reading, deskReadingSize*scale), look, false, false)
 		}
 		if m.scroll {
-			a.deskScrollStill(c, m, s.oldOff, look)
+			a.deskScrollStill(m, s.oldOff, look)
 		} else {
-			a.deskLine(c, "main", m.text, m.words, sung, m.size, look, true, false)
+			a.deskLine("main", m.text, m.words, sung, m.size, look, true, false)
 		}
 		if s.oldNext != "" {
-			a.deskLine(c, "next", s.oldNext, nil, sung, a.deskNextSize(s.oldNext, 19*scale), look, false, false)
+			a.deskLine("next", s.oldNext, nil, sung, a.deskNextSize(s.oldNext, 19*scale), look, false, false)
 		}
 	})
 }
@@ -160,7 +170,7 @@ func (a *app) deskSwapOld(c *ui.Context, look deskLook, scale float32, align ui.
 // they are, going from the line before's size to the new one's as the line
 // changes, rather than jumping (#173): anchored to the side the lines line
 // up by, grown downward.
-func (a *app) deskPill(body ui.Element, fill ui.Color, align ui.Align) {
+func (a *app) deskPill(body ui.Element, fill style.Color, align style.Alignment) {
 	const radius = 26
 	b := body.LayoutBounds()
 	if b.W <= 0 {
@@ -179,9 +189,9 @@ func (a *app) deskPill(body ui.Element, fill ui.Color, align ui.Align) {
 	body.Draw(func(p *ui.Painter, r ui.Rect) {
 		x := r.X + (r.W-w)/2
 		switch align {
-		case ui.Start:
+		case style.Start:
 			x = r.X
-		case ui.End:
+		case style.End:
 			x = r.X + r.W - w
 		}
 		p.Fill(ui.Rect{X: x, Y: r.Y, W: w, H: h}, fill, min(radius, h/2))

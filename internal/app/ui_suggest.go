@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"netease-music-mygo/internal/netease"
@@ -94,39 +95,52 @@ func suggestionList(res netease.Suggestions) []suggestion {
 // searchButton is the magnifier of the search field, which searches as Enter
 // does. Tab passes it by, for Enter is there in the field already; and with
 // nothing to search for it is the plain icon of the field.
-func searchButton(c *ui.Context, color ui.Color, on bool) ui.Element {
-	b := ui.Row(c).Size(24, 28).Shrink(0).Margin(0, -5, 0, 0).Center().Radius(999).
-		Role(ui.RoleButton).Label("提交搜索").TextColor(color).KeepFocus()
-	bg, pose := ui.Transparent, ui.Pose{}
+func searchButton(color style.Color, on bool) ui.Element {
+	b := ui.Row().Style(style.Width(24), style.Height(28), style.NoShrink(true), style.Margin(0, -5, 0, 0), style.Align(style.Center), style.Justify(style.Center), style.Radius(999), style.TextColor(color)).Role(ui.RoleButton).Label("提交搜索").KeepFocus()
+	bg, pose := style.Transparent, style.Transform{}
+	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	if on && b.Hovered() {
-		bg = ui.RGBA(128, 128, 128, 0.14)
+		bg = style.RGBA(128, 128, 128, 0.14)
 	}
+	// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
 	if on && b.Pressed() {
 		pose.Scale = 0.88
 	}
+	// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
+	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
 	b.Background(b.AnimateColor("bg", bg, motionHover)).AnimatePose(pose, ui.Snappy)
-	b.Children(func() { ui.Icon(c, iconSearch).Size(14, 14) })
+	b.Children(func() { ui.Icon(iconSearch).Style(style.Width(14), style.Height(14)) })
 	return b
 }
 
 // searchField is the search field atop the sidebar, which suggests what
 // its query may be after as it is typed, and, empty, lists the searches
 // before.
-func (a *app) searchField(c *ui.Context) {
+func (a *app) searchField() {
+	c := ui.Current()
 	p := a.pal
-	field := ui.Row(c).Height(34).Padding(0, 12, 0, 7).Gap(7).Radius(17).AlignItems(ui.Center).Margin(0, 0, 14, 0)
+	field := ui.Row().Style(style.Height(34), style.Padding(0, 12, 0, 7), style.Gap(7), style.Radius(17), style.Align(style.Center), style.Margin(0, 0, 14, 0))
+	// TODO(mygo 1.0): c.Focused(h) is gone: el.Focused() in a binding, or .OnFocus(fn), on the ui.Element itself
 	if c.Focused(a.searchBox) {
+		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		field.Background(p.bg).Shadow(0, 0, 0, 3, p.accent.Alpha(0.25)).Border(1, p.accent.Alpha(0.6))
 	} else {
+		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		field.Background(p.hover).Border(1, p.hairline)
 	}
 	field.Children(func() {
-		submit := searchButton(c.Key("submit"), p.muted, strings.TrimSpace(a.query) != "")
-		cb := ui.ComboboxBase(c.Key("search"), &a.query)
-		in := cb.Input.Bind(&a.searchBox).Grow(1).MinWidth(0).
+		// TODO(mygo 1.0): searchButton no longer takes a context: give the key to the element it makes with .Key
+		submit := searchButton(p.muted, strings.TrimSpace(a.query) != "")
+		// TODO(mygo 1.0): ui.ComboboxBase takes a signal in 1.0, not a pointer: keep a.query in a *ui.Signal and pass it
+		cb := ui.ComboboxBase(&a.query).Key("search")
+		in := cb.Input.Ref(&a.searchBox).Grow(1).MinWidth(0).
 			Placeholder("搜索歌曲、歌手、播客").FontSize(13).Label("搜索")
 		q := strings.TrimSpace(a.query)
-		a.songRecognitionButton(c, field)
+		a.songRecognitionButton(field)
 		s := &a.suggestions
 		if in.Focused() && cb.Open() && q != "" {
 			a.suggest(q)
@@ -140,11 +154,11 @@ func (a *app) searchField(c *ui.Context) {
 		// typed. It goes back into it as rows built where it was, as it
 		// last showed (growGhost): the combobox builds it no more.
 		open := cb.Open()
-		grown := a.growK(c, "suggest", open, growOpen)
+		grown := a.growK("suggest", open, growOpen)
 		from := field.Bounds()
 		from.Y, from.H = from.Y+from.H+8, 10
 		cb.Popup(func(panel ui.Element) {
-			panel.AttachTo(field, ui.AnchorBottomStart, ui.AnchorTopStart).Width(360).Margin(8, 0, 0, 0)
+			panel.AttachTo(field, style.AnchorBottomStart, style.AnchorTopStart).Width(360).Margin(8, 0, 0, 0)
 			shown := suggestShown{q: q}
 			if q == "" {
 				panel.Label("搜索历史")
@@ -156,25 +170,29 @@ func (a *app) searchField(c *ui.Context) {
 				}
 			}
 			a.suggestShown = shown
-			a.growInside(c, panel, "suggest", grown, true, from, 8, 20, 360, 0, a.suggestList(c, shown, func(key, label string) ui.Element {
+			a.growInside(panel, "suggest", grown, true, from, 8, 20, 360, 0, a.suggestList(shown, func(key, label string) ui.Element {
 				row := cb.Item(key).Label(label)
 				if row.Highlighted() {
 					row.Background(p.hover)
 				}
 				return row
 			}, func() {
-				iconButton(c.Key("clear"), iconTrash, 14, p.muted, "清空搜索历史").KeepFocus().OnClick(a.clearSearchHistory)
+				// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
+				iconButton(iconTrash, 14, p.muted, "清空搜索历史").KeepFocus().OnClick(a.clearSearchHistory)
 			}))
 		})
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if !open {
-			a.growGhost(c, "suggest", grown, from, 8, 20, 360, 0, a.suggestList(c, a.suggestShown, func(key, _ string) ui.Element {
-				return ui.Row(c.Key(key))
+			a.growGhost("suggest", grown, from, 8, 20, 360, 0, a.suggestList(a.suggestShown, func(key, _ string) ui.Element {
+				return ui.Row().Key(key)
 			}, func() {
-				ui.Box(c).Size(30, 30)
+				ui.Box().Style(style.Width(30), style.Height(30))
 			}))
 		}
 		// Enter on an option closes the combobox before Chosen reports it.
 		// Keep the suggestions until the choice has been resolved.
+		// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
+		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 		if key, ok := cb.Chosen(); ok {
 			a.choose(key, q)
 		} else if q != "" && (in.Submitted() || submit.Clicked()) {
@@ -225,23 +243,25 @@ type suggestShown struct {
 // suggestList fills the search field's popup with what shown holds, each
 // option a row option makes, which the popup's items are, and clear the
 // button clearing the searches before.
-func (a *app) suggestList(c *ui.Context, shown suggestShown, option func(key, label string) ui.Element, clear func()) func(body ui.Element) {
+func (a *app) suggestList(shown suggestShown, option func(key, label string) ui.Element, clear func()) func(body ui.Element) {
 	p := a.pal
 	return func(body ui.Element) {
 		body.Padding(6)
 		body.Children(func() {
 			row := func(key, label string) ui.Element {
-				return option(key, label).MinHeight(36).Padding(6, 10).Gap(10).Radius(14).AlignItems(ui.Center)
+				return option(key, label).MinHeight(36).Padding(6, 10).Gap(10).Radius(14).AlignItems(style.Center)
 			}
 			if shown.q == "" {
-				ui.Row(c).Padding(2, 4, 2, 10).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, "搜索历史").FontSize(12).TextColor(p.muted).Grow(1)
+				ui.Row().Style(style.Padding(2, 4, 2, 10), style.Align(style.Center)).Children(func() {
+					// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Text("搜索历史").Style(style.FontSize(12), style.TextColor(p.muted), style.Grow(1))
 					clear()
 				})
 				for _, h := range shown.history {
 					row("history:"+h, h).Children(func() {
-						ui.Icon(c, iconSearch).Size(13, 13).TextColor(p.muted)
-						ui.Text(c, h).FontSize(13).SingleLine().Shrink(1).MinWidth(0)
+						// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+						ui.Icon(iconSearch).Style(style.Width(13), style.Height(13), style.TextColor(p.muted))
+						ui.Text(h).Style(style.FontSize(13), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
 					})
 				}
 				return
@@ -249,18 +269,21 @@ func (a *app) suggestList(c *ui.Context, shown suggestShown, option func(key, la
 			// The query first, which Enter searches as typed.
 			q := shown.q
 			row("query", "搜索“"+q+"”").Children(func() {
-				ui.Icon(c, iconSearch).Size(13, 13).TextColor(p.muted)
-				ui.Text(c, "搜索“"+q+"”").FontSize(13).FontWeight(500).SingleLine().Shrink(1).MinWidth(0)
+				// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Icon(iconSearch).Style(style.Width(13), style.Height(13), style.TextColor(p.muted))
+				ui.Text("搜索“"+q+"”").Style(style.FontSize(13), style.FontWeight(500), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
 			})
 			for _, sg := range shown.items {
 				row(sg.key, sg.kind+"："+sg.name).Children(func() {
-					ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(2).Children(func() {
-						ui.Text(c, sg.name).FontSize(13).SingleLine()
+					ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(2)).Children(func() {
+						ui.Text(sg.name).Style(style.FontSize(13), style.SingleLine(true))
 						if sg.detail != "" {
-							ui.Text(c, sg.detail).FontSize(11.5).TextColor(p.muted).SingleLine()
+							// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+							ui.Text(sg.detail).Style(style.FontSize(11.5), style.TextColor(p.muted), style.SingleLine(true))
 						}
 					})
-					ui.Text(c, sg.kind).FontSize(11.5).TextColor(p.faint)
+					// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Text(sg.kind).Style(style.FontSize(11.5), style.TextColor(p.faint))
 				})
 			}
 		})

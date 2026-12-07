@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"netease-music-mygo/internal/download"
@@ -37,12 +38,12 @@ func (a *app) shareAction(pl *netease.Playlist) menuAction {
 }
 
 // playlistDetailsHead is the playlist the details menu acts on.
-func (a *app) playlistDetailsHead(pl *netease.Playlist) func(c *ui.Context, ink paneInk) {
-	return func(c *ui.Context, ink paneInk) {
-		ui.Row(c).Height(58).Padding(0, 8, 0, 8).Gap(11).AlignItems(ui.Center).Children(func() {
-			a.cover(c, pl.Cover(), 96, 40, 8).Shrink(0)
-			ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(2).Children(func() {
-				ui.Text(c, pl.Name).FontSize(13.5).FontWeight(600).SingleLine()
+func (a *app) playlistDetailsHead(pl *netease.Playlist) func(ink paneInk) {
+	return func(ink paneInk) {
+		ui.Row().Style(s.Height(58), s.Padding(0, 8, 0, 8), s.Gap(11), s.Align(s.Center)).Children(func() {
+			a.cover(pl.Cover(), 96, 40, 8).Style(s.NoShrink(true))
+			ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinWidth(0), s.Gap(2)).Children(func() {
+				ui.Text(pl.Name).Style(s.FontSize(13.5), s.FontWeight(600), s.SingleLine(true))
 				meta := "歌单"
 				if pl.Creator.Nickname != "" {
 					meta += " · " + pl.Creator.Nickname
@@ -50,7 +51,8 @@ func (a *app) playlistDetailsHead(pl *netease.Playlist) func(c *ui.Context, ink 
 				if n := max(pl.TrackCount, len(pl.Tracks)); n > 0 {
 					meta += fmt.Sprintf(" · %d 首", n)
 				}
-				ui.Text(c, meta).FontSize(12).TextColor(ink.muted).SingleLine()
+				// TODO(mygo 1.0): .TextColor(ink.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text(meta).Style(s.FontSize(12), s.TextColor(ink.muted), s.SingleLine(true))
 			})
 		})
 	}
@@ -287,14 +289,15 @@ func (a *app) songsBatchActive() bool {
 }
 
 // batchEntry is the button that starts choosing among the page's songs.
-func (a *app) batchEntry(c *ui.Context) {
+func (a *app) batchEntry() {
 	if a.songsBatchActive() {
 		return
 	}
 	p := a.pal
-	if pillButton(c.Key("batch-start"), iconCheck, "批量操作", p.hover.Over(p.bg), p.text).Clicked() {
+	// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
+	pillButton(iconCheck, "批量操作", p.hover.Over(p.bg), p.text).OnClick(func() {
 		a.startSongsBatch()
-	}
+	})
 }
 
 // chosenOf returns those of tracks chosen.
@@ -404,31 +407,35 @@ func (a *app) downloadBatchItems() []download.Item {
 }
 
 // batchCheck is the mark of a song chosen in the playlist.
-func (a *app) batchCheck(c *ui.Context, selected bool) {
+func (a *app) batchCheck(selected bool) {
 	pal := a.pal
 	// Round, as every check of the app is.
-	box := ui.Box(c).Size(18, 18).Radius(999).Shrink(0).Center().Border(1.5, pal.faint)
+	// TODO(mygo 1.0): .Border(pal.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderWidth(…), s.BorderColor(…), or the style s.Dynamic(func() s.Attr {…})
+	box := ui.Box().Style(s.Width(18), s.Height(18), s.Radius(999), s.NoShrink(true), s.Align(s.Center), s.Justify(s.Center), s.BorderWidth(1.5), s.BorderColor(pal.faint))
 	if selected {
+		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		box.Background(pal.accent).Border(1.5, pal.accent).Children(func() {
-			ui.Icon(c, iconCheck).Size(12, 12).TextColor(pal.onAccent)
+			// TODO(mygo 1.0): .TextColor(pal.onAccent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Icon(iconCheck).Style(s.Width(12), s.Height(12), s.TextColor(pal.onAccent))
 		})
 	}
 }
 
 // batchBar is the row over the player bar while a playlist is being chosen:
 // how many are chosen, Select All, the three actions, and Cancel.
-func (a *app) batchBar(c *ui.Context, foreground float32) {
+func (a *app) batchBar(foreground float32) {
 	if !a.batch.on {
 		return
 	}
 	if a.batch.downloads {
 		if a.route.page == pageDownloads {
-			a.downloadBatchBar(c, foreground)
+			a.downloadBatchBar(foreground)
 		}
 		return
 	}
 	if a.songsBatchActive() {
-		a.songsBar(c, a.shownTracks, false, foreground)
+		a.songsBar(a.shownTracks, false, foreground)
 		return
 	}
 	if a.route.page != pagePlaylist {
@@ -439,28 +446,33 @@ func (a *app) batchBar(c *ui.Context, foreground float32) {
 		return
 	}
 	if a.batch.order {
-		a.orderBar(c, pl, foreground)
+		a.orderBar(pl, foreground)
 		return
 	}
-	a.songsBar(c, pl.Tracks, pl.SpecialType == 5, foreground)
+	a.songsBar(pl.Tracks, pl.SpecialType == 5, foreground)
 }
 
 // songsBar is the row over the player bar while songs of tracks are being
 // chosen: how many are chosen, Select All, what to do with them, and
 // Cancel. Those of the liked songs are unliked, the others liked.
-func (a *app) songsBar(c *ui.Context, tracks []netease.Track, liked bool, foreground float32) {
+func (a *app) songsBar(tracks []netease.Track, liked bool, foreground float32) {
 	pal := a.pal
 	chosenN := len(a.chosenOf(tracks))
 	all := len(tracks) > 0 && chosenN == len(tracks)
-	bar := a.floatBar(c.Key("batch-bar")).Opacity(foreground)
+	// TODO(mygo 1.0): floatBar no longer takes a context: give the key to the element it makes with .Key
+	bar := a.floatBar().Style(s.Opacity(foreground))
 	bar.Children(func() {
-		ui.Icon(c, iconCheck).Size(15, 15).TextColor(pal.accent)
-		ui.Textf(c, "已选 %d 首", chosenN).FontSize(12.5).FontWeight(600).TextColor(pal.text)
+		// TODO(mygo 1.0): .TextColor(pal.accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Icon(iconCheck).Style(s.Width(15), s.Height(15), s.TextColor(pal.accent))
+		// TODO(mygo 1.0): .TextColor(pal.text) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Textf("已选 %d 首", chosenN).Style(s.FontSize(12.5), s.FontWeight(600), s.TextColor(pal.text))
 		label := "全选"
 		if all {
 			label = "取消全选"
 		}
-		if pillButton(c.Key("batch-all"), nil, label, pal.hover.Over(pal.bg), pal.text).Clicked() {
+		// TODO(mygo 1.0): this handler changes a.batch.selected, a.batch.selected[tr.ID], which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+		// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
+		pillButton(nil, label, pal.hover.Over(pal.bg), pal.text).OnClick(func() {
 			if all {
 				a.batch.selected = map[int64]bool{}
 			} else {
@@ -469,30 +481,36 @@ func (a *app) songsBar(c *ui.Context, tracks []netease.Track, liked bool, foregr
 					a.batch.selected[tr.ID] = true
 				}
 			}
-		}
-		ui.Spacer(c)
-		download := pillButton(c.Key("batch-download"), iconDownload, "下载", pal.accent, pal.onAccent)
+		})
+		ui.Spacer()
+		// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
+		download := pillButton(iconDownload, "下载", pal.accent, pal.onAccent)
 		// 喜欢, as the heart says everywhere else: 收藏 is for playlists
 		// and albums.
 		likeLabel, likeIcon := "喜欢", iconHeart
 		if liked {
 			likeLabel, likeIcon = "取消喜欢", iconHeartFill
 		}
-		like := pillButton(c.Key("batch-like"), likeIcon, likeLabel, pal.hover.Over(pal.bg), pal.text)
-		next := pillButton(c.Key("batch-next"), iconNext, "下一首播放", pal.hover.Over(pal.bg), pal.text)
-		queue := pillButton(c.Key("batch-queue"), iconQueue, "加入队列", pal.hover.Over(pal.bg), pal.text)
-		toList := pillButton(c.Key("batch-playlist"), iconPlus, "加入歌单", pal.hover.Over(pal.bg), pal.text)
+		// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
+		like := pillButton(likeIcon, likeLabel, pal.hover.Over(pal.bg), pal.text)
+		// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
+		next := pillButton(iconNext, "下一首播放", pal.hover.Over(pal.bg), pal.text)
+		// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
+		queue := pillButton(iconQueue, "加入队列", pal.hover.Over(pal.bg), pal.text)
+		// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
+		toList := pillButton(iconPlus, "加入歌单", pal.hover.Over(pal.bg), pal.text)
 		buttons := []ui.Element{download, like, next, queue, toList}
 		// The drive's songs can leave it (#75), after a dialog that asks.
 		var cloudDel ui.Element
 		onCloud := a.route.page == pageCloud
 		if onCloud {
-			cloudDel = pillButton(c.Key("batch-cloud-delete"), iconTrash, "删除", pal.hover.Over(pal.bg), dangerColor)
+			// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
+			cloudDel = pillButton(iconTrash, "删除", pal.hover.Over(pal.bg), dangerColor)
 			buttons = append(buttons, cloudDel)
 		}
 		if chosenN == 0 {
 			for _, b := range buttons {
-				b.Disabled(true).Opacity(0.5)
+				b.Disabled(true).Style(ui.LiveOpacity(0.5))
 			}
 		}
 		take := func() []netease.Track {
@@ -500,6 +518,7 @@ func (a *app) songsBar(c *ui.Context, tracks []netease.Track, liked bool, foregr
 			a.batch = batchSelection{}
 			return chosen
 		}
+		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 		switch {
 		case download.Clicked():
 			// The choice stays until the dialog says which of the songs
@@ -523,55 +542,66 @@ func (a *app) songsBar(c *ui.Context, tracks []netease.Track, liked bool, foregr
 			// The choice stays until the songs are deleted.
 			a.confirmCloudDelete(a.chosenOf(tracks))
 		}
-		if pillButton(c.Key("batch-cancel"), nil, "取消", pal.hover.Over(pal.bg), pal.text).Clicked() {
+		// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
+		pillButton(nil, "取消", pal.hover.Over(pal.bg), pal.text).OnClick(func() {
 			a.cancelBatch()
-		}
+		})
 	})
 }
 
 // floatBar is a bar floating over the player bar, as wide as it and of its
 // glass, its corners as round: the batch actions' while songs are chosen.
-func (a *app) floatBar(c *ui.Context) ui.Element {
+func (a *app) floatBar() ui.Element {
 	const h = 52
-	bar := ui.Row(c).Absolute().Left(glassBarSide).Right(glassBarSide).Bottom(playerBarHeight + 10).
-		Height(h).Gap(8).AlignItems(ui.Center)
+	bar := ui.Row().Style(s.Position(s.Absolute), s.Left(glassBarSide), s.Right(glassBarSide), s.Bottom(playerBarHeight+10), s.Height(h), s.Gap(8), s.Align(s.Center))
 	if !a.settings.playerGlass() {
 		a.pane(bar, h/2, false)
+		// TODO(mygo 1.0): .PaddingX is an attribute now: put s.PaddingX(…) in the element's Style, given a signal or a function of the state
 		return bar.PaddingX(14)
 	}
 	// The player bar's own glass, shadow and insets: its edges, its first
 	// and its last control line up with the bar's under it.
 	p := a.pal
-	return bar.Padding(0, 20, 0, glassBarInset+6).Radius(h/2).Shadow(0, 6, 24, -6, ui.RGBA(0, 0, 0, 0.3)).
+	// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(…) in the element's Style, given a signal or a function of the state
+	// TODO(mygo 1.0): .Radius is an attribute now: put s.Radius(…) in the element's Style, given a signal or a function of the state
+	// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
+	return bar.Padding(0, 20, 0, glassBarInset+6).Radius(h/2).Shadow(0, 6, 24, -6, s.RGBA(0, 0, 0, 0.3)).
 		Material(a.barMaterial(p.dark))
 }
 
 // downloadBatchBar is the row over the player bar while downloaded songs
 // are chosen for deletion.
-func (a *app) downloadBatchBar(c *ui.Context, foreground float32) {
+func (a *app) downloadBatchBar(foreground float32) {
 	pal := a.pal
 	count := a.downloadBatchCount()
-	bar := a.floatBar(c.Key("batch-bar")).Opacity(foreground)
+	// TODO(mygo 1.0): floatBar no longer takes a context: give the key to the element it makes with .Key
+	bar := a.floatBar().Style(s.Opacity(foreground))
 	bar.Children(func() {
-		ui.Icon(c, iconCheck).Size(15, 15).TextColor(pal.accent)
-		ui.Textf(c, "已选 %d 首", count).FontSize(12.5).FontWeight(600).TextColor(pal.text)
+		// TODO(mygo 1.0): .TextColor(pal.accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Icon(iconCheck).Style(s.Width(15), s.Height(15), s.TextColor(pal.accent))
+		// TODO(mygo 1.0): .TextColor(pal.text) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Textf("已选 %d 首", count).Style(s.FontSize(12.5), s.FontWeight(600), s.TextColor(pal.text))
 		label := "全选"
 		if a.downloadBatchAll() {
 			label = "取消全选"
 		}
-		if pillButton(c.Key("batch-all"), nil, label, pal.hover.Over(pal.bg), pal.text).Clicked() {
+		// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
+		pillButton(nil, label, pal.hover.Over(pal.bg), pal.text).OnClick(func() {
 			a.downloadBatchSelectAll()
-		}
-		ui.Spacer(c)
-		remove := pillButton(c.Key("download-batch-delete"), iconTrash, "删除选中", pal.accent, pal.onAccent)
+		})
+		ui.Spacer()
+		// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
+		remove := pillButton(iconTrash, "删除选中", pal.accent, pal.onAccent)
 		if count == 0 {
-			remove.Disabled(true).Opacity(0.5)
+			// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
+			remove.Disabled(true).Style(ui.LiveOpacity(0.5))
 		}
-		if remove.Clicked() {
+		remove.OnClick(func() {
 			a.confirmDeleteSelectedDownloads()
-		}
-		if pillButton(c.Key("batch-cancel"), nil, "取消", pal.hover.Over(pal.bg), pal.text).Clicked() {
+		})
+		// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
+		pillButton(nil, "取消", pal.hover.Over(pal.bg), pal.text).OnClick(func() {
 			a.cancelBatch()
-		}
+		})
 	})
 }

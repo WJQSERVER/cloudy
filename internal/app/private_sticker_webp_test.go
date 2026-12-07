@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -88,10 +89,12 @@ func webpSolidFixture(t *testing.T, transparent bool) []byte {
 func webpFixtureBitmap(bmp *ui.Bitmap) *image.RGBA {
 	w, h := bmp.Size()
 	theme := ui.LightTheme()
-	theme.Background = ui.Transparent
-	tt := ui.NewTester(func(c *ui.Context) {
+	theme.Background = s.Transparent
+	tt := ui.NewTester(func() {
+		c := ui.Current()
 		c.SetTheme(theme)
-		ui.Image(c, bmp).Size(float32(w), float32(h))
+		// TODO(mygo 1.0): .Size(float32(w)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(…), s.Height(…), or the style s.Dynamic(func() s.Attr {…})
+		ui.Image(bmp).Style(s.Width(float32(w)), s.Height(float32(h)))
 	}, w, h)
 	return tt.Image()
 }

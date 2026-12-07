@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"netease-music-mygo/internal/lyrics"
@@ -126,10 +127,11 @@ func TestGlowOnlyWhereSung(t *testing.T) {
 	}}
 	frame := func(line lyrics.Line) *image.RGBA {
 		a := &app{settings: settings{GlowLevel: 0.5}, glowColor: white, sweepPosFixed: 3 * time.Second}
-		tt := ui.NewTester(func(c *ui.Context) {
-			c.Root().Background(ui.RGB(0, 0, 0))
-			ui.Box(c).Absolute().Left(20).Top(20).Width(500).Height(100).Children(func() {
-				a.lineGlow(c, line, linesStyle{size: 40, weight: 800, lineHeight: 1.25})
+		tt := ui.NewTester(func() {
+			c := ui.Current()
+			c.Root().Style(style.Background(style.RGB(0, 0, 0)))
+			ui.Box().Style(style.Position(style.Absolute), style.Left(20), style.Top(20), style.Width(500), style.Height(100)).Children(func() {
+				a.lineGlow(line, linesStyle{size: 40, weight: 800, lineHeight: 1.25})
 			})
 		}, 600, 160)
 		return tt.Image()
@@ -165,10 +167,11 @@ func TestGlowTrailsTheSinging(t *testing.T) {
 	}}
 	a := &app{settings: settings{GlowLevel: 0.5}, glowColor: white, sweepPosFixed: 3 * time.Second}
 	st := linesStyle{size: 40, weight: 800, lineHeight: 1.25}
-	tt := ui.NewTester(func(c *ui.Context) {
-		c.Root().Background(ui.RGB(0, 0, 0))
-		ui.Box(c).Absolute().Left(20).Top(20).Width(600).Height(100).Children(func() {
-			a.lineGlow(c, line, st)
+	tt := ui.NewTester(func() {
+		c := ui.Current()
+		c.Root().Style(style.Background(style.RGB(0, 0, 0)))
+		ui.Box().Style(style.Position(style.Absolute), style.Left(20), style.Top(20), style.Width(600), style.Height(100)).Children(func() {
+			a.lineGlow(line, st)
 		})
 	}, 640, 160)
 	img := tt.Image()

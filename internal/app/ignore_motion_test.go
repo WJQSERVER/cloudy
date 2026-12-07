@@ -10,6 +10,7 @@ import (
 // listener asked it to move anyway (PR #28); its own 关闭 still stills it,
 // and the row offering it shows only where it changes something.
 func TestIgnoreSystemMotion(t *testing.T) {
+	// TODO(mygo 1.0): ui.SetIgnoreReduceMotion is not in 1.0: see docs/ui/migration.md
 	defer ui.SetIgnoreReduceMotion(false)
 	a := newTestApp()
 	a.settings = defaultSettings()

@@ -212,7 +212,7 @@ func TestPrivateSmallEmojiDrawsInlineInReceivedText(t *testing.T) {
 	}
 	const raw = `{"msg":"前😀[多多大笑][普通文字][西西疑问]后"}`
 	msg := netease.PrivateMessage{Raw: raw}
-	tt := ui.NewTester(func(c *ui.Context) { a.privateMessageBubble(c, msg, false) }, 420, 90)
+	tt := ui.NewTester(func() { a.privateMessageBubble(msg, false) }, 420, 90)
 	frame := tt.Image()
 	first := func(fill color.RGBA) image.Point {
 		for y := range frame.Bounds().Dy() {

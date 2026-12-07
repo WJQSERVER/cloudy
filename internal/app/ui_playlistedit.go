@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"netease-music-mygo/internal/netease"
@@ -436,10 +437,10 @@ func (a *app) playlistActions(tr *netease.Track, pid int64) []menuAction {
 
 // playlistNameDialog asks for the name of a playlist to make, or a new
 // name for one.
-func (a *app) playlistNameDialog(c *ui.Context) {
+func (a *app) playlistNameDialog() {
 	p := a.pal
 	d := &a.naming
-	a.dialog(c, "playlist-name", 0.35, &d.open, func(panel ui.Element) {
+	a.dialog("playlist-name", 0.35, &d.open, func(panel ui.Element) {
 		a.dialogPane(panel, 26, false)
 		panel.Width(400).TextColor(a.inkOn(false).text)
 		title, action := "新建歌单", "创建"
@@ -450,40 +451,47 @@ func (a *app) playlistNameDialog(c *ui.Context) {
 			action = "正在创建…"
 		}
 		ink := a.inkOn(false)
-		dialogHeader(c, ink, title, "", func() { d.open = false })
-		ui.Column(c).Padding(0, 28).Children(func() {
-			in := ui.TextInput(c.Key("name"), &d.name).Placeholder("歌单名称").Label("歌单名称").FontSize(14).AutoFocus()
-			if in.Submitted() {
+		dialogHeader(ink, title, "", func() { d.open = false })
+		ui.Column().Style(style.Padding(0, 28)).Children(func() {
+			// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.name in a *ui.Signal and pass it
+			in := ui.TextInput(&d.name).Placeholder("歌单名称").Key("name").Label("歌单名称").Style(style.FontSize(14)).AutoFocus()
+			in.OnSubmit(func() {
 				a.submitName()
-			}
+			})
 		})
-		dialogFooter(c, func() {
-			if settingButton(c.Key("cancel"), ink, "取消", nil, false, false).Clicked() {
+		dialogFooter(func() {
+			// TODO(mygo 1.0): this handler changes d.open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+			// TODO(mygo 1.0): settingButton no longer takes a context: give the key to the element it makes with .Key
+			settingButton(ink, "取消", nil, false, false).OnClick(func() {
 				d.open = false
-			}
-			if primaryButton(c.Key("ok"), action, nil, p, strings.TrimSpace(d.name) == "" || d.busy).Clicked() {
+			})
+			// TODO(mygo 1.0): primaryButton no longer takes a context: give the key to the element it makes with .Key
+			primaryButton(action, nil, p, strings.TrimSpace(d.name) == "" || d.busy).OnClick(func() {
 				a.submitName()
-			}
+			})
 		})
 	})
 }
 
 // deletePlaylistDialog asks whether to delete a playlist, which can't be
 // undone.
-func (a *app) deletePlaylistDialog(c *ui.Context) {
+func (a *app) deletePlaylistDialog() {
 	d := &a.deleting
-	a.dialog(c, "playlist-delete", 0.35, &d.open, func(panel ui.Element) {
+	a.dialog("playlist-delete", 0.35, &d.open, func(panel ui.Element) {
 		a.dialogPane(panel, 26, false)
 		ink := a.inkOn(false)
 		panel.Width(400).TextColor(ink.text)
-		dialogHeader(c, ink, "删除歌单", "确定删除歌单“"+d.name+"”吗？删除后无法恢复。", func() { d.open = false })
-		dialogFooter(c, func() {
-			if settingButton(c.Key("cancel"), ink, "取消", nil, false, false).Clicked() {
+		dialogHeader(ink, "删除歌单", "确定删除歌单“"+d.name+"”吗？删除后无法恢复。", func() { d.open = false })
+		dialogFooter(func() {
+			// TODO(mygo 1.0): this handler changes d.open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+			// TODO(mygo 1.0): settingButton no longer takes a context: give the key to the element it makes with .Key
+			settingButton(ink, "取消", nil, false, false).OnClick(func() {
 				d.open = false
-			}
-			if dangerButton(c.Key("ok"), "删除", iconTrash, false).Clicked() {
+			})
+			// TODO(mygo 1.0): dangerButton no longer takes a context: give the key to the element it makes with .Key
+			dangerButton("删除", iconTrash, false).OnClick(func() {
 				a.deleteChosen()
-			}
+			})
 		})
 	})
 }

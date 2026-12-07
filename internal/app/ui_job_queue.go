@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strconv"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"netease-music-mygo/internal/netease"
@@ -13,6 +14,7 @@ import (
 // with each queue's own words: what runs, what waits, what failed, and which
 // of those the listener chose.
 
+// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
 // queueWindow is the state of one queue's window.
 type queueWindow struct {
 	open     bool
@@ -189,8 +191,8 @@ func songID(key string) int64 {
 }
 
 // downloadQueueDialog is the queue's own window.
-func (a *app) downloadQueueDialog(c *ui.Context) {
-	a.queueDialog(c, &a.dl.view, a.downloadQueueEntries(), len(a.dl.queue.waiting), len(a.dl.queue.failed), queueSpec{
+func (a *app) downloadQueueDialog() {
+	a.queueDialog(&a.dl.view, a.downloadQueueEntries(), len(a.dl.queue.waiting), len(a.dl.queue.failed), queueSpec{
 		id: "download-queue", keys: "dq", title: "下载队列", verb: "下载", noun: "队列",
 		icon: iconDownload, cancelChosen: "取消所选下载",
 		retry:    func(key string) { a.retryDownloads(songID(key)) },
@@ -263,8 +265,8 @@ func (a *app) removeUpload(key string) {
 }
 
 // uploadQueueDialog is the upload list's own window.
-func (a *app) uploadQueueDialog(c *ui.Context) {
-	a.queueDialog(c, &a.up.view, a.uploadQueueEntries(), len(a.up.queue.waiting), len(a.up.queue.failed), queueSpec{
+func (a *app) uploadQueueDialog() {
+	a.queueDialog(&a.up.view, a.uploadQueueEntries(), len(a.up.queue.waiting), len(a.up.queue.failed), queueSpec{
 		id: "upload-queue", keys: "uq", title: "上传列表", verb: "上传", noun: "列表",
 		icon: iconUpload, cancelChosen: "取消所选", preparing: true,
 		add:      a.pickUploads,
@@ -277,11 +279,13 @@ func (a *app) uploadQueueDialog(c *ui.Context) {
 }
 
 // queueDialog is a queue's window.
-func (a *app) queueDialog(c *ui.Context, q *queueWindow, entries []queueEntry, waiting, failed int, spec queueSpec) {
+func (a *app) queueDialog(q *queueWindow, entries []queueEntry, waiting, failed int, spec queueSpec) {
+	c := ui.Current()
 	if !q.open {
 		return
 	}
 	ink := a.inkOn(false)
+	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
 	w, h := c.Size()
 	active := 0
 	if len(entries) > 0 && entries[0].active {
@@ -297,21 +301,25 @@ func (a *app) queueDialog(c *ui.Context, q *queueWindow, entries []queueEntry, w
 	if len(entries) == 0 {
 		sub = "当前没有" + spec.verb + "任务"
 	}
-	a.dialog(c, spec.id, 0.35, &q.open, func(panel ui.Element) {
+	a.dialog(spec.id, 0.35, &q.open, func(panel ui.Element) {
 		// As tall as what it lists, up to what the window has room for:
 		// three songs are not lost in a tall empty pane.
 		tall := min(560, h-80)
 		panel.Width(min(680, w-80)).Height(min(tall, max(300, 170+float32(len(entries))*66))).TextColor(ink.text)
 		a.dialogPane(panel, 26, false)
 		panel.Children(func() {
-			dialogHeader(c, ink, spec.title, sub, func() { q.open = false })
+			dialogHeader(ink, spec.title, sub, func() { q.open = false })
 			fill, edge := a.cardColors()
-			list := ui.Column(c).Grow(1).Shrink(1).MinHeight(0).Margin(0, 28).Radius(20).Background(fill).Border(0.5, edge).Clip()
+			// TODO(mygo 1.0): .Background(fill) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			// TODO(mygo 1.0): .Border(edge) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderWidth(…), s.BorderColor(…), or the style s.Dynamic(func() s.Attr {…})
+			list := ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinHeight(0), s.Margin(0, 28), s.Radius(20), s.Background(fill), s.BorderWidth(0.5), s.BorderColor(edge), s.Overflow(s.Clip))
 			list.Children(func() {
 				if len(entries) == 0 {
-					ui.Column(c).Grow(1).Center().Gap(8).Children(func() {
-						ui.Icon(c, spec.icon).Size(26, 26).TextColor(ink.faint)
-						ui.Text(c, spec.title+"是空的").FontSize(13).TextColor(ink.muted)
+					ui.Column().Style(s.Grow(1), s.Align(s.Center), s.Justify(s.Center), s.Gap(8)).Children(func() {
+						// TODO(mygo 1.0): .TextColor(ink.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+						ui.Icon(spec.icon).Style(s.Width(26), s.Height(26), s.TextColor(ink.faint))
+						// TODO(mygo 1.0): .TextColor(ink.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+						ui.Text(spec.title+"是空的").Style(s.FontSize(13), s.TextColor(ink.muted))
 					})
 					return
 				}
@@ -322,79 +330,96 @@ func (a *app) queueDialog(c *ui.Context, q *queueWindow, entries []queueEntry, w
 				for i, e := range entries {
 					keys[i] = e.key
 				}
-				leaving := a.keyedRowsLeaving(c, list, spec.id, keys, func(i int) any { return entries[i] }, 10)
+				leaving := a.keyedRowsLeaving(list, spec.id, keys, func(i int) any { return entries[i] }, 10)
 				for _, l := range leaving {
 					e := l.item.(queueEntry)
-					l.draw = func(c *ui.Context) { a.queueRow(c, q, &spec, e, -1) }
+					l.draw = func() { a.queueRow(q, &spec, e, -1) }
 				}
 				now := c.Now()
-				ui.List(c.Key(spec.id+"-list"), &q.list, len(entries)+len(leaving), func(n int) {
+				// TODO(mygo 1.0): ui.List takes the items and a key in 1.0, not a *ListState: ui.List(items, func(it T) K { … }, func(it T, r ui.ListRow) { … }); what ListState held are the list's methods (.Select, .SelectMany, .FollowEnd, .RowHeight…)
+				ui.List(&q.list, len(entries)+len(leaving), func(n int) {
 					i, gone := leaveRow(leaving, n)
 					if gone != nil {
-						a.leaveGhost(c, leaving, gone, 0)
+						a.leaveGhost(leaving, gone, 0)
 						return
 					}
-					row := ui.Column(c.Key(entries[i].key))
+					row := ui.Column().Key(entries[i].key)
 					if y := a.leaveShift(leaving, i, 0, now); y > 0 {
+						// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
 						row.Translate(0, y)
 					}
-					row.Children(func() { a.queueRow(c, q, &spec, entries[i], i) })
+					row.Children(func() { a.queueRow(q, &spec, entries[i], i) })
 					a.keyedRowLaid(list, entries[i].key, row.LayoutBounds().H)
-				}).Grow(1).Padding(6)
+				}).Key(spec.id+"-list").
+					Style(s.Grow(1), s.Padding(6))
 			})
 			chosen := q.chosen(entries)
-			dialogFooter(c, func() {
-				ui.Textf(c, "共 %d 项，已选 %d 项", len(entries), chosen).FontSize(12).TextColor(ink.muted).Grow(1)
-				if spec.add != nil && settingButton(c.Key(spec.keys+"-add"), ink, "添加音乐", spec.icon, false, false).Clicked() {
+			dialogFooter(func() {
+				// TODO(mygo 1.0): .TextColor(ink.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Textf("共 %d 项，已选 %d 项", len(entries), chosen).Style(s.FontSize(12), s.TextColor(ink.muted), s.Grow(1))
+				// TODO(mygo 1.0): settingButton no longer takes a context: give the key to the element it makes with .Key
+				// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
+				if spec.add != nil && settingButton(ink, "添加音乐", spec.icon, false, false).Clicked() {
 					spec.add()
 				}
-				if failed > 0 && settingButton(c.Key(spec.keys+"-retry"), ink, "全部重试", iconReload, false, false).Clicked() {
+				// TODO(mygo 1.0): settingButton no longer takes a context: give the key to the element it makes with .Key
+				// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
+				if failed > 0 && settingButton(ink, "全部重试", iconReload, false, false).Clicked() {
 					spec.retryAll()
 				}
 				label := "全选"
 				if q.all(entries) {
 					label = "取消全选"
 				}
-				if settingButton(c.Key(spec.keys+"-all"), ink, label, nil, len(entries) == 0, false).Clicked() {
+				// TODO(mygo 1.0): settingButton no longer takes a context: give the key to the element it makes with .Key
+				settingButton(ink, label, nil, len(entries) == 0, false).OnClick(func() {
 					q.selectAll(entries)
 					a.redraw()
-				}
-				if settingButton(c.Key(spec.keys+"-cancel"), ink, spec.cancelChosen, nil, chosen == 0, true).Clicked() {
+				})
+				// TODO(mygo 1.0): settingButton no longer takes a context: give the key to the element it makes with .Key
+				settingButton(ink, spec.cancelChosen, nil, chosen == 0, true).OnClick(func() {
 					spec.cancel()
-				}
-				if settingButton(c.Key(spec.keys+"-clear"), ink, "全部取消", nil, len(entries) == 0, true).Clicked() {
+				})
+				// TODO(mygo 1.0): settingButton no longer takes a context: give the key to the element it makes with .Key
+				settingButton(ink, "全部取消", nil, len(entries) == 0, true).OnClick(func() {
 					spec.clear()
-				}
+				})
 			})
 		})
 	})
 }
 
-func (a *app) queueRow(c *ui.Context, q *queueWindow, spec *queueSpec, e queueEntry, i int) {
+func (a *app) queueRow(q *queueWindow, spec *queueSpec, e queueEntry, i int) {
 	pal, ink := a.pal, a.inkOn(false)
 	selected := q.selected[e.key]
-	row := ui.CheckboxBase(c.Key(i), &selected).Height(62).PaddingX(12).Gap(12).Radius(14).
-		AlignItems(ui.Center).FocusRing(false).Label(e.title)
-	bg := ui.Transparent
+	// TODO(mygo 1.0): ui.CheckboxBase takes a signal in 1.0, not a pointer: keep selected in a *ui.Signal and pass it
+	row := ui.CheckboxBase(&selected).Key(i).Style(s.Height(62), s.Padding(0, 12, 0, 12), s.Gap(12), s.Radius(14), s.Align(s.Center)).FocusRing(false).Label(e.title)
+	bg := s.Transparent
+	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	if selected {
 		bg = pal.accent.Alpha(0.12)
 	} else if row.Hovered() {
 		bg = pal.hover
 	}
+	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
 	row.Background(row.AnimateColor("bg", bg, motionHover))
 	row.Children(func() {
-		a.batchCheck(c, selected)
+		a.batchCheck(selected)
 		if e.cover != "" {
-			a.cover(c, e.cover, 96, 36, 8).Shrink(0)
+			a.cover(e.cover, 96, 36, 8).Style(s.NoShrink(true))
 		} else {
-			ui.Row(c).Size(36, 36).Shrink(0).Radius(8).Background(pal.press).Center().Children(func() {
-				ui.Icon(c, iconNote).Size(16, 16).TextColor(ink.faint)
+			// TODO(mygo 1.0): .Background(pal.press) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Row().Style(s.Width(36), s.Height(36), s.NoShrink(true), s.Radius(8), s.Background(pal.press), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+				// TODO(mygo 1.0): .TextColor(ink.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Icon(iconNote).Style(s.Width(16), s.Height(16), s.TextColor(ink.faint))
 			})
 		}
-		ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(3).Children(func() {
-			ui.Text(c, e.title).FontSize(13).FontWeight(600).SingleLine()
-			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, e.sub).FontSize(11.5).TextColor(ink.muted).SingleLine().Grow(1).Shrink(1).MinWidth(0)
+		ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinWidth(0), s.Gap(3)).Children(func() {
+			ui.Text(e.title).Style(s.FontSize(13), s.FontWeight(600), s.SingleLine(true))
+			ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
+				// TODO(mygo 1.0): .TextColor(ink.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text(e.sub).Style(s.FontSize(11.5), s.TextColor(ink.muted), s.SingleLine(true), s.Grow(1), s.Shrink(1), s.MinWidth(0))
 				status, color := fmt.Sprintf("等待中 · 第 %d 位", e.pos), ink.faint
 				switch {
 				case e.failed != "":
@@ -407,14 +432,16 @@ func (a *app) queueRow(c *ui.Context, q *queueWindow, spec *queueSpec, e queueEn
 						status += " / " + sizeText(e.size)
 					}
 				}
-				ui.Text(c, status).FontSize(10.5).TextColor(color).SingleLine().Shrink(1).MinWidth(0).MaxWidth(260)
+				// TODO(mygo 1.0): .TextColor(color) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text(status).Style(s.FontSize(10.5), s.TextColor(color), s.SingleLine(true), s.Shrink(1), s.MinWidth(0), s.MaxWidth(260))
 			})
 			if e.active {
 				share := float32(0)
 				if e.size > 0 {
 					share = min(float32(e.done)/float32(e.size), 1)
 				}
-				bar := ui.Box(c).Grow(1).MinWidth(40).Height(4).Radius(4).Background(pal.press)
+				// TODO(mygo 1.0): .Background(pal.press) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				bar := ui.Box().Style(s.Grow(1), s.MinWidth(40), s.Height(4), s.Radius(4), s.Background(pal.press))
 				bar.Draw(func(p *ui.Painter, r ui.Rect) {
 					if share > 0 {
 						p.Fill(ui.Rect{X: r.X, Y: r.Y, W: r.W * share, H: r.H}, pal.accent, 4)
@@ -422,7 +449,9 @@ func (a *app) queueRow(c *ui.Context, q *queueWindow, spec *queueSpec, e queueEn
 				})
 			}
 		})
-		if e.failed != "" && iconButton(c.Key("retry"), iconReload, 13, ink.muted, "重新"+spec.verb).Clicked() {
+		// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
+		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
+		if e.failed != "" && iconButton(iconReload, 13, ink.muted, "重新"+spec.verb).Clicked() {
 			spec.retry(e.key)
 		}
 		label := "移出" + spec.noun
@@ -432,10 +461,12 @@ func (a *app) queueRow(c *ui.Context, q *queueWindow, spec *queueSpec, e queueEn
 		case e.failed != "":
 			label = "不再" + spec.verb
 		}
-		if iconButton(c.Key("remove"), iconX, 13, ink.muted, label).Clicked() {
+		// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
+		iconButton(iconX, 13, ink.muted, label).OnClick(func() {
 			spec.remove(e.key)
-		}
+		})
 	})
+	// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 	if row.Changed() {
 		q.toggle(e.key)
 		a.redraw()

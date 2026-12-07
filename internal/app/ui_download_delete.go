@@ -125,9 +125,9 @@ func (a *app) deleteDownloadItems(items []download.Item) {
 	a.redraw()
 }
 
-func (a *app) downloadDeleteDialog(c *ui.Context) {
+func (a *app) downloadDeleteDialog() {
 	d := &a.dl.deletion
-	a.dialog(c, "download-delete", 0.35, &d.open, func(panel ui.Element) {
+	a.dialog("download-delete", 0.35, &d.open, func(panel ui.Element) {
 		ink := a.inkOn(false)
 		panel.Width(400).TextColor(ink.text)
 		a.dialogPane(panel, 26, false)
@@ -136,14 +136,17 @@ func (a *app) downloadDeleteDialog(c *ui.Context) {
 			if len(d.items) > 0 {
 				body = fmt.Sprintf("确定删除选中的 %d 首本地文件吗？删除后需要重新下载。", len(d.items))
 			}
-			dialogHeader(c, ink, "从本地删除", body, func() { d.open = false })
-			dialogFooter(c, func() {
-				if settingButton(c.Key("cancel"), ink, "取消", nil, false, false).Clicked() {
+			dialogHeader(ink, "从本地删除", body, func() { d.open = false })
+			dialogFooter(func() {
+				// TODO(mygo 1.0): this handler changes d.open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+				// TODO(mygo 1.0): settingButton no longer takes a context: give the key to the element it makes with .Key
+				settingButton(ink, "取消", nil, false, false).OnClick(func() {
 					d.open = false
-				}
-				if dangerButton(c.Key("delete"), "删除", iconTrash, false).Clicked() {
+				})
+				// TODO(mygo 1.0): dangerButton no longer takes a context: give the key to the element it makes with .Key
+				dangerButton("删除", iconTrash, false).OnClick(func() {
 					a.deleteDownload()
-				}
+				})
 			})
 		})
 	})

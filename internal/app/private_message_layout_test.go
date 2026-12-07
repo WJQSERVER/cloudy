@@ -3,6 +3,7 @@ package app
 import (
 	"errors"
 	"fmt"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"netease-music-mygo/internal/netease"
 	"strings"
@@ -14,7 +15,7 @@ func privateReadMessage(tt *ui.Tester, chat *privateChat, index int) {
 	chat.prepareHistoryRows()
 	for i, entry := range chat.historyRows {
 		if entry.key.kind == privateHistoryMessage && entry.message == index {
-			chat.history.ScrollTo(i, ui.Start)
+			chat.history.ScrollTo(i, s.Start)
 			tt.Frame()
 			return
 		}

@@ -50,7 +50,8 @@ func (a *app) revealTheme(from ui.Rect, apply func()) {
 
 // revealFrame keeps the reveal going as the view builds: its start once
 // the theme changed, and its end. It sets the root's effect.
-func (a *app) revealFrame(c *ui.Context) {
+func (a *app) revealFrame() {
+	c := ui.Current()
 	r := a.reveal
 	if r == nil {
 		return
@@ -71,6 +72,7 @@ func (a *app) revealFrame(c *ui.Context) {
 		}
 	}
 	c.Root().Effect(r)
+	// TODO(mygo 1.0): c.AnimationFrame is gone: an animated value (ui.NewAnimated, ui.Spring) or ui.OnFrame asks for frames while it moves; in a Draw, p.RepaintNext()
 	c.AnimationFrame()
 }
 

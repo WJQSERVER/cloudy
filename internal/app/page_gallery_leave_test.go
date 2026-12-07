@@ -30,7 +30,7 @@ func galleryWith(t *testing.T, names ...string) (*app, *ui.Tester, []pageImageIt
 	a.addPageImages(items, false)
 	withPageImage(t, a, items[0].Path, false)
 	a.pageGallery.open = true
-	tt := ui.NewTester(func(c *ui.Context) { a.pageGalleryPane(c, ui.Rect{}) }, 900, 700)
+	tt := ui.NewTester(func() { a.pageGalleryPane(ui.Rect{}) }, 900, 700)
 	tt.Frame()
 	tt.Frame()
 	return a, tt, items
@@ -208,9 +208,10 @@ func TestPageGalleryDeleteFrames(t *testing.T) {
 			a.pageGallery.thumbs[it.Path] = readPageThumb(it.Path)
 		}
 		a.pageGallery.open = true
-		tt := ui.NewTester(func(c *ui.Context) {
+		tt := ui.NewTester(func() {
+			c := ui.Current()
 			a.pal = paletteFor(c.Theme())
-			a.pageGalleryPane(c, ui.Rect{})
+			a.pageGalleryPane(ui.Rect{})
 		}, 760, 560)
 		tt.SetDark(dark)
 		for range 5 {

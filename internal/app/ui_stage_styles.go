@@ -7,6 +7,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	mygostyle "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"netease-music-mygo/internal/lyrics"
@@ -26,24 +27,28 @@ var stageStyles = []struct{ id, label string }{
 
 // stageStyleButton names the stage's style, and opens the menu of the
 // others.
-func (a *app) stageStyleButton(c *ui.Context) {
+func (a *app) stageStyleButton() {
 	label := stageStyles[0].label
 	for _, s := range stageStyles {
 		if s.id == a.settings.StageStyle {
 			label = s.label
 		}
 	}
-	b := ui.ButtonBase(c.Key("stage-style")).Padding(6, 10, 6, 14).Radius(999).Gap(4).AlignItems(ui.Center).
+	b := ui.ButtonBase().Key("stage-style").Style(mygostyle.Padding(6, 10, 6, 14), mygostyle.Radius(999), mygostyle.Gap(4), mygostyle.Align(mygostyle.Center)).
 		FocusRing(false).Label("律动效果").Tooltip("律动效果")
-	bg, fg := ui.Transparent, white.Alpha(0.55)
+	bg, fg := mygostyle.Transparent, white.Alpha(0.55)
+	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	if b.Hovered() {
 		bg, fg = white.Alpha(0.06), white.Alpha(0.8)
 	}
+	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
 	b.Background(b.AnimateColor("bg", bg, motionHover))
 	b.Children(func() {
-		ui.Text(c, label).FontSize(13).FontWeight(600).TextColor(fg)
-		ui.Icon(c, iconDown).Size(12, 12).TextColor(fg)
+		ui.Text(label).Style(mygostyle.FontSize(13), mygostyle.FontWeight(600), mygostyle.TextColor(fg))
+		ui.Icon(iconDown).Style(mygostyle.Width(12), mygostyle.Height(12), mygostyle.TextColor(fg))
 	})
+	// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 	if !b.Clicked() {
 		return
 	}
@@ -68,7 +73,7 @@ const sparkTime = 0.6
 // accent, white-hot at first, fly out from its edge, slowing, shortening
 // and fading; more and farther off a line's last word. They are drawn only
 // while they fly, in frames the stage draws for the word anyway.
-func stageSparks(e ui.Element, since float32, seed float64, last bool, accent ui.Color) {
+func stageSparks(e ui.Element, since float32, seed float64, last bool, accent mygostyle.Color) {
 	if since < 0 || since >= sparkTime {
 		return
 	}
@@ -191,12 +196,14 @@ func partitaRows(l *lyrics.Line, h float32) []partitaRow {
 
 // partitaShapes lays out the words of a row on 云阶 at size f: where each
 // rests, turned and scaled, and how wide each is.
-func partitaShapes(c *ui.Context, words []lyrics.Word, row partitaRow, f float32) ([]wordShape, []float32) {
+func partitaShapes(words []lyrics.Word, row partitaRow, f float32) ([]wordShape, []float32) {
+	c := ui.Current()
 	shapes := make([]wordShape, len(words))
 	widths := make([]float32, len(words))
 	seed := float64(words[0].Start/time.Millisecond) / 1000
 	for i, w := range words {
-		widths[i], _ = c.MeasureText(0, ui.Span{Text: w.Text, Size: f, Weight: 800})
+		// TODO(mygo 1.0): c.MeasureText is gone: lay the text out with ui.ShapeText, or its spans with ui.ShapeRichText, and read its Width and Height
+		widths[i], _ = c.MeasureText(0, ui.Span{Text: w.Text, Style: mygostyle.Of(mygostyle.FontSize(f), mygostyle.FontWeight(800))})
 		ws := seed + float64(i)*7.13
 		shapes[i] = wordShape{
 			x:      (lineRandom(ws, 1) - 0.5) * 12,
@@ -220,11 +227,13 @@ func partitaShapes(c *ui.Context, words []lyrics.Word, row partitaRow, f float32
 // its guide, which reaches 6 further. Across, it takes its words and the
 // room between them (spaceWords), half of each end word's swell, its
 // guide past its end, and its turn off the middle.
-func partitaFit(c *ui.Context, l *lyrics.Line, rows []partitaRow, f float32, room ui.Rect) float32 {
+func partitaFit(l *lyrics.Line, rows []partitaRow, f float32, room ui.Rect) float32 {
+	c := ui.Current()
 	if len(rows) == 0 || f <= 0 {
 		return f
 	}
-	_, line := c.MeasureText(0, ui.Span{Text: "云", Size: f, Weight: 800})
+	// TODO(mygo 1.0): c.MeasureText is gone: lay the text out with ui.ShapeText, or its spans with ui.ShapeRichText, and read its Width and Height
+	_, line := c.MeasureText(0, ui.Span{Text: "云", Style: mygostyle.Of(mygostyle.FontSize(f), mygostyle.FontWeight(800))})
 	var down, downFixed float32
 	for _, r := range rows {
 		down += line + f*max(0, r.scale*1.4-1)
@@ -239,7 +248,7 @@ func partitaFit(c *ui.Context, l *lyrics.Line, rows []partitaRow, f float32, roo
 	}
 	for _, r := range rows {
 		words := l.Words[r.from:r.to]
-		shapes, widths := partitaShapes(c, words, r, f)
+		shapes, widths := partitaShapes(words, r, f)
 		var across float32
 		for i := range words {
 			across += widths[i] + shapes[i].margin
@@ -258,17 +267,18 @@ func partitaFit(c *ui.Context, l *lyrics.Line, rows []partitaRow, f float32, roo
 // middle, each sliding in from the side of its guide as its first word is
 // due, the words in it springing in as classic's do. The whole line is at
 // opacity fade, swelling a little as it goes.
-func (a *app) partitaLine(c *ui.Context, l *lyrics.Line, pos time.Duration, f, h float32, room ui.Rect, fade float32, accent ui.Color, still bool) {
+func (a *app) partitaLine(l *lyrics.Line, pos time.Duration, f, h float32, room ui.Rect, fade float32, accent mygostyle.Color, still bool) {
 	const lookahead = 80 * time.Millisecond
 	rows := partitaRows(l, h)
 	if wordsLength(l.Words) > 40 {
 		f *= 0.8
 	}
 	f *= 0.8
-	f = partitaFit(c, l, rows, f, room)
+	f = partitaFit(l, rows, f, room)
 	grow := 1 + 0.05*(1-fade)
-	ui.Column(c.Key(l.At)).Absolute().Top(0).Left(0).Right(0).Bottom(0).Center().
-		Opacity(fade).Scale(grow, grow).PassThrough().Children(func() {
+	// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
+	ui.Column().Key(l.At).Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Top(0), mygostyle.Left(0), mygostyle.Right(0), mygostyle.Bottom(0), mygostyle.Align(mygostyle.Center), mygostyle.Justify(mygostyle.Center), mygostyle.Opacity(fade)).Scale(grow, grow).PassThrough(true).Children(func() {
+		// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		for ri, row := range rows {
 			words := l.Words[row.from:row.to]
 			since := float32((pos - (words[0].Start - lookahead)).Seconds())
@@ -304,12 +314,12 @@ func (a *app) partitaLine(c *ui.Context, l *lyrics.Line, pos time.Duration, f, h
 				color, alpha = accent, 1
 			}
 
-			shapes, _ := partitaShapes(c, words, row, f)
+			shapes, _ := partitaShapes(words, row, f)
 			shapes[len(shapes)-1].last = ri == len(rows)-1
 
 			pad := f * (row.scale*1.4 - 1) / 2
-			ui.Row(c.Key(ri)).AlignItems(ui.Center).Padding(3, 8).Margin(max(0, pad), 0, max(0, pad)+10, 0).
-				Translate(x, row.y).Scale(scale, scale).Opacity(opacity).
+			// TODO(mygo 1.0): .Margin(max(0, pad)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Margin(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Row().Key(ri).Style(mygostyle.Align(mygostyle.Center), mygostyle.Padding(3, 8), mygostyle.Margin(max(0, pad), 0, max(0, pad)+10, 0), mygostyle.Opacity(opacity)).Translate(x, row.y).Scale(scale, scale).
 				Draw(func(p *ui.Painter, r ui.Rect) {
 					if guide <= 0 {
 						return
@@ -326,7 +336,8 @@ func (a *app) partitaLine(c *ui.Context, l *lyrics.Line, pos time.Duration, f, h
 				}).
 				Children(func() {
 					for i, w := range words {
-						a.stageWord(c.Key(i), w, shapes[i], pos, f, accent, still)
+						// TODO(mygo 1.0): stageWord no longer takes a context: give the key to the element it makes with .Key
+						a.stageWord(w, shapes[i], pos, f, accent, still)
 					}
 				})
 		}
@@ -422,7 +433,8 @@ func splitParts(words []lyrics.Word, units [][2]int, n int) []tiltPart {
 // the accent, its characters up and down by turns. The whole line is at
 // opacity fade, rising a little as it goes; with sparks, each word throws
 // them as it is sung.
-func tiltLine(c *ui.Context, l *lyrics.Line, pos time.Duration, w, fade float32, accent ui.Color, sparks, still bool) {
+func tiltLine(l *lyrics.Line, pos time.Duration, w, fade float32, accent mygostyle.Color, sparks, still bool) {
+	c := ui.Current()
 	size := min(w*0.06875, 90)
 	avail := w * 0.85
 	style := func(p tiltPart) (weight int, spacing float32) {
@@ -438,7 +450,8 @@ func tiltLine(c *ui.Context, l *lyrics.Line, pos time.Duration, w, fade float32,
 			text += w.Text
 		}
 		text = strings.TrimSpace(text)
-		tw, _ := c.MeasureText(0, ui.Span{Text: text, Size: size, Weight: weight})
+		// TODO(mygo 1.0): c.MeasureText is gone: lay the text out with ui.ShapeText, or its spans with ui.ShapeRichText, and read its Width and Height
+		tw, _ := c.MeasureText(0, ui.Span{Text: text, Style: mygostyle.Of(mygostyle.FontSize(size), mygostyle.FontWeight(mygostyle.Weight(weight)))})
 		return tw + float32(utf8.RuneCountInString(text))*size*spacing
 	}
 	widest := func(parts []tiltPart) float32 {
@@ -453,17 +466,18 @@ func tiltLine(c *ui.Context, l *lyrics.Line, pos time.Duration, w, fade float32,
 		size *= max(0.5, avail/m)
 	}
 
-	ui.Column(c.Key(l.At)).Absolute().Top(0).Left(0).Right(0).Bottom(0).Center().Gap(14).
-		Translate(0, -12*(1-fade)).Opacity(fade).PassThrough().Children(func() {
+	// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
+	ui.Column().Key(l.At).Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Top(0), mygostyle.Left(0), mygostyle.Right(0), mygostyle.Bottom(0), mygostyle.Align(mygostyle.Center), mygostyle.Justify(mygostyle.Center), mygostyle.Gap(14), mygostyle.Opacity(fade)).Translate(0, -12*(1-fade)).PassThrough(true).Children(func() {
 		for pi, part := range parts {
-			tiltPartView(c.Key(pi), l.Words[part.from:part.to], part, pos, size, accent, sparks, pi == len(parts)-1, still)
+			// TODO(mygo 1.0): tiltPartView no longer takes a context: give the key to the element it makes with .Key
+			tiltPartView(l.Words[part.from:part.to], part, pos, size, accent, sparks, pi == len(parts)-1, still)
 		}
 	})
 }
 
 // tiltPartView shows a part of a line on 倾诉, its words, as they are at
 // pos, last when the part ends the line.
-func tiltPartView(c *ui.Context, words []lyrics.Word, part tiltPart, pos time.Duration, size float32, accent ui.Color, sparks, last, still bool) {
+func tiltPartView(words []lyrics.Word, part tiltPart, pos time.Duration, size float32, accent mygostyle.Color, sparks, last, still bool) {
 	ease := func(t float32) float32 { t = clamp01(t); return 1 - (1-t)*(1-t) }
 	// comeIn holds a part where it lands when the stage shows no motion.
 	comeIn := func(t float32, due bool) float32 {
@@ -486,7 +500,9 @@ func tiltPartView(c *ui.Context, words []lyrics.Word, part tiltPart, pos time.Du
 	} else if part.tail {
 		size *= 1.18
 	}
-	row := ui.Row(c).AlignItems(ui.Center).Translate(0, rise).Scale(scale, scale).Opacity(inHere)
+	// TODO(mygo 1.0): .Opacity(inHere) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Opacity(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
+	row := ui.Row().Style(mygostyle.Align(mygostyle.Center), mygostyle.Opacity(inHere)).Translate(0, rise).Scale(scale, scale)
 	row.Children(func() {
 		k := 0 // characters so far, not counting spaces
 		for wi, word := range words {
@@ -496,7 +512,7 @@ func tiltPartView(c *ui.Context, words []lyrics.Word, part tiltPart, pos time.Du
 			i := 0
 			for _, r := range text {
 				if unicode.IsSpace(r) {
-					ui.Box(c.Key([2]int{wi, i})).Width(size * gap)
+					ui.Box().Key([2]int{wi, i}).Style(mygostyle.Width(size * gap))
 					i++
 					continue
 				}
@@ -526,16 +542,19 @@ func tiltPartView(c *ui.Context, words []lyrics.Word, part tiltPart, pos time.Du
 						shown = 1
 					}
 				}
-				ch := ui.Text(c.Key([2]int{wi, i}), string(r)).FontSize(size).FontWeight(weight).NoWrap().
-					TextColor(color).MarginEnd(size*spacing).Opacity(shown).Scale(s, s)
+				// TODO(mygo 1.0): .Opacity(shown) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Opacity(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ch := ui.Text(string(r)).Key([2]int{wi, i}).Style(mygostyle.FontSize(size), mygostyle.FontWeight(mygostyle.Weight(weight)), mygostyle.NoWrap(true), mygostyle.TextColor(color), mygostyle.MarginEnd(size*spacing), mygostyle.Opacity(shown)).Scale(s, s)
 				if part.lean {
 					// Up and down by turns, from twice as far.
 					y := size / 6 * (2 - shown)
 					if k%2 == 0 {
 						y = -y
 					}
+					// TODO(mygo 1.0): .LineHeight is an attribute now: put s.LineHeight(…) in the element's Style, given a signal or a function of the state
+					// TODO(mygo 1.0): .Italic is an attribute now: put s.Italic(…) in the element's Style, given a signal or a function of the state
 					ch.Italic().LineHeight(1.25).Translate(0, y)
 				} else {
+					// TODO(mygo 1.0): .LineHeight is an attribute now: put s.LineHeight(…) in the element's Style, given a signal or a function of the state
 					ch.LineHeight(1.35)
 				}
 				if sparks && i == 0 {
@@ -545,7 +564,7 @@ func tiltPartView(c *ui.Context, words []lyrics.Word, part tiltPart, pos time.Du
 				k++
 			}
 			if text != word.Text && wi < len(words)-1 {
-				ui.Box(c.Key([2]int{wi, -1})).Width(size * gap)
+				ui.Box().Key([2]int{wi, -1}).Style(mygostyle.Width(size * gap))
 			}
 		}
 	})

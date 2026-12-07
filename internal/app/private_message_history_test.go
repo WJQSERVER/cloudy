@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"netease-music-mygo/internal/netease"
 )
@@ -35,7 +36,7 @@ func TestPrivateVirtualHistory(t *testing.T) {
 	if !ok || !tailOK || date.Y >= tail.Y {
 		t.Fatal("virtual date divider lost its following message")
 	}
-	chat.history.ScrollTo(0, ui.Start)
+	chat.history.ScrollTo(0, s.Start)
 	tt.Frame()
 	if err := tt.Click("加载更早消息"); err != nil {
 		t.Fatal(err)

@@ -3,6 +3,7 @@ package app
 import (
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"netease-music-mygo/internal/netease"
@@ -22,7 +23,7 @@ func TestBackKeepsPlaylistScroll(t *testing.T) {
 	for range 5 {
 		tt.Frame()
 	}
-	a.trackList.ScrollTo(80, ui.Start)
+	a.trackList.ScrollTo(80, s.Start)
 	for range 5 {
 		tt.Frame()
 	}

@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"netease-music-mygo/internal/netease"
@@ -28,17 +29,18 @@ func (a *app) dislikeKind(tr *netease.Track) (label string, do func()) {
 // dislikeButton is, by the heart in Now Playing, not liking the song: on
 // the FM, and for the day's songs (viewers, 1.3.1: only the FM's own page
 // had it).
-func (a *app) dislikeButton(c *ui.Context, tr *netease.Track, size float32, color ui.Color) {
+func (a *app) dislikeButton(tr *netease.Track, size float32, color s.Color) {
 	label, do := a.dislikeKind(tr)
 	if do == nil {
 		return
 	}
 	// In a slot as wide as the heart's and the comments', which it stands
 	// between, at the same steps.
-	ui.Box(c.Key("dislike-slot")).Width(countSlot(size, true)).Shrink(0).Children(func() {
-		if iconButton(c.Key("dislike"), iconTrash, size*0.9, color, label).Size(size+16, size+16).Clicked() {
+	ui.Box().Key("dislike-slot").Style(s.Width(countSlot(size, true)), s.NoShrink(true)).Children(func() {
+		// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
+		iconButton(iconTrash, size*0.9, color, label).Style(s.Width(size+16), s.Height(size+16)).OnClick(func() {
 			do()
-		}
+		})
 	})
 }
 

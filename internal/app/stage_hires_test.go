@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"netease-music-mygo/internal/lyrics"
@@ -40,10 +41,11 @@ func TestStageHiResKeepsWordLayout(t *testing.T) {
 	stage := &app{settings: settings{StageSparks: true}}
 	word := lyrics.Word{Text: "风过 AV ", Start: time.Second, End: 2 * time.Second}
 	position := word.Start
-	tester := ui.NewTester(func(c *ui.Context) {
-		ui.Row(c).Padding(20).AlignItems(ui.Center).Children(func() {
-			stage.stageWord(c.Key("word"), word, wordShape{scale: 1.3, rotate: 5, drift: -8, margin: 24}, position, 64, white, false)
-			ui.Text(c.Key("neighbor"), "回声").FontSize(64)
+	tester := ui.NewTester(func() {
+		ui.Row().Style(s.Padding(20), s.Align(s.Center)).Children(func() {
+			// TODO(mygo 1.0): stageWord no longer takes a context: give the key to the element it makes with .Key
+			stage.stageWord(word, wordShape{scale: 1.3, rotate: 5, drift: -8, margin: 24}, position, 64, white, false)
+			ui.Text("回声").Key("neighbor").Style(s.FontSize(64))
 		})
 	}, 500, 180)
 	tester.SetScale(1.25)

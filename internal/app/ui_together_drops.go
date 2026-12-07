@@ -4,6 +4,7 @@ import (
 	"math"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -91,7 +92,7 @@ func dropFollow(x, v, target, k, dt float32) (float32, float32) {
 
 // drawTogetherDrops draws the drops of st over the bar r, at cy; swell is
 // how much the knob grows under the pointer.
-func (a *app) drawTogetherDrops(p *ui.Painter, st *scrubState, r ui.Rect, cy float32, fill ui.Color, swell float32) {
+func (a *app) drawTogetherDrops(p *ui.Painter, st *scrubState, r ui.Rect, cy float32, fill s.Color, swell float32) {
 	d := &st.drops
 	col := solid(fill)
 	rad := dropRadius + swell
@@ -99,20 +100,20 @@ func (a *app) drawTogetherDrops(p *ui.Painter, st *scrubState, r ui.Rect, cy flo
 	if d.seen {
 		them := r.X + d.them
 		if a.together.unstable {
-			p.Stroke(ui.Rect{X: them - rad, Y: cy - rad, W: 2 * rad, H: 2 * rad}, col.Alpha(0.85), rad, 1.5)
+			p.Border(ui.Rect{X: them - rad, Y: cy - rad, W: 2 * rad, H: 2 * rad}, col.Alpha(0.85), 1.5, rad)
 		} else {
 			drawDropNeck(p, me, them, cy, rad, col)
 			p.Fill(ui.Rect{X: them - rad, Y: cy - rad, W: 2 * rad, H: 2 * rad}, col, rad)
 		}
 	}
-	p.Shadow(ui.Rect{X: me - rad, Y: cy - rad, W: 2 * rad, H: 2 * rad}, rad, 0, 1, 3, 0, ui.RGBA(0, 0, 0, 0.25))
+	p.Shadow(ui.Rect{X: me - rad, Y: cy - rad, W: 2 * rad, H: 2 * rad}, rad, 0, 1, 3, 0, s.RGBA(0, 0, 0, 0.25))
 	p.Fill(ui.Rect{X: me - rad, Y: cy - rad, W: 2 * rad, H: 2 * rad}, col, rad)
 }
 
 // drawDropNeck draws the neck between two drops of radius rad at x1 and x2,
 // as liquid draws one: thick while they touch, thinning as they part, gone
 // by five radii apart.
-func drawDropNeck(p *ui.Painter, x1, x2, cy, rad float32, col ui.Color) {
+func drawDropNeck(p *ui.Painter, x1, x2, cy, rad float32, col s.Color) {
 	if x1 > x2 {
 		x1, x2 = x2, x1
 	}

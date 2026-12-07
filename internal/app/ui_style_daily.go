@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	mygostyle "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"netease-music-mygo/internal/netease"
@@ -96,23 +97,27 @@ func (a *app) styleCardShown() bool {
 
 // recommendedGrid is the day's playlists picked for the listener, two rows
 // of them.
-func (a *app) recommendedGrid(c *ui.Context) {
-	cols := a.columns(c, 168)
+func (a *app) recommendedGrid() {
+	cols := a.columns(168)
 	// 私人雷达 shows in the radars' section, under this one.
 	recs := slices.DeleteFunc(slices.Clone(a.recPlaylists), func(pl netease.Playlist) bool { return isRadar(pl.ID) })
 	// Two rows of them, and all NetEase picked unfolded: 20 a day, the
 	// radars among them.
 	open := a.recOpen
-	ui.Row(c.Key("daily-head")).AlignItems(ui.Center).Gap(10).Margin(34, 0, 14, 0).Children(func() {
-		ui.Text(c, "今日为你推荐").FontSize(19).FontWeight(700).LetterSpacing(-0.3)
-		ui.Box(c).Grow(1)
-		if len(recs) > cols*2 && a.foldButton(c, open, len(recs)) {
+	ui.Row().Key("daily-head").Style(mygostyle.Align(mygostyle.Center), mygostyle.Gap(10), mygostyle.Margin(34, 0, 14, 0)).Children(func() {
+		ui.Text("今日为你推荐").Style(mygostyle.FontSize(19), mygostyle.FontWeight(700), mygostyle.LetterSpacing(-0.3))
+		ui.Box().Style(mygostyle.Grow(1))
+		if len(recs) > cols*2 && a.foldButton(open, len(recs)) {
 			a.recOpen = !open
 		}
 	})
-	grid := func(c *ui.Context) ui.Element { return ui.Grid(c).Columns(cols).GapX(20).GapY(28) }
-	a.foldGrid(c, "daily", open, len(recs), cols*2, 28, grid, func(c *ui.Context, i int) {
-		a.playlistCard(c.Key(recs[i].ID), &recs[i])
+	grid := func() ui.Element {
+		// TODO(mygo 1.0): .Columns(cols) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Columns(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		return ui.Box().Style(mygostyle.Columns(mygostyle.Repeat(cols, mygostyle.Fr(1))), mygostyle.GapX(20), mygostyle.GapY(28))
+	}
+	a.foldGrid("daily", open, len(recs), cols*2, 28, grid, func(i int) {
+		// TODO(mygo 1.0): playlistCard no longer takes a context: give the key to the element it makes with .Key
+		a.playlistCard(&recs[i])
 	})
 }
 
@@ -129,29 +134,37 @@ const (
 // their first three covers, fanned, spreading under the pointer. The rest
 // of it opens their page. Lying under another page (back), it keeps still
 // and takes no pointer.
-func (a *app) styleCard(c *ui.Context, back bool) {
+func (a *app) styleCard(back bool) {
+	c := ui.Current()
 	s := &a.style
 	songs := s.songs.Songs
 	cover := styleCover(songs)
+	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
 	w, _ := c.Size()
 	inner := w - a.sideWidth(w) - 2*pagePad
 	still := c.Preferences().ReduceMotion
 	art := a.art.get(netease.Sized(cover, 600), true)
-	card := ui.ButtonBase(c.Key("style")).Height(dailyHeight).Radius(dailyRadius).FocusRing(false).Label("风格推荐").TextColor(white)
+	card := ui.ButtonBase().Key("style").Style(mygostyle.Height(dailyHeight), mygostyle.Radius(dailyRadius), mygostyle.TextColor(white)).FocusRing(false).Label("风格推荐")
+	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	hovered := card.Hovered() && !back
 	a.deckGrip(card, deckStyle)
 	deep, rich, glow := dailyColors(art)
 	fade := ui.Animation{Duration: 600 * time.Millisecond}
+	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
 	deep, rich, glow = card.AnimateColor("deep", deep, fade), card.AnimateColor("rich", rich, fade), card.AnimateColor("glow", glow, fade)
+	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 	card.Background(deep)
+	// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
 	lift := card.AnimateTo("lift", b2f(hovered), ui.Snappy)
 	if a.deckFlat(deckStyle) {
+		// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(…) in the element's Style, given a signal or a function of the state
 		card.Shadow(0, 14+8*lift, 34+12*lift, -14, a.pal.cardShade)
 	}
 	sweep := float32(0)
 	if hovered && !still {
 		sweep = card.AnimateTo("sweep", 1, ui.Animation{Duration: 1100 * time.Millisecond, Ease: ui.EaseInOut})
 	} else {
+		// TODO(mygo 1.0): animations keyed on an element are gone: Jump, Velocity and Settled are methods of the *ui.Animated made once (see docs/ui/migration.md#animation)
 		card.Jump("sweep", 0)
 	}
 	blurred := backdrop(art)
@@ -169,38 +182,41 @@ func (a *app) styleCard(c *ui.Context, back bool) {
 		drawStyleBackdrop(p, r, blurred, deep, rich, glow, true, cx, r.Y+r.H/2, lift, sweep)
 	})
 	card.Children(func() {
-		ui.Row(c).Absolute().Top(0).Left(0).Right(0).Bottom(0).Padding(0, dailyPadX).Gap(28).AlignItems(ui.Center).Children(func() {
-			ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(6).Children(func() {
-				ui.Row(c).Gap(6).AlignItems(ui.Center).TextColor(white.Alpha(0.66)).Children(func() {
-					ui.Icon(c, iconWand).Size(13, 13)
-					ui.Textf(c, "风格推荐 · 今日 %d 首", len(songs)).FontSize(12).FontWeight(600).LetterSpacing(0.3).MaxLines(1)
+		ui.Row().Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Top(0), mygostyle.Left(0), mygostyle.Right(0), mygostyle.Bottom(0), mygostyle.Padding(0, dailyPadX), mygostyle.Gap(28), mygostyle.Align(mygostyle.Center)).Children(func() {
+			ui.Column().Style(mygostyle.Grow(1), mygostyle.Shrink(1), mygostyle.MinWidth(0), mygostyle.Gap(6)).Children(func() {
+				ui.Row().Style(mygostyle.Gap(6), mygostyle.Align(mygostyle.Center), mygostyle.TextColor(white.Alpha(0.66))).Children(func() {
+					ui.Icon(iconWand).Style(mygostyle.Width(13), mygostyle.Height(13))
+					ui.Textf("风格推荐 · 今日 %d 首", len(songs)).Style(mygostyle.FontSize(12), mygostyle.FontWeight(600), mygostyle.LetterSpacing(0.3), mygostyle.MaxLines(1))
 				})
 				title := styleNames(s.songs.Picked)
 				if title == "" {
 					title = "按你选的风格挑选"
 				}
-				ui.Text(c, title).FontSize(32).FontWeight(800).LetterSpacing(-0.8).LineHeight(1.15).MaxLines(1)
-				ui.Text(c, dailyArtists(songs)).FontSize(13).TextColor(white.Alpha(0.8)).MaxLines(1)
-				ui.Row(c).Gap(10).Margin(12, 0, 0, 0).Children(func() {
-					a.dailyPlayButton(c.Key("play"), songs, ours, playing)
-					if pillButton(c.Key("change"), iconWand, "换风格", white.Alpha(0.16), white).Clicked() {
+				ui.Text(title).Style(mygostyle.FontSize(32), mygostyle.FontWeight(800), mygostyle.LetterSpacing(-0.8), mygostyle.LineHeight(1.15), mygostyle.MaxLines(1))
+				ui.Text(dailyArtists(songs)).Style(mygostyle.FontSize(13), mygostyle.TextColor(white.Alpha(0.8)), mygostyle.MaxLines(1))
+				ui.Row().Style(mygostyle.Gap(10), mygostyle.Margin(12, 0, 0, 0)).Children(func() {
+					// TODO(mygo 1.0): dailyPlayButton no longer takes a context: give the key to the element it makes with .Key
+					a.dailyPlayButton(songs, ours, playing)
+					// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
+					pillButton(iconWand, "换风格", white.Alpha(0.16), white).OnClick(func() {
 						a.openStylePicker()
-					}
+					})
 				})
 			})
 			if showSongs {
-				a.dailyPicks(c, songs, ours)
+				a.dailyPicks(songs, ours)
 			}
 			switch {
 			case showFan:
-				artAt = a.styleFanned(c, songs, hovered && !still, func() { a.playList(songs, false) })
+				artAt = a.styleFanned(songs, hovered && !still, func() { a.playList(songs, false) })
 			case inner >= deckSmallMin:
-				a.deckCoverArt(c, "small", cover, iconWand, hovered && !still, deckSmallCover)
+				a.deckCoverArt("small", cover, iconWand, hovered && !still, deckSmallCover)
 			}
 		})
 	})
+	// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 	if a.deckClicked(card.Clicked()) {
-		a.flyFrom(c, cover, artAt, 14)
+		a.flyFrom(cover, artAt, 14)
 		a.open(route{page: pageStyle})
 	}
 }
@@ -208,10 +224,10 @@ func (a *app) styleCard(c *ui.Context, back bool) {
 // styleFanned is the style songs' first three covers, the first in front,
 // the next two behind it at either side; fanned, they spread and the first
 // shows a button that plays. It returns where the first is.
-func (a *app) styleFanned(c *ui.Context, songs []netease.Track, fanned bool, play func()) ui.Rect {
+func (a *app) styleFanned(songs []netease.Track, fanned bool, play func()) ui.Rect {
 	spring := ui.Animation{Spring: ui.SpringOptions{Duration: 600 * time.Millisecond, Bounce: 0.3}}
 	var front ui.Rect
-	ui.Box(c.Key("fan")).Size(styleFanWidth, styleFan).Shrink(0).Children(func() {
+	ui.Box().Key("fan").Style(mygostyle.Width(styleFanWidth), mygostyle.Height(styleFan), mygostyle.NoShrink(true)).Children(func() {
 		// The covers behind, then the first.
 		for _, i := range []int{2, 1, 0} {
 			if i >= len(songs) {
@@ -228,29 +244,32 @@ func (a *app) styleFanned(c *ui.Context, songs []netease.Track, fanned bool, pla
 			if i > 0 {
 				size -= 22
 			}
-			pose := ui.Pose{X: 44 * side, Rotate: 7 * side, Y: 4}
+			pose := mygostyle.Transform{X: 44 * side, Rotate: 7 * side, Y: 4}
 			if fanned {
-				pose = ui.Pose{X: 64 * side, Rotate: 12 * side, Y: 8}
+				pose = mygostyle.Transform{X: 64 * side, Rotate: 12 * side, Y: 8}
 			}
 			if i == 0 {
-				pose = ui.Pose{}
+				pose = mygostyle.Transform{}
 				if fanned {
-					pose = ui.Pose{Y: -4, Scale: 1.03}
+					pose = mygostyle.Transform{Y: -4, Scale: 1.03}
 				}
 			}
-			cov := ui.Box(c.Key(i)).Absolute().Left((styleFanWidth-size)/2).Top((styleFan-size)/2).Size(size, size).Radius(14).
-				Shadow(0, 10, 22, -6, ui.RGBA(0, 0, 0, 0.45))
+			// TODO(mygo 1.0): .Left((styleFanWidth - size) / 2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			// TODO(mygo 1.0): .Top((styleFan - size) / 2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			cov := ui.Box().Key(i).Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Left((styleFanWidth-size)/2), mygostyle.Top((styleFan-size)/2), mygostyle.Width(size), mygostyle.Height(size), mygostyle.Radius(14), mygostyle.Shadow(mygostyle.BoxShadow{X: 0, Y: 10, Blur: 22, Spread: -6, Color: mygostyle.RGBA(0, 0, 0, 0.45)}))
 			if i > 0 {
-				cov.Opacity(0.88)
+				// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
+				cov.Style(ui.LiveOpacity(0.88))
 			}
+			// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
 			cov.AnimatePose(pose, spring)
 			if i == 0 {
 				front = cov.Bounds()
 			}
 			cov.Children(func() {
-				a.coverFill(c, songs[i].Album.PicURL, 240, 14)
+				a.coverFill(songs[i].Album.PicURL, 240, 14)
 				if i == 0 {
-					a.coverPlayButton(c, fanned, play)
+					a.coverPlayButton(fanned, play)
 				}
 			})
 		}
@@ -263,7 +282,7 @@ func (a *app) styleFanned(c *ui.Context, songs []netease.Track, fanned bool, pla
 // through it, deeper at the right, where its songs are, and a glow behind
 // the cover, if glows, whose middle is at cx, cy, brighter and wider as lit
 // goes to 1; and, as sweep goes from 0 to 1, a sheen crossing it.
-func drawStyleBackdrop(p *ui.Painter, r ui.Rect, blurred *ui.Bitmap, deep, rich, glow ui.Color, glows bool, cx, cy, lit, sweep float32) {
+func drawStyleBackdrop(p *ui.Painter, r ui.Rect, blurred *ui.Bitmap, deep, rich, glow mygostyle.Color, glows bool, cx, cy, lit, sweep float32) {
 	const angle = 90
 	p.Clip(r, dailyRadius, func() {
 		p.FillGradient(r, ui.LinearGradient{Angle: angle + 10, Oklab: true, Stops: []ui.GradientStop{
@@ -290,15 +309,15 @@ func drawStyleBackdrop(p *ui.Painter, r ui.Rect, blurred *ui.Bitmap, deep, rich,
 			}}, 0)
 		}
 	})
-	p.Stroke(r, white.Alpha(0.1+0.1*lit), dailyRadius, 1)
+	p.Border(r, white.Alpha(0.1+0.1*lit), 1, dailyRadius)
 }
 
 // stylePage is the day's songs in the styles picked, with a button that
 // changes those.
-func (a *app) stylePage(c *ui.Context) {
+func (a *app) stylePage() {
 	s := &a.style
 	if a.profile == nil {
-		a.centered(c, "登录后才能使用风格推荐", nil)
+		a.centered("登录后才能使用风格推荐", nil)
 		return
 	}
 	loading := !s.loaded
@@ -307,49 +326,54 @@ func (a *app) stylePage(c *ui.Context) {
 		if err == "" {
 			err = "暂时没有风格推荐"
 		}
-		a.centered(c, err, a.loadStyle)
+		a.centered(err, a.loadStyle)
 		return
 	}
 	songs := s.songs.Songs
-	sh := a.pageShimmer(c)
-	header := func(c *ui.Context) {
+	sh := a.pageShimmer()
+	header := func() {
 		p := a.pal
-		ui.Row(c).Gap(28).AlignItems(ui.End).Padding(0, 0, 26, 0).Children(func() {
-			a.headCover(c, styleCover(songs))
-			ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(8).Children(func() {
-				ui.Text(c, "每日推荐").FontSize(12).FontWeight(600).TextColor(p.accent)
-				ui.Text(c, "风格推荐").FontSize(30).FontWeight(800).LetterSpacing(-0.6)
+		ui.Row().Style(mygostyle.Gap(28), mygostyle.Align(mygostyle.End), mygostyle.Padding(0, 0, 26, 0)).Children(func() {
+			a.headCover(styleCover(songs))
+			ui.Column().Style(mygostyle.Grow(1), mygostyle.Shrink(1), mygostyle.MinWidth(0), mygostyle.Gap(8)).Children(func() {
+				// TODO(mygo 1.0): .TextColor(p.accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text("每日推荐").Style(mygostyle.FontSize(12), mygostyle.FontWeight(600), mygostyle.TextColor(p.accent))
+				ui.Text("风格推荐").Style(mygostyle.FontSize(30), mygostyle.FontWeight(800), mygostyle.LetterSpacing(-0.6))
 				if loading {
-					sh.text(c, 13, 1.3).Width(240)
+					sh.text(13, 1.3).Style(mygostyle.Width(240))
 					return
 				}
-				a.loadedIn(ui.Text(c, fmt.Sprintf("%d 首 · 按你选的风格挑选，每天更新", len(songs))).FontSize(13).TextColor(p.muted), 1)
-				buttons := ui.Row(c).Gap(10).Margin(8, 0, 0, 0)
+				// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				a.loadedIn(ui.Textf("%d 首 · 按你选的风格挑选，每天更新", len(songs)).Style(mygostyle.FontSize(13), mygostyle.TextColor(p.muted)), 1)
+				buttons := ui.Row().Style(mygostyle.Gap(10), mygostyle.Margin(8, 0, 0, 0))
 				a.loadedIn(buttons, 2)
 				buttons.Children(func() {
-					if pillButton(c.Key("play"), iconPlay, "播放全部", p.accent, p.onAccent).Clicked() {
+					// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
+					pillButton(iconPlay, "播放全部", p.accent, p.onAccent).OnClick(func() {
 						a.playList(songs, false)
-					}
-					if pillButton(c.Key("shuffle"), iconShuffle, "随机播放", p.hover.Over(p.bg), p.text).Clicked() {
+					})
+					// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
+					pillButton(iconShuffle, "随机播放", p.hover.Over(p.bg), p.text).OnClick(func() {
 						a.playList(songs, true)
-					}
+					})
 					label := styleNames(s.songs.Picked)
 					if label == "" {
 						label = "选择风格"
 					}
-					if pillButton(c.Key("styles"), iconWand, label, p.hover.Over(p.bg), p.text).Label("选择风格：" + label).Clicked() {
+					// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
+					pillButton(iconWand, label, p.hover.Over(p.bg), p.text).Label("选择风格：" + label).OnClick(func() {
 						a.openStylePicker()
-					}
-					a.batchEntry(c)
+					})
+					a.batchEntry()
 				})
 			})
 		})
 	}
 	if loading {
-		a.trackSkeleton(c, sh, true, header)
+		a.trackSkeleton(sh, true, header)
 		return
 	}
-	a.trackRows(c, songs, true, header)
+	a.trackRows(songs, true, header)
 }
 
 // openStylePicker opens the dialog on the styles picked, loading what can
@@ -442,94 +466,112 @@ func (a *app) saveStyles() {
 
 // stylePickerDialog picks the styles of the style songs: a tab for each
 // category, its tags under it.
-func (a *app) stylePickerDialog(c *ui.Context) {
+func (a *app) stylePickerDialog() {
 	s := &a.style
 	p := a.pal
-	a.dialog(c, "style-picker", 0.35, &s.open, func(panel ui.Element) {
+	a.dialog("style-picker", 0.35, &s.open, func(panel ui.Element) {
 		a.dialogPane(panel, 26, false)
 		ink := a.inkOn(false)
 		panel.Width(560).TextColor(ink.text)
-		dialogHeader(c, ink, "选择风格", "同一类里可以多选，和网易云官方客户端同步", func() { s.open = false })
-		ui.Column(c).Padding(0, 28).Gap(16).MinHeight(250).Children(func() {
+		dialogHeader(ink, "选择风格", "同一类里可以多选，和网易云官方客户端同步", func() { s.open = false })
+		ui.Column().Style(mygostyle.Padding(0, 28), mygostyle.Gap(16), mygostyle.MinHeight(250)).Children(func() {
+			// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			switch {
 			case s.catsLoading:
-				ui.Text(c, "正在加载…").FontSize(13).TextColor(ink.muted)
+				// TODO(mygo 1.0): .TextColor(ink.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text("正在加载…").Style(mygostyle.FontSize(13), mygostyle.TextColor(ink.muted))
 				return
 			case s.catsErr != "":
-				ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, s.catsErr).FontSize(13).TextColor(ink.muted)
-					if settingButton(c.Key("retry"), ink, "重试", nil, false, false).Clicked() {
+				ui.Row().Style(mygostyle.Gap(12), mygostyle.Align(mygostyle.Center)).Children(func() {
+					// TODO(mygo 1.0): .TextColor(ink.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Text(s.catsErr).Style(mygostyle.FontSize(13), mygostyle.TextColor(ink.muted))
+					// TODO(mygo 1.0): settingButton no longer takes a context: give the key to the element it makes with .Key
+					settingButton(ink, "重试", nil, false, false).OnClick(func() {
 						a.openStylePicker()
-					}
+					})
 				})
 				return
 			}
-			ui.Row(c.Key("tabs")).Gap(6).Children(func() {
+			ui.Row().Key("tabs").Style(mygostyle.Gap(6)).Children(func() {
+				// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				for _, cat := range s.cats {
 					on := cat.ID == s.tab
-					b := ui.ButtonBase(c.Key(cat.ID)).Height(32).PaddingX(14).Radius(999).Center().
+					b := ui.ButtonBase().Key(cat.ID).Style(mygostyle.Height(32), mygostyle.Padding(0, 14, 0, 14), mygostyle.Radius(999), mygostyle.Align(mygostyle.Center), mygostyle.Justify(mygostyle.Center)).
 						FocusRing(false).Label("风格分类：" + cat.Name).Selected(on)
-					bg, fg := ui.Transparent, ink.muted
+					bg, fg := mygostyle.Transparent, ink.muted
+					// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 					switch {
 					case on:
 						bg, fg = ink.hover, ink.text
 					case b.Hovered():
 						fg = ink.text
 					}
+					// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+					// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
 					b.Background(b.AnimateColor("bg", bg, motionHover))
 					b.Children(func() {
 						label := cat.Name
 						if n := a.pickedIn(cat.ID); n > 0 {
 							label = fmt.Sprintf("%s %d", cat.Name, n)
 						}
-						ui.Text(c, label).FontSize(14).FontWeight(650).TextColor(fg).SingleLine()
+						// TODO(mygo 1.0): .TextColor(fg) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+						ui.Text(label).Style(mygostyle.FontSize(14), mygostyle.FontWeight(650), mygostyle.TextColor(fg), mygostyle.SingleLine(true))
 					})
-					if b.Clicked() {
+					// TODO(mygo 1.0): this handler changes s.tab, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+					b.OnClick(func() {
 						s.tab = cat.ID
-					}
+					})
 				}
 			})
+			// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			for _, cat := range s.cats {
 				if cat.ID != s.tab {
 					continue
 				}
-				ui.Grid(c.Key(fmt.Sprint("tags-", cat.ID))).Columns(5).Gap(10).Children(func() {
+				ui.Box().Key(fmt.Sprint("tags-", cat.ID)).Style(mygostyle.Columns(mygostyle.Repeat(5, mygostyle.Fr(1))), mygostyle.Gap(10)).Children(func() {
 					for _, t := range cat.Tags {
 						on := s.cat == cat.ID && slices.Contains(s.picked, t.ID)
-						b := ui.ButtonBase(c.Key(t.ID)).Height(34).Radius(999).Center().FocusRing(false).
+						b := ui.ButtonBase().Key(t.ID).Style(mygostyle.Height(34), mygostyle.Radius(999), mygostyle.Align(mygostyle.Center), mygostyle.Justify(mygostyle.Center)).FocusRing(false).
 							Label("风格：" + t.Name).Selected(on)
 						bg, fg := ink.hover, ink.text
+						// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 						switch {
 						case on:
 							bg, fg = p.accent, p.onAccent
 						case b.Hovered():
 							bg = ink.hover.Mix(ink.text, 0.08)
 						}
+						// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 						b.Background(b.AnimateColor("bg", bg, motionHover))
 						b.Children(func() {
-							ui.Text(c, t.Name).FontSize(13).FontWeight(600).TextColor(fg).SingleLine()
+							// TODO(mygo 1.0): .TextColor(fg) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+							ui.Text(t.Name).Style(mygostyle.FontSize(13), mygostyle.FontWeight(600), mygostyle.TextColor(fg), mygostyle.SingleLine(true))
 						})
-						if b.Clicked() {
+						b.OnClick(func() {
 							a.pickStyle(cat.ID, t.ID)
-						}
+						})
 					}
 				})
 			}
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if s.saveErr != "" {
-				ui.Text(c, s.saveErr).FontSize(12.5).TextColor(dangerColor)
+				ui.Text(s.saveErr).Style(mygostyle.FontSize(12.5), mygostyle.TextColor(dangerColor))
 			}
 		})
-		dialogFooter(c, func() {
-			if settingButton(c.Key("cancel"), ink, "取消", nil, false, false).Clicked() {
+		dialogFooter(func() {
+			// TODO(mygo 1.0): this handler changes s.open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+			// TODO(mygo 1.0): settingButton no longer takes a context: give the key to the element it makes with .Key
+			settingButton(ink, "取消", nil, false, false).OnClick(func() {
 				s.open = false
-			}
+			})
 			label := "确认"
 			if s.saving {
 				label = "正在保存…"
 			}
-			if primaryButton(c.Key("ok"), label, nil, p, len(s.picked) == 0 || s.saving || len(s.cats) == 0).Clicked() {
+			// TODO(mygo 1.0): primaryButton no longer takes a context: give the key to the element it makes with .Key
+			primaryButton(label, nil, p, len(s.picked) == 0 || s.saving || len(s.cats) == 0).OnClick(func() {
 				a.saveStyles()
-			}
+			})
 		})
 	})
 }

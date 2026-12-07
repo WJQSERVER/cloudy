@@ -95,7 +95,7 @@ func TestChannelChosenChecks(t *testing.T) {
 	defer fakeUpdateCheck(asked)()
 	a := channelApp(t, "1.4.2")
 	a.noteVersion("1.4.2")
-	tt := ui.NewTester(func(c *ui.Context) { a.channelDialog(c) }, 1000, 700)
+	tt := ui.NewTester(func() { a.channelDialog() }, 1000, 700)
 	tt.Frame()
 	tt.Advance(time.Second)
 	tt.Frame()

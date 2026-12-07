@@ -24,9 +24,9 @@ func TestLyricPairFollowsUnder(t *testing.T) {
 		{At: 5 * time.Second, Text: ""},
 		{At: 6 * time.Second, Text: "空を見た"},
 	})
-	views := map[string]func(c *ui.Context){
-		"analysis": func(c *ui.Context) { a.anLyrics(c, 1) },
-		"mini":     func(c *ui.Context) { a.miniLyric(c, &tr, 15, true) },
+	views := map[string]func(){
+		"analysis": func() { a.anLyrics(1) },
+		"mini":     func() { a.miniLyric(&tr, 15, true) },
 	}
 	for i, want := range []string{"空を見た", "风吹过", "kaze ga fuita"} {
 		a.setLyricUnder(i)
@@ -62,7 +62,7 @@ func TestAnalysisLyricsPureMusic(t *testing.T) {
 	a.settings = defaultSettings()
 	a.pl.Cue([]netease.Track{{ID: 7, Name: "宝船", Duration: 200000}})
 	a.pl.SetLyrics(nil)
-	tt := ui.NewTester(func(c *ui.Context) { a.anLyrics(c, 1) }, 900, 200)
+	tt := ui.NewTester(func() { a.anLyrics(1) }, 900, 200)
 	tt.Frame()
 	if !tt.HasText("纯音乐，请欣赏") {
 		t.Errorf("no lyrics: shows %q", tt.Texts())

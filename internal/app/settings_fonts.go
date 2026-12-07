@@ -1,25 +1,23 @@
 package app
 
-import "github.com/egoist/mygo/ui"
-
 // followUIFont is the lyrics' font choice that takes the app's.
 const followUIFont = "跟随界面字体"
 
 // fontRows are the settings of the app's font and the lyrics'.
-func (a *app) fontRows(c *ui.Context, k *settingsKit) {
+func (a *app) fontRows(k *settingsKit) {
 	s := &a.settings
 	k.row("界面字体", "界面与评论使用的字体", func() {
-		a.fontSelect(c, "font", "界面字体", &s.Font, false)
+		a.fontSelect("font", "界面字体", &s.Font, false)
 	})
 	k.row("歌词字体", "播放页歌词与桌面歌词使用的字体，默认跟随界面字体", func() {
-		a.fontSelect(c, "lyric-font", "歌词字体", &s.LyricFont, true)
+		a.fontSelect("lyric-font", "歌词字体", &s.LyricFont, true)
 	})
 }
 
 // fontSelect chooses the font of id among those on offer, each shown in
 // itself, the last choice opening the picker of the system's. For the
 // lyrics the first choice follows the app's font.
-func (a *app) fontSelect(c *ui.Context, key, label string, id *string, lyric bool) {
+func (a *app) fontSelect(key, label string, id *string, lyric bool) {
 	fonts := a.fontChoices()
 	// The font chosen in the picker shows among those on offer.
 	if cur := fontOf(*id); cur.custom() {
@@ -51,7 +49,8 @@ func (a *app) fontSelect(c *ui.Context, key, label string, id *string, lyric boo
 		}
 		return defaultFontFamily()
 	}
-	if !a.valueSelect(c.Key(key), label, &chosen, labels, own) {
+	// TODO(mygo 1.0): valueSelect no longer takes a context: give the key to the element it makes with .Key
+	if !a.valueSelect(label, &chosen, labels, own) {
 		return
 	}
 	switch chosen {

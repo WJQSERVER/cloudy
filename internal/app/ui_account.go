@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	mygostyle "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"rsc.io/qr"
 
@@ -215,8 +216,8 @@ func (a *app) askSignOut() {
 }
 
 // signOutDialog asks whether to sign out.
-func (a *app) signOutDialog(c *ui.Context) {
-	a.dialog(c, "sign-out", 0.35, &a.signingOut, func(panel ui.Element) {
+func (a *app) signOutDialog() {
+	a.dialog("sign-out", 0.35, &a.signingOut, func(panel ui.Element) {
 		a.dialogPane(panel, 26, false)
 		ink := a.inkOn(false)
 		panel.Width(400).TextColor(ink.text)
@@ -224,28 +225,31 @@ func (a *app) signOutDialog(c *ui.Context) {
 		if a.profile != nil {
 			name = "“" + a.profile.Nickname + "”"
 		}
-		dialogHeader(c, ink, "退出登录", "确定退出网易云账号"+name+"吗？之后需要重新扫码或登录才能使用账号功能。", func() { a.signingOut = false })
-		dialogFooter(c, func() {
-			if settingButton(c.Key("cancel"), ink, "取消", nil, false, false).AutoFocus().Clicked() {
+		dialogHeader(ink, "退出登录", "确定退出网易云账号"+name+"吗？之后需要重新扫码或登录才能使用账号功能。", func() { a.signingOut = false })
+		dialogFooter(func() {
+			// TODO(mygo 1.0): this handler changes a.signingOut, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+			// TODO(mygo 1.0): settingButton no longer takes a context: give the key to the element it makes with .Key
+			settingButton(ink, "取消", nil, false, false).AutoFocus().OnClick(func() {
 				a.signingOut = false
-			}
-			if dangerButton(c.Key("ok"), "退出登录", iconSignOut, false).Clicked() {
+			})
+			// TODO(mygo 1.0): dangerButton no longer takes a context: give the key to the element it makes with .Key
+			dangerButton("退出登录", iconSignOut, false).OnClick(func() {
 				a.signingOut = false
 				a.signOut()
-			}
+			})
 		})
 	})
 }
 
 // loginDialog shows the QR code to scan with the NetEase app on a phone.
-func (a *app) loginDialog(c *ui.Context) {
+func (a *app) loginDialog() {
 	p := a.pal
 	l := &a.login
-	a.dialog(c, "login", 0.35, &l.open, func(panel ui.Element) {
+	a.dialog("login", 0.35, &l.open, func(panel ui.Element) {
 		a.dialogPane(panel, 26, false)
-		panel.Width(340).Padding(28, 28, 26, 28).Gap(6).AlignItems(ui.Center)
+		panel.Width(340).Padding(28, 28, 26, 28).Gap(6).AlignItems(mygostyle.Center)
 		if l.cookie && !l.finished {
-			a.cookieLogin(c, panel)
+			a.cookieLogin(panel)
 			return
 		}
 		title, sub := "扫码登录", "打开网易云音乐 App，扫一扫登录"
@@ -259,43 +263,51 @@ func (a *app) loginDialog(c *ui.Context) {
 		case l.status == netease.QRExpired:
 			sub = "二维码已失效"
 		}
-		ui.Text(c, title).FontSize(20).FontWeight(700)
-		ui.Text(c, sub).FontSize(13).TextColor(p.muted).TextAlign(ui.Center).Margin(0, 0, 14, 0)
+		ui.Text(title).Style(mygostyle.FontSize(20), mygostyle.FontWeight(700))
+		// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(sub).Style(mygostyle.FontSize(13), mygostyle.TextColor(p.muted), mygostyle.TextAlign(mygostyle.Center), mygostyle.Margin(0, 0, 14, 0))
 
-		ui.Box(c).Size(212, 212).Radius(14).Background(ui.RGB(255, 255, 255)).Border(1, p.hairline).Children(func() {
+		// TODO(mygo 1.0): .Border(p.hairline) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderWidth(…), s.BorderColor(…), or the style s.Dynamic(func() s.Attr {…})
+		ui.Box().Style(mygostyle.Width(212), mygostyle.Height(212), mygostyle.Radius(14), mygostyle.Background(mygostyle.RGB(255, 255, 255)), mygostyle.BorderWidth(1), mygostyle.BorderColor(p.hairline)).Children(func() {
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if l.code != nil {
 				code := l.code
 				opacity := float32(1)
 				if l.status == netease.QRScanned || l.status == netease.QRExpired || l.finished || l.err != "" {
 					opacity = 0.12
 				}
-				ui.Box(c).Absolute().Top(0).Left(0).Right(0).Bottom(0).Opacity(opacity).
+				ui.Box().Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Top(0), mygostyle.Left(0), mygostyle.Right(0), mygostyle.Bottom(0), mygostyle.Opacity(opacity)).
 					Draw(func(pt *ui.Painter, r ui.Rect) { drawQR(pt, r, code, 14) })
 			} else if l.err == "" {
 				// On white whatever the appearance, as the code is.
-				s := shimmer{base: ui.RGBA(0, 0, 0, 0.08), sheen: ui.RGBA(0, 0, 0, 0.03)}.in(c)
-				qrSkeleton(c, s, 14).Absolute().Top(0).Left(0).Right(0).Bottom(0)
+				s := shimmer{base: mygostyle.RGBA(0, 0, 0, 0.08), sheen: mygostyle.RGBA(0, 0, 0, 0.03)}.in()
+				qrSkeleton(s, 14).Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Top(0), mygostyle.Left(0), mygostyle.Right(0), mygostyle.Bottom(0))
 			}
-			ui.Column(c).Absolute().Top(0).Left(0).Right(0).Bottom(0).Center().Gap(10).Children(func() {
+			ui.Column().Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Top(0), mygostyle.Left(0), mygostyle.Right(0), mygostyle.Bottom(0), mygostyle.Align(mygostyle.Center), mygostyle.Justify(mygostyle.Center), mygostyle.Gap(10)).Children(func() {
+				// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				switch {
 				case l.finished || l.status == netease.QRScanned:
 					if bmp := bitmap(a.art.get(netease.Sized(l.avatar, 160), false)); bmp != nil {
-						pic := ui.Box(c).Size(72, 72).Radius(36).Shadow(0, 6, 16, -4, ui.RGBA(0, 0, 0, 0.3))
+						pic := ui.Box().Style(mygostyle.Width(72), mygostyle.Height(72), mygostyle.Radius(36), mygostyle.Shadow(mygostyle.BoxShadow{X: 0, Y: 6, Blur: 16, Spread: -4, Color: mygostyle.RGBA(0, 0, 0, 0.3)}))
 						in := artIn(pic, bmp)
-						pic.Children(func() { artImage(c, bmp, 36, in) })
+						pic.Children(func() { artImage(bmp, 36, in) })
 					}
 					if l.scanner != "" {
-						ui.Text(c, l.scanner).FontSize(14).FontWeight(600).TextColor(ui.Hex("#1d1d1f"))
+						ui.Text(l.scanner).Style(mygostyle.FontSize(14), mygostyle.FontWeight(600), mygostyle.TextColor(mygostyle.Hex("#1d1d1f")))
 					}
 				case l.status == netease.QRExpired || l.err != "":
-					if pillButton(c.Key("refresh"), iconRefresh, "刷新二维码", p.accent, p.onAccent).Clicked() {
+					// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
+					pillButton(iconRefresh, "刷新二维码", p.accent, p.onAccent).OnClick(func() {
 						a.openLogin()
-					}
+					})
 				}
 			})
 		})
-		ui.Text(c, "登录后，每日推荐与歌单将根据你的口味生成").FontSize(11.5).TextColor(p.faint).Margin(16, 0, 0, 0)
-		if !l.finished && textLink(c.Key("to-cookie"), "没有手机 App？使用 Cookie 登录", p.muted).Clicked() {
+		// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text("登录后，每日推荐与歌单将根据你的口味生成").Style(mygostyle.FontSize(11.5), mygostyle.TextColor(p.faint), mygostyle.Margin(16, 0, 0, 0))
+		// TODO(mygo 1.0): textLink no longer takes a context: give the key to the element it makes with .Key
+		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
+		if !l.finished && textLink("没有手机 App？使用 Cookie 登录", p.muted).Clicked() {
 			l.cookie, l.cookieErr = true, ""
 		}
 	})
@@ -303,35 +315,43 @@ func (a *app) loginDialog(c *ui.Context) {
 
 // cookieLogin is the other face of the login dialog: a field for the
 // MUSIC_U cookie of a browser signed in at music.163.com.
-func (a *app) cookieLogin(c *ui.Context, panel ui.Element) {
+func (a *app) cookieLogin(panel ui.Element) {
 	p := a.pal
 	l := &a.login
-	panel.AlignItems(ui.Stretch)
-	ui.Text(c, "Cookie 登录").FontSize(20).FontWeight(700).TextAlign(ui.Center)
-	ui.Text(c, "在浏览器登录 music.163.com，从开发者工具复制 Cookie 里的 MUSIC_U，粘贴到下面").
-		FontSize(12.5).TextColor(p.muted).LineHeight(1.45).TextAlign(ui.Center).Margin(0, 0, 12, 0)
-	in := ui.TextInput(c.Key("cookie"), &l.cookieText).Placeholder("MUSIC_U=… 或整段 Cookie").Label("Cookie").
-		Password().FontSize(13).AutoFocus().Disabled(l.cookieBusy)
-	if in.Submitted() {
+	panel.AlignItems(mygostyle.Stretch)
+	ui.Text("Cookie 登录").Style(mygostyle.FontSize(20), mygostyle.FontWeight(700), mygostyle.TextAlign(mygostyle.Center))
+	// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Text("在浏览器登录 music.163.com，从开发者工具复制 Cookie 里的 MUSIC_U，粘贴到下面").
+		Style(mygostyle.FontSize(12.5), mygostyle.TextColor(p.muted), mygostyle.LineHeight(1.45), mygostyle.TextAlign(mygostyle.Center), mygostyle.Margin(0, 0, 12, 0))
+	// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep l.cookieText in a *ui.Signal and pass it
+	in := ui.TextInput(&l.cookieText).Placeholder("MUSIC_U=… 或整段 Cookie").
+		Password(true).Key("cookie").Label("Cookie").
+		Style(mygostyle.FontSize(13)).AutoFocus().Disabled(l.cookieBusy)
+	in.OnSubmit(func() {
 		a.importCookie()
-	}
+	})
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if l.cookieErr != "" {
-		ui.Text(c, l.cookieErr).FontSize(12).TextColor(dangerColor).LineHeight(1.4).Margin(4, 0, 0, 0)
+		ui.Text(l.cookieErr).Style(mygostyle.FontSize(12), mygostyle.TextColor(dangerColor), mygostyle.LineHeight(1.4), mygostyle.Margin(4, 0, 0, 0))
 	}
-	ui.Text(c, "Cookie 等同于账号密码，不要发给任何人。Cloudy 只把它存在本机的系统凭据里").
-		FontSize(11.5).TextColor(p.faint).LineHeight(1.45).Margin(8, 0, 0, 0)
-	ui.Row(c).Gap(10).AlignItems(ui.Center).Margin(16, 0, 0, 0).Children(func() {
-		if textLink(c.Key("to-qr"), "返回扫码登录", p.muted).Clicked() {
+	// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Text("Cookie 等同于账号密码，不要发给任何人。Cloudy 只把它存在本机的系统凭据里").
+		Style(mygostyle.FontSize(11.5), mygostyle.TextColor(p.faint), mygostyle.LineHeight(1.45), mygostyle.Margin(8, 0, 0, 0))
+	ui.Row().Style(mygostyle.Gap(10), mygostyle.Align(mygostyle.Center), mygostyle.Margin(16, 0, 0, 0)).Children(func() {
+		// TODO(mygo 1.0): this handler changes l.cookie, l.cookieErr, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+		// TODO(mygo 1.0): textLink no longer takes a context: give the key to the element it makes with .Key
+		textLink("返回扫码登录", p.muted).OnClick(func() {
 			l.cookie, l.cookieErr = false, ""
-		}
-		ui.Box(c).Grow(1)
+		})
+		ui.Box().Style(mygostyle.Grow(1))
 		label := "登录"
 		if l.cookieBusy {
 			label = "正在验证…"
 		}
-		if primaryButton(c.Key("cookie-ok"), label, nil, p, l.cookieBusy || strings.TrimSpace(l.cookieText) == "").Clicked() {
+		// TODO(mygo 1.0): primaryButton no longer takes a context: give the key to the element it makes with .Key
+		primaryButton(label, nil, p, l.cookieBusy || strings.TrimSpace(l.cookieText) == "").OnClick(func() {
 			a.importCookie()
-		}
+		})
 	})
 }
 
@@ -371,12 +391,14 @@ func (a *app) importCookie() {
 
 // textLink is a line of small words that does something when clicked,
 // underlined under the pointer.
-func textLink(c *ui.Context, label string, fg ui.Color) ui.Element {
-	b := ui.ButtonBase(c).Padding(4, 2).FocusRing(false).Label(label)
+func textLink(label string, fg mygostyle.Color) ui.Element {
+	b := ui.ButtonBase().Style(mygostyle.Padding(4, 2)).FocusRing(false).Label(label)
+	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	underline := b.Hovered()
 	b.Children(func() {
-		t := ui.Text(c, label).FontSize(12).TextColor(fg)
+		t := ui.Text(label).Style(mygostyle.FontSize(12), mygostyle.TextColor(fg))
 		if underline {
+			// TODO(mygo 1.0): .Underline is an attribute now: put s.Underline(…) in the element's Style, given a signal or a function of the state
 			t.Underline()
 		}
 	})
@@ -390,7 +412,7 @@ func drawQR(p *ui.Painter, r ui.Rect, code *qr.Code, pad float32) {
 	cell := (min(r.W, r.H) - 2*pad) / float32(n)
 	x0 := r.X + (r.W-cell*float32(n))/2
 	y0 := r.Y + (r.H-cell*float32(n))/2
-	ink := ui.Hex("#141416")
+	ink := mygostyle.Hex("#141416")
 	for y := range n {
 		for x := range n {
 			if code.Black(x, y) {
@@ -411,76 +433,91 @@ func (a *app) profileName() string {
 // accountRow sits at the foot of the sidebar: who is signed in, with a
 // dropdown to open their page or the settings or sign out, or a way to
 // sign in.
-func (a *app) accountRow(c *ui.Context) {
+func (a *app) accountRow() {
 	p := a.pal
-	b := ui.ButtonBase(c.Key("account")).Height(40).PaddingX(8).Gap(10).Radius(8).AlignItems(ui.Center).Justify(ui.Start).FocusRing(false)
+	b := ui.ButtonBase().Key("account").Style(mygostyle.Height(40), mygostyle.Padding(0, 8, 0, 8), mygostyle.Gap(10), mygostyle.Radius(8), mygostyle.Align(mygostyle.Center), mygostyle.Justify(mygostyle.Start)).FocusRing(false)
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if a.profile == nil {
+		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 		if b.Hovered() {
+			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 			b.Background(p.hover)
 		}
 		a.accountOpen = false
 		b.Label("登录").Children(func() {
-			ui.Box(c).Size(26, 26).Radius(13).Background(p.press).Center().Children(func() {
-				ui.Icon(c, iconUser).Size(14, 14).TextColor(p.muted)
+			// TODO(mygo 1.0): .Background(p.press) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Box().Style(mygostyle.Width(26), mygostyle.Height(26), mygostyle.Radius(13), mygostyle.Background(p.press), mygostyle.Align(mygostyle.Center), mygostyle.Justify(mygostyle.Center)).Children(func() {
+				// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Icon(iconUser).Style(mygostyle.Width(14), mygostyle.Height(14), mygostyle.TextColor(p.muted))
 			})
-			ui.Text(c, "登录网易云音乐").FontSize(13).FontWeight(500).TextColor(p.muted)
+			// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text("登录网易云音乐").Style(mygostyle.FontSize(13), mygostyle.FontWeight(500), mygostyle.TextColor(p.muted))
 		})
-		if b.Clicked() {
+		b.OnClick(func() {
 			a.openLogin()
-		}
+		})
 		return
 	}
 	prof := a.profile
 	k := a.accountMenuK(b)
 	// While the menu shows, it has taken the row in as its last row, drawn
 	// over it: the row itself keeps no hover under the glass.
+	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	if b.Hovered() && k <= accountGone {
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		b.Background(p.hover)
 	}
-	b.Label(prof.Nickname).Expanded(a.accountOpen).Children(func() { a.accountRowContent(c, prof) })
-	if b.Clicked() {
+	b.Label(prof.Nickname).Expanded(a.accountOpen).Children(func() { a.accountRowContent(prof) })
+	// TODO(mygo 1.0): this handler changes a.accountOpen, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+	b.OnClick(func() {
 		a.accountOpen = !a.accountOpen
-	}
-	a.accountMenu(c, b, k)
+	})
+	a.accountMenu(b, k)
 }
 
 // accountRowContent is what the account row shows: the listener's avatar
 // and name, and that it opens a menu.
-func (a *app) accountRowContent(c *ui.Context, prof *netease.Profile) {
+func (a *app) accountRowContent(prof *netease.Profile) {
 	p := a.pal
-	a.avatar(c, prof.AvatarURL, 26, p.press)
-	ui.Text(c, prof.Nickname).FontSize(13).FontWeight(600).SingleLine().Shrink(1).MinWidth(0)
+	a.avatar(prof.AvatarURL, 26, p.press)
+	ui.Text(prof.Nickname).Style(mygostyle.FontSize(13), mygostyle.FontWeight(600), mygostyle.SingleLine(true), mygostyle.Shrink(1), mygostyle.MinWidth(0))
 	if len(a.vip) > 0 {
-		memberTag(c, a.vip[0], true)
+		memberTag(a.vip[0], true)
 	}
-	ui.Box(c).Grow(1)
-	ui.Icon(c, iconUpDown).Size(13, 13).TextColor(p.faint)
+	ui.Box().Style(mygostyle.Grow(1))
+	// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Icon(iconUpDown).Style(mygostyle.Width(13), mygostyle.Height(13), mygostyle.TextColor(p.faint))
 }
 
 // accountItems are the rows of the account menu: the listener's own page,
 // their messages and the settings, then signing out. Only an open menu
 // takes clicks, not one going away.
-func (a *app) accountItems(c *ui.Context, open bool) {
+func (a *app) accountItems(open bool) {
 	pop := popoverColors(a.pal.dark)
 	shortcut := "Ctrl+,"
 	if runtime.GOOS == "darwin" {
 		shortcut = "⌘,"
 	}
-	if a.menuItem(c, iconUser, "我的主页", "").AutoFocus().Clicked() && open {
+	// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
+	if a.menuItem(iconUser, "我的主页", "").AutoFocus().Clicked() && open {
 		a.accountOpen = false
 		a.open(route{page: pageUser, id: a.profile.UserID})
 	}
-	if row := a.menuItem(c, iconComment, "私信", ""); row.Clicked() && open {
+	// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
+	if row := a.menuItem(iconComment, "私信", ""); row.Clicked() && open {
 		a.growFrom("private-messages", row, 14)
 		a.openPrivateMessages(nil)
 	}
-	if row := a.menuItem(c, iconSettings, "设置…", shortcut); row.Clicked() && open {
+	// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
+	if row := a.menuItem(iconSettings, "设置…", shortcut); row.Clicked() && open {
 		a.growFrom("settings", row, 14)
 		a.accountOpen = false
 		a.openSettings()
 	}
-	ui.Box(c.Key("account-line")).Height(0.5).Margin(4, 8).Background(pop.edge)
-	if row := a.menuItem(c, iconSignOut, "退出登录…", ""); row.Clicked() && open {
+	// TODO(mygo 1.0): .Background(pop.edge) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Box().Key("account-line").Style(mygostyle.Height(0.5), mygostyle.Margin(4, 8), mygostyle.Background(pop.edge))
+	// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
+	if row := a.menuItem(iconSignOut, "退出登录…", ""); row.Clicked() && open {
 		a.growFrom("sign-out", row, 14)
 		a.accountOpen = false
 		a.askSignOut()
@@ -489,18 +526,21 @@ func (a *app) accountItems(c *ui.Context, open bool) {
 
 // menuItem is an item of a dropdown: an icon, its label, and the shortcut
 // that does the same, if any.
-func (a *app) menuItem(c *ui.Context, icon *ui.SVG, label, shortcut string) ui.Element {
+func (a *app) menuItem(icon *ui.SVG, label, shortcut string) ui.Element {
 	p := a.pal
-	b := ui.ButtonBase(c.Key(label)).Role(ui.RoleMenuItem).Label(label).Height(30).PaddingX(8).Gap(9).Radius(14).
-		AlignItems(ui.Center).Justify(ui.Start).FocusRing(false)
+	b := ui.ButtonBase().Key(label).Role(ui.RoleMenuItem).Label(label).Style(mygostyle.Height(30), mygostyle.Padding(0, 8, 0, 8), mygostyle.Gap(9), mygostyle.Radius(14), mygostyle.Align(mygostyle.Center), mygostyle.Justify(mygostyle.Start)).FocusRing(false)
+	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	if b.Hovered() || b.FocusVisible() {
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		b.Background(p.press)
 	}
 	b.Children(func() {
-		ui.Icon(c, icon).Size(15, 15).TextColor(p.muted)
-		ui.Text(c, label).FontSize(13).Grow(1)
+		// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Icon(icon).Style(mygostyle.Width(15), mygostyle.Height(15), mygostyle.TextColor(p.muted))
+		ui.Text(label).Style(mygostyle.FontSize(13), mygostyle.Grow(1))
 		if shortcut != "" {
-			ui.Text(c, shortcut).FontSize(12).TextColor(p.faint)
+			// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(shortcut).Style(mygostyle.FontSize(12), mygostyle.TextColor(p.faint))
 		}
 	})
 	return b
@@ -509,7 +549,7 @@ func (a *app) menuItem(c *ui.Context, icon *ui.SVG, label, shortcut string) ui.E
 // myPlaylists lists the listener's playlists under a header that opens
 // and closes them: those they made, if mine, with a button to make one
 // and a menu to rename them, or else with a menu to unsave them.
-func (a *app) myPlaylists(c *ui.Context, title string, lists []netease.Playlist, mine bool, collapsed *bool) {
+func (a *app) myPlaylists(title string, lists []netease.Playlist, mine bool, collapsed *bool) {
 	if len(lists) == 0 {
 		if mine {
 			a.mineSidebar.drag = 0
@@ -517,88 +557,110 @@ func (a *app) myPlaylists(c *ui.Context, title string, lists []netease.Playlist,
 		return
 	}
 	p := a.pal
-	ui.Row(c.Key(title)).AlignItems(ui.Center).Margin(18, 0, 6, 0).Children(func() {
-		b := ui.ButtonBase(c.Key("toggle")).Grow(1).Height(28).PaddingX(10).Gap(6).Radius(8).
-			AlignItems(ui.Center).Justify(ui.Start).Role(ui.RoleDisclosure).Label(title)
-		if b.Clicked() {
+	ui.Row().Key(title).Style(mygostyle.Align(mygostyle.Center), mygostyle.Margin(18, 0, 6, 0)).Children(func() {
+		b := ui.ButtonBase().Key("toggle").Style(mygostyle.Grow(1), mygostyle.Height(28), mygostyle.Padding(0, 10, 0, 10), mygostyle.Gap(6), mygostyle.Radius(8), mygostyle.Align(mygostyle.Center), mygostyle.Justify(mygostyle.Start)).Role(ui.RoleDisclosure).Label(title)
+		// TODO(mygo 1.0): this handler changes *collapsed, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+		b.OnClick(func() {
 			*collapsed = !*collapsed
-		}
+		})
 		a.contextMenu(b, false, func() [][]menuAction { return a.sideMenu(title) }, nil)
 		b.Expanded(!*collapsed)
+		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 		if b.Hovered() {
+			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 			b.Background(p.hover)
 		}
 		b.Children(func() {
-			ui.Text(c, title).FontSize(a.side().title).FontWeight(600).TextColor(p.faint).Grow(1)
+			// TODO(mygo 1.0): .FontSize(a.side().title) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(title).Style(mygostyle.FontSize(a.side().title), mygostyle.FontWeight(600), mygostyle.TextColor(p.faint), mygostyle.Grow(1))
 			turn := float32(0)
 			if *collapsed {
 				turn = -90
 			}
-			ui.Icon(c, iconDown).Size(12, 12).TextColor(p.faint).Rotate(b.AnimateTo("turn", turn, motionFast))
+			// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
+			// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
+			ui.Icon(iconDown).Style(mygostyle.Width(12), mygostyle.Height(12), mygostyle.TextColor(p.faint)).Rotate(b.AnimateTo("turn", turn, motionFast))
 		})
-		if mine && iconButton(c.Key("new"), iconPlus, 13, p.faint, "新建歌单").Size(26, 26).Radius(8).Clicked() {
+		// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
+		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
+		if mine && iconButton(iconPlus, 13, p.faint, "新建歌单").Style(mygostyle.Width(26), mygostyle.Height(26), mygostyle.Radius(8)).Clicked() {
 			a.newPlaylist(nil)
 		}
 	})
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if *collapsed {
 		if mine {
 			a.mineSidebar.drag = 0
 		}
 	} else {
-		rows := ui.Column(c.Key(title + "-rows")).Gap(sidePlaylistGap)
+		rows := ui.Column().Key(title + "-rows").Style(mygostyle.Gap(sidePlaylistGap))
 		if a.motion > motionOff {
-			rows.Transition(ui.ElementTransition{Animation: &motionPane, Enter: &ui.Motion{Collapse: true}, Exit: &ui.Motion{Collapse: true}})
+			// TODO(mygo 1.0): transitions are the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…), in 1.0
+			// TODO(mygo 1.0): an element's transition is the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…) in 1.0: as the old one, name Position, Size, Colors and Shadow where it named nothing, and give it Animation: ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.EaseOut} where it had no Duration (see docs/ui/migration.md#animation)
+			// TODO(mygo 1.0): motion is gone: an element enters and exits with the attributes s.Enter(…) and s.Exit(…), animated by ui.Animate(…) (see docs/ui/migration.md#animation)
+			rows.Style(appear(motionPane, false, &motion{Collapse: true}, &motion{Collapse: true})...)
 		}
 		rows.Children(func() {
 			if mine {
-				a.minePlaylistRows(c, rows, lists)
+				a.minePlaylistRows(rows, lists)
 				return
 			}
 			shown := a.sideShown(len(lists))
-			a.playlistRows(c, lists[:shown], false)
+			a.playlistRows(lists[:shown], false)
 			if shown < len(lists) {
-				a.sideMore(c, len(lists), mineSaved)
+				a.sideMore(len(lists), mineSaved)
 			}
 		})
 	}
 }
 
 // playlistRows lists playlists in the sidebar.
-func (a *app) playlistRows(c *ui.Context, lists []netease.Playlist, mine bool) {
+func (a *app) playlistRows(lists []netease.Playlist, mine bool) {
 	for i := range lists {
-		a.playlistRow(c, &lists[i], mine, false)
+		a.playlistRow(&lists[i], mine, false)
 	}
 }
 
-func (a *app) playlistRow(c *ui.Context, pl *netease.Playlist, mine, sortable bool) {
+func (a *app) playlistRow(pl *netease.Playlist, mine, sortable bool) {
 	if !sortable {
-		a.playlistButton(c, pl, mine, false)
+		a.playlistButton(pl, mine, false)
 		return
 	}
-	ui.Box(c.Key(pl.ID)).Height(a.side().row).Children(func() {
-		a.minePlaylistGrip(c, pl, a.playlistButton(c, pl, mine, true))
+	// TODO(mygo 1.0): .Height(a.side().row) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Box().Key(pl.ID).Style(mygostyle.Height(a.side().row)).Children(func() {
+		a.minePlaylistGrip(pl, a.playlistButton(pl, mine, true))
 	})
 }
 
 // playlistButton is a playlist's row in the sidebar, room kept at its end
 // for the grip of one that can be dragged (sortable).
-func (a *app) playlistButton(c *ui.Context, pl *netease.Playlist, mine, sortable bool) ui.Element {
+func (a *app) playlistButton(pl *netease.Playlist, mine, sortable bool) ui.Element {
 	p := a.pal
 	selected := a.route.page == pagePlaylist && a.route.id == pl.ID && !a.nowPlaying
 	d := a.side()
-	b := ui.ButtonBase(c.Key(pl.ID)).Height(d.row).Radius(8).FocusRing(false).Label(pl.Name)
-	bg := ui.Transparent
+	// TODO(mygo 1.0): .Height(d.row) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	b := ui.ButtonBase().Key(pl.ID).Style(mygostyle.Height(d.row), mygostyle.Radius(8)).FocusRing(false).Label(pl.Name)
+	bg := mygostyle.Transparent
+	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	if (b.Hovered() || a.menuHeld(b)) && !selected {
 		bg = p.hover
 	}
+	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
 	b.Background(b.AnimateColor("bg", bg, motionHover))
-	a.navRowContent(c, b, selected, 8, func() {
-		a.cover(c, pl.Cover(), 96, d.cover, d.coverRadius)
-		label := ui.Text(c, pl.Name).FontSize(d.text).TextColor(p.text).SingleLine().Shrink(1).MinWidth(0)
+	a.navRowContent(b, selected, 8, func() {
+		a.cover(pl.Cover(), 96, d.cover, d.coverRadius)
+		// TODO(mygo 1.0): .FontSize(d.text) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .TextColor(p.text) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		label := ui.Text(pl.Name).Style(mygostyle.FontSize(d.text), mygostyle.TextColor(p.text), mygostyle.SingleLine(true), mygostyle.Shrink(1), mygostyle.MinWidth(0))
 		if selected {
+			// TODO(mygo 1.0): .FontWeight is an attribute now: put s.FontWeight(…) in the element's Style, given a signal or a function of the state
 			label.FontWeight(600)
 		}
 		if sortable {
+			// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 			label.Margin(0, 12, 0, 0)
 		}
 	})
@@ -610,9 +672,9 @@ func (a *app) playlistButton(c *ui.Context, pl *netease.Playlist, mine, sortable
 			return [][]menuAction{{{label: "取消收藏", icon: iconX, do: func() { a.toggleSaved(*pl) }}, a.shareAction(pl)}}
 		}, a.playlistDetailsHead(pl))
 	}
-	if b.Clicked() {
+	b.OnClick(func() {
 		a.open(route{page: pagePlaylist, id: pl.ID})
-	}
+	})
 	return b
 }
 

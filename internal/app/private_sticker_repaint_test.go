@@ -39,7 +39,7 @@ func TestPrivateStickerIdleRepaint(t *testing.T) {
 		})
 	}
 	builds := 0
-	tt := ui.NewTester(func(c *ui.Context) { builds++; a.view(c) }, 1180, 780)
+	tt := ui.NewTester(func() { builds++; a.view() }, 1180, 780)
 	tt.Frame()
 	privateShowContents(tt)
 	if err := tt.Click("网易云表情"); err != nil {

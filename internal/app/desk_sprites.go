@@ -7,6 +7,7 @@ import (
 	"unicode/utf16"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -34,7 +35,7 @@ type deskSprite struct {
 	x, y  float32
 	size  float32
 	turn  float32 // degrees: 90 for one lying in a standing line
-	color ui.Color
+	color style.Color
 	// lh is the line height it is laid out at, as its window lays it
 	// out: deskStep standing, the font's own (0) lying.
 	lh float32
@@ -94,7 +95,7 @@ func (a *app) deskLyingSprites(m deskMain, line ui.Rect, win mygo.Rectangle, off
 	look := a.deskLookOf(a.settings.DeskStyle)
 	pos := a.lyricPos()
 	_, colors := a.deskChars(m, look, pos)
-	ink := ui.ShapeText(m.shaped(), ui.Font{Family: a.deskFamily(), Size: m.size, Weight: 800}, 0)
+	ink := ui.ShapeText(m.shaped(), style.Of(style.Font(a.deskFamily()), style.FontSize(m.size), style.FontWeight(800)), 0)
 	units := utf16.Encode([]rune(m.shaped()))
 	var out []deskSprite
 	r := 0 // the rune at units[at]
@@ -110,7 +111,7 @@ func (a *app) deskLyingSprites(m deskMain, line ui.Rect, win mygo.Rectangle, off
 			x1 = c0.X + m.size*0.6 // the last of a line wrapped
 		}
 		if strings.TrimSpace(text) != "" && (off > 0 || c0.X < deskRoom) {
-			color := ui.Color{}
+			color := style.Color{}
 			if r < len(colors) {
 				color = colors[r]
 			}
@@ -128,7 +129,7 @@ func (a *app) deskLyingSprites(m deskMain, line ui.Rect, win mygo.Rectangle, off
 func (a *app) deskStandingSprites(m deskMain, win mygo.Rectangle) []deskSprite {
 	look := a.deskLookOf(a.settings.DeskStyle)
 	_, colors := a.deskChars(m, look, a.lyricPos())
-	colorAt := func(i int) ui.Color {
+	colorAt := func(i int) style.Color {
 		if i >= 0 && i < len(colors) {
 			return colors[i]
 		}
@@ -150,7 +151,7 @@ func (a *app) deskStandingSprites(m deskMain, win mygo.Rectangle) []deskSprite {
 		}
 		// A run lying on its side: each character of it down the column,
 		// turned a quarter right, as the run is turned about its middle.
-		ink := ui.ShapeText(p.text, ui.Font{Family: a.deskFamily(), Size: st.size, Weight: 800}, 0)
+		ink := ui.ShapeText(p.text, style.Of(style.Font(a.deskFamily()), style.FontSize(st.size), style.FontWeight(800)), 0)
 		w, _ := ink.Size()
 		units := utf16.Encode([]rune(p.text))
 		r := 0
@@ -177,14 +178,14 @@ func (a *app) deskStandingSprites(m deskMain, win mygo.Rectangle) []deskSprite {
 
 // paintDeskSprite paints sp with its middle at (x, y), scaled and turned so,
 // in color, edged as its style has it.
-func (a *app) paintDeskSprite(p *ui.Painter, sp deskSprite, x, y, scale, turn float32, color ui.Color, look deskLook) {
+func (a *app) paintDeskSprite(p *ui.Painter, sp deskSprite, x, y, scale, turn float32, color style.Color, look deskLook) {
 	if color.A == 0 {
 		return
 	}
-	ink := ui.ShapeText(sp.text, ui.Font{Family: a.deskFamily(), Size: sp.size, Weight: 800, LineHeight: sp.lh}, 0)
+	ink := ui.ShapeText(sp.text, style.Of(style.Font(a.deskFamily()), style.FontSize(sp.size), style.FontWeight(800), style.LineHeight(sp.lh)), 0)
 	w, h := ink.Size()
 	lx, ly := x-w/2, y-h/2
-	p.Transform(ui.Scaling(scale, scale).Then(ui.Rotation(turn)), x, y, func() {
+	p.Transform(ui.Scaling(scale, scale).Then(ui.Rotation(turn)).Around(x, y), func() {
 		if look.edge.A > 0 {
 			width := max(1.1, sp.size*0.055)
 			edge := look.edge.Alpha(float32(color.A) / 255 * float32(look.edge.A) / 255)

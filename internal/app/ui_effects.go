@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"netease-music-mygo/internal/player"
@@ -155,39 +156,47 @@ func (a *app) effectsFollowAuto() {
 
 // effectsDialog is the pane of the effects: the presets down the left, and
 // on the right the curve, the finer controls, the space and the room.
-func (a *app) effectsDialog(c *ui.Context) {
+func (a *app) effectsDialog() {
+	c := ui.Current()
 	v := &a.effects
 	ink := a.inkOn(false)
 	e := &a.settings.Effects
+	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
 	w, h := c.Size()
 	pw := min(760, w-80)
 	v.held = false
 	if v.open {
 		a.effectsFollowAuto()
 	}
-	a.dialog(c, "effects", 0.35, &v.open, func(panel ui.Element) {
+	a.dialog("effects", 0.35, &v.open, func(panel ui.Element) {
 		panel.Width(pw).MaxHeight(h - 56).TextColor(ink.text)
 		a.dialogPane(panel, 26, false)
 		panel.Children(func() {
-			ui.Row(c).Padding(20, 20, 12, 28).Gap(14).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, "音效").FontSize(20).FontWeight(700).Grow(1)
-				if settingSwitch(c.Key("effects-on"), &e.On).Label("开启音效").Changed() {
+			ui.Row().Style(style.Padding(20, 20, 12, 28), style.Gap(14), style.Align(style.Center)).Children(func() {
+				ui.Text("音效").Style(style.FontSize(20), style.FontWeight(700), style.Grow(1))
+				// TODO(mygo 1.0): settingSwitch no longer takes a context: give the key to the element it makes with .Key
+				// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
+				if settingSwitch(&e.On).Label("开启音效").Changed() {
 					a.effectsChanged()
 				}
-				if iconButton(c.Key("dialog-close"), iconX, 16, ink.muted, "关闭").Clicked() {
+				// TODO(mygo 1.0): this handler changes v.open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+				// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
+				iconButton(iconX, 16, ink.muted, "关闭").OnClick(func() {
 					v.open = false
-				}
+				})
 			})
-			ui.Scroll(c.Key("effects-scroll")).Shrink(1).MinHeight(0).Padding(4, 28, 26, 28).Children(func() {
-				ui.Row(c).AlignItems(ui.Stretch).Children(func() {
-					a.effectsRail(c, ink)
-					ui.Box(c).Width(1).Shrink(0).Background(ink.line).Margin(0, 24, 0, 22)
-					ui.Column(c.Key("fx-main")).Grow(1).Shrink(1).MinWidth(0).Children(func() {
-						a.effectsNow(c, ink)
-						a.equalizer(c, ink)
-						a.effectsFine(c, ink)
-						ui.Box(c).Height(1).Background(ink.line).Margin(16, 0, 10, 0)
-						a.effectsSpace(c, ink)
+			ui.ScrollView().Key("effects-scroll").Style(style.Shrink(1), style.MinHeight(0), style.Padding(4, 28, 26, 28)).Children(func() {
+				ui.Row().Style(style.Align(style.Stretch)).Children(func() {
+					a.effectsRail(ink)
+					// TODO(mygo 1.0): .Background(ink.line) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Box().Style(style.Width(1), style.NoShrink(true), style.Background(ink.line), style.Margin(0, 24, 0, 22))
+					ui.Column().Key("fx-main").Style(style.Grow(1), style.Shrink(1), style.MinWidth(0)).Children(func() {
+						a.effectsNow(ink)
+						a.equalizer(ink)
+						a.effectsFine(ink)
+						// TODO(mygo 1.0): .Background(ink.line) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+						ui.Box().Style(style.Height(1), style.Background(ink.line), style.Margin(16, 0, 10, 0))
+						a.effectsSpace(ink)
 					})
 				})
 			})
@@ -215,42 +224,47 @@ func (a *app) effectsCompare(held bool) {
 }
 
 // railHeading is a group's name in the presets' rail.
-func railHeading(c *ui.Context, ink paneInk, title string, top float32) {
-	ui.Text(c, title).FontSize(11.5).FontWeight(600).TextColor(ink.faint).Margin(top, 0, 6, 10)
+func railHeading(ink paneInk, title string, top float32) {
+	// TODO(mygo 1.0): .TextColor(ink.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Text(title).Style(style.FontSize(11.5), style.FontWeight(600), style.TextColor(ink.faint), style.Margin(top, 0, 6, 10))
 }
 
 // effectsRail is the presets down the left: those that choose themselves,
 // those of a kind of music, each drawn as its curve, and the listener's own.
-func (a *app) effectsRail(c *ui.Context, ink paneInk) {
+func (a *app) effectsRail(ink paneInk) {
 	id := a.settings.EffectsPreset
-	ui.Column(c.Key("fx-rail")).Width(176).Shrink(0).Gap(2).Children(func() {
-		railHeading(c, ink, "自动", 2)
+	ui.Column().Key("fx-rail").Style(style.Width(176), style.NoShrink(true), style.Gap(2)).Children(func() {
+		railHeading(ink, "自动", 2)
+		// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		for _, m := range []struct {
 			id, label string
 			icon      *ui.SVG
 		}{{smartPreset, "智能音效", iconWand}, {moodPreset, "情绪调音", iconHeart}} {
 			icon := m.icon
-			if a.railItem(c, "auto-"+m.id, m.label, id == m.id, func(c *ui.Context, col ui.Color) {
-				ui.Box(c).Size(30, 16).Shrink(0).Center().Children(func() {
-					ui.Icon(c, icon).Size(15, 15).TextColor(col)
+			if a.railItem("auto-"+m.id, m.label, id == m.id, func(col style.Color) {
+				ui.Box().Style(style.Width(30), style.Height(16), style.NoShrink(true), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
+					ui.Icon(icon).Style(style.Width(15), style.Height(15), style.TextColor(col))
 				})
 			}) {
 				a.useAuto(m.id)
 			}
 		}
-		railHeading(c, ink, "风格", 14)
+		railHeading(ink, "风格", 14)
+		// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		for i := range effectPresets {
 			p := &effectPresets[i]
-			if a.railItem(c, "preset-"+p.id, p.label, id == p.id, func(c *ui.Context, col ui.Color) {
+			if a.railItem("preset-"+p.id, p.label, id == p.id, func(col style.Color) {
 				bands := p.bands
-				ui.Box(c).Size(30, 16).Shrink(0).Draw(func(pt *ui.Painter, r ui.Rect) { drawShape(pt, r, bands, col) })
+				ui.Box().Style(style.Width(30), style.Height(16), style.NoShrink(true)).Draw(func(pt *ui.Painter, r ui.Rect) { drawShape(pt, r, bands, col) })
 			}) {
 				a.usePreset(*p)
 			}
 		}
-		ui.Box(c).Height(1).Background(ink.line).Margin(8, 10, 8, 10)
-		if a.railItem(c, "preset-custom", "自定义", id == customPreset, func(c *ui.Context, col ui.Color) {
-			ui.Box(c).Size(30, 16).Shrink(0).Draw(func(p *ui.Painter, r ui.Rect) { drawFaders(p, r, col) })
+		// TODO(mygo 1.0): .Background(ink.line) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Box().Style(style.Height(1), style.Background(ink.line), style.Margin(8, 10, 8, 10))
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+		if a.railItem("preset-custom", "自定义", id == customPreset, func(col style.Color) {
+			ui.Box().Style(style.Width(30), style.Height(16), style.NoShrink(true)).Draw(func(p *ui.Painter, r ui.Rect) { drawFaders(p, r, col) })
 		}) && id != customPreset {
 			// From where the sound is now.
 			a.shaped()
@@ -261,13 +275,14 @@ func (a *app) effectsRail(c *ui.Context, ink paneInk) {
 // railItem is a preset in the rail: its glyph and its name, on a quiet fill
 // while it is chosen, the glyph in the accent while the effects are on. It
 // reports a click.
-func (a *app) railItem(c *ui.Context, key, label string, chosen bool, glyph func(c *ui.Context, col ui.Color)) bool {
+func (a *app) railItem(key, label string, chosen bool, glyph func(col style.Color)) bool {
 	ink := a.inkOn(false)
-	b := ui.ButtonBase(c.Key(key)).Row().AlignItems(ui.Center).Justify(ui.Start).Height(32).Radius(8).PaddingX(10).Gap(10).
+	b := ui.ButtonBase().Key(key).Style(style.Direction(style.Horizontal), style.Align(style.Center), style.Justify(style.Start), style.Height(32), style.Radius(8), style.Padding(0, 10, 0, 10), style.Gap(10)).
 		FocusRing(false).Label(label)
-	bg := ui.Transparent
+	bg := style.Transparent
 	text, weight := ink.muted, 400
 	col := ink.faint
+	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	switch {
 	case chosen:
 		bg, text, weight, col = ink.hover, ink.text, 600, ink.muted
@@ -277,49 +292,65 @@ func (a *app) railItem(c *ui.Context, key, label string, chosen bool, glyph func
 	case b.Hovered():
 		bg, text = ink.text.Alpha(0.035), ink.text
 	}
+	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
 	b.Background(b.AnimateColor("bg", bg, motionHover))
-	pose := ui.Pose{}
+	pose := style.Transform{}
+	// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
 	if b.Pressed() {
 		pose.Scale = 0.98
 	}
+	// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
 	b.AnimatePose(pose, ui.Snappy)
 	b.Children(func() {
-		glyph(c, b.AnimateColor("glyph", col, motionHover))
-		ui.Text(c, label).FontSize(13.5).FontWeight(weight).TextColor(text).SingleLine()
+		glyph(b.AnimateColor("glyph", col, motionHover))
+		// TODO(mygo 1.0): .TextColor(text) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(label).Style(style.FontSize(13.5), style.FontWeight(style.Weight(weight)), style.TextColor(text), style.SingleLine(true))
 	})
+	// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 	return b.Clicked()
 }
 
 // effectsNow is what the effects are at: the preset's name, what it does,
 // and 按住听原声.
-func (a *app) effectsNow(c *ui.Context, ink paneInk) {
+func (a *app) effectsNow(ink paneInk) {
 	e := a.settings.Effects
-	ui.Row(c).AlignItems(ui.Start).Gap(12).Children(func() {
-		ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(4).Children(func() {
+	ui.Row().Style(style.Align(style.Start), style.Gap(12)).Children(func() {
+		ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(4)).Children(func() {
 			title := ink.text
 			if !e.On {
 				title = ink.muted
 			}
-			ui.Text(c, a.presetLabel()).FontSize(19).FontWeight(600).TextColor(title).SingleLine()
-			ui.Text(c, a.presetDesc()).FontSize(12.5).TextColor(ink.muted).MaxLines(2).LineHeight(1.4)
+			// TODO(mygo 1.0): .TextColor(title) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(a.presetLabel()).Style(style.FontSize(19), style.FontWeight(600), style.TextColor(title), style.SingleLine(true))
+			// TODO(mygo 1.0): .TextColor(ink.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(a.presetDesc()).Style(style.FontSize(12.5), style.TextColor(ink.muted), style.MaxLines(2), style.LineHeight(1.4))
 		})
-		b := ui.ButtonBase(c.Key("fx-compare")).Row().AlignItems(ui.Center).Height(28).PaddingX(12).Gap(6).Radius(999).Shrink(0).
+		b := ui.ButtonBase().Key("fx-compare").Style(style.Direction(style.Horizontal), style.Align(style.Center), style.Height(28), style.Padding(0, 12, 0, 12), style.Gap(6), style.Radius(999), style.NoShrink(true)).
 			FocusRing(false).Label("按住听原声").Disabled(!e.On)
-		bg := ui.Transparent
+		bg := style.Transparent
+		// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
+		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 		switch {
 		case b.Pressed() && e.On:
 			bg = ink.press
 		case b.Hovered() && e.On:
 			bg = ink.hover
 		}
+		// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
 		b.Background(b.AnimateColor("bg", bg, motionHover)).Border(0.5, ink.line).TextColor(ink.muted)
 		if !e.On {
-			b.Opacity(0.5)
+			// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
+			b.Style(ui.LiveOpacity(0.5))
 		}
 		b.Children(func() {
-			ui.Icon(c, iconHeadphones).Size(14, 14)
-			ui.Text(c, "按住听原声").FontSize(12.5).SingleLine()
+			ui.Icon(iconHeadphones).Style(style.Width(14), style.Height(14))
+			ui.Text("按住听原声").Style(style.FontSize(12.5), style.SingleLine(true))
 		})
+		// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
 		a.effectsCompare(b.Pressed() && e.On)
 	})
 }
@@ -333,7 +364,7 @@ const knobEQ = 10
 // equalizer is the ten bands as one curve, filled to the zero line, a
 // point on it for each band to drag up or down. A preset chosen, the curve
 // glides to its shape; held to hear the sound as it was, it lies flat.
-func (a *app) equalizer(c *ui.Context, ink paneInk) {
+func (a *app) equalizer(ink paneInk) {
 	e := &a.settings.Effects
 	live := e.On && !a.effects.compare
 	color := ink.faint
@@ -341,9 +372,10 @@ func (a *app) equalizer(c *ui.Context, ink paneInk) {
 		color = a.pal.accent
 	}
 	fill, _ := a.cardColors()
-	box := ui.Column(c.Key("eq")).Margin(14, 0, 0, 0).Padding(22, 8, 10, 8).Radius(14).Background(fill)
+	// TODO(mygo 1.0): .Background(fill) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	box := ui.Column().Key("eq").Style(style.Margin(14, 0, 0, 0), style.Padding(22, 8, 10, 8), style.Radius(14), style.Background(fill))
 	box.Children(func() {
-		row := ui.Row(c.Key("eq-bands")).AlignItems(ui.Stretch)
+		row := ui.Row().Key("eq-bands").Style(style.Align(style.Stretch))
 		glide := ui.Animation{Spring: ui.SpringOptions{Duration: 520 * time.Millisecond}}
 		if a.effects.held || a.motion != motionFull {
 			glide = ui.Animation{Duration: time.Millisecond}
@@ -353,8 +385,10 @@ func (a *app) equalizer(c *ui.Context, ink paneInk) {
 			if a.effects.compare {
 				g = 0
 			}
+			// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
 			shown[i] = row.AnimateTo("g"+strconv.Itoa(i), float32(g), glide)
 		}
+		// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
 		color = row.AnimateColor("curve", color, motionHover)
 		row.Draw(func(p *ui.Painter, r ui.Rect) {
 			top := r.Y + knobEQ/2
@@ -377,10 +411,12 @@ func (a *app) equalizer(c *ui.Context, ink paneInk) {
 			p.StrokePath(curveThrough((&ui.Path{}).MoveTo(pts[0].X, pts[0].Y), pts), 2, color)
 		})
 		row.Children(func() {
+			// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			for i := range e.Bands {
-				ui.Column(c.Key(i)).Grow(1).Basis(0).AlignItems(ui.Center).Gap(6).Children(func() {
-					a.bandSlider(c, i, shown[i], color, ink)
-					ui.Text(c, freqLabel(player.EffectBands[i])).FontSize(10.5).FontFeatures("tnum").TextColor(ink.faint)
+				ui.Column().Key(i).Style(style.Grow(1), style.Basis(0), style.Align(style.Center), style.Gap(6)).Children(func() {
+					a.bandSlider(i, shown[i], color, ink)
+					// TODO(mygo 1.0): .TextColor(ink.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Text(freqLabel(player.EffectBands[i])).Style(style.FontSize(10.5), style.FontFeatures("tnum"), style.TextColor(ink.faint))
 				})
 			}
 		})
@@ -399,7 +435,7 @@ func curveThrough(path *ui.Path, pts []ui.Point) *ui.Path {
 
 // drawShape draws bands small in r, a preset's glyph: its curve, ±7 dB
 // to the edges.
-func drawShape(p *ui.Painter, r ui.Rect, bands [10]float64, col ui.Color) {
+func drawShape(p *ui.Painter, r ui.Rect, bands [10]float64, col style.Color) {
 	pts := make([]ui.Point, len(bands))
 	for i, g := range bands {
 		g = max(-7, min(7, g))
@@ -409,7 +445,7 @@ func drawShape(p *ui.Painter, r ui.Rect, bands [10]float64, col ui.Color) {
 }
 
 // drawFaders draws three faders small in r, the glyph of 自定义.
-func drawFaders(p *ui.Painter, r ui.Rect, col ui.Color) {
+func drawFaders(p *ui.Painter, r ui.Rect, col style.Color) {
 	for i, at := range []float32{0.35, 0.7, 0.5} {
 		x := r.X + r.W*(0.25+0.25*float32(i))
 		p.Fill(ui.Rect{X: x - 0.75, Y: r.Y + 1, W: 1.5, H: r.H - 2}, col.Alpha(0.55), 0.75)
@@ -421,25 +457,32 @@ func drawFaders(p *ui.Painter, r ui.Rect, col ui.Color) {
 // bandSlider is band i, standing up over the curve: up lifts it, down
 // cuts it. It shows its point on the curve at g, where the curve is drawn
 // now, and its gain above while it is pointed at or held.
-func (a *app) bandSlider(c *ui.Context, i int, g float32, color ui.Color, ink paneInk) {
+func (a *app) bandSlider(i int, g float32, color style.Color, ink paneInk) {
 	e := &a.settings.Effects
 	label := freqLabel(player.EffectBands[i]) + "Hz"
-	ui.Box(c.Key("band-box")).Children(func() {
-		s := ui.SliderBase(c.Key("band"), &e.Bands[i], -player.EffectRange, player.EffectRange).Vertical().
-			Size(28, eqHeight).PaddingY(knobEQ / 2).Step(0.5).FocusRing(false).Label(label).Cursor(ui.CursorResizeNS).
+	ui.Box().Key("band-box").Children(func() {
+		// TODO(mygo 1.0): ui.SliderBase takes a signal in 1.0, not a pointer: keep e.Bands[i] in a *ui.Signal and pass it
+		s := ui.SliderBase(&e.Bands[i], -player.EffectRange, player.EffectRange, ui.SliderOptions{Orientation: ui.Vertical, Step: 0.5}).Key("band").
+			Style(style.Width(28), style.Height(eqHeight), style.Padding(knobEQ/2, 0, knobEQ/2, 0), style.Cursor(style.CursorResizeNS)).FocusRing(false).Label(label).
 			Tooltip(label + " · 双击归零")
+		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
+		// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
 		hot := s.Hovered() || s.Pressed()
 		shown := float32(0)
 		if hot && !a.effects.compare {
 			shown = 1
 		}
+		// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
 		tag := s.AnimateTo("tag", shown, motionHover)
+		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 		if s.Changed() {
 			a.shaped()
 		}
+		// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
 		if s.Pressed() {
 			a.effects.held = true
 		}
+		// TODO(mygo 1.0): DoubleClicked() is gone: use .OnPointer and the event's click count
 		if s.DoubleClicked() {
 			// Back to nothing, as a fader is.
 			e.Bands[i] = 0
@@ -458,13 +501,14 @@ func (a *app) bandSlider(c *ui.Context, i int, g float32, color ui.Color, ink pa
 				p.Fill(ui.Rect{X: r.X + r.W/2 - 0.5, Y: top, W: 1, H: foot - top}, ink.text.Alpha(0.06*tag), 0.5)
 			}
 			k := ui.Rect{X: r.X + (r.W-size)/2, Y: y - size/2, W: size, H: size}
-			p.Shadow(k, size/2, 0, 1, 3, 0, ui.RGBA(0, 0, 0, 0.18))
+			p.Shadow(k, size/2, 0, 1, 3, 0, style.RGBA(0, 0, 0, 0.18))
 			p.Fill(k, white, size/2)
-			p.Stroke(k, color, size/2, 1.6)
+			p.Border(k, color, 1.6, size/2)
 		})
 		// The gain, over the column while it is pointed at.
-		ui.Text(c, gainLabel(e.Bands[i])).FontSize(10.5).FontWeight(600).FontFeatures("tnum").TextColor(ink.muted).SingleLine().
-			Absolute().Top(-18).Left(0).Right(0).TextAlign(ui.Center).Opacity(tag)
+		// TODO(mygo 1.0): .TextColor(ink.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Opacity(tag) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Opacity(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(gainLabel(e.Bands[i])).Style(style.FontSize(10.5), style.FontWeight(600), style.FontFeatures("tnum"), style.TextColor(ink.muted), style.SingleLine(true), style.Position(style.Absolute), style.Top(-18), style.Left(0), style.Right(0), style.TextAlign(style.Center), style.Opacity(tag))
 	})
 }
 
@@ -501,36 +545,41 @@ func fineValue(e *player.Effects, key string) *float64 {
 
 // effectsFine is the finer controls, two by two, and 重置 while any is
 // moved.
-func (a *app) effectsFine(c *ui.Context, ink paneInk) {
+func (a *app) effectsFine(ink paneInk) {
 	e := &a.settings.Effects
 	moved := false
 	for _, f := range fineControls {
 		moved = moved || *fineValue(e, f.key) != 0
 	}
-	ui.Row(c).AlignItems(ui.Center).Height(22).Margin(18, 0, 4, 0).Children(func() {
-		ui.Text(c, "细调").FontSize(11.5).FontWeight(600).TextColor(ink.faint).Grow(1)
+	ui.Row().Style(style.Align(style.Center), style.Height(22), style.Margin(18, 0, 4, 0)).Children(func() {
+		// TODO(mygo 1.0): .TextColor(ink.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text("细调").Style(style.FontSize(11.5), style.FontWeight(600), style.TextColor(ink.faint), style.Grow(1))
 		if moved {
-			b := ui.ButtonBase(c.Key("enhance-reset")).Row().AlignItems(ui.Center).Gap(4).Height(22).PaddingX(6).Radius(8).
+			b := ui.ButtonBase().Key("enhance-reset").Style(style.Direction(style.Horizontal), style.Align(style.Center), style.Gap(4), style.Height(22), style.Padding(0, 6, 0, 6), style.Radius(8)).
 				FocusRing(false).Label("重置细调")
 			text := ink.faint
+			// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 			if b.Hovered() {
 				text = ink.text
 			}
+			// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
 			b.TextColor(text).Children(func() {
-				ui.Icon(c, iconReload).Size(12, 12)
-				ui.Text(c, "重置").FontSize(12)
+				ui.Icon(iconReload).Style(style.Width(12), style.Height(12))
+				ui.Text("重置").Style(style.FontSize(12))
 			})
-			if b.Clicked() {
+			// TODO(mygo 1.0): this handler changes e.Bass, e.Treble, e.Vocal, e.Loudness, e.Depth, e.Width, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+			b.OnClick(func() {
 				e.Bass, e.Treble, e.Vocal, e.Loudness, e.Depth, e.Width = 0, 0, 0, 0, 0, 0
 				a.shaped()
-			}
+			})
 		}
 	})
-	ui.Grid(c).Columns(2).GapX(28).GapY(2).Children(func() {
+	ui.Box().Style(style.Columns(style.Repeat(2, style.Fr(1))), style.GapX(28), style.GapY(2)).Children(func() {
+		// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		for _, f := range fineControls {
-			ui.Row(c.Key(f.key)).AlignItems(ui.Center).Gap(12).Height(32).MinWidth(0).Children(func() {
-				ui.Text(c, f.label).FontSize(13).Width(30).Shrink(0).SingleLine().Tooltip(f.tip)
-				a.effectSlider(c, f.tip, fineValue(e, f.key), f.lo, 0, "", a.shaped)
+			ui.Row().Key(f.key).Style(style.Align(style.Center), style.Gap(12), style.Height(32), style.MinWidth(0)).Children(func() {
+				ui.Text(f.label).Style(style.FontSize(13), style.Width(30), style.NoShrink(true), style.SingleLine(true)).Tooltip(f.tip)
+				a.effectSlider(f.tip, fineValue(e, f.key), f.lo, 0, "", a.shaped)
 			})
 		}
 	})
@@ -538,10 +587,10 @@ func (a *app) effectsFine(c *ui.Context, ink paneInk) {
 
 // effectsSpace is the sound placed round the head, how fast it goes round
 // in 8D, and the room it plays in: these go with any preset.
-func (a *app) effectsSpace(c *ui.Context, ink paneInk) {
+func (a *app) effectsSpace(ink paneInk) {
 	e := &a.settings.Effects
 	label := func(s string) {
-		ui.Text(c, s).FontSize(13).Width(30).Shrink(0).SingleLine()
+		ui.Text(s).Style(style.FontSize(13), style.Width(30), style.NoShrink(true), style.SingleLine(true))
 	}
 	spatial := []string{"", player.Spatial8D, player.Spatial360}
 	at := 0
@@ -550,9 +599,10 @@ func (a *app) effectsSpace(c *ui.Context, ink paneInk) {
 			at = i
 		}
 	}
-	ui.Row(c).AlignItems(ui.Center).Gap(12).Height(38).Children(func() {
+	ui.Row().Style(style.Align(style.Center), style.Gap(12), style.Height(38)).Children(func() {
 		label("空间")
-		a.segmentedControl(c.Key("fx-spatial"), &at, []string{"关", "8D 环绕", "360° 环绕"}, true, func(i int) {
+		// TODO(mygo 1.0): segmentedControl no longer takes a context: give the key to the element it makes with .Key
+		a.segmentedControl(&at, []string{"关", "8D 环绕", "360° 环绕"}, true, func(i int) {
 			if e.Spatial == spatial[i] {
 				return
 			}
@@ -562,14 +612,17 @@ func (a *app) effectsSpace(c *ui.Context, ink paneInk) {
 			}
 			a.effectsChanged()
 		})
-		ui.Spacer(c)
-		ui.Text(c, "戴耳机效果最好").FontSize(12).TextColor(ink.faint).SingleLine()
+		ui.Spacer()
+		// TODO(mygo 1.0): .TextColor(ink.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text("戴耳机效果最好").Style(style.FontSize(12), style.TextColor(ink.faint), style.SingleLine(true))
 	})
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if e.Spatial == player.Spatial8D {
-		ui.Row(c).AlignItems(ui.Center).Gap(12).Height(34).Children(func() {
-			ui.Text(c, "转速").FontSize(13).Width(30).Shrink(0).TextColor(ink.muted).SingleLine()
+		ui.Row().Style(style.Align(style.Center), style.Gap(12), style.Height(34)).Children(func() {
+			// TODO(mygo 1.0): .TextColor(ink.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text("转速").Style(style.FontSize(13), style.Width(30), style.NoShrink(true), style.TextColor(ink.muted), style.SingleLine(true))
 			period := 16 - 12*e.Orbit
-			a.effectSlider(c, "转速", &e.Orbit, 0, 200, fmt.Sprintf("约 %.0f 秒一圈", period), a.effectsChanged)
+			a.effectSlider("转速", &e.Orbit, 0, 200, fmt.Sprintf("约 %.0f 秒一圈", period), a.effectsChanged)
 		})
 	}
 	room := 0
@@ -580,9 +633,10 @@ func (a *app) effectsSpace(c *ui.Context, ink paneInk) {
 			room = i
 		}
 	}
-	ui.Row(c).AlignItems(ui.Center).Gap(12).Height(38).Margin(6, 0, 0, 0).Children(func() {
+	ui.Row().Style(style.Align(style.Center), style.Gap(12), style.Height(38), style.Margin(6, 0, 0, 0)).Children(func() {
 		label("环境")
-		a.segmentedControl(c.Key("fx-room"), &room, labels, true, func(i int) {
+		// TODO(mygo 1.0): segmentedControl no longer takes a context: give the key to the element it makes with .Key
+		a.segmentedControl(&room, labels, true, func(i int) {
 			if e.Room == player.Rooms[i].ID {
 				return
 			}
@@ -609,34 +663,47 @@ func (a *app) useAuto(id string) {
 // much beside it, or note if one is given: one that goes down and up fills
 // from its middle, and a double click puts it back to 0. It is width wide,
 // or as wide as there is room for at 0; changed is called as it moves.
-func (a *app) effectSlider(c *ui.Context, label string, v *float64, lo float64, width float32, note string, changed func()) {
+func (a *app) effectSlider(label string, v *float64, lo float64, width float32, note string, changed func()) {
 	ink := a.inkOn(false)
 	on := a.settings.Effects.On
-	row := ui.Row(c.Key(label)).Gap(10).AlignItems(ui.Center)
+	row := ui.Row().Key(label).Style(style.Gap(10), style.Align(style.Center))
 	if width == 0 {
+		// TODO(mygo 1.0): .MinWidth is an attribute now: put s.MinWidth(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Shrink is an attribute now: put s.Shrink(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Grow is an attribute now: put s.Grow(…) in the element's Style, given a signal or a function of the state
 		row.Grow(1).Shrink(1).MinWidth(0)
 	}
 	row.Children(func() {
-		s := ui.SliderBase(c.Key("slider"), v, lo, 1).Height(22).Step(0.01).FocusRing(false).Label(label).Cursor(ui.CursorPointer)
+		s := ui.SliderBase(v, lo, 1, ui.SliderOptions{Step: 0.01}).Key("slider").Style(style.Height(22), style.Cursor(style.CursorPointer)).FocusRing(false).Label(label)
 		if width == 0 {
+			// TODO(mygo 1.0): .MinWidth is an attribute now: put s.MinWidth(…) in the element's Style, given a signal or a function of the state
+			// TODO(mygo 1.0): .Shrink is an attribute now: put s.Shrink(…) in the element's Style, given a signal or a function of the state
+			// TODO(mygo 1.0): .Grow is an attribute now: put s.Grow(…) in the element's Style, given a signal or a function of the state
 			s.Grow(1).Shrink(1).MinWidth(60)
 		} else {
+			// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
 			s.Width(width)
 		}
+		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 		if s.Changed() {
 			changed()
 		}
+		// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
 		if s.Pressed() {
 			a.effects.held = true
 		}
+		// TODO(mygo 1.0): DoubleClicked() is gone: use .OnPointer and the event's click count
 		if s.DoubleClicked() {
 			*v = 0
 			changed()
 		}
 		thick := float32(3)
+		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
+		// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
 		if s.Hovered() || s.Pressed() {
 			thick = 4
 		}
+		// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
 		thick = s.AnimateTo("thick", thick, ui.Snappy)
 		accent := ink.faint
 		if on {
@@ -656,14 +723,16 @@ func (a *app) effectSlider(c *ui.Context, label string, v *float64, lo float64, 
 			a0, a1 := min(x(from), x(at)), max(x(from), x(at))
 			p.Fill(ui.Rect{X: a0, Y: y, W: max(a1-a0, 0.1), H: thick}, accent, thick/2)
 			k := ui.Rect{X: x(at) - knob/2, Y: r.Y + (r.H-knob)/2, W: knob, H: knob}
-			p.Shadow(k, knob/2, 0, 1, 3, 0, ui.RGBA(0, 0, 0, 0.25))
+			p.Shadow(k, knob/2, 0, 1, 3, 0, style.RGBA(0, 0, 0, 0.25))
 			p.Fill(k, white, knob/2)
 		})
 		if note != "" {
-			ui.Text(c, note).FontSize(12).FontFeatures("tnum").TextColor(ink.faint).SingleLine()
+			// TODO(mygo 1.0): .TextColor(ink.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(note).Style(style.FontSize(12), style.FontFeatures("tnum"), style.TextColor(ink.faint), style.SingleLine(true))
 			return
 		}
-		ui.Text(c, effectAmount(*v, lo)).FontSize(11.5).FontFeatures("tnum").TextColor(ink.faint).Width(38).Shrink(0).TextAlign(ui.End)
+		// TODO(mygo 1.0): .TextColor(ink.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(effectAmount(*v, lo)).Style(style.FontSize(11.5), style.FontFeatures("tnum"), style.TextColor(ink.faint), style.Width(38), style.NoShrink(true), style.TextAlign(style.End))
 	})
 }
 

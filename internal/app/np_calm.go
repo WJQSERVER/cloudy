@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -47,7 +48,8 @@ func (st *npCalmState) foldedTotal() float32 {
 
 // npCalmness is how calm Now Playing is, 0 to 1, animated, for root, the
 // view: it hides the pointer while calm over it.
-func (a *app) npCalmness(c *ui.Context, root ui.Element, pointerIn bool) float32 {
+func (a *app) npCalmness(root ui.Element, pointerIn bool) float32 {
+	c := ui.Current()
 	st := &a.more.npCalm
 	now := c.Now()
 	// Where the pointer is on the screen, asked as the view is built:
@@ -64,6 +66,7 @@ func (a *app) npCalmness(c *ui.Context, root ui.Element, pointerIn bool) float32
 	// Resizing the window is being busy with it too: the pointer is on its
 	// edge, out of the view, and the column calming as it is dragged made
 	// the dragging stutter.
+	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
 	w, h := c.Size()
 	size := ui.Point{X: w, Y: h}
 	if pointerIn != st.in || pointerIn && p != st.at || size != st.size || st.woke || st.moved.IsZero() {
@@ -79,6 +82,7 @@ func (a *app) npCalmness(c *ui.Context, root ui.Element, pointerIn bool) float32
 	if calm {
 		if left := wait - now.Sub(st.moved); left > 0 {
 			calm = false
+			// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
 			c.After(left)
 		}
 	}
@@ -124,13 +128,15 @@ func npCalmLay(k float32) float32 { return clamp01((k - 0.2) / 0.8) }
 // of lyrics took theirs, a hand, and stayed. The first press, wheel or key
 // on it wakes the view, and does nothing else: what was under it is
 // faded and may not be where it looks.
-func (a *app) npCalmCover(c *ui.Context) {
+func (a *app) npCalmCover() {
 	st := &a.more.npCalm
 	if !st.calm || !st.in {
 		return
 	}
-	cover := ui.Box(c.Key("np-calm-cover")).Absolute().Top(topBar(c)).Left(0).Right(0).Bottom(0).Cursor(ui.CursorNone)
+	cover := ui.Box().Key("np-calm-cover").Style(s.Position(s.Absolute), s.Top(topBar()), s.Left(0), s.Right(0), s.Bottom(0), s.Cursor(s.CursorNone))
+	// TODO(mygo 1.0): HandleInput is gone: use OnPointer, OnPointerMove, OnKey, OnScroll and OnTouch
 	cover.HandleInput(func(ev ui.InputEvent) bool {
+		// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
 		if ev.Kind == ui.InputPointerMove {
 			return false
 		}
@@ -153,7 +159,7 @@ func npFade(e ui.Element, calm float32) ui.Element {
 	if calm <= 0 {
 		return e
 	}
-	e.Opacity(1 - calm)
+	e.Style(ui.LiveOpacity(1 - calm))
 	if calm > 0.5 {
 		e.PassThrough()
 	}
@@ -163,20 +169,22 @@ func npFade(e ui.Element, calm float32) ui.Element {
 // npFold is a piece of the cover's column that folds up as Now Playing
 // calms, fading as it goes: as tall as body is, open, and none at all once
 // calm.
-func (a *app) npFold(c *ui.Context, key string, calm float32, body func()) {
+func (a *app) npFold(key string, calm float32, body func()) {
 	st := &a.more.npCalm
-	outer := npFade(ui.Box(c.Key(key)), npCalmFade(calm))
+	outer := npFade(ui.Box().Key(key), npCalmFade(calm))
 	if calm > 0 {
 		// Clipped only as it folds: awake, what stands out of it shows
 		// whole, as the volume's percent over its slider and the
 		// quality's badge, taller than its row.
+		// TODO(mygo 1.0): .ClipY is an attribute now: put s.Overflow(s.ClipY) in the element's Style, given a signal or a function of the state
 		outer.ClipY()
 	}
 	if h := st.folded[key]; calm > 0 && h > 0 {
+		// TODO(mygo 1.0): .MaxHeight is an attribute now: put s.MaxHeight(…) in the element's Style, given a signal or a function of the state
 		outer.MaxHeight(h * (1 - npCalmLay(calm)))
 	}
 	outer.Children(func() {
-		inner := ui.Column(c.Key("open")).Children(body)
+		inner := ui.Column().Key("open").Children(body)
 		if calm == 0 {
 			if b := inner.LayoutBounds(); b.H > 0 {
 				if st.folded == nil {

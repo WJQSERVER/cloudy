@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -31,19 +32,21 @@ func TestBurnCardFrames(t *testing.T) {
 	dark := os.Getenv("NM_BURN_DARK") != ""
 	for _, at := range ms {
 		now := time.Duration(at) * time.Millisecond
-		tt := ui.NewTester(func(c *ui.Context) {
+		tt := ui.NewTester(func() {
+			c := ui.Current()
 			pal := paletteFor(c.Theme())
-			ui.Box(c).Size(300, 260).Background(pal.bg).Children(func() {
-				card := ui.Box(c.Key("card")).Absolute().Left(64).Top(110).Size(pageCardW, pageCardH).Radius(14)
+			// TODO(mygo 1.0): .Background(pal.bg) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Box().Style(s.Width(300), s.Height(260), s.Background(pal.bg)).Children(func() {
+				card := ui.Box().Key("card").Style(s.Position(s.Absolute), s.Left(64), s.Top(110), s.Width(pageCardW), s.Height(pageCardH), s.Radius(14))
 				card.Draw(func(p *ui.Painter, r ui.Rect) {
 					p.Clip(r, 14, func() { drawPagePreview(p, r, thumb, 1, false, pal.dark, pal.bg, pal.text) })
-					p.Stroke(r, pal.text.Alpha(0.08), 14, 1)
+					p.Border(r, pal.text.Alpha(0.08), 1, 14)
 				})
 				card.Effect(burnEffect(now, pageBurnFrom(24), pageCardW, pageCardH, 14, pal.dark))
 				card.Children(func() {
-					ui.Box(c).Absolute().Left(8).Top(8).Size(24, 24).Radius(999).Background(dangerColor)
+					ui.Box().Style(s.Position(s.Absolute), s.Left(8), s.Top(8), s.Width(24), s.Height(24), s.Radius(999), s.Background(dangerColor))
 				})
-				ui.Box(c).Absolute().Left(64).Top(110).Size(pageCardW, pageCardH).PassThrough().Draw(func(p *ui.Painter, r ui.Rect) {
+				ui.Box().Style(s.Position(s.Absolute), s.Left(64), s.Top(110), s.Width(pageCardW), s.Height(pageCardH)).PassThrough(true).Draw(func(p *ui.Painter, r ui.Rect) {
 					drawBurnParticles(p, r, now, pageBurnFrom(24), pal.dark)
 				})
 			})

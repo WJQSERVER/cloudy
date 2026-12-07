@@ -17,7 +17,7 @@ func TestSplashPaintsOnlyAndEnds(t *testing.T) {
 	a := playerBarLayoutApp()
 	a.splashed, a.motion = false, motionFull
 	builds := 0
-	tt := ui.NewTester(func(c *ui.Context) { builds++; a.view(c) }, 1200, 780)
+	tt := ui.NewTester(func() { builds++; a.view() }, 1200, 780)
 	tt.Frame()
 	before := builds
 	var shots []image.Image

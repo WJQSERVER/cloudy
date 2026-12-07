@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"netease-music-mygo/internal/netease"
 )
@@ -43,7 +44,7 @@ func TestPrivateStickerDecoding(t *testing.T) {
 			t.Fatal("ordinary artwork did not retain first-frame decoding")
 		}
 		a := art.sticker
-		tt := ui.NewTester(func(c *ui.Context) { ui.Box(c).Size(16, 16).Draw(a.paint) }, 20, 20)
+		tt := ui.NewTester(func() { ui.Box().Style(s.Width(16), s.Height(16)).Draw(a.paint) }, 20, 20)
 		check := func(want color.RGBA) {
 			t.Helper()
 			if got := tt.Image().RGBAAt(8, 8); got != want {
@@ -82,12 +83,12 @@ func TestPrivateStickerArtworkOnLoad(t *testing.T) {
 			a.motion = motionFull
 			posted := make(chan func(), 1)
 			a.art = newArtCache(func(fn func()) { posted <- fn })
-			a.pal.hover = ui.RGB(200, 200, 200)
+			a.pal.hover = s.RGB(200, 200, 200)
 			sticker := netease.PrivateSticker{ID: "42", Name: "样本", URL: path}
 			show := true
-			tt := ui.NewTester(func(c *ui.Context) {
+			tt := ui.NewTester(func() {
 				if show {
-					a.privateStickerImage(c, sticker, 42, animate)
+					a.privateStickerImage(sticker, 42, animate)
 				}
 			}, 80, 80)
 			tt.Frame()

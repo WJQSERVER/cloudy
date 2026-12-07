@@ -6,12 +6,14 @@ import (
 
 	"netease-music-mygo/internal/netease"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
 // The listener's past daily recommendations: the days NetEase still keeps,
 // and the songs of the day picked among them.
 
+// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 // historyDaily is what the page has of them: the days, the one picked, and
 // the songs of the days fetched while the page was open.
 type historyDaily struct {
@@ -129,15 +131,15 @@ func (a *app) playHistory(songs []netease.Track, shuffled bool) {
 
 // historyPage shows the days NetEase keeps of the past daily
 // recommendations, and the songs of the one picked.
-func (a *app) historyPage(c *ui.Context) {
+func (a *app) historyPage() {
 	if a.profile == nil {
-		a.centered(c, "登录后才能查看历史日推", nil)
+		a.centered("登录后才能查看历史日推", nil)
 		return
 	}
 	h := &a.hist
-	s := a.pageShimmer(c)
+	s := a.pageShimmer()
 	if h.daysErr != "" && len(h.days) == 0 {
-		a.centered(c, h.daysErr, func() {
+		a.centered(h.daysErr, func() {
 			h.asked = false
 			a.loadHistoryDays()
 		})
@@ -145,76 +147,89 @@ func (a *app) historyPage(c *ui.Context) {
 	}
 	if len(h.days) == 0 {
 		if !h.asked {
-			a.centered(c, "", nil)
+			a.centered("", nil)
 			return
 		}
 		note := h.note
 		if note == "" {
 			note = "还没有可以回看的每日推荐"
 		}
-		a.centered(c, note, func() {
+		a.centered(note, func() {
 			h.asked = false
 			a.loadHistoryDays()
 		})
 		return
 	}
-	header := func(c *ui.Context) {
+	header := func() {
 		p := a.pal
-		ui.Column(c).Gap(10).Padding(0, 0, 24, 0).Children(func() {
-			ui.Text(c, "每日推荐").FontSize(12).FontWeight(600).TextColor(p.accent)
-			ui.Text(c, "历史日推").FontSize(30).FontWeight(800).LetterSpacing(-0.6)
-			ui.Text(c, fmt.Sprintf("%s · %s · %d 首", a.hist.date, dayWord(a.hist.date), len(h.songs))).FontSize(13).TextColor(p.muted)
-			ui.Row(c).Gap(10).Margin(8, 0, 0, 0).Children(func() {
-				if pillButton(c.Key("play"), iconPlay, "播放全部", p.accent, p.onAccent).Clicked() {
+		ui.Column().Style(style.Gap(10), style.Padding(0, 0, 24, 0)).Children(func() {
+			// TODO(mygo 1.0): .TextColor(p.accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text("每日推荐").Style(style.FontSize(12), style.FontWeight(600), style.TextColor(p.accent))
+			ui.Text("历史日推").Style(style.FontSize(30), style.FontWeight(800), style.LetterSpacing(-0.6))
+			// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Textf("%s · %s · %d 首", a.hist.date, dayWord(a.hist.date), len(h.songs)).Style(style.FontSize(13), style.TextColor(p.muted))
+			ui.Row().Style(style.Gap(10), style.Margin(8, 0, 0, 0)).Children(func() {
+				// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
+				pillButton(iconPlay, "播放全部", p.accent, p.onAccent).OnClick(func() {
 					a.playHistory(h.songs, false)
-				}
-				if pillButton(c.Key("shuffle"), iconShuffle, "随机播放", p.hover.Over(p.bg), p.text).Clicked() {
+				})
+				// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
+				pillButton(iconShuffle, "随机播放", p.hover.Over(p.bg), p.text).OnClick(func() {
 					a.playHistory(h.songs, true)
-				}
-				a.batchEntry(c)
+				})
+				a.batchEntry()
 			})
-			ui.ScrollHorizontal(c.Key("history-days")).TrackScroll(&h.scroll).Height(44).Gap(8).Children(func() {
+			ui.ScrollView().Style(style.Direction(style.Horizontal), style.Overflow(style.ScrollX), style.Height(44), style.Gap(8)).Key("history-days").TrackScroll(&h.scroll).Children(func() {
 				for _, day := range h.days {
 					bg, fg := p.hover.Over(p.bg), p.text
 					if day == h.date {
 						bg, fg = p.accent, p.onAccent
 					}
-					if pillButton(c.Key("day:"+day), nil, dayWord(day), bg, fg).Clicked() {
+					// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
+					pillButton(nil, dayWord(day), bg, fg).OnClick(func() {
 						a.pickHistoryDay(day)
-					}
+					})
 				}
 			})
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if h.note != "" {
-				ui.Text(c, h.note).FontSize(12).TextColor(p.faint)
+				// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text(h.note).Style(style.FontSize(12), style.TextColor(p.faint))
 			}
 		})
 	}
 	if h.loading && len(h.songs) == 0 {
-		a.trackSkeleton(c, s, true, header)
+		a.trackSkeleton(s, true, header)
 		return
 	}
 	if h.err != "" && len(h.songs) == 0 {
-		a.trackRows(c, nil, true, header, func(c *ui.Context) {
-			a.historyNothing(c, h.err, func() { a.pickHistoryDay(h.date) })
+		a.trackRows(nil, true, header, func() {
+			a.historyNothing(h.err, func() { a.pickHistoryDay(h.date) })
 		})
 		return
 	}
 	if len(h.songs) == 0 {
-		a.trackRows(c, nil, true, header, func(c *ui.Context) {
-			a.historyNothing(c, "这一天没有记录", func() { a.pickHistoryDay(h.date) })
+		a.trackRows(nil, true, header, func() {
+			a.historyNothing("这一天没有记录", func() { a.pickHistoryDay(h.date) })
 		})
 		return
 	}
-	a.trackRows(c, h.songs, true, header)
+	a.trackRows(h.songs, true, header)
 }
 
 // historyNothing says why the day picked shows no songs, with a retry if it
 // can be asked for again.
-func (a *app) historyNothing(c *ui.Context, msg string, retry func()) {
+func (a *app) historyNothing(msg string, retry func()) {
+	c := ui.Current()
+	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
 	w, _ := c.Size()
-	ui.Column(c).Padding(0, 0, 40, 0).Gap(10).Children(func() {
-		ui.Text(c, msg).FontSize(13).TextColor(a.pal.muted).TextAlign(ui.Center).Width(w - 2*pagePad)
-		if retry != nil && ui.Button(c, "重试").Clicked() {
+	ui.Column().Style(style.Padding(0, 0, 40, 0), style.Gap(10)).Children(func() {
+		// TODO(mygo 1.0): .TextColor(a.pal.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Width(w - 2*pagePad) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(msg).Style(style.FontSize(13), style.TextColor(a.pal.muted), style.TextAlign(style.Center), style.Width(w-2*pagePad))
+		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+		if retry != nil && ui.Button("重试").Clicked() {
 			retry()
 		}
 	})

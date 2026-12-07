@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"netease-music-mygo/internal/lyrics"
@@ -50,7 +51,7 @@ func TestDeskTranslationReadsInAnyAccent(t *testing.T) {
 	for _, accent := range []string{"#ffffff", "#000000", "#fff6a0", "#e8423f"} {
 		a := newTestApp()
 		a.settings = defaultSettings()
-		a.pal.accent = ui.Hex(accent)
+		a.pal.accent = s.Hex(accent)
 		for _, st := range deskStyles {
 			look := a.deskLookOf(st.id)
 			ground := look.pill
@@ -60,8 +61,8 @@ func TestDeskTranslationReadsInAnyAccent(t *testing.T) {
 			if ground.A == 0 {
 				continue // on whatever is behind
 			}
-			for name, c := range map[string]ui.Color{"translation": look.second, "line": look.sung} {
-				if d := luminance(c.Over(ui.RGB(128, 128, 128))) - luminance(ground.Over(ui.RGB(128, 128, 128))); d > -0.3 && d < 0.3 {
+			for name, c := range map[string]s.Color{"translation": look.second, "line": look.sung} {
+				if d := luminance(c.Over(s.RGB(128, 128, 128))) - luminance(ground.Over(s.RGB(128, 128, 128))); d > -0.3 && d < 0.3 {
 					t.Errorf("%s in %s: the %s is %v on %v", accent, st.id, name, c, ground)
 				}
 			}

@@ -67,9 +67,9 @@ func TestPrivateStickerCoverRecoversAfterEviction(t *testing.T) {
 		t.Fatal("the evicted cover still had a live weak reference")
 	}
 	shown := true
-	tt := ui.NewTester(func(c *ui.Context) {
+	tt := ui.NewTester(func() {
 		if shown {
-			a.privateStickerTabs(c, a.inkOn(false))
+			a.privateStickerTabs(a.inkOn(false))
 		}
 	}, 350, 80)
 	for range 3 {

@@ -3,6 +3,7 @@ package app
 import (
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -28,8 +29,9 @@ type marqueeState struct {
 // marqueeLine is text on one line in the room it is given, sliding when it
 // does not fit. The box is what to place and size; the label is the text,
 // for what flies from it.
-func (a *app) marqueeLine(c *ui.Context, key, text string, size float32, weight int, spacing float32) (box, label ui.Element) {
-	box = ui.Box(c.Key(key)).Shrink(1).MinWidth(0).ClipX()
+func (a *app) marqueeLine(key, text string, size float32, weight int, spacing float32) (box, label ui.Element) {
+	c := ui.Current()
+	box = ui.Box().Key(key).Style(style.Shrink(1), style.MinWidth(0), style.Overflow(style.ClipX))
 	if a.more.marquees == nil {
 		a.more.marquees = map[string]*marqueeState{}
 	}
@@ -46,11 +48,13 @@ func (a *app) marqueeLine(c *ui.Context, key, text string, size float32, weight 
 	s.hover = over
 
 	room := box.LayoutBounds().W
-	w, _ := c.MeasureText(0, ui.Span{Text: text, Size: size, Weight: weight, LetterSpacing: spacing})
+	// TODO(mygo 1.0): c.MeasureText is gone: lay the text out with ui.ShapeText, or its spans with ui.ShapeRichText, and read its Width and Height
+	w, _ := c.MeasureText(0, ui.Span{Text: text, Style: style.Of(style.FontSize(size), style.FontWeight(style.Weight(weight)), style.LetterSpacing(spacing))})
 	run := w - room
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if room <= 0 || run <= 1 {
 		box.Children(func() {
-			label = ui.Text(c, text).FontSize(size).FontWeight(weight).LetterSpacing(spacing).SingleLine()
+			label = ui.Text(text).Style(style.FontSize(size), style.FontWeight(style.Weight(weight)), style.LetterSpacing(spacing), style.SingleLine(true))
 		})
 		return box, label
 	}
@@ -62,12 +66,15 @@ func (a *app) marqueeLine(c *ui.Context, key, text string, size float32, weight 
 		t := now.Sub(s.start) % round
 		switch {
 		case t < marqueeHold:
+			// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
 			c.After(marqueeHold - t)
 		case t < marqueeHold+slide:
 			off = run * float32(easeInOut(float64(t-marqueeHold)/float64(slide)))
+			// TODO(mygo 1.0): c.AnimationFrame is gone: an animated value (ui.NewAnimated, ui.Spring) or ui.OnFrame asks for frames while it moves; in a Draw, p.RepaintNext()
 			c.AnimationFrame()
 		case t < 2*marqueeHold+slide:
 			off = run
+			// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
 			c.After(2*marqueeHold + slide - t)
 		default:
 			off = run * float32(1-easeInOut(float64(t-2*marqueeHold-slide)/float64(slide)))
@@ -75,7 +82,8 @@ func (a *app) marqueeLine(c *ui.Context, key, text string, size float32, weight 
 		}
 	}
 	box.Children(func() {
-		label = ui.Text(c, text).FontSize(size).FontWeight(weight).LetterSpacing(spacing).NoWrap().Translate(-off, 0)
+		// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
+		label = ui.Text(text).Style(style.FontSize(size), style.FontWeight(style.Weight(weight)), style.LetterSpacing(spacing), style.NoWrap(true)).Translate(-off, 0)
 	})
 	return box, label
 }

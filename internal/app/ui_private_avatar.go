@@ -1,6 +1,7 @@
 package app
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"netease-music-mygo/internal/netease"
 )
@@ -10,12 +11,14 @@ type privateAvatarKey struct {
 	userID  int64
 }
 
-func (a *app) privateAvatar(c *ui.Context, user netease.MessageUser, size float32, empty ui.Color, visible bool) {
+func (a *app) privateAvatar(user netease.MessageUser, size float32, empty s.Color, visible bool) {
 	key := privateAvatarKey{account: a.accountGen, userID: user.UserID}
-	box := ui.Box(c.Key(key)).Size(size, size).Radius(size / 2).Shrink(0)
+	box := ui.Box().Key(key).Style(s.Width(size), s.Height(size), s.Radius(size/2), s.NoShrink(true))
+	// TODO(mygo 1.0): ui.Local is gone: make the state in the component with ui.NewSignal, and clean up with ui.OnCleanup
 	held := ui.Local(box, "artwork", func() *artwork { return nil })
 	if !visible || user.AvatarURL == "" {
 		*held = nil
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		box.Background(empty)
 		return
 	}
@@ -31,7 +34,8 @@ func (a *app) privateAvatar(c *ui.Context, user netease.MessageUser, size float3
 	}
 	in := artIn(box, bmp)
 	if in < 1 {
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		box.Background(empty)
 	}
-	box.Children(func() { artImage(c, bmp, size/2, in) })
+	box.Children(func() { artImage(bmp, size/2, in) })
 }

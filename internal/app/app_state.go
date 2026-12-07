@@ -13,6 +13,7 @@ import (
 
 // The app's state, grouped by what it is for.
 
+// TODO(mygo 1.0): ui.Element is gone: an ui.Element lasts as long as the element; keep it with .Ref(&el)
 // downloadState is the songs saved to disk, the ones on their way there,
 // and where both are kept.
 type downloadState struct {
@@ -23,7 +24,7 @@ type downloadState struct {
 	fixed     bool   // the downloads without tags were looked at
 	artDir    string // where covers found in the folder are kept
 	index     string // where the index of downloaded songs is kept
-	box       ui.Handle
+	box       ui.Element
 	pathDraft string // the folder path being typed in the settings
 	view      queueWindow
 	deletion  downloadDelete
@@ -70,6 +71,8 @@ type shortcutState struct {
 	items  []*mygo.MenuItem // the menu items with keys of their own
 }
 
+// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
+// TODO(mygo 1.0): ui.Element is gone: an ui.Element lasts as long as the element; keep it with .Ref(&el)
 // settingsView is the state of the settings panel, apart from the settings.
 type settingsView struct {
 	// confirming is the key of the action that takes something away
@@ -85,7 +88,7 @@ type settingsView struct {
 	// query is what is searched in the settings, searchBox its field, and
 	// searchScroll how far what it found is scrolled.
 	query        string
-	searchBox    ui.Handle
+	searchBox    ui.Element
 	searchScroll ui.ScrollState
 	dirty        bool                   // a slider moved, and the settings are not kept yet
 	accentDraft  accentPick             // the color well open, and the color it shows

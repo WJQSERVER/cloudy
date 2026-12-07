@@ -26,7 +26,8 @@ func (a *app) requestPrivateClose() {
 	a.redraw()
 }
 
-func (p *privatePresentation) admit(c *ui.Context, k float32, open bool, mode int) {
+func (p *privatePresentation) admit(k float32, open bool, mode int) {
+	c := ui.Current()
 	if !open {
 		return
 	}
@@ -42,6 +43,7 @@ func (p *privatePresentation) admit(c *ui.Context, k float32, open bool, mode in
 			p.contents, p.contactsAt = true, c.Now()
 		}
 		if !p.contents {
+			// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
 			c.After(time.Millisecond)
 		}
 	}
@@ -49,6 +51,7 @@ func (p *privatePresentation) admit(c *ui.Context, k float32, open bool, mode in
 		if c.Now().Sub(p.contactsAt) >= rowStep {
 			p.chat = true
 		} else {
+			// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
 			c.After(rowStep - c.Now().Sub(p.contactsAt))
 		}
 	}

@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"netease-music-mygo/internal/netease"
@@ -51,8 +52,8 @@ func queueApp(n int) (*app, *ui.Tester) {
 			Album: netease.Album{PicURL: "bar-cover"}, Duration: 200000})
 	}
 	a.pl.Cue(songs)
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Size(420, 640).Background(ui.RGBA(28, 28, 32, 1)).Children(func() { a.queuePane(c) })
+	tt := ui.NewTester(func() {
+		ui.Column().Style(s.Width(420), s.Height(640), s.Background(s.RGBA(28, 28, 32, 1))).Children(func() { a.queuePane() })
 	}, 420, 640)
 	tt.Frame()
 	tt.Frame()
@@ -189,9 +190,10 @@ func TestPlaylistSongLeaveFrames(t *testing.T) {
 			pl.Tracks = append(pl.Tracks, netease.Track{ID: int64(30 + i), Name: fmt.Sprintf("歌 %d", i+1), Artists: []netease.Artist{{Name: "某人"}}, Duration: 200000})
 		}
 		a.motion = motionFull
-		tt := ui.NewTester(func(c *ui.Context) {
+		tt := ui.NewTester(func() {
+			c := ui.Current()
 			a.pal = paletteFor(c.Theme())
-			a.view(c)
+			a.view()
 		}, 1100, 760)
 		tt.SetDark(dark)
 		tt.Advance(time.Second)

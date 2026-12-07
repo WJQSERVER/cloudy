@@ -7,6 +7,7 @@ import (
 	"time"
 	"unicode/utf16"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/shader"
 
@@ -50,6 +51,7 @@ type sweepKey struct {
 	spacing                 float32
 }
 
+// TODO(mygo 1.0): ui.TextLayout is gone: lay text out with ui.ShapeText(s, style, width) (p.ShapeText in a Draw) and paint it with p.Text(l, x, y, color)
 // sweepLayout is a line laid out to be swept: the layout, its rows, and the
 // ink of each word, in the order it is sung.
 type sweepLayout struct {
@@ -67,13 +69,14 @@ func layoutSweep(words []lyrics.Word, font ui.Font, width, spacing float32, cent
 	spans := make([]ui.Span, len(words))
 	text := ""
 	for i, wd := range words {
-		spans[i] = ui.Span{Text: wd.Text, LetterSpacing: spacing}
+		spans[i] = ui.Span{Text: wd.Text, Style: style.LetterSpacing(spacing)}
 		text += wd.Text
 	}
 	shape := ui.TextShape{Width: width}
 	if center {
-		shape.Align = ui.Center
+		shape.Align = style.Center
 	}
+	// TODO(mygo 1.0): ui.ShapeRichTextWith takes style attributes in place of a ui.Font in 1.0: s.Of(s.Font(family), s.FontSize(size), s.FontWeight(weight), s.Italic(…), s.FontFeatures(…), s.LineHeight(…))
 	l := &sweepLayout{
 		key:    sweepKey{text: text, n: len(words), width: width, size: font.Size, lineHeight: font.LineHeight, weight: font.Weight, family: font.Family, center: center, spacing: spacing},
 		layout: ui.ShapeRichTextWith(spans, font, shape),
@@ -444,7 +447,7 @@ func (a *app) lyricNowOn(k *lyricClock, now time.Time, pl *player.Player) time.D
 // word held, from swellX0 to swellX1 across row swellRow, as far as it is
 // sung (wordHeld). On the CPU there is no swell.
 type sweepPaint struct {
-	dim, bright      ui.Color
+	dim, bright      style.Color
 	feather          float32 // the soft edge's width (sweepEdge)
 	swellRow         int
 	swellX0, swellX1 float32

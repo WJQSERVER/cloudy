@@ -129,8 +129,8 @@ func TestDeskToolsOnEverySide(t *testing.T) {
 		body.Y = a.deskBodyTop()
 		a.desk.bodyAt = body
 		shown := false
-		tt := ui.NewTester(func(ctx *ui.Context) {
-			a.deskTools(ctx, a.deskLookOf(a.settings.DeskStyle), shown)
+		tt := ui.NewTester(func() {
+			a.deskTools(a.deskLookOf(a.settings.DeskStyle), shown)
 		}, w, h)
 		tt.Frame()
 		shown = true

@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"netease-music-mygo/internal/netease"
@@ -17,11 +18,12 @@ import (
 // all of them at once, the albums by their artists too. The sidebar lists
 // the first few of its groups, and opens the page for the rest.
 
+// TODO(mygo 1.0): ui.Element is gone: an ui.Element lasts as long as the element; keep it with .Ref(&el)
 // mineView is the search on the listener's page and the kinds opened on
 // it, kept while it is away.
 type mineView struct {
 	query       string
-	box         ui.Handle
+	box         ui.Element
 	open        map[string]bool // by the key of the kind
 	locateSaved bool            // reveal the saved playlist section once
 	// only is the kind the page is narrowed to, of mineFilters: 0 for all.
@@ -116,30 +118,36 @@ func (a *app) sideShown(n int) int {
 
 // sideMore is the sidebar's row under a group it lists only the first few
 // of, to the listener's page with them all.
-func (a *app) sideMore(c *ui.Context, n int, kind string) {
+func (a *app) sideMore(n int, kind string) {
 	label := fmt.Sprintf("查看全部 %d 个", n)
 	if kind == mineAlbums {
 		label = fmt.Sprintf("查看全部 %d 张", n)
 	}
-	if a.sideMoreButton(c, "more", label, label, iconForward).Clicked() {
+	a.sideMoreButton("more", label, label, iconForward).OnClick(func() {
 		a.openMine(kind)
-	}
+	})
 }
 
-func (a *app) sideMoreButton(c *ui.Context, key, label, words string, icon *ui.SVG) ui.Element {
+func (a *app) sideMoreButton(key, label, words string, icon *ui.SVG) ui.Element {
 	p := a.pal
-	b := ui.ButtonBase(c.Key(key)).Height(30).PaddingX(10).Gap(6).Radius(8).AlignItems(ui.Center).FocusRing(false).Label(label)
+	b := ui.ButtonBase().Key(key).Style(style.Height(30), style.Padding(0, 10, 0, 10), style.Gap(6), style.Radius(8), style.Align(style.Center)).FocusRing(false).Label(label)
 	color := p.muted
-	bg := ui.Transparent
+	bg := style.Transparent
+	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	if b.Hovered() {
 		bg = p.hover
 		color = p.text
 	}
+	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
 	b.Background(b.AnimateColor("bg", bg, motionHover))
 	b.Children(func() {
-		ui.Text(c, words).FontSize(12).TextColor(color).Grow(1).MinWidth(0).SingleLine()
+		// TODO(mygo 1.0): .TextColor(color) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(words).Style(style.FontSize(12), style.TextColor(color), style.Grow(1), style.MinWidth(0), style.SingleLine(true))
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if icon != nil {
-			ui.Icon(c, icon).Size(11, 11).TextColor(color).Shrink(0)
+			// TODO(mygo 1.0): .TextColor(color) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Icon(icon).Style(style.Width(11), style.Height(11), style.TextColor(color), style.NoShrink(true))
 		}
 	})
 	return b
@@ -236,33 +244,46 @@ func filterPodcasts(pods []netease.Podcast, q string) []netease.Podcast {
 }
 
 // mineSearch is the search over the listener's page, under who they are.
-func (a *app) mineSearch(c *ui.Context) {
+func (a *app) mineSearch() {
 	v := &a.mineView
-	ui.Row(c).AlignItems(ui.Center).Gap(14).Margin(28, 0, 0, 0).Children(func() {
-		a.mineField(c)
-		if a.segmented(c.Key("mine-only"), &v.only, mineFilters...) {
-			v.box.Focus(c)
+	ui.Row().Style(style.Align(style.Center), style.Gap(14), style.Margin(28, 0, 0, 0)).Children(func() {
+		a.mineField()
+		// TODO(mygo 1.0): segmented no longer takes a context: give the key to the element it makes with .Key
+		if a.segmented(&v.only, mineFilters...) {
+			v.box.Focus()
 		}
 	})
 }
 
 // mineField is the search field over the listener's page, saying what it
 // finds in the kind the page is narrowed to.
-func (a *app) mineField(c *ui.Context) {
+func (a *app) mineField() {
+	c := ui.Current()
 	p := a.pal
 	v := &a.mineView
-	field := ui.Row(c).Width(300).Height(34).PaddingX(12).Gap(7).Radius(999).AlignItems(ui.Center)
+	field := ui.Row().Style(style.Width(300), style.Height(34), style.Padding(0, 12, 0, 12), style.Gap(7), style.Radius(999), style.Align(style.Center))
+	// TODO(mygo 1.0): c.Focused(h) is gone: el.Focused() in a binding, or .OnFocus(fn), on the ui.Element itself
 	if c.Focused(v.box) {
+		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		field.Background(p.bg).Shadow(0, 0, 0, 3, p.accent.Alpha(0.25)).Border(1, p.accent.Alpha(0.6))
 	} else {
+		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		field.Background(p.hover).Border(1, p.hairline)
 	}
 	hint := [...]string{"搜索歌单、专辑、歌手和播客", "搜索歌单名或创建者", "搜索专辑名或歌手名", "搜索歌手名"}[v.only]
 	field.Children(func() {
-		ui.Icon(c, iconSearch).Size(13, 13).TextColor(p.muted)
-		ui.TextInputBase(c.Key("mine-filter"), &v.query).Bind(&v.box).Grow(1).MinWidth(0).
-			Placeholder(hint).FontSize(12.5).Label(hint)
-		if v.query != "" && iconButton(c.Key("clear"), iconX, 11, p.muted, "清除搜索").Size(20, 20).Clicked() {
+		// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Icon(iconSearch).Style(style.Width(13), style.Height(13), style.TextColor(p.muted))
+		// TODO(mygo 1.0): ui.TextInputBase takes a signal in 1.0, not a pointer: keep v.query in a *ui.Signal and pass it
+		// TODO(mygo 1.0): Bind is gone: keep the element with .Ref(&el)
+		ui.TextInputBase(&v.query).
+			Placeholder(hint).Key("mine-filter").Ref(&v.box).Style(style.Grow(1), style.MinWidth(0), style.FontSize(12.5)).Label(hint)
+		// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
+		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
+		if v.query != "" && iconButton(iconX, 11, p.muted, "清除搜索").Style(style.Width(20), style.Height(20)).Clicked() {
 			v.query = ""
 		}
 	})
@@ -272,23 +293,24 @@ func (a *app) mineField(c *ui.Context) {
 // control of their order if order is set, and the button that shows those
 // past the first row, or hides them again. It reports whether they show:
 // all do while the page is searched.
-func (a *app) foldHead(c *ui.Context, kind, title string, n, perRow int, order func(c *ui.Context)) bool {
+func (a *app) foldHead(kind, title string, n, perRow int, order func()) bool {
 	p := a.pal
 	v := &a.mineView
 	// Searched or narrowed to it, a kind shows all it has.
 	searching := mineQuery(v.query) != "" || v.only != onlyAll
 	open := searching || v.open[kind]
-	ui.Row(c.Key("head-"+kind)).AlignItems(ui.Center).Gap(10).Margin(34, 0, 14, 0).Children(func() {
-		ui.Text(c, title).FontSize(19).FontWeight(700).LetterSpacing(-0.3)
-		ui.Text(c, fmt.Sprint(n)).FontSize(13).FontWeight(600).TextColor(p.faint).Margin(3, 0, 0, 0)
-		ui.Box(c).Grow(1)
+	ui.Row().Key("head-"+kind).Style(style.Align(style.Center), style.Gap(10), style.Margin(34, 0, 14, 0)).Children(func() {
+		ui.Text(title).Style(style.FontSize(19), style.FontWeight(700), style.LetterSpacing(-0.3))
+		// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(fmt.Sprint(n)).Style(style.FontSize(13), style.FontWeight(600), style.TextColor(p.faint), style.Margin(3, 0, 0, 0))
+		ui.Box().Style(style.Grow(1))
 		if order != nil && n > 1 {
-			order(c)
+			order()
 		}
 		if searching || n <= perRow {
 			return
 		}
-		if a.foldButton(c, open, n) {
+		if a.foldButton(open, n) {
 			if v.open == nil {
 				v.open = map[string]bool{}
 			}
@@ -300,31 +322,36 @@ func (a *app) foldHead(c *ui.Context, kind, title string, n, perRow int, order f
 
 // foldGrid lays n things out as grid does, the first row of them, and the
 // rest under it while open, opening and closing as the sidebar's groups do.
-func (a *app) foldGrid(c *ui.Context, kind string, open bool, n, perRow int, gapY float32, grid func(c *ui.Context) ui.Element, item func(c *ui.Context, i int)) {
+func (a *app) foldGrid(kind string, open bool, n, perRow int, gapY float32, grid func() ui.Element, item func(i int)) {
+	c := ui.Current()
 	first := min(n, perRow)
+	// TODO(mygo 1.0): c.Key is gone: give an element its key with .Key(k), and keyed rows with ui.For
 	grid(c.Key(kind + "-first")).Children(func() {
 		for i := range first {
-			item(c, i)
+			item(i)
 		}
 	})
 	if n <= first || !open {
 		return
 	}
-	rest := ui.Column(c.Key(kind+"-rest")).Margin(gapY, 0, 0, 0)
+	rest := ui.Column().Key(kind + "-rest").Style(style.Margin(gapY, 0, 0, 0))
 	if a.motion > motionOff {
-		rest.Transition(ui.ElementTransition{Animation: &motionPane, Enter: &ui.Motion{Collapse: true}, Exit: &ui.Motion{Collapse: true}})
+		// TODO(mygo 1.0): transitions are the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…), in 1.0
+		// TODO(mygo 1.0): an element's transition is the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…) in 1.0: as the old one, name Position, Size, Colors and Shadow where it named nothing, and give it Animation: ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.EaseOut} where it had no Duration (see docs/ui/migration.md#animation)
+		// TODO(mygo 1.0): motion is gone: an element enters and exits with the attributes s.Enter(…) and s.Exit(…), animated by ui.Animate(…) (see docs/ui/migration.md#animation)
+		rest.Style(appear(motionPane, false, &motion{Collapse: true}, &motion{Collapse: true})...)
 	}
 	rest.Children(func() {
-		grid(c).Children(func() {
+		grid().Children(func() {
 			for i := first; i < n; i++ {
-				item(c, i)
+				item(i)
 			}
 		})
 	})
 }
 
 // playlistOrder is the control of how the page lists playlists.
-func (a *app) playlistOrder(c *ui.Context) {
+func (a *app) playlistOrder() {
 	label := playlistSorts[0].label
 	var acts []menuAction
 	for _, s := range playlistSorts {
@@ -337,48 +364,53 @@ func (a *app) playlistOrder(c *ui.Context) {
 			a.changed()
 		}})
 	}
-	a.orderChip(c, label, [][]menuAction{acts})
+	a.orderChip(label, [][]menuAction{acts})
 }
 
 // albumOrder is the control of how the page lists albums, which the
 // sidebar keeps to too.
-func (a *app) albumOrder(c *ui.Context) {
+func (a *app) albumOrder() {
 	label := albumSorts[0].label
 	for _, s := range albumSorts {
 		if s.id == a.albumSort() {
 			label = s.label
 		}
 	}
-	a.orderChip(c, label, a.albumSortMenu())
+	a.orderChip(label, a.albumSortMenu())
 }
 
 // orderChip is the button of an order, which opens the menu of the others.
-func (a *app) orderChip(c *ui.Context, label string, menu [][]menuAction) {
+func (a *app) orderChip(label string, menu [][]menuAction) {
 	p := a.pal
-	b := ui.ButtonBase(c.Key("order")).Height(28).PaddingX(10).Gap(5).Radius(999).AlignItems(ui.Center).FocusRing(false).Label("排序：" + label)
+	b := ui.ButtonBase().Key("order").Style(style.Height(28), style.Padding(0, 10, 0, 10), style.Gap(5), style.Radius(999), style.Align(style.Center)).FocusRing(false).Label("排序：" + label)
 	color := p.muted
+	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	if b.Hovered() {
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		b.Background(p.hover)
 		color = p.text
 	}
 	b.Children(func() {
-		ui.Icon(c, iconUpDown).Size(12, 12).TextColor(color)
-		ui.Text(c, label).FontSize(12.5).TextColor(color).SingleLine()
+		// TODO(mygo 1.0): .TextColor(color) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Icon(iconUpDown).Style(style.Width(12), style.Height(12), style.TextColor(color))
+		// TODO(mygo 1.0): .TextColor(color) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(label).Style(style.FontSize(12.5), style.TextColor(color), style.SingleLine(true))
 	})
-	if b.Clicked() {
+	b.OnClick(func() {
 		a.menuBelow(b, false, menu, nil)
-	}
+	})
 }
 
 // minePage is the part of the listener's own page under who they are.
-func (a *app) minePage(c *ui.Context, d *userData) {
+func (a *app) minePage(d *userData) {
 	locateSaved := a.mineView.locateSaved
 	a.mineView.locateSaved = false
 	q := mineQuery(a.mineView.query)
-	a.mineSearch(c)
-	cardCols := a.columns(c, 168)
-	cardGrid := func(c *ui.Context) ui.Element {
-		return ui.Grid(c).Columns(cardCols).GapX(20).GapY(28)
+	a.mineSearch()
+	cardCols := a.columns(168)
+	cardGrid := func() ui.Element {
+		// TODO(mygo 1.0): .Columns(cardCols) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Columns(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		return ui.Box().Style(style.Columns(style.Repeat(cardCols, style.Fr(1))), style.GapX(20), style.GapY(28))
 	}
 	found := 0
 	// Searched, a kind with nothing found is left out.
@@ -393,9 +425,10 @@ func (a *app) minePage(c *ui.Context, d *userData) {
 	if made == nil && saved == nil && d.loading == 0 {
 		made = d.playlists
 	}
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if made == nil && saved == nil && d.loading > 0 && a.mineView.shown(mineMade) {
-		a.section(c, "创建的歌单")
-		a.playlistCardsSkeleton(c, a.pageShimmer(c), cardCols, 168, false)
+		a.section("创建的歌单")
+		a.playlistCardsSkeleton(a.pageShimmer(), cardCols, 168, false)
 	} else {
 		for _, kind := range []string{mineMade, mineSaved} {
 			mine := kind == mineMade
@@ -407,18 +440,19 @@ func (a *app) minePage(c *ui.Context, d *userData) {
 			if !a.mineView.shown(kind) || !shows(len(lists)) || !mine && len(all) == 0 {
 				continue
 			}
-			group := ui.Column(c.Key(kind))
+			group := ui.Column().Key(kind)
 			if locateSaved && kind == mineSaved {
+				// TODO(mygo 1.0): .ScrollIntoView takes ui.ScrollIntoViewOptions{Align: …} in 1.0 (zero: as little as shows it) and returns nothing
 				group.ScrollIntoView()
 			}
 			group.Children(func() {
-				open := a.foldHead(c, kind, title, len(lists), cardCols, a.playlistOrder)
+				open := a.foldHead(kind, title, len(lists), cardCols, a.playlistOrder)
 				if len(all) == 0 {
-					a.empty(c, "还没有创建歌单")
+					a.empty("还没有创建歌单")
 					return
 				}
-				a.foldGrid(c, kind, open, len(lists), cardCols, 28, cardGrid, func(c *ui.Context, i int) {
-					a.minePlaylistCard(c, &lists[i], mine)
+				a.foldGrid(kind, open, len(lists), cardCols, 28, cardGrid, func(i int) {
+					a.minePlaylistCard(&lists[i], mine)
 				})
 			})
 		}
@@ -426,62 +460,70 @@ func (a *app) minePage(c *ui.Context, d *userData) {
 
 	albums := filterAlbums(a.sortedAlbums(), q)
 	if a.mineView.shown(mineAlbums) && len(a.myAlbums) > 0 && shows(len(albums)) {
-		open := a.foldHead(c, mineAlbums, "收藏的专辑", len(albums), cardCols, a.albumOrder)
-		a.foldGrid(c, mineAlbums, open, len(albums), cardCols, 28, cardGrid, func(c *ui.Context, i int) {
+		open := a.foldHead(mineAlbums, "收藏的专辑", len(albums), cardCols, a.albumOrder)
+		a.foldGrid(mineAlbums, open, len(albums), cardCols, 28, cardGrid, func(i int) {
 			al := &albums[i]
-			card := a.albumCard(c.Key(al.ID), al)
+			// TODO(mygo 1.0): albumCard no longer takes a context: give the key to the element it makes with .Key
+			card := a.albumCard(al)
 			a.contextMenu(card, false, func() [][]menuAction {
 				return [][]menuAction{{{label: "取消收藏", icon: iconX, do: func() { a.toggleAlbum(*al) }}}}
 			}, nil)
 		})
 	}
 
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if d.artistsShown && a.mineView.shown(mineArtists) {
 		artists := filterArtists(d.artists, q)
 		if shows(len(artists)) {
-			cols := a.columns(c, 132)
-			open := a.foldHead(c, mineArtists, "关注的歌手", len(artists), cols, nil)
+			cols := a.columns(132)
+			open := a.foldHead(mineArtists, "关注的歌手", len(artists), cols, nil)
 			if len(d.artists) == 0 {
-				a.empty(c, "还没有关注歌手")
+				a.empty("还没有关注歌手")
 			}
-			a.foldGrid(c, mineArtists, open, len(artists), cols, 28, func(c *ui.Context) ui.Element {
-				return ui.Grid(c).Columns(cols).GapX(20).GapY(28)
-			}, func(c *ui.Context, i int) {
-				a.artistCard(c.Key(artists[i].ID), &artists[i])
+			a.foldGrid(mineArtists, open, len(artists), cols, 28, func() ui.Element {
+				// TODO(mygo 1.0): .Columns(cols) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Columns(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				return ui.Box().Style(style.Columns(style.Repeat(cols, style.Fr(1))), style.GapX(20), style.GapY(28))
+			}, func(i int) {
+				// TODO(mygo 1.0): artistCard no longer takes a context: give the key to the element it makes with .Key
+				a.artistCard(&artists[i])
 			})
 		}
 	}
 
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if d.podcastsShown && a.mineView.shown(minePodcasts) {
 		pods := filterPodcasts(d.podcasts, q)
 		if shows(len(pods)) {
-			cols := a.columns(c, 340)
-			open := a.foldHead(c, minePodcasts, "订阅的播客", len(pods), cols, nil)
+			cols := a.columns(340)
+			open := a.foldHead(minePodcasts, "订阅的播客", len(pods), cols, nil)
 			if len(d.podcasts) == 0 {
-				a.empty(c, "还没有订阅播客")
+				a.empty("还没有订阅播客")
 			}
-			a.foldGrid(c, minePodcasts, open, len(pods), cols, 4, func(c *ui.Context) ui.Element {
-				return ui.Grid(c).Columns(cols).GapX(8).GapY(4).Margin(0, -12)
-			}, func(c *ui.Context, i int) {
-				a.podcastRow(c.Key(pods[i].ID), &pods[i])
+			a.foldGrid(minePodcasts, open, len(pods), cols, 4, func() ui.Element {
+				// TODO(mygo 1.0): .Columns(cols) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Columns(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				return ui.Box().Style(style.Columns(style.Repeat(cols, style.Fr(1))), style.GapX(8), style.GapY(4), style.Margin(0, -12))
+			}, func(i int) {
+				// TODO(mygo 1.0): podcastRow no longer takes a context: give the key to the element it makes with .Key
+				a.podcastRow(&pods[i])
 			})
 		}
 	}
 
 	if q != "" && found == 0 {
 		what := [...]string{"歌单、专辑、歌手或播客", "歌单", "专辑", "歌手"}[a.mineView.only]
-		a.empty(c, fmt.Sprintf("没有找到包含「%s」的%s", strings.TrimSpace(a.mineView.query), what))
+		a.empty(fmt.Sprintf("没有找到包含「%s」的%s", strings.TrimSpace(a.mineView.query), what))
 	}
 }
 
 // minePlaylistCard is a playlist on the listener's page, with the menu the
 // sidebar has for it.
-func (a *app) minePlaylistCard(c *ui.Context, pl *netease.Playlist, mine bool) {
+func (a *app) minePlaylistCard(pl *netease.Playlist, mine bool) {
 	sub := fmt.Sprintf("%d 首", pl.TrackCount)
 	if !mine && pl.Creator.Nickname != "" {
 		sub = pl.Creator.Nickname + " · " + sub
 	}
-	card, clicked := a.coverCardOf(c.Key(pl.ID), pl.Name, pl.Cover(), pl.PlayCount, sub, func() { a.loadPlaylist(pl.ID, true) })
+	// TODO(mygo 1.0): coverCardOf no longer takes a context: give the key to the element it makes with .Key
+	card, clicked := a.coverCardOf(pl.Name, pl.Cover(), pl.PlayCount, sub, func() { a.loadPlaylist(pl.ID, true) })
 	switch {
 	case mine && pl.SpecialType != 5:
 		a.contextMenu(card, false, func() [][]menuAction { return a.playlistMenu(pl) }, a.playlistDetailsHead(pl))

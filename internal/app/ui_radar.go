@@ -4,6 +4,7 @@ import (
 	"strings"
 	"sync"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"netease-music-mygo/internal/netease"
@@ -108,29 +109,34 @@ func radarTitle(r radar, pl netease.Playlist) string {
 }
 
 // radarSection is the radars' section: a row of them, unfolding to all.
-func (a *app) radarSection(c *ui.Context) {
+func (a *app) radarSection() {
 	if a.profile == nil {
 		return
 	}
 	p := a.pal
-	cols := a.columns(c, 168)
+	cols := a.columns(168)
 	open := a.radar.open
-	ui.Row(c.Key("radar-head")).AlignItems(ui.Center).Gap(10).Margin(34, 0, 14, 0).Children(func() {
-		ui.Text(c, "私人雷达").FontSize(19).FontWeight(700).LetterSpacing(-0.3)
-		ui.Text(c, "每天更新").FontSize(13).FontWeight(600).TextColor(p.faint).Margin(3, 0, 0, 0)
-		ui.Box(c).Grow(1)
+	ui.Row().Key("radar-head").Style(s.Align(s.Center), s.Gap(10), s.Margin(34, 0, 14, 0)).Children(func() {
+		ui.Text("私人雷达").Style(s.FontSize(19), s.FontWeight(700), s.LetterSpacing(-0.3))
+		// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text("每天更新").Style(s.FontSize(13), s.FontWeight(600), s.TextColor(p.faint), s.Margin(3, 0, 0, 0))
+		ui.Box().Style(s.Grow(1))
 		if len(radars) <= cols {
 			return
 		}
-		if a.foldButton(c, open, len(radars)) {
+		if a.foldButton(open, len(radars)) {
 			a.radar.open = !open
 		}
 	})
-	grid := func(c *ui.Context) ui.Element { return ui.Grid(c).Columns(cols).GapX(20).GapY(28) }
-	a.foldGrid(c, "radars", open, len(radars), cols, 28, grid, func(c *ui.Context, i int) {
+	grid := func() ui.Element {
+		// TODO(mygo 1.0): .Columns(cols) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Columns(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		return ui.Box().Style(s.Columns(s.Repeat(cols, s.Fr(1))), s.GapX(20), s.GapY(28))
+	}
+	a.foldGrid("radars", open, len(radars), cols, 28, grid, func(i int) {
 		r := radars[i]
 		pl := a.radar.lists[r.id]
-		if a.coverCard(c.Key(r.id), r.name, pl.Cover(), 0, radarTitle(r, pl), func() { a.loadPlaylist(r.id, true) }) {
+		// TODO(mygo 1.0): coverCard no longer takes a context: give the key to the element it makes with .Key
+		if a.coverCard(r.name, pl.Cover(), 0, radarTitle(r, pl), func() { a.loadPlaylist(r.id, true) }) {
 			a.open(route{page: pagePlaylist, id: r.id})
 		}
 	})

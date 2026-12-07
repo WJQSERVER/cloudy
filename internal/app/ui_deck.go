@@ -1,11 +1,11 @@
 package app
 
 import (
-	"fmt"
 	"math"
 	"slices"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -153,7 +153,8 @@ func (a *app) deckOrder(pages []deckPage) []deckPage {
 }
 
 // deckNext flips the front page away, on from as far as it was pulled.
-func (a *app) deckNext(c *ui.Context, order []deckPage) {
+func (a *app) deckNext(order []deckPage) {
+	c := ui.Current()
 	d := &a.deck
 	if len(order) < 2 || d.flipping {
 		return
@@ -162,18 +163,21 @@ func (a *app) deckNext(c *ui.Context, order []deckPage) {
 	d.stripCool = true
 	d.front, d.lift, d.pulling = order[1], 0, false
 	a.deckLearned()
+	// TODO(mygo 1.0): c.AnimationFrame is gone: an animated value (ui.NewAnimated, ui.Spring) or ui.OnFrame asks for frames while it moves; in a Draw, p.RepaintNext()
 	c.AnimationFrame()
 }
 
 // deckBack brings the page under all the others to the front, as the up
 // key does: it rises into place without flipping.
-func (a *app) deckBack(c *ui.Context, order []deckPage) {
+func (a *app) deckBack(order []deckPage) {
+	c := ui.Current()
 	d := &a.deck
 	if len(order) < 2 || d.flipping {
 		return
 	}
 	d.front, d.lift, d.pulling = order[len(order)-1], 0, false
 	a.deckLearned()
+	// TODO(mygo 1.0): c.AnimationFrame is gone: an animated value (ui.NewAnimated, ui.Spring) or ui.OnFrame asks for frames while it moves; in a Draw, p.RepaintNext()
 	c.AnimationFrame()
 }
 
@@ -254,7 +258,8 @@ func (a *app) deckFlat(pg deckPage) bool {
 }
 
 // homeDeck is the calendar at the head of the home page.
-func (a *app) homeDeck(c *ui.Context, now time.Time) {
+func (a *app) homeDeck(now time.Time) {
+	c := ui.Current()
 	pages := a.deckPages()
 	if len(pages) == 0 {
 		return
@@ -279,15 +284,15 @@ func (a *app) homeDeck(c *ui.Context, now time.Time) {
 	page := func(pg deckPage, back bool) {
 		switch pg {
 		case deckDaily:
-			a.dailyCard(c, now, back)
+			a.dailyCard(now, back)
 		case deckStyle:
-			a.styleCard(c, back)
+			a.styleCard(back)
 		case deckFM:
-			a.fmSheet(c, back)
+			a.fmSheet(back)
 		case deckRadar:
-			a.radarSheet(c, back)
+			a.radarSheet(back)
 		case deckWeek:
-			a.weekSheet(c, back)
+			a.weekSheet(back)
 		}
 	}
 	origin := float32(deckHoleY) / dailyHeight
@@ -317,28 +322,34 @@ func (a *app) homeDeck(c *ui.Context, now time.Time) {
 	// as they are built, for the shadow they cast.
 	var frontLift, leaveLift float32
 
-	deck := ui.Box(c.Key("deck")).Height(tall)
+	deck := ui.Box().Key("deck").Style(s.Height(tall))
 	d.pointer = func() float32 {
+		// TODO(mygo 1.0): PointerPosition is gone: .OnPointerMove(func(x, y float32) { … }), or X and Y of .OnPointer's ui.PointerEvent
 		_, y, _ := deck.PointerPosition()
 		return y
 	}
 	deck.Children(func() {
 		// The board under the pages.
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if n > 1 {
-			ui.Box(c.Key("board")).Absolute().Top(float32(peeks)*deckPeek+deckBoard).Left(0).Right(deckTabW).Height(dailyHeight).
-				Radius(dailyRadius).Background(a.pal.faint.Alpha(0.5)).Shadow(0, 8, 20, -10, a.pal.cardShade)
+			// TODO(mygo 1.0): .Top(float32(peeks)*deckPeek + deckBoard) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			// TODO(mygo 1.0): .Background(a.pal.faint.Alpha(0.5)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			// TODO(mygo 1.0): .Shadow(a.pal.cardShade) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Shadow(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Box().Key("board").Style(s.Position(s.Absolute), s.Top(float32(peeks)*deckPeek+deckBoard), s.Left(0), s.Right(deckTabW), s.Height(dailyHeight), s.Radius(dailyRadius), s.Background(a.pal.faint.Alpha(0.5)), s.Shadow(s.BoxShadow{X: 0, Y: 8, Blur: 20, Spread: -10, Color: a.pal.cardShade}))
 		}
-		a.deckTabs(c, pages)
+		a.deckTabs(pages)
 
 		// The pages under the front one, the farthest first, each lower
 		// and darker; the page flipping away is not among them till it
 		// has gone, and comes back fading in at the foot.
+		// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		for depth := n - 1; depth >= 1; depth-- {
 			pg := order[depth]
 			if d.flipping && pg == d.leaving || depth > peeks {
 				continue
 			}
-			sheet := ui.Box(c.Key(pg)).Absolute().Top(0).Left(0).Right(deckTabW).Height(dailyHeight)
+			sheet := ui.Box().Key(pg).Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(deckTabW), s.Height(dailyHeight))
+			// TODO(mygo 1.0): animations keyed on an element are gone: Jump, Velocity and Settled are methods of the *ui.Animated made once (see docs/ui/migration.md#animation)
 			sheet.Jump("lift", 0)
 			// The page right under the front one comes up to meet it as it is
 			// pulled up, lit as it comes.
@@ -346,6 +357,7 @@ func (a *app) homeDeck(c *ui.Context, now time.Time) {
 			if depth == 1 && d.pulling {
 				up = d.raised
 			}
+			// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
 			up = sheet.AnimateTo("up", up, ui.Animation{Duration: 120 * time.Millisecond})
 			y := float32(depth) * deckPeek
 			y -= deckPeek * up
@@ -363,12 +375,14 @@ func (a *app) homeDeck(c *ui.Context, now time.Time) {
 			} else {
 				sheet.Jump("show", 1)
 			}
-			sheet.Translate(0, y).Opacity(show)
+			// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
+			// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
+			sheet.Translate(0, y).Style(ui.LiveOpacity(show))
 			sheet.Children(func() {
 				page(pg, true)
-				deckHoles(c)
-				deckShade(c, 0.32*(float32(depth)-up))
-				deckEdge(c)
+				deckHoles()
+				deckShade(0.32 * (float32(depth) - up))
+				deckEdge()
 			})
 		}
 
@@ -376,7 +390,7 @@ func (a *app) homeDeck(c *ui.Context, now time.Time) {
 		// away, else lifted as far as it is pulled, the strip hovered, or
 		// lifting by itself.
 		front := order[0]
-		sheet := ui.Box(c.Key(front)).Absolute().Top(0).Left(0).Right(deckTabW).Height(dailyHeight)
+		sheet := ui.Box().Key(front).Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(deckTabW), s.Height(dailyHeight))
 		sheet.Jump("show", 1)
 
 		// Lifted while the strip at the foot is hovered, as it was last.
@@ -408,18 +422,21 @@ func (a *app) homeDeck(c *ui.Context, now time.Time) {
 		dim := 0.32 * rise / deckPeek
 		sheet.Translate(0, rise)
 		if lift > 0.0005 {
+			// TODO(mygo 1.0): 3D transforms are attributes in 1.0 (s.Perspective)
+			// TODO(mygo 1.0): 3D transforms are attributes in 1.0 (s.RotateX), with s.Perspective
+			// TODO(mygo 1.0): a transform's origin is an attribute in 1.0 (s.Origin(x, y), fractions of the box, its center when not set)
 			sheet.TransformOrigin(0.5, origin).RotateX(deckLift(lift)).Perspective(deckDepth)
 		}
 		sheet.Children(func() {
 			page(front, false)
-			deckHoles(c)
+			deckHoles()
 			// Its face turns from the light as it lifts.
-			deckShade(c, dim+0.3*lift)
-			deckEdge(c)
+			deckShade(dim + 0.3*lift)
+			deckEdge()
 		})
 
 		// The shadow the lifted page casts on the one under it.
-		ui.Box(c.Key("cast")).Absolute().Top(0).Left(0).Right(deckTabW).Height(tall).PassThrough().Draw(func(p *ui.Painter, r ui.Rect) {
+		ui.Box().Key("cast").Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(deckTabW), s.Height(tall)).PassThrough(true).Draw(func(p *ui.Painter, r ui.Rect) {
 			for _, l := range []float32{frontLift, leaveLift} {
 				if l < 0.005 || l > 0.995 {
 					continue
@@ -429,7 +446,7 @@ func (a *app) homeDeck(c *ui.Context, now time.Time) {
 				band := 10 + 50*l
 				p.Clip(ui.Rect{X: r.X, Y: foot, W: r.W, H: r.H - (foot - r.Y)}, 0, func() {
 					p.FillGradient(ui.Rect{X: r.X, Y: foot, W: r.W, H: band}, ui.LinearGradient{Angle: 180, Stops: []ui.GradientStop{
-						{Color: ui.RGBA(0, 0, 0, deep), At: 0}, {Color: ui.RGBA(0, 0, 0, 0), At: 1},
+						{Color: s.RGBA(0, 0, 0, deep), At: 0}, {Color: s.RGBA(0, 0, 0, 0), At: 1},
 					}}, 0)
 				})
 			}
@@ -437,26 +454,30 @@ func (a *app) homeDeck(c *ui.Context, now time.Time) {
 
 		// The strip at the foot, which flips.
 		d.stripHover = false
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if n > 1 && !d.flipping {
-			strip := ui.ButtonBase(c.Key("deck-next")).Absolute().Left(0).Right(deckTabW).Top(dailyHeight - 6).Height(deckPeek + deckBoard + 6).
+			strip := ui.ButtonBase().Key("deck-next").Style(s.Position(s.Absolute), s.Left(0), s.Right(deckTabW), s.Top(dailyHeight-6), s.Height(deckPeek+deckBoard+6)).
 				FocusRing(false).Label("翻到" + deckName(order[1]))
+			// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 			d.stripHover = strip.Hovered()
 			if !d.stripHover {
 				d.stripCool = false
 			}
-			if strip.Clicked() {
+			// TODO(mygo 1.0): this handler changes d.flipNow, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+			strip.OnClick(func() {
 				d.flipNow = true
-			}
+			})
 			ink := strip.AnimateTo("ink", 0.62+0.38*b2f(d.stripHover), ui.Animation{Duration: 140 * time.Millisecond})
 			at := slices.Index(pages, order[0]) + 1
-			strip.Children(func() { deckStrip(c, order, at, ink) })
+			strip.Children(func() { deckStrip(order, at, ink) })
 		}
 
 		// The page flipping away, over the rest: up and out around its
 		// holes, its foot rising evenly, till it is a line, and gone.
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if d.flipping {
 			pg := d.leaving
-			leaf := ui.Box(c.Key(pg)).Absolute().Top(0).Left(0).Right(deckTabW).Height(dailyHeight).PassThrough()
+			leaf := ui.Box().Key(pg).Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(deckTabW), s.Height(dailyHeight)).PassThrough(true)
 			// Aimed past edge on, so that it goes as fast to the end as on
 			// the way, not slowing to a line that lingers.
 			spring := deckSpring
@@ -467,31 +488,34 @@ func (a *app) homeDeck(c *ui.Context, now time.Time) {
 			leaveLift = l
 			d.gone = l
 			leaf.TransformOrigin(0.5, origin).RotateX(deckLift(l)).Perspective(deckDepth)
-			leaf.Opacity(clamp01((0.97 - l) / 0.12))
+			// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
+			leaf.Style(ui.LiveOpacity(clamp01((0.97 - l) / 0.12)))
 			leaf.Children(func() {
 				page(pg, true)
-				deckHoles(c)
-				deckShade(c, 0.3*l)
-				deckEdge(c)
+				deckHoles()
+				deckShade(0.3 * l)
+				deckEdge()
 			})
 			if l >= 0.97 {
 				d.flipping = false
 				d.arriving, d.arrives, d.arrived = pg, true, false
 				leaf.Jump("lift", 0)
+				// TODO(mygo 1.0): c.AnimationFrame is gone: an animated value (ui.NewAnimated, ui.Spring) or ui.OnFrame asks for frames while it moves; in a Draw, p.RepaintNext()
 				c.AnimationFrame()
 			}
 		}
 
 		// The word on how to flip, under the calendar.
-		hint := ui.Box(c.Key("deck-hint")).Absolute().Top(tall + 10).Left(0).Right(deckTabW).PassThrough().AlignItems(ui.Center)
+		hint := ui.Box().Key("deck-hint").Style(s.Position(s.Absolute), s.Top(tall+10), s.Left(0), s.Right(deckTabW), s.Align(s.Center)).PassThrough(true)
 		shown := hint.AnimateTo("shown", b2f(d.hint && n > 1), ui.Animation{Duration: 260 * time.Millisecond, Ease: ui.EaseOut})
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if shown > 0.005 {
-			hint.Opacity(shown).Translate(0, -6*(1-shown))
+			// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
+			hint.Style(ui.LiveOpacity(shown)).Translate(0, -6*(1-shown))
 			hint.Children(func() {
-				ui.Row(c).Height(30).PaddingX(14).Gap(6).Radius(999).AlignItems(ui.Center).Background(ui.RGBA(24, 24, 28, 0.9)).
-					TextColor(white).Shadow(0, 8, 20, -8, ui.RGBA(0, 0, 0, 0.4)).Children(func() {
-					ui.Icon(c, iconUp).Size(13, 13)
-					ui.Text(c, "点下面这条、右边的书签，或把卡片往上拉，就能翻页").FontSize(12).FontWeight(600).SingleLine()
+				ui.Row().Style(s.Height(30), s.Padding(0, 14, 0, 14), s.Gap(6), s.Radius(999), s.Align(s.Center), s.Background(s.RGBA(24, 24, 28, 0.9)), s.TextColor(white), s.Shadow(s.BoxShadow{X: 0, Y: 8, Blur: 20, Spread: -8, Color: s.RGBA(0, 0, 0, 0.4)})).Children(func() {
+					ui.Icon(iconUp).Style(s.Width(13), s.Height(13))
+					ui.Text("点下面这条、右边的书签，或把卡片往上拉，就能翻页").Style(s.FontSize(12), s.FontWeight(600), s.SingleLine(true))
 				})
 			})
 		}
@@ -502,10 +526,10 @@ func (a *app) homeDeck(c *ui.Context, now time.Time) {
 	switch {
 	case d.flipNow:
 		d.flipNow = false
-		a.deckNext(c, order)
+		a.deckNext(order)
 	case d.backNow:
 		d.backNow = false
-		a.deckBack(c, order)
+		a.deckBack(order)
 	}
 
 	// On to a bookmark's page, a page at a time.
@@ -514,7 +538,7 @@ func (a *app) homeDeck(c *ui.Context, now time.Time) {
 		case !slices.Contains(pages, d.target), d.front == d.target && !d.flipping:
 			d.targeting = false
 		case !d.flipping && d.front != d.target:
-			a.deckNext(c, order)
+			a.deckNext(order)
 		}
 	}
 
@@ -523,33 +547,33 @@ func (a *app) homeDeck(c *ui.Context, now time.Time) {
 // deckStrip is what shows on the strip of the page under the front one,
 // in white as strong as ink: its name, and which page of how many is in
 // front.
-func deckStrip(c *ui.Context, order []deckPage, at int, ink float32) {
-	ui.Row(c).Absolute().Left(dailyPadX).Right(dailyPadX).Top(6).Height(deckPeek).AlignItems(ui.Center).TextColor(white.Alpha(ink)).Children(func() {
-		ui.Box(c).Grow(1).Basis(0)
-		ui.Row(c).Gap(4).AlignItems(ui.Center).Children(func() {
-			ui.Icon(c, iconUp).Size(11, 11)
-			ui.Text(c, deckName(order[1])).FontSize(11).FontWeight(650).SingleLine()
+func deckStrip(order []deckPage, at int, ink float32) {
+	ui.Row().Style(s.Position(s.Absolute), s.Left(dailyPadX), s.Right(dailyPadX), s.Top(6), s.Height(deckPeek), s.Align(s.Center), s.TextColor(white.Alpha(ink))).Children(func() {
+		ui.Box().Style(s.Grow(1), s.Basis(0))
+		ui.Row().Style(s.Gap(4), s.Align(s.Center)).Children(func() {
+			ui.Icon(iconUp).Style(s.Width(11), s.Height(11))
+			ui.Text(deckName(order[1])).Style(s.FontSize(11), s.FontWeight(650), s.SingleLine(true))
 		})
-		ui.Row(c).Grow(1).Basis(0).Justify(ui.End).Children(func() {
-			ui.Text(c, fmt.Sprintf("%d / %d", at, len(order))).FontSize(11).FontFeatures("tnum").SingleLine()
+		ui.Row().Style(s.Grow(1), s.Basis(0), s.Justify(s.End)).Children(func() {
+			ui.Textf("%d / %d", at, len(order)).Style(s.FontSize(11), s.FontFeatures("tnum"), s.SingleLine(true))
 		})
 	})
 }
 
 // deckShade darkens the page it is put on by alpha, from black.
-func deckShade(c *ui.Context, alpha float32) {
+func deckShade(alpha float32) {
 	if alpha <= 0.003 {
 		return
 	}
-	ui.Box(c).Absolute().Top(0).Left(0).Right(0).Bottom(0).Radius(dailyRadius).PassThrough().Background(ui.RGBA(0, 0, 0, min(alpha, 0.9)))
+	ui.Box().Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0), s.Radius(dailyRadius), s.Background(s.RGBA(0, 0, 0, min(alpha, 0.9)))).PassThrough(true)
 }
 
 // deckEdge is a page's cut edge at its foot, catching the light, which
 // tells it from the page under it of the same colors.
-func deckEdge(c *ui.Context) {
-	ui.Box(c).Absolute().Top(0).Left(0).Right(0).Bottom(0).PassThrough().Draw(func(p *ui.Painter, r ui.Rect) {
+func deckEdge() {
+	ui.Box().Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0)).PassThrough(true).Draw(func(p *ui.Painter, r ui.Rect) {
 		p.Clip(ui.Rect{X: r.X, Y: r.Y + r.H - dailyRadius, W: r.W, H: dailyRadius}, 0, func() {
-			p.Stroke(ui.Rect{X: r.X + 0.5, Y: r.Y + 0.5, W: r.W - 1, H: r.H - 1}, white.Alpha(0.22), dailyRadius, 1)
+			p.Border(ui.Rect{X: r.X + 0.5, Y: r.Y + 0.5, W: r.W - 1, H: r.H - 1}, white.Alpha(0.22), 1, dailyRadius)
 		})
 	})
 }
@@ -557,8 +581,8 @@ func deckEdge(c *ui.Context) {
 // deckHoles is the row of holes along the top of a page, through which
 // the pages are bound: dark, the paper's cut edge catching the light under
 // each.
-func deckHoles(c *ui.Context) {
-	ui.Box(c).Absolute().Top(0).Left(0).Right(0).Height(2 * deckHoleY).PassThrough().Draw(func(p *ui.Painter, r ui.Rect) {
+func deckHoles() {
+	ui.Box().Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Height(2*deckHoleY)).PassThrough(true).Draw(func(p *ui.Painter, r ui.Rect) {
 		from := r.X + dailyRadius + 12
 		span := r.W - 2*(dailyRadius+12)
 		count := int(span/deckHoleGap) + 1
@@ -567,9 +591,9 @@ func deckHoles(c *ui.Context) {
 		for i := range count {
 			x := from + float32(i)*gap
 			hole := ui.Rect{X: x - deckHoleR, Y: y - deckHoleR, W: 2 * deckHoleR, H: 2 * deckHoleR}
-			p.Fill(hole, ui.RGBA(0, 0, 0, 0.55), deckHoleR)
+			p.Fill(hole, s.RGBA(0, 0, 0, 0.55), deckHoleR)
 			p.Clip(ui.Rect{X: hole.X - 1, Y: y, W: hole.W + 2, H: deckHoleR + 2}, 0, func() {
-				p.Stroke(ui.Rect{X: hole.X - 0.5, Y: hole.Y - 0.5, W: hole.W + 1, H: hole.H + 1}, white.Alpha(0.28), deckHoleR+0.5, 1)
+				p.Border(ui.Rect{X: hole.X - 0.5, Y: hole.Y - 0.5, W: hole.W + 1, H: hole.H + 1}, white.Alpha(0.28), 1, deckHoleR+0.5)
 			})
 		}
 	})
