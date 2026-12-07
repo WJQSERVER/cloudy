@@ -30,7 +30,7 @@ type historyDaily struct {
 	err     string
 	loading bool
 	gen     int // bumped as another day is picked, to drop that day's answer
-	scroll  ui.ScrollState
+	scroll  *ui.ScrollState
 }
 
 // The API, through variables so tests answer without the network.
@@ -179,7 +179,10 @@ func (a *app) historyPage() {
 				})
 				a.batchEntry()
 			})
-			ui.ScrollView().Style(style.Direction(style.Horizontal), style.Overflow(style.ScrollX), style.Height(44), style.Gap(8)).Key("history-days").TrackScroll(&h.scroll).Children(func() {
+			if h.scroll == nil {
+				h.scroll = ui.NewScrollState()
+			}
+			ui.ScrollView().Style(style.Direction(style.Horizontal), style.Overflow(style.ScrollX), style.Height(44), style.Gap(8)).Key("history-days").TrackScroll(h.scroll).Children(func() {
 				for _, day := range h.days {
 					bg, fg := p.hover.Over(p.bg), p.text
 					if day == h.date {
