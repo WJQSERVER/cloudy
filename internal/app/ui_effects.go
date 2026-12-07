@@ -170,7 +170,7 @@ func (a *app) effectsDialog() {
 		a.effectsFollowAuto()
 	}
 	a.dialog("effects", 0.35, &v.open, func(panel ui.Element) {
-		panel.Style(style.Width(pw)).MaxHeight(h - 56).TextColor(ink.text)
+		panel.Style(style.Width(pw)).Style(style.MaxHeight(h - 56)).Style(style.TextColor(ink.text))
 		a.dialogPane(panel, 26, false)
 		panel.Children(func() {
 			ui.Row().Style(style.Padding(20, 20, 12, 28), style.Gap(14), style.Align(style.Center)).Children(func() {
@@ -560,7 +560,6 @@ func (a *app) effectsFine(ink paneInk) {
 				FocusRing(false).Label("重置细调")
 			text := ink.faint
 			// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-
 
 			b.Style(style.Hover(style.TextColor(ink.text)))
 			// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state

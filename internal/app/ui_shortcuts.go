@@ -86,7 +86,7 @@ func (a *app) shortcutEditorDialog() {
 	sz := c.Size().Get()
 	w, h := sz.Width, sz.Height
 	a.dialog("shortcut-editor", 0.35, &s.open, func(panel ui.Element) {
-		panel.Style(s.Width(min(640, w-80))).MaxHeight(min(720, h-56)).TextColor(ink.text)
+		panel.Style(s.Width(min(640, w-80))).Style(s.MaxHeight(min(720, h-56))).Style(s.TextColor(ink.text))
 		a.dialogPane(panel, 26, false)
 		panel.Children(func() {
 			// TODO(mygo 1.0): Bind is gone: keep the element with .Ref(&el)

@@ -485,7 +485,7 @@ func drawer(key string, open bool, fn func()) {
 	if p < 1 {
 		// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .ClipY is an attribute now: put s.Overflow(s.ClipY) in the element's Style, given a signal or a function of the state
-		box.ClipY().Height(p.Get() * inner.Bounds().H)
+		box.Style(mygostyle.Overflow(mygostyle.ClipY)).Style(mygostyle.Height(p.Get() * inner.Bounds().H))
 	}
 }
 

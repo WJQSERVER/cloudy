@@ -45,7 +45,6 @@ func (a *app) introLine(title, text string, artist int64) {
 		ink := p.muted
 		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 
-
 		b.Style(style.Hover(style.TextColor(p.text)))
 		ui.Row().Style(style.Gap(2), style.Align(style.Center), style.NoShrink(true)).Children(func() {
 			// TODO(mygo 1.0): .TextColor(ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
@@ -115,7 +114,7 @@ func (a *app) introDialog() {
 		// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
 		sz := c.Size().Get()
 		_, h := sz.Width, sz.Height
-		panel.Style(style.Width(560)).MaxHeight(max(240, h-120)).TextColor(ink.text)
+		panel.Style(style.Width(560)).Style(style.MaxHeight(max(240, h-120))).Style(style.TextColor(ink.text))
 		dialogHeader(ink, v.title, "", func() { v.open = false })
 		ui.ScrollView().Key("intro-scroll").TrackScroll(&v.scroll).Style(style.Shrink(1), style.MinHeight(0), style.Padding(0, 28, 26, 28)).Children(func() {
 			ui.Column().Style(style.Gap(18)).Children(func() {

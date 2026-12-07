@@ -125,14 +125,14 @@ func (a *app) volumeBar(key string, width float32, color, track, digits style.Co
 			// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
 			// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
 			// TODO(mygo 1.0): .Left is an attribute now: put s.Left(…) in the element's Style, given a signal or a function of the state
-			label.Style(s.Left(width/2-22), s.Width(44), s.Padding(1, 0), s.Radius(8), s.Background(back))
+			label.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Left(width/2-22))))))))))))))))))))))))))))))), s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Width(44)))))))))))))), s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Padding(1, 0))))))))), s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Radius(8))))))), s.Style(s.Style(s.Style(s.Style(s.Background(back))))))
 		} else {
 			// TODO(mygo 1.0): .Right is an attribute now: put s.Right(…) in the element's Style, given a signal or a function of the state
 			// TODO(mygo 1.0): .Left is an attribute now: put s.Left(…) in the element's Style, given a signal or a function of the state
-			label.Style(s.Left(0), s.Right(0))
+			label.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Left(0))))))))))))))))))))))))))))))), s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Right(0))))))))))))))))
 		}
 		// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
 		shown := ui.NewAnimated(fade, ui.Animation{Duration: 220 * time.Millisecond})
-		label.Style(s.Opacity(shown))
+		label.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Style(s.Opacity(shown))))))))))))))))))))))))))))))))
 	})
 }

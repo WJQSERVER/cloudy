@@ -249,7 +249,7 @@ func (a *app) suggestList(shown suggestShown, option func(key, label string) ui.
 		body.Style(style.Padding(6))
 		body.Children(func() {
 			row := func(key, label string) ui.Element {
-				return option(key, label).MinHeight(36).Padding(6, 10).Gap(10).Radius(14).AlignItems(style.Center)
+				return option(key, label).Style(style.MinHeight(36)).Style(style.Padding(6, 10)).Style(style.Gap(10)).Style(style.Radius(14)).AlignItems(style.Center)
 			}
 			if shown.q == "" {
 				ui.Row().Style(style.Padding(2, 4, 2, 10), style.Align(style.Center)).Children(func() {

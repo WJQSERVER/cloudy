@@ -922,7 +922,6 @@ func (a *app) deskUnlockView() {
 		bg, fg := a.miniSurface().Alpha(0.78), white.Alpha(0.8)
 		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 
-
 		b.Style(mygostyle.Hover(mygostyle.Background(a.miniSurface().Alpha(0.96)), mygostyle.TextColor(white)))
 		b.Style(ui.Animate(&ui.Transition{Colors: true, Animation: fade}))
 		// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(…) in the element's Style, given a signal or a function of the state
@@ -952,7 +951,7 @@ func (a *app) deskLine(key, text string, words []lyrics.Word, pos time.Duration,
 		if main {
 			weight = 800
 		}
-		e = e.Style(mygostyle.FontSize(size)).Style(mygostyle.FontWeight(weight)).MaxWidth(deskRoom)
+		e = e.Style(mygostyle.FontSize(size)).Style(mygostyle.FontWeight(weight)).Style(mygostyle.MaxWidth(deskRoom))
 		if wrap {
 			return e.MaxLines(2).TextAlign(mygostyle.Center)
 		}
@@ -1134,7 +1133,6 @@ func (a *app) deskToolsBar(look deskLook, side deskSide, on bool, k float32, sty
 			b := ui.ButtonBase().Key(key).Style(mygostyle.Width(wide), mygostyle.Height(26), mygostyle.Radius(13), mygostyle.Gap(6), mygostyle.Align(mygostyle.Center), mygostyle.Justify(mygostyle.Center)).FocusRing(false).Label(says)
 			bg, fg := mygostyle.Transparent, white.Alpha(0.8)
 			// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-
 
 			b.Style(mygostyle.Hover(mygostyle.Background(hot), mygostyle.TextColor(white)))
 			b.Style(ui.Animate(&ui.Transition{Colors: true, Animation: fade}))
