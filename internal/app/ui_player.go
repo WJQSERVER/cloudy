@@ -779,7 +779,7 @@ func (a *app) playerBar(foreground float32) {
 					// TODO(mygo 1.0): an element's transition is the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…) in 1.0: as the old one, name Position, Size, Colors and Shadow where it named nothing, and give it Animation: ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.EaseOut} where it had no Duration (see docs/ui/migration.md#animation)
 					// TODO(mygo 1.0): motion is gone: an element enters and exits with the attributes s.Enter(…) and s.Exit(…), animated by ui.Animate(…) (see docs/ui/migration.md#animation)
 					shown.Shadow(0, 2, 8, 0, p.cardShade).
-						Transition(ui.ElementTransition{Animation: &motionPane, Enter: &motion{Scale: 0.9}, Exit: &motion{Scale: 0.9}})
+						Style(appear(motionPane, false, &motion{Scale: 0.9}, &motion{Scale: 0.9})...)
 					// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 					if hovered {
 						ui.Box().Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0), style.Radius(cover), style.Align(style.Center), style.Justify(style.Center), style.Background(style.RGBA(0, 0, 0, 0.35)), style.TextColor(style.RGB(255, 255, 255))).Children(func() {
@@ -792,7 +792,7 @@ func (a *app) playerBar(foreground float32) {
 					// TODO(mygo 1.0): marqueeLine no longer takes a context: give the key to the element it makes with .Key
 					line, title := a.marqueeLine("bar-title", tr.Name, 13.5, 600, 0)
 					line.Label("播放栏歌名").Tooltip(tr.Name).
-						Transition(ui.ElementTransition{Animation: &motionPane, Enter: &motion{Y: 10}, Exit: &motion{Y: -10}})
+						Style(appear(motionPane, false, &motion{Y: 10}, &motion{Y: -10})...)
 					a.barSpot.title = title.LayoutBounds()
 					if a.npTitleFlying() {
 						title.Style(ui.LiveOpacity(0))

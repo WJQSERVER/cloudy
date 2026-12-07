@@ -85,7 +85,7 @@ func (a *app) fullScreenButton(shown bool) {
 		// TODO(mygo 1.0): an element's transition is the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…) in 1.0: as the old one, name Position, Size, Colors and Shadow where it named nothing, and give it Animation: ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.EaseOut} where it had no Duration (see docs/ui/migration.md#animation)
 		// TODO(mygo 1.0): motion is gone: an element enters and exits with the attributes s.Enter(…) and s.Exit(…), animated by ui.Animate(…) (see docs/ui/migration.md#animation)
 		ui.Row().Key("full-hint").Style(s.Position(s.Absolute), s.Top(topBar()-2), s.Right(right-8+npTopButton+npTopGap), s.Height(30), s.Padding(0, 12, 0, 12), s.Radius(999), s.Align(s.Center), s.Background(s.RGBA(0, 0, 0, 0.55)), s.BorderWidth(0.5), s.BorderColor(white.Alpha(0.16))).PassThrough(true).
-			Transition(ui.ElementTransition{Animation: &motionPane, Enter: &motion{Y: -6}, Exit: &motion{Y: -6}}).
+			Style(appear(motionPane, false, &motion{Y: -6}, &motion{Y: -6})...).
 			Children(func() {
 				ui.Text("按 F11 全屏，Esc 退出").Style(s.FontSize(12.5), s.TextColor(white.Alpha(0.92)), s.SingleLine(true))
 			})

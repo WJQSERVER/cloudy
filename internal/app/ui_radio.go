@@ -487,7 +487,7 @@ func (a *app) fmCovers(tr *netease.Track) {
 			// TODO(mygo 1.0): an element's transition is the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…) in 1.0: as the old one, name Position, Size, Colors and Shadow where it named nothing, and give it Animation: ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.EaseOut} where it had no Duration (see docs/ui/migration.md#animation)
 			// TODO(mygo 1.0): motion is gone: an element enters and exits with the attributes s.Enter(…) and s.Exit(…), animated by ui.Animate(…) (see docs/ui/migration.md#animation)
 			cover := ui.Box().Key(item.key).Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Width(size), style.Height(size), style.Radius(14), style.Background(white.Alpha(0.12)), style.Shadow(style.BoxShadow{X: 0, Y: 20, Blur: 44, Spread: -10, Color: style.RGBA(0, 0, 0, 0.55)})).Label(label).
-				Transition(ui.ElementTransition{Colors: true, Animation: &fmCoverEnter, Enter: &motion{}})
+				Style(appear(fmCoverEnter, true, &motion{}, nil)...)
 			// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
 			cover.AnimatePose(pose, animation)
 			cover.Children(func() { a.coverFill(item.track.Album.PicURL, 600, 14) })

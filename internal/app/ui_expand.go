@@ -742,7 +742,7 @@ func (a *app) navPill() {
 		anim := navMotion(a.motion)
 		// TODO(mygo 1.0): transitions are the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…), in 1.0
 		// TODO(mygo 1.0): an element's transition is the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…) in 1.0: as the old one, name Position, Size, Colors and Shadow where it named nothing, and give it Animation: ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.EaseOut} where it had no Duration (see docs/ui/migration.md#animation)
-		pill.Transition(ui.ElementTransition{Animation: &anim, Match: navPillMatch{}})
+		pill.Style(ui.Animate(&ui.Transition{Animation: anim, Match: navPillMatch{}}))
 	}
 }
 

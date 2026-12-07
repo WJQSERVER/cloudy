@@ -182,6 +182,7 @@ type app struct {
 	podcasts    map[int64]*podcastData
 	podcastTab  *podcastTab // the podcasts tab's lists
 	trackList   ui.ListState
+	heldArt     map[any]*artwork // the last cover shown for each row key, kept alive
 	trackLayout trackRowLayout
 	trackRow    []int // the row of trackList each song shown is at
 	groupRow    []int // the row of trackList each album's title is at, sorted by album

@@ -180,7 +180,7 @@ func rollText(st *rollState, n int, text string, fg style.Color, size float32) {
 			slot := ui.Box().Key(k).Style(appear(roll, false, &motion{Y: dir * rollLine, Collapse: true}, &motion{Collapse: true})...)
 			slot.Children(func() {
 				ui.Text(string(ch)).Key(ch).Style(style.FontSize(size), style.FontWeight(600), style.FontFeatures("tnum"), style.TextColor(fg)).
-					Transition(ui.ElementTransition{Animation: &roll, Colors: true, Enter: &motion{Y: dir * rollLine}, Exit: st.exit})
+					Style(appear(roll, true, &motion{Y: dir * rollLine}, st.exit)...)
 			})
 		}
 	})

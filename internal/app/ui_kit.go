@@ -220,29 +220,39 @@ func (a *app) trackCoverIdentity(tr *netease.Track) any {
 // last displayed artwork while a replacement URL loads. If fallbackPx > 0 and
 // nothing is held yet, an already-cached copy at fallbackPx fills in while px
 // loads.
-func (a *app) coverBitmap(box ui.Element, hold bool, url string, px, fallbackPx int) *ui.Bitmap {
+func (a *app) coverBitmap(key any, url string, px, fallbackPx int) *ui.Bitmap {
 	art := a.art.get(netease.Sized(url, px), false)
 	bmp := bitmap(art)
-	if !hold {
+	if key == nil {
 		if bmp == nil && fallbackPx > 0 {
 			bmp = bitmap(a.art.peek(netease.Sized(url, fallbackPx)))
 		}
 		return bmp
 	}
-	// TODO(mygo 1.0): ui.Local is gone: make the state in the component with ui.NewSignal, and clean up with ui.OnCleanup
-	held := ui.Local(box, "artwork", func() *artwork { return nil })
+	// The last image shown for the row key, kept alive through cache
+	// eviction and while a replacement for the same song loads: state of
+	// the app's, as it outlives the row it shows in (ui.Local before 1.0).
+	if a.heldArt == nil {
+		a.heldArt = map[any]*artwork{}
+	}
+	held := a.heldArt[key]
 	switch {
 	case url == "":
-		*held = nil
+		held = nil
 	case bmp != nil:
-		*held = art
-	case bitmap(*held) != nil:
-		bmp = bitmap(*held)
+		held = art
+	case bitmap(held) != nil:
+		bmp = bitmap(held)
 	case fallbackPx > 0:
 		if small := a.art.peek(netease.Sized(url, fallbackPx)); bitmap(small) != nil {
-			*held = small
+			held = small
 			bmp = small.bmp
 		}
+	}
+	if held == nil {
+		delete(a.heldArt, key)
+	} else {
+		a.heldArt[key] = held
 	}
 	return bmp
 }
@@ -259,14 +269,12 @@ func (a *app) trackCover(tr *netease.Track, px int, size, radius float32) ui.Ele
 }
 
 func (a *app) coverBox(key any, url string, px int, size, radius float32) ui.Element {
-	c := ui.Current()
 	p := a.pal
-	if key != nil {
-		// TODO(mygo 1.0): c.Key is gone: give an element its key with .Key(k), and keyed rows with ui.For
-		c = c.Key(key)
-	}
 	box := ui.Box().Style(style.Width(size), style.Height(size), style.Radius(radius), style.Align(style.Center), style.Justify(style.Center))
-	bmp := a.coverBitmap(box, key != nil, url, px, 0)
+	if key != nil {
+		box.Key(key)
+	}
+	bmp := a.coverBitmap(key, url, px, 0)
 	in := artIn(box, bmp)
 	if in < 1 {
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state

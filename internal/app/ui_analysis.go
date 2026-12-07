@@ -585,7 +585,7 @@ func (a *app) analysisPane(tr *netease.Track, art *artwork, accent style.Color, 
 			// TODO(mygo 1.0): transitions are the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…), in 1.0
 			// TODO(mygo 1.0): an element's transition is the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…) in 1.0: as the old one, name Position, Size, Colors and Shadow where it named nothing, and give it Animation: ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.EaseOut} where it had no Duration (see docs/ui/migration.md#animation)
 			ui.Box().Key(anSleeveKey{id}).Style(style.Position(style.Absolute), style.Left(0), style.Top(0), style.Width(S(anRecX+anRecD)), style.Height(S(anCover))).
-				Transition(ui.ElementTransition{Animation: &coverSlide, Colors: true, Enter: enter, Exit: st.sleeveExit}).Children(func() {
+				Style(appear(coverSlide, true, enter, st.sleeveExit)...).Children(func() {
 				// TODO(mygo 1.0): .Left(S(anRecX)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				// TODO(mygo 1.0): .Top(S(anRecY)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				// TODO(mygo 1.0): .Width(S(anRecD)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})

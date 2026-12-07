@@ -578,7 +578,7 @@ func (a *app) lyricLines(key, main, next string, size, gap, rise float32, center
 		// TODO(mygo 1.0): an element's transition is the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…) in 1.0: as the old one, name Position, Size, Colors and Shadow where it named nothing, and give it Animation: ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.EaseOut} where it had no Duration (see docs/ui/migration.md#animation)
 		// TODO(mygo 1.0): motion is gone: an element enters and exits with the attributes s.Enter(…) and s.Exit(…), animated by ui.Animate(…) (see docs/ui/migration.md#animation)
 		line := ui.Text(main).Key(main).Style(s.FontSize(size), s.FontWeight(700), s.TextColor(white.Alpha(0.95))).
-			Transition(ui.ElementTransition{Animation: &motionPane, Enter: &motion{Y: rise}, Exit: &motion{Y: -rise}})
+			Style(appear(motionPane, false, &motion{Y: rise}, &motion{Y: -rise})...)
 		after := ui.Text(next).Key("next"+next).Style(s.FontSize(size*0.78), s.TextColor(white.Alpha(0.5)))
 		if center {
 			// TODO(mygo 1.0): .LineHeight is an attribute now: put s.LineHeight(…) in the element's Style, given a signal or a function of the state
@@ -778,7 +778,7 @@ func (a *app) miniLock(over bool) {
 		// TODO(mygo 1.0): an element's transition is the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…) in 1.0: as the old one, name Position, Size, Colors and Shadow where it named nothing, and give it Animation: ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.EaseOut} where it had no Duration (see docs/ui/migration.md#animation)
 		// TODO(mygo 1.0): motion is gone: an element enters and exits with the attributes s.Enter(…) and s.Exit(…), animated by ui.Animate(…) (see docs/ui/migration.md#animation)
 		ui.Icon(icon).Key(icon).Style(s.Width(13), s.Height(13)).
-			Transition(ui.ElementTransition{Animation: &motionPress, Enter: &motion{Scale: 0.7}, Exit: &motion{Scale: 0.7}})
+			Style(appear(motionPress, false, &motion{Scale: 0.7}, &motion{Scale: 0.7})...)
 	})
 	// TODO(mygo 1.0): this handler changes a.settings.MiniLocked, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 	lock.OnClick(func() {

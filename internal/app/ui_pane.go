@@ -395,7 +395,7 @@ func (a *app) menuOverlay() {
 				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if sub := m.sub; sub != nil {
 					// TODO(mygo 1.0): transitions are the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…), in 1.0
-					page := ui.Column().Key("menu-page-"+sub.label).Style(style.Gap(1), style.NoShrink(true)).Transition(menuPage(1))
+					page := ui.Column().Key("menu-page-"+sub.label).Style(style.Gap(1), style.NoShrink(true)).Style(menuPage(1)...)
 					m.measure(page)
 					m.pageIn(page, "sub:"+sub.label)
 					page.Children(func() {
@@ -412,7 +412,7 @@ func (a *app) menuOverlay() {
 					})
 					return
 				}
-				page := ui.Column().Key("menu-page").Style(style.Gap(1), style.NoShrink(true)).Transition(menuPage(-1))
+				page := ui.Column().Key("menu-page").Style(style.Gap(1), style.NoShrink(true)).Style(menuPage(-1)...)
 				m.measure(page)
 				m.pageIn(page, "")
 				page.Children(func() {
@@ -784,7 +784,7 @@ func (a *app) paneToasts() {
 			// TODO(mygo 1.0): an element's transition is the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…) in 1.0: as the old one, name Position, Size, Colors and Shadow where it named nothing, and give it Animation: ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.EaseOut} where it had no Duration (see docs/ui/migration.md#animation)
 			// TODO(mygo 1.0): motion is gone: an element enters and exits with the attributes s.Enter(…) and s.Exit(…), animated by ui.Animate(…) (see docs/ui/migration.md#animation)
 			toast.Root.Row().Padding(10, 16).TextColor(ink.text).
-				Transition(ui.ElementTransition{Animation: &ui.Snappy, Enter: &motion{Y: 8}, Exit: &motion{}})
+				Style(appear(ui.Snappy, false, &motion{Y: 8}, &motion{})...)
 			toast.Root.Children(func() { ui.Text(t.Title).Style(style.FontSize(13), style.FontWeight(500)) })
 		}
 	})
@@ -802,10 +802,8 @@ func (a *app) plainPane(e ui.Element, onDark bool) ui.Element {
 // menuPage is how a page of a menu comes and goes: the menu itself from
 // and to the left (side -1), a list of it from and to the right (side 1),
 // sliding a little as it fades, over the pane's own time.
-func menuPage(side float32) ui.ElementTransition {
-	// TODO(mygo 1.0): motion is gone: an element enters and exits with the attributes s.Enter(…) and s.Exit(…), animated by ui.Animate(…) (see docs/ui/migration.md#animation)
-	return ui.ElementTransition{Animation: &motionPane, Position: true,
-		Enter: &motion{X: 36 * side, Opacity: 1}, Exit: &motion{X: 36 * side}}
+func menuPage(side float32) []s.Attr {
+	return appear(motionPane, false, &motion{X: 36 * side, Opacity: 1}, &motion{X: 36 * side})
 }
 
 // menuPageIn is how the page coming in fades: once the one going has mostly

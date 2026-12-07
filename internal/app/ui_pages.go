@@ -216,13 +216,11 @@ func (a *app) coverFill(url string, px int, radius float32) {
 }
 
 func (a *app) coverFillBox(key any, url string, px, fallbackPx int, radius float32) {
-	c := ui.Current()
-	if key != nil {
-		// TODO(mygo 1.0): c.Key is gone: give an element its key with .Key(k), and keyed rows with ui.For
-		c = c.Key(key)
-	}
 	box := ui.Box().Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0), style.Radius(radius))
-	bmp := a.coverBitmap(box, key != nil, url, px, fallbackPx)
+	if key != nil {
+		box.Key(key)
+	}
+	bmp := a.coverBitmap(key, url, px, fallbackPx)
 	in := artIn(box, bmp)
 	if in < 1 {
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
