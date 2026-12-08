@@ -28,6 +28,7 @@ func (a *app) view() {
 // viewNow makes the window, as Now Playing is now.
 func (a *app) viewNow() {
 	c := ui.Current()
+	a.mainC = c
 	a.mk.frame++
 	a.mk.cards = 0
 	// Poll quietly while the real window is open. Testers do not start

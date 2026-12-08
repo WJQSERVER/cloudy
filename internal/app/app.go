@@ -225,6 +225,7 @@ type app struct {
 	recognized      recognizedSongs
 
 	nowPlaying  *ui.Signal[bool] // whether Now Playing covers the app
+	mainC       *ui.Context      // the window's context, for what posts from a goroutine
 	npAnim      *ui.Animated     // how far Now Playing opened, as it animates
 	npFull      bool             // Now Playing taking the whole screen
 	fullHintAt  time.Time        // when the bubble telling of F11 first showed in this run
@@ -420,12 +421,33 @@ func (a *app) trackChanged() {
 	}
 }
 
+// inWindow reports whether the window's context is current on this
+// goroutine, as in a handler or a build.
+func inWindow() (in bool) {
+	defer func() {
+		if recover() != nil {
+			in = false
+		}
+	}()
+	return ui.Current() != nil
+}
+
 func (a *app) post(fn func()) {
 	if a.win == nil {
-		// No window loop: run it now, as the old frame did.
-		fn()
-		a.syncThumbs()
-		a.redraw()
+		// In a test the window's loop is the Tester's. From a handler, on
+		// its thread, it runs now, as the old frame did; from a goroutine,
+		// which has no window context, it waits for its next frame.
+		if a.mainC == nil || inWindow() {
+			fn()
+			a.syncThumbs()
+			a.redraw()
+			return
+		}
+		a.mainC.Post(func() {
+			fn()
+			a.syncThumbs()
+			a.redraw()
+		})
 		return
 	}
 	a.win.Update(func() {
