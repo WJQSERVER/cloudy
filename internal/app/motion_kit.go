@@ -360,7 +360,7 @@ func (a *app) enterPose(el ui.Element, from style.Transform, anim ui.Animation, 
 		anim = motionFade
 		anim.Delay = d
 	default:
-		enter = []style.Attr{style.Enter(style.Pose(from))}
+		enter = []style.Attr{style.Enter(style.Pose(from), style.Opacity(0))}
 	}
 	el.Style(append(enter, ui.Animate(&ui.Transition{Pose: true, Opacity: true, Animation: anim}))...)
 }

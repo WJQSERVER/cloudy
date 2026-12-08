@@ -217,7 +217,7 @@ func (a *app) deckGrip(g ui.Element, pg deckPage) {
 	reach := float32(dailyHeight - deckHoleY)
 	offset := ui.NewSignal(ui.Point{})
 	dragging := ui.NewSignal(false)
-	ui.Watch(dragging.Get, func(_, on bool) {
+	ui.Watch(dragging.Get, func(on, _ bool) {
 		if on {
 			d.pressed, d.pressLift, d.pullAt = true, d.raised, time.Now()
 			if d.loop != nil {
@@ -233,7 +233,7 @@ func (a *app) deckGrip(g ui.Element, pg deckPage) {
 		}
 		d.pressed, d.pulling, d.pullSpeed = false, false, 0
 	})
-	ui.Watch(offset.Get, func(_, pt ui.Point) {
+	ui.Watch(offset.Get, func(pt, _ ui.Point) {
 		if !dragging.Peek() {
 			return
 		}
@@ -377,8 +377,18 @@ func (a *app) homeDeck(now time.Time) {
 		} else {
 			backIn.Jump(1)
 		}
+		// On to a bookmark's page, a page at a time, as the flip ends.
+		if d.targeting && !d.flipping {
+			order := a.deckOrder(a.deckPages())
+			switch {
+			case !slices.Contains(a.deckPages(), d.target), d.front == d.target:
+				d.targeting = false
+			case d.front != d.target:
+				a.deckNext(order)
+			}
+		}
 		hintK.Set(b2f(d.hint && n > 1))
-		return d.flipping || d.pulling || d.nudging || d.arrives ||
+		return d.flipping || d.pulling || d.nudging || d.arrives || d.targeting ||
 			!lift.Settled() || !gone.Settled() || !under.Settled() || !backIn.Settled() || !hintK.Settled()
 	})
 
@@ -389,6 +399,16 @@ func (a *app) homeDeck(now time.Time) {
 		ui.DynamicOn(func() deckKey {
 			return deckKey{d.at().Get(), int(min(1, gone.Get()) * 60)}
 		}, func(deckKey) {
+			// As it is now, not as it opened: the flip changes what is in
+			// front, and what is under it.
+			pages := a.deckPages()
+			order := a.deckOrder(pages)
+			n := len(order)
+			peeks := min(n-1, 2)
+			tall := float32(dailyHeight)
+			if n > 1 {
+				tall += float32(peeks)*deckPeek + deckBoard
+			}
 			// The board under the pages.
 			if n > 1 {
 				ui.Box().Key("board").Style(s.Position(s.Absolute), s.Top(float32(peeks)*deckPeek+deckBoard), s.Left(0), s.Right(deckTabW), s.Height(dailyHeight), s.Radius(dailyRadius), s.Background(a.pal.faint.Alpha(0.5)), s.Shadow(s.BoxShadow{X: 0, Y: 8, Blur: 20, Spread: -10, Color: a.pal.cardShade}))
@@ -541,15 +561,6 @@ func (a *app) homeDeck(now time.Time) {
 		a.deckBack(order)
 	}
 
-	// On to a bookmark's page, a page at a time.
-	if d.targeting {
-		switch {
-		case !slices.Contains(pages, d.target), d.front == d.target && !d.flipping:
-			d.targeting = false
-		case !d.flipping && d.front != d.target:
-			a.deckNext(order)
-		}
-	}
 }
 
 // deckStrip is what shows on the strip of the page under the front one,

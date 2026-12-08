@@ -126,9 +126,17 @@ func (a *app) nowPlayingLayerNow(open, settled bool) {
 	}
 	if !open {
 		// On its way out, the window under it takes the clicks, and once
-		// folded back into the bar it shows nothing more.
+		// folded back into the bar it shows nothing more, what it kept
+		// going with it.
 		layer.PassThrough(true)
 		layer.Hidden(func() bool { return k() <= 0.001 })
+		ui.Watch(k, func(v, _ float32) {
+			if v > 0.001 {
+				return
+			}
+			a.backdropCache = backdropCache{}
+			a.queueAt, a.wallState.track, a.wallState.find = -1, 0, wallFind{}
+		})
 	}
 	from := a.barBox
 	if from.W <= 0 {

@@ -369,7 +369,9 @@ func TestSuggestionOpensPage(t *testing.T) {
 	if q := wait(t, asked, "suggestions"); q != "迷跡" {
 		t.Fatalf("suggestions for %q", q)
 	}
-	// As they land, which post drops without a window.
+	// The response, empty, lands on the next frame: show a suggestion
+	// after it.
+	tt.Frame()
 	a.suggestions.loading = false
 	a.suggestions.items.Set(suggestionList(netease.Suggestions{
 		Albums: []netease.AlbumProfile{{Album: netease.Album{ID: 8, Name: "迷跡波"}, Artists: []netease.Artist{{Name: "MyGO!!!!!"}}}},

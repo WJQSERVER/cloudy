@@ -777,15 +777,16 @@ func (a *app) trackRowsGrouped(tracks []netease.Track, groups []albumGroup, cove
 	if own != nil {
 		a.trackList.Reorder(func([]int, int) { a.dropSongs(own) })
 	}
+	// The list's scroll state is kept bound: what reads it follows the
+	// user's scrolling, and a glide starts from where the list shows.
+	a.trackList.TrackScroll(a.listScroll)
 	// Come back to, the list shows where it was left, once its rows are
-	// there again (nav_keep.go).
+	// there again (nav_keep.go), after the state it tracks is bound, which
+	// starts at the top.
 	if r := a.keepRow; r > 0 && r < rows {
 		a.trackList.ScrollTo(r, style.Start)
 		a.keepRow = 0
 	}
-	// The list's scroll state is kept bound: what reads it follows the
-	// user's scrolling, and a glide starts from where the list shows.
-	a.trackList.TrackScroll(a.listScroll)
 	size := a.trackList.Size()
 	ui.Effect(func() {
 		sz := size.Get()

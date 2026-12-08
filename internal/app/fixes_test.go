@@ -97,6 +97,10 @@ func TestRoamStyleLanguageToggle(t *testing.T) {
 			a.roam.dealing[label] = append(a.roam.dealing[label], netease.Track{ID: int64(100*i + j + 1)})
 		}
 	}
+	// Held, the songs it deals never come back: what is asked for stays
+	// pending, as it does while a station loads, for the tiles to read.
+	a.roam.mu.Lock()
+	defer a.roam.mu.Unlock()
 	tt := ui.NewTester(func() {
 		c := ui.Current()
 		a.pal = paletteFor(c.Theme())
@@ -156,11 +160,13 @@ func TestRoamReturnToOrdinaryFM(t *testing.T) {
 	if a.radioStarting != fmRadio(netease.FMExplore) {
 		t.Fatalf("still roaming: %q", a.radioStarting)
 	}
-	tt.Frame()
-	saveFixFrame(t, tt, "fm-ordinary.png")
+	// Asked for, the FM is what shows as chosen, the roam style no longer,
+	// as the answer comes on the next frame.
 	if style, language := a.roamChoice(); style != "" || language != "" {
 		t.Fatal("style tiles remained selected")
 	}
+	tt.Frame()
+	saveFixFrame(t, tt, "fm-ordinary.png")
 	tt.Key(0, ui.KeyLeft)
 	tt.Frame()
 	if mode := wait(t, calls, "keyboard FM mode"); mode != netease.FMFamiliar {

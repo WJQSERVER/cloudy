@@ -516,8 +516,10 @@ func (a *app) back() {
 	r := a.history[len(a.history)-1]
 	a.history = a.history[:len(a.history)-1]
 	a.flyBack(r)
-	a.show(r)
+	// Restored before the page is shown: showing it makes it, reading where
+	// it was kept.
 	a.restorePage(r)
+	a.show(r)
 	a.pageDir = -1
 }
 
@@ -532,8 +534,9 @@ func (a *app) goForward() {
 	r := a.forward[len(a.forward)-1]
 	a.forward = a.forward[:len(a.forward)-1]
 	a.nowPlaying.Set(false)
-	a.show(r)
+	// Restored before the page is shown: showing it makes it.
 	a.restorePage(r)
+	a.show(r)
 	a.pageDir = 1
 }
 

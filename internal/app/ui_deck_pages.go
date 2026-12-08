@@ -506,6 +506,8 @@ func (a *app) deckTabs(pages []deckPage) {
 			case !a.growJustShut("deck-edit"):
 				d.editing = true
 			}
+			// The pane is made again as it opens or closes.
+			d.moved()
 		})
 		a.deckEditPane(edit)
 	})
@@ -877,6 +879,7 @@ func (a *app) deckEditPane(from ui.Element) {
 					// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
 					iconButton(iconX, 12, ink.muted, "关闭").Style(mygostyle.Width(26), mygostyle.Height(26)).OnClick(func() {
 						d.editing = false
+						d.moved()
 					})
 				})
 				ui.Box().Style(mygostyle.Padding(0, 8, 0, 8)).Children(func() { a.deckManager(ink) })

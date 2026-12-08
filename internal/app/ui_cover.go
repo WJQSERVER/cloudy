@@ -276,7 +276,13 @@ func (a *app) npCover(tr *netease.Track, art *artwork, size float32) {
 		aim()
 	})
 	// Tilted again - or flat - as the flight begins and ends.
-	ui.Watch(func() bool { a.npAnim.Get(); return a.npFlying() }, func(bool, bool) { aim() })
+	ui.Watch(func() bool {
+		cs.flips.Get() // a signal, for the watch to depend on with no flight
+		if a.npAnim != nil {
+			a.npAnim.Get()
+		}
+		return a.npFlying()
+	}, func(bool, bool) { aim() })
 	wrap.Style(s.Cursor(func() s.CursorShape {
 		if cs.over.Get() || cs.dragging.Get() {
 			return s.CursorGrab

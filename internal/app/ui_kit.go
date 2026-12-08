@@ -457,13 +457,14 @@ func (a *app) segmentedTips(selected *int, labels, tips []string) bool {
 }
 
 // segmentedNamed is a segmented control of words named as a whole, as
-// assistive technology reads it: 歌词文件格式 for LRC / SRT.
-func (a *app) segmentedNamed(name string, selected *int, labels ...string) bool {
+// assistive technology reads it: 歌词文件格式 for LRC / SRT. pick hears the
+// choice as it is made, the return being of this build only.
+func (a *app) segmentedNamed(name string, selected *int, pick func(int), labels ...string) bool {
 	segs := make([]segment, len(labels))
 	for i, l := range labels {
 		segs[i] = segment{label: l}
 	}
-	return a.segmentedOf(name, selected, segs, true, nil)
+	return a.segmentedOf(name, selected, segs, true, pick)
 }
 
 func (a *app) segmentedOf(name string, selected *int, segs []segment, active bool, pick func(int)) bool {

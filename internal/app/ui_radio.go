@@ -302,12 +302,17 @@ func (a *app) fmPage() {
 		ui.Row().Style(style.Align(style.End)).Children(func() {
 			ui.Box().Style(style.Grow(1)).Children(func() { a.heading("私人 FM", "无尽推荐") })
 			mode := a.fmMode
+			active := !isRoam(chosen)
+			if !active {
+				// Roaming, none of the modes is chosen: a click on any of
+				// them, the one last used too, asks for it.
+				mode = -1
+			}
 			ui.Box().Style(style.Margin(0, 0, 22, 0)).Children(func() {
 				labels := make([]string, len(fmModes))
 				for i, m := range fmModes {
 					labels[i] = m.label
 				}
-				active := !isRoam(chosen)
 				a.segmentedControl(&mode, labels, active, a.chooseFMMode)
 			})
 		})

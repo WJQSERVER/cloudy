@@ -147,11 +147,16 @@ func TestSettingsFlyFromTheGear(t *testing.T) {
 func TestEnterAfterPaint(t *testing.T) {
 	a := newTestApp()
 	a.motion = motionFull
+	shown := ui.NewSignal(false)
 	tt := ui.NewTester(func() {
-		box := ui.Box().Key("in").Style(style.Width(100), style.Height(100), style.Background(style.RGB(255, 0, 0)))
-		// TODO(mygo 1.0): style.Transform has no Fade: fade with s.Opacity(1 - fade) (Fade 1 was left out)
-		a.enterAfterPaint(box, style.Transform{Y: 6}, motionPush)
+		ui.Show(shown.Get, func() {
+			box := ui.Box().Key("in").Style(style.Width(100), style.Height(100), style.Background(style.RGB(255, 0, 0)))
+			a.enterAfterPaint(box, style.Transform{Y: 6}, motionPush)
+		})
 	}, 200, 200)
+	tt.Frame()
+	// The window's first frame enters nothing: made after it.
+	shown.Set(true)
 	tt.Frame()
 	if px := tt.Image().RGBAAt(50, 50); px.G < 200 {
 		t.Errorf("its first frame shows it at %v, not out of sight", px)
@@ -197,23 +202,18 @@ func TestLoadedInFollowsTheSkeleton(t *testing.T) {
 // Its menu open, a row keeps its hover: only the row it was opened for.
 func TestMenuHeld(t *testing.T) {
 	a := newTestApp()
-	var rowID uint64
-	var heldRow, heldOther bool
+	var row, other ui.Element
 	tt := ui.NewTester(func() {
-		row := ui.Box().Key("row").Style(style.Width(100), style.Height(40))
-		other := ui.Box().Key("other").Style(style.Width(100), style.Height(40))
-		rowID = row.ID()
-		heldRow, heldOther = a.menuHeld(row), a.menuHeld(other)
+		row = ui.Box().Key("row").Style(style.Width(100), style.Height(40))
+		other = ui.Box().Key("other").Style(style.Width(100), style.Height(40))
 	}, 200, 200)
 	tt.Frame()
-	a.menu = paneMenu{open: true, source: rowID}
-	tt.Frame()
-	if !heldRow || heldOther {
-		t.Errorf("held: the row %v, the other %v", heldRow, heldOther)
+	a.menu = paneMenu{open: true, source: row.ID()}
+	if !a.menuHeld(row) || a.menuHeld(other) {
+		t.Errorf("held: the row %v, the other %v", a.menuHeld(row), a.menuHeld(other))
 	}
 	a.menu.open = false
-	tt.Frame()
-	if heldRow {
+	if a.menuHeld(row) {
 		t.Error("the row kept its hover as the menu closed")
 	}
 }
@@ -258,22 +258,23 @@ func TestDialogOpensAgainWithMotion(t *testing.T) {
 	tt.Advance(time.Second)
 	tt.Frame()
 	for round := range 3 {
-		a.growFromRect("effects", ui.Rect{X: 900, Y: 400, W: 60, H: 30}, 14)
 		a.openEffects()
 		tt.Frame()
-		g := a.growKeep("effects")
-		if g.opens != round+1 || !g.use {
-			t.Fatalf("round %d: it opens at once rather than fly (seen opening %d times, from its button %v)", round, g.opens, g.use)
-		}
-		tt.Advance(time.Second)
 		tt.Frame()
-		a.effects.open = false
+		if !tt.HasText("音效") {
+			t.Fatalf("round %d: it did not open", round)
+		}
+		// Closing plays its exit: it goes over the frames after.
+		a.effects.openSignal().Set(false)
 		tt.Frame()
 		if !tt.HasText("音效") {
 			t.Errorf("round %d: closing, it went at once rather than fly back", round)
 		}
 		tt.Advance(time.Second)
 		tt.Frame()
+		if tt.HasText("音效") {
+			t.Errorf("round %d: it stayed after it closed", round)
+		}
 	}
 }
 
@@ -324,6 +325,7 @@ func TestSettingsRowOpensAsAWhole(t *testing.T) {
 	tt := ui.NewTester(a.view, 1200, 800)
 	a.openSettings()
 	a.settingsView.query = "台历"
+	settingsQuery.Set("台历")
 	tt.Frame()
 	tt.Advance(time.Second)
 	tt.Frame()

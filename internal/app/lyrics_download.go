@@ -86,9 +86,7 @@ func (a *app) lyricDownloadDialog() {
 						if s.format.Get() == formats[1] {
 							i = 1
 						}
-						if a.segmentedNamed("歌词文件格式", &i, formats...) {
-							s.format.Set(formats[i])
-						}
+						a.segmentedNamed("歌词文件格式", &i, func(k int) { s.format.Set(formats[k]) }, formats...)
 					})
 				})
 				hint := func() string {

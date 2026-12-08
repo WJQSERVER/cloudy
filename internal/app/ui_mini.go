@@ -274,6 +274,12 @@ func (a *app) setMiniBounds(b mygo.Rectangle) {
 // miniView is what plays, in small: over its cover's colors, as Now Playing,
 // with how far it has played and how loud along with what controls it.
 func (a *app) miniView() {
+	// Locked or not is a setting: its change makes the window again.
+	ui.DynamicOn(a.settingsRev.Get, func(int) { a.miniViewNow() })
+}
+
+// miniViewNow is the mini window as the settings are now.
+func (a *app) miniViewNow() {
 	c := ui.Current()
 	a.floatTheme()
 	a.followCover()
@@ -801,10 +807,10 @@ func (a *app) miniLock(over bool) {
 		ui.Icon(icon).Key(icon).Style(s.Width(13), s.Height(13)).
 			Style(appear(motionPress, false, &motion{Scale: 0.7}, &motion{Scale: 0.7})...)
 	})
-	// TODO(mygo 1.0): this handler changes a.settings.MiniLocked, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 	lock.OnClick(func() {
 		a.settings.MiniLocked = !a.settings.MiniLocked
 		a.settings.save()
+		a.settingsRev.Set(a.settingsRev.Get() + 1)
 	})
 }
 
