@@ -40,6 +40,7 @@ func newTestApp() *app {
 		a.settingsView.scroll[i] = ui.NewScrollState()
 	}
 	a.settingsView.searchScroll = ui.NewScrollState()
+	a.initSignals()
 	a.art = newArtCache(func(func()) {})
 	albumCounts = func(int64) (netease.Counts, error) { return netease.Counts{}, os.ErrNotExist }
 	// No chorus is asked of NetEase.

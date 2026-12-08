@@ -450,6 +450,26 @@ func (a *app) postQuiet(shown func() bool) func(func()) {
 	}
 }
 
+// initSignals makes the dialog and panel signals a fresh app lacks: a view
+// follows them, and a nil one cannot be followed.
+func (a *app) initSignals() {
+	mk := func(p **ui.Signal[bool]) {
+		if *p == nil {
+			*p = ui.NewSignal(false)
+		}
+	}
+	for _, p := range []**ui.Signal[bool]{
+		&a.settingsView.open, &a.settingsView.confirmGlass, &a.settingsView.fontPick.open,
+		&a.signingOut, &a.login.open, &a.dm.open, &a.songRecognition.open,
+		&a.naming.open, &a.deleting.open, &a.update.open, &a.channel.open, &a.whatsNew.open,
+		&a.style.open, &a.lyricDownload.open, &a.together.open, &a.together.endOpen,
+		&a.automix.asking, &a.keys.setup.open,
+		&a.dl.view.open, &a.dl.deletion.open, &a.dl.confirm.open, &a.up.view.open,
+	} {
+		mk(p)
+	}
+}
+
 func (a *app) redraw() {
 	a.trackChanged()
 	if a.trayPopup != nil {
@@ -536,6 +556,7 @@ func Run() error {
 		a.settingsView.scroll[i] = ui.NewScrollState()
 	}
 	a.settingsView.searchScroll = ui.NewScrollState()
+	a.initSignals()
 	// One Cloudy at a time: launched again, it shows the window of the one
 	// running, from the tray too, and goes. An update starts the new
 	// version after the old one let go of the lock.

@@ -89,7 +89,14 @@ func fakeSubscriptions(t *testing.T) chan struct{} {
 	asked := make(chan struct{}, 8)
 	ars, pods := followedArtists, subscribedPodcasts
 	t.Cleanup(func() { followedArtists, subscribedPodcasts = ars, pods })
-	followedArtists = func() ([]netease.ArtistProfile, error) { asked <- struct{}{}; return nil, nil }
+	followedArtists = func() ([]netease.ArtistProfile, error) {
+		asked <- struct{}{}
+		// What the fixture page shows, as the reload lands as it is made.
+		return []netease.ArtistProfile{
+			{Artist: netease.Artist{ID: 7, Name: "MyGO!!!!!"}},
+			{Artist: netease.Artist{ID: 10, Name: "Ave Mujica"}},
+		}, nil
+	}
 	subscribedPodcasts = func() ([]netease.Podcast, error) { return nil, nil }
 	return asked
 }
