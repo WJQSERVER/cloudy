@@ -227,6 +227,7 @@ type app struct {
 	nowPlaying  *ui.Signal[bool] // whether Now Playing covers the app
 	mainC       *ui.Context      // the window's context, for what posts from a goroutine
 	npAnim      *ui.Animated     // how far Now Playing opened, as it animates
+	calmAnim    *ui.Animated     // how far Now Playing has calmed, as it animates
 	npFull      bool             // Now Playing taking the whole screen
 	fullHintAt  time.Time        // when the bubble telling of F11 first showed in this run
 	sysAccent   string           // the desktop's accent as #RRGGBB, "" where it has none
@@ -423,7 +424,17 @@ func (a *app) trackChanged() {
 
 func (a *app) post(fn func()) {
 	if a.win == nil {
-		// No window loop: run it now, as the old frame did.
+		// In a test the window's loop is the Tester's: post to its next
+		// frame, as the window does, rather than run on the caller's
+		// goroutine, which has no window context.
+		if a.mainC != nil {
+			a.mainC.Post(func() {
+				fn()
+				a.syncThumbs()
+				a.redraw()
+			})
+			return
+		}
 		fn()
 		a.syncThumbs()
 		a.redraw()

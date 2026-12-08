@@ -52,6 +52,11 @@ func (a *app) loadAlbum(id int64) {
 func (a *app) albumPage() {
 	id := a.route.Get().id
 	d := a.albums[id]
+	if d == nil {
+		// As its page opens, before what it holds was loaded.
+		d = &albumData{}
+		a.albums[id] = d
+	}
 	if d.album == nil {
 		if !d.loading {
 			a.centered(d.err, func() { a.loadAlbum(id) })

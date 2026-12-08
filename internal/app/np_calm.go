@@ -106,9 +106,10 @@ func (a *app) npCalmness(root ui.Element, pointerIn bool) float32 {
 	if a.motion == motionOff {
 		anim = ui.Animation{}
 	}
-	// Read once, as the view runs once: the fade itself is the styles' to
-	// animate.
-	return ui.AnimateTo(func() float32 { return target }, anim).Get()
+	// The window's value, made as the view starts: this may run where
+	// nothing may be made, as in a binding.
+	a.calmAnim.Animate(target, anim)
+	return clamp01(a.calmAnim.Peek())
 }
 
 // npCalmEase starts and ends gently; npWakeEase starts sooner, for the
