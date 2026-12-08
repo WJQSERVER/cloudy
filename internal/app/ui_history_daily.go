@@ -17,8 +17,9 @@ import (
 // historyDaily is what the page has of them: the days, the one picked, and
 // the songs of the days fetched while the page was open.
 type historyDaily struct {
-	forUser int64 // the account the days are of
-	asked   bool  // the days were asked for
+	pageData       // the revision its page follows
+	forUser  int64 // the account the days are of
+	asked    bool  // the days were asked for
 
 	days    []string // newest first, YYYY-MM-DD
 	note    string   // NetEase's words: how many it keeps, or why there are none
@@ -55,6 +56,7 @@ func (a *app) loadHistoryDays() {
 	go func() {
 		days, err := historyDates()
 		a.post(func() {
+			defer a.hist.moved()
 			if gen != a.accountGen || h.forUser == 0 {
 				return
 			}
@@ -78,6 +80,7 @@ func (a *app) pickHistoryDay(date string) {
 	h := &a.hist
 	h.date, h.err = date, ""
 	h.gen++
+	defer h.moved()
 	gen := h.gen
 	if songs, ok := h.cache[date]; ok {
 		h.songs, h.loading = songs, false
@@ -88,6 +91,7 @@ func (a *app) pickHistoryDay(date string) {
 	go func() {
 		songs, err := historySongs(date)
 		a.post(func() {
+			defer a.hist.moved()
 			if gen != h.gen || accountGen != a.accountGen {
 				return
 			}
@@ -132,6 +136,12 @@ func (a *app) playHistory(songs []netease.Track, shuffled bool) {
 // historyPage shows the days NetEase keeps of the past daily
 // recommendations, and the songs of the one picked.
 func (a *app) historyPage() {
+	// Made again as the day picked or what it brings changes.
+	ui.DynamicOn(a.hist.at().Get, func(int) { a.historyPageNow() })
+}
+
+// historyPageNow shows the daily history, as it is now.
+func (a *app) historyPageNow() {
 	if a.profile == nil {
 		a.centered("登录后才能查看历史日推", nil)
 		return
