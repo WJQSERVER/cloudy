@@ -40,6 +40,17 @@ func newTestApp() *app {
 		a.settingsView.scroll[i] = ui.NewScrollState()
 	}
 	a.settingsView.searchScroll = ui.NewScrollState()
+	// The package's signals are the app's too, and start clean.
+	playlistFilterRevision.Set(0)
+	menuOpen.Set(false)
+	menuSub.Set(nil)
+	menuQuery.Set("")
+	playerTick.Set(0)
+	rowsClock.Set(0)
+	quietCm.Set(nil)
+	settingsQuery.Set("")
+	settingsTab.Set(settingsCategory(0))
+	shortcutsGen.Set(0)
 	a.initSignals()
 	a.art = newArtCache(func(func()) {})
 	albumCounts = func(int64) (netease.Counts, error) { return netease.Counts{}, os.ErrNotExist }
