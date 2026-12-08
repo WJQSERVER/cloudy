@@ -665,7 +665,14 @@ func (a *app) paneSelectDo(label string, value *ui.Signal[string], options []str
 				ui.Box().Key("hl").PassThrough(true).Style(
 					style.Position(style.Absolute), style.Left(pad), style.Width(190-2*pad), style.Height(rowH), style.Radius(14),
 					style.Top(func() float32 { return pad + pos.Get()*(rowH+rowGap) }),
-					style.Background(func() style.Color { return ink.hover.Alpha(1 - lift()) }),
+					style.Background(func() style.Color {
+						l := lift()
+						if l > 0.3 {
+							// Lifted, it shows as the lens it is.
+							a.mk.lens = a.mk.frame
+						}
+						return ink.hover.Alpha(1 - l)
+					}),
 				)
 			}
 			for i, o := range options {

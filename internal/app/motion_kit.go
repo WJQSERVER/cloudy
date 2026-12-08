@@ -188,6 +188,7 @@ func (a *app) growK(key string, open bool, opening ui.Animation) float32 {
 	}
 	g.kWas = open
 	g.kAnim = ui.NewAnimated(g.kLast, anim)
+	g.kAnim.Animate(target, anim)
 	return g.kAnim.Peek()
 }
 

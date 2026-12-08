@@ -361,20 +361,25 @@ func TestSelectLensLandsWithTheHighlight(t *testing.T) {
 		t.Fatal(err)
 	}
 	settle(tt)
-	if a.mk.lens == a.mk.frame {
+	// a.mk.lens counts the build that made it: reset it to see if one does.
+	a.mk.lens = 0
+	tt.Frame()
+	if a.mk.lens != 0 {
 		t.Fatal("open, at rest, the highlight is a lens")
 	}
 	r, _ := tt.Find("极高")
+	a.mk.lens = 0
 	tt.MoveTo(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
 	tt.Frame()
 	tt.Advance(60 * time.Millisecond)
 	tt.Frame()
-	if a.mk.lens != a.mk.frame {
+	if a.mk.lens == 0 {
 		t.Error("on its way to the option under the pointer, the highlight is no lens")
 	}
+	a.mk.lens = 0
 	tt.Advance(time.Second)
 	tt.Frame()
-	if a.mk.lens == a.mk.frame {
+	if a.mk.lens != 0 {
 		t.Error("landed, the highlight is still a lens")
 	}
 }
@@ -402,8 +407,8 @@ func TestSelectHighlightShowsAtRest(t *testing.T) {
 	tt.Frame()
 	r, _ := tt.Find("较高")
 	img := tt.Image()
-	x, y := int(r.X+r.W-6), int(r.Y+r.H/2) // past its words, within its row
-	lit := img.RGBAAt(x, y-35)             // 标准, chosen, under the highlight
+	x, y := int(r.X+r.W*0.6), int(r.Y+r.H/2) // past its words, clear of its mark, within its row
+	lit := img.RGBAAt(x, y-35)               // 标准, chosen, under the highlight
 	plain := img.RGBAAt(x, y+35)
 	if int(plain.R)-int(lit.R) < 6 {
 		t.Errorf("the chosen option %v is not lit against another %v", lit, plain)
