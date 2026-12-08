@@ -77,6 +77,18 @@ func (a *app) rowsLeave(list string, now time.Time, gone ...rowGone) {
 		// to: a view runs once, so the shift cannot be read each frame.
 		_, close := rowLeaveTimes(a.motion)
 		l.close = ui.NewAnimated(0, ui.Animation{Duration: close, Ease: rowCloseEase})
+		// Closed up, it is gone for good: the list is made again without it.
+		ui.Watch(l.close.Get, func(k float32, _ float32) {
+			if k < 1 {
+				return
+			}
+			if ls := a.leaves[list]; slices.Contains(ls, l) {
+				a.leaves[list] = slices.DeleteFunc(ls, func(x *rowLeave) bool { return x == l })
+			}
+			if a.listRev != nil {
+				a.listRev.Set(a.listRev.Get() + 1)
+			}
+		})
 		l.close.Set(1)
 		ls = append(ls, l)
 	}

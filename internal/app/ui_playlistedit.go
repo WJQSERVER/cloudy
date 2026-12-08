@@ -391,6 +391,7 @@ func (a *app) removeFrom(pid int64, tr *netease.Track) {
 		// A new list: the player may be playing the old one.
 		before = pl.Tracks
 		pl.Tracks = slices.DeleteFunc(slices.Clone(before), func(t netease.Track) bool { return t.ID == id })
+		a.listRev.Set(a.listRev.Get() + 1)
 	}
 	go func() {
 		err := removeFromPlaylist(pid, id)
@@ -398,6 +399,7 @@ func (a *app) removeFrom(pid int64, tr *netease.Track) {
 			if err != nil {
 				if pl != nil && a.playlists[pid] == pl {
 					pl.Tracks = before
+					a.listRev.Set(a.listRev.Get() + 1)
 				}
 				a.toast.Set("移除失败，请稍后再试")
 				return

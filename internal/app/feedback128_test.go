@@ -154,9 +154,8 @@ func TestHotCommentsSettings(t *testing.T) {
 	tt := ui.NewTester(a.view, 1100, 760)
 	tt.SetPreferences(ui.Preferences{ReduceMotion: true})
 	tt.Advance(time.Second)
-	toggle := func(label, desc string) {
+	toggle := func(label string) {
 		t.Helper()
-		_ = desc
 		title, ok1 := tt.Find(label)
 		pane, ok3 := tt.Find("歌词设置项")
 		if !ok1 || !ok3 {
@@ -168,11 +167,11 @@ func TestHotCommentsSettings(t *testing.T) {
 	if !tt.HasText("热评模式") || tt.HasText("仅在间奏时显示热评") {
 		t.Fatal("want 热评模式 alone while off")
 	}
-	toggle("热评模式", "歌词处换成这首歌的热门评论，一条接一条地轮换")
+	toggle("热评模式")
 	if !a.settings.HotComments || !a.settings.HotAll || !tt.HasText("仅在间奏时显示热评") {
 		t.Fatalf("on: hot %v all %v", a.settings.HotComments, a.settings.HotAll)
 	}
-	toggle("仅在间奏时显示热评", "只在前奏、间奏与尾奏时显示热评，有歌词的地方照常显示歌词")
+	toggle("仅在间奏时显示热评")
 	if !a.settings.HotComments || a.settings.HotAll {
 		t.Fatalf("quiet parts only: hot %v all %v", a.settings.HotComments, a.settings.HotAll)
 	}

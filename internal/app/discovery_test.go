@@ -19,6 +19,7 @@ import (
 
 // Choosing a category requests its official source, opens its cards, and reuses its cache.
 func TestPlaylistFilterNavigation(t *testing.T) {
+	clear(paneAnims) // the panes' animated values are the package's, shared by tests' windows
 	oldCategory, oldQuality := categoryPlaylists, qualityPlaylists
 	defer func() { categoryPlaylists, qualityPlaylists = oldCategory, oldQuality }()
 	called := make(chan string, 8)

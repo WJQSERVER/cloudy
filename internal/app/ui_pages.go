@@ -756,7 +756,7 @@ func (a *app) trackRowsGrouped(tracks []netease.Track, groups []albumGroup, cove
 			return
 		}
 		view := ui.Column().Key(listView{grid, a.plView.album.Get()})
-		view.Style(style.Y(func() float32 { println("BIND", len(leaving)); return a.leaveShift(leaving, i, 0, now) }))
+		view.Style(style.Y(func() float32 { return a.leaveShift(leaving, i, 0, now) }))
 		a.slideIn(view, grid)
 		view.Children(func() {
 			if !grid {

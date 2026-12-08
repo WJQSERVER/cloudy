@@ -139,19 +139,24 @@ func TestGlobalGlassWindowCoverage(t *testing.T) {
 	a := newTestApp()
 	a.settings = defaultSettings()
 	a.settings.SidebarGlass, a.settings.MainGlass = false, false
-	a.pl.Cue([]netease.Track{{ID: 1, Name: "Echo of You", Duration: 125000}})
+	tr := netease.Track{ID: 1, Name: "Echo of You", Duration: 125000}
+	tr.Album.PicURL = "cover"
+	a.pl.Cue([]netease.Track{tr})
 	var tt *ui.Tester
 	// The window is made once, with the settings it reads: each change
 	// makes it again, after the window's own properties are set. The
 	// material is read as the view is made, so the view is made again as
 	// it changes, as the window does.
-	mount := func() {
-		tt = ui.NewTester(func() {
+	window := func(w *app) func() {
+		return func() {
 			ui.Dynamic(func() {
 				ui.Current().Vibrancy().Get()
-				a.view()
+				w.view()
 			})
-		}, 1100, 700)
+		}
+	}
+	mount := func() {
+		tt = ui.NewTester(window(a), 1100, 700)
 		tt.SetDark(true)
 		tt.SetVibrancy(true)
 		tt.Frame()
@@ -190,16 +195,29 @@ func TestGlobalGlassWindowCoverage(t *testing.T) {
 			}
 		}
 	}
-	// The settled playback page leaves room for the desktop on its own.
-	// It is made plainly here: its own glass paints over what is under it,
-	// so the window's material need not be on as the view is made.
-	a.nowPlaying.Set(true)
-	tt = ui.NewTester(a.view, 1100, 700)
-	tt.SetDark(true)
-	tt.SetVibrancy(true)
-	tt.Frame()
-	tt.Advance(2 * time.Second)
-	coverage(true)
+	// The settled playback page leaves room for the desktop on its own,
+	// even without the main page's glass: its own shows the cover's
+	// backdrop through. It is a window of its own here, made with Now
+	// Playing open, as one app's animated values do not move in another's.
+	b := newTestApp()
+	b.settings = defaultSettings()
+	b.settings.GlobalGlass = true
+	b.pl.Cue([]netease.Track{tr})
+	b.art.art[netease.Sized(tr.Album.PicURL, 600)+"#backdrop"] = &artwork{
+		backdrop: ui.NewBitmap(image.NewRGBA(image.Rect(0, 0, 16, 16))),
+		tint:     style.RGB(90, 120, 210),
+	}
+	b.nowPlaying.Set(true)
+	nt := ui.NewTester(window(b), 1100, 700)
+	nt.SetDark(true)
+	nt.SetVibrancy(true)
+	nt.Frame()
+	nt.Advance(2 * time.Second)
+	img = nt.Image()
+	alpha := img.RGBAAt(img.Bounds().Dx()*9/10, img.Bounds().Dy()*3/4).A
+	if alpha == 0 || alpha >= 255 {
+		t.Fatalf("playback page alpha = %d, want glass", alpha)
+	}
 }
 
 // Disabling either background must survive reopening even though both default on.
