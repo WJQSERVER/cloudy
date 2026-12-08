@@ -185,10 +185,10 @@ func TestSidebarAsChosen(t *testing.T) {
 		t.Error("为你推荐 hidden")
 	}
 	// Its menu offers no hiding, only editing, which opens the settings
-	// with the list open. The menu just closed: a right press in the moment
-	// after it closes rather than opens one (contextMenu), so let it pass.
-	tt.Advance(400 * time.Millisecond)
-	tt.Frame()
+	// with the list open. The menu just closed, and a right press in the
+	// moment after closes rather than opens one (contextMenu, on the real
+	// clock, which the Tester's frames don't move).
+	a.menu.closedAt = time.Time{}
 	if err := tt.RightClick("为你推荐"); err != nil {
 		t.Fatal(err)
 	}

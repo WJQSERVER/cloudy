@@ -38,6 +38,10 @@ type coverState struct {
 	track int64
 	at    int
 	exit  *motion
+	// Where the pointer was over it last, for the tilt to come back to
+	// once a flight lands.
+	px, py float32
+	aimed  bool
 	// What follows the pointer and the drag, made once with the cover:
 	// its tilt in depth, the glare's center, its shine, and whether the
 	// pointer is over it or dragging it.
@@ -106,12 +110,19 @@ func (a *app) npCover(tr *netease.Track, art *artwork, size float32) {
 		cs.over = ui.NewSignal(false)
 		cs.dragging = ui.NewSignal(false)
 		cs.flips = ui.NewSignal(0)
-		cs.rx = ui.NewAnimated(0, tilt)
-		cs.ry = ui.NewAnimated(0, tilt)
-		cs.gx = ui.NewAnimated(size/2, tilt)
-		cs.gy = ui.NewAnimated(size/2, tilt)
-		cs.shine = ui.NewAnimated(0, ui.Animation{Duration: 300 * time.Millisecond})
 	}
+	// The animated values belong to the view that made them, which is made
+	// again as the layout changes: made anew from where they are, so what
+	// follows the pointer is alive in this one.
+	rx, ry, gx, gy, shine := float32(0), float32(0), size/2, size/2, float32(0)
+	if cs.rx != nil {
+		rx, ry, gx, gy, shine = cs.rx.Peek(), cs.ry.Peek(), cs.gx.Peek(), cs.gy.Peek(), cs.shine.Peek()
+	}
+	cs.rx = ui.NewAnimated(rx, tilt)
+	cs.ry = ui.NewAnimated(ry, tilt)
+	cs.gx = ui.NewAnimated(gx, tilt)
+	cs.gy = ui.NewAnimated(gy, tilt)
+	cs.shine = ui.NewAnimated(shine, ui.Animation{Duration: 300 * time.Millisecond})
 	far := size * 1.5 // where a cover flies off to
 	fling := func(dir int) {
 		cs.flung = dir
@@ -225,21 +236,32 @@ func (a *app) npCover(tr *netease.Track, art *artwork, size float32) {
 		}
 	})
 
-	// It tilts toward the pointer, and swings as it is dragged.
+	// It tilts toward the pointer, and swings as it is dragged. Flying,
+	// it lies flat: the flight draws it, tilted less and less.
 	reduced := c.Preferences().ReduceMotion
-	wrap.OnPointerMove(func(x, y float32) {
-		if reduced || a.npFlying() {
+	aim := func() {
+		if reduced || !cs.over.Peek() || a.npFlying() {
+			cs.rx.Set(0)
+			cs.ry.Set(0)
 			return
 		}
+		x, y := cs.px, cs.py
 		cs.rx.Set(-clamp1(y/size*2-1) * 7)
 		cs.ry.Set(clamp1(x/size*2-1)*7 + clamp1(cs.off.Peek().X/size)*16)
 		cs.gx.Set(x)
 		cs.gy.Set(y)
+	}
+	wrap.OnPointerMove(func(x, y float32) {
+		cs.px, cs.py, cs.aimed = x, y, true
+		aim()
 	})
 	wrap.OnHover(func(in bool) {
 		cs.over.Set(in)
 		cs.shine.Set(b2f(in))
+		aim()
 	})
+	// Tilted again - or flat - as the flight begins and ends.
+	ui.Watch(func() bool { a.npAnim.Get(); return a.npFlying() }, func(bool, bool) { aim() })
 	wrap.Style(s.Cursor(func() s.CursorShape {
 		if cs.over.Get() || cs.dragging.Get() {
 			return s.CursorGrab

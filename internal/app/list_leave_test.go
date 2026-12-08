@@ -230,10 +230,10 @@ func TestDeletedCommentLeaves(t *testing.T) {
 		latest: []netease.Comment{own, other}}
 	a.comments.newest = true
 	a.npComments = true
-	// Made again with the comments out: a 1.0 view is made once.
-	a.npAnim.Jump(1)
-	tt = ui.NewTester(a.view, 860, 560)
-	tt.SetPreferences(ui.Preferences{})
+	// Now Playing settled, then made again with the comments out: a 1.0
+	// view is made once.
+	tt.Advance(time.Second)
+	a.trackRev.Set(a.trackRev.Get() + 1)
 	tt.Frame()
 	tt.Advance(time.Second)
 	tt.Frame()
@@ -244,11 +244,8 @@ func TestDeletedCommentLeaves(t *testing.T) {
 		t.Fatal(err)
 	}
 	wait(t, asked, "the delete")
-	// The answer's post is done before the frame: then the list is made
-	// again, and the row of the comment deleted leaves from where it was.
-	for a.toast.Peek() == "" {
-		time.Sleep(time.Millisecond)
-	}
+	// The list made again as the comment went: its row leaves from where
+	// it was.
 	a.comments.moved()
 	tt.Frame()
 	if ls := a.leaves["comments:R_SO_4_2"]; len(ls) != 1 || ls[0].key != int64(9) {

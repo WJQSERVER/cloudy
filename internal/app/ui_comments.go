@@ -323,6 +323,11 @@ func (a *app) commentsPaneNow(cs *commentState) {
 				keys[i] = latest[i].ID
 			}
 			leaving := a.keyedRowsLeaving(list, cs.thread, keys, func(i int) any { return latest[i] }, 10)
+			if len(leaving) > 0 {
+				// Done leaving, the pane is made again to close the gap:
+				// once, as the ghost fades by its own animation.
+				c.After(300*time.Millisecond, cs.moved)
+			}
 			for _, l := range leaving {
 				cm := l.item.(netease.Comment)
 				l.draw = func() {
@@ -343,9 +348,11 @@ func (a *app) commentsPaneNow(cs *commentState) {
 				row.Children(func() {
 					a.commentRow(cs, &latest[i], now)
 				})
-				ui.Effect(func() {
-					if h := row.Size().Get().Height; h > 0 {
-						a.keyedRowLaid(list, id, h)
+				// Laid out, the row notes its height for the leave that
+				// follows: a Draw sees the layout, an effect runs before it.
+				row.Draw(func(p *ui.Painter, r ui.Rect) {
+					if r.H > 0 {
+						a.keyedRowLaid(list, id, r.H)
 					}
 				})
 			}
