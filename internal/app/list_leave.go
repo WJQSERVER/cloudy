@@ -72,25 +72,7 @@ func (a *app) rowsLeave(list string, now time.Time, gone ...rowGone) {
 				l.at--
 			}
 		}
-		l := &rowLeave{at: at, h: g.h, since: now, key: g.key, item: g.item, draw: g.draw}
-		// Its gap closes in an animated value, which the rows after it bind
-		// to: a view runs once, so the shift cannot be read each frame.
-		_, close := rowLeaveTimes(a.motion)
-		l.close = ui.NewAnimated(0, ui.Animation{Duration: close, Ease: rowCloseEase})
-		// Closed up, it is gone for good: the list is made again without it.
-		ui.Watch(l.close.Get, func(k float32, _ float32) {
-			if k < 1 {
-				return
-			}
-			if ls := a.leaves[list]; slices.Contains(ls, l) {
-				a.leaves[list] = slices.DeleteFunc(ls, func(x *rowLeave) bool { return x == l })
-			}
-			if a.listRev != nil {
-				a.listRev.Set(a.listRev.Get() + 1)
-			}
-		})
-		l.close.Set(1)
-		ls = append(ls, l)
+		ls = append(ls, &rowLeave{at: at, h: g.h, since: now, key: g.key, item: g.item, draw: g.draw})
 	}
 	slices.SortStableFunc(ls, func(x, y *rowLeave) int { return x.at - y.at })
 	a.leaves[list] = ls
@@ -110,6 +92,34 @@ func rowLeaveTimes(m int) (fade, close time.Duration) {
 // is over gone, in the order they show, and asks for the frames they move
 // in.
 func (a *app) leavingRows(list string) []*rowLeave {
+	// Each leaving row's gap closes in an animated value the rows after it
+	// bind to: made here, in the view, as they are built, for a value made
+	// in the handler that noted the leave would die with it, and one made in
+	// a binding again each frame.
+	if ls, ok := a.leaves[list]; ok {
+		for _, l := range ls {
+			if l.close == nil {
+				_, close := rowLeaveTimes(a.motion)
+				l.close = ui.NewAnimated(0, ui.Animation{Duration: close, Ease: rowCloseEase})
+				l.close.Set(1)
+				// Closed up, it is gone for good, and the list is made again
+				// without its ghost.
+				ui.Watch(l.close.Get, func(v, _ float32) {
+					if v < 1 {
+						return
+					}
+					a.leaves[list] = slices.DeleteFunc(a.leaves[list], func(x *rowLeave) bool { return x == l })
+					if list == "queue" {
+						a.queueRev.Set(a.queueRev.Get() + 1)
+					} else if a.listRev != nil {
+						a.listRev.Set(a.listRev.Get() + 1)
+					}
+				})
+			}
+		}
+		// Closed up, a row is gone for good.
+		a.leaves[list] = slices.DeleteFunc(ls, func(l *rowLeave) bool { return l.close != nil && l.close.Get() >= 1 })
+	}
 	c := ui.Current()
 	ls := a.leaves[list]
 	if len(ls) == 0 {
@@ -158,16 +168,14 @@ func leaveKeyOf(ls []*rowLeave, r int, key func(item int) any) any {
 
 // rowLeaveClosing is how far a row stands below its place as the rows
 // before it leave, k of the way closed: 0 closed.
-func (a *app) rowLeaveClosing(l *rowLeave, now time.Time) float32 {
-	if l.close != nil {
-		return 1 - l.close.Get()
+func (a *app) rowLeaveClosing(l *rowLeave, _ time.Time) float32 {
+	if a.motion == motionOff {
+		return 0
 	}
-	_, close := rowLeaveTimes(a.motion)
-	t := clamp01(float32(now.Sub(l.since)) / float32(close))
-	if a.motion == motionLite {
-		return 1 - easeOutCubic(t)
+	if l.close == nil {
+		return 0
 	}
-	return 1 - rowCloseEase(t)
+	return 1 - l.close.Get()
 }
 
 // rowCloseEase is the curve the rows after one leaving close up on: the

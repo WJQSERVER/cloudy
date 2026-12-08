@@ -11,10 +11,7 @@ import (
 type moreState struct {
 	npCalm npCalmState // how long Now Playing has been left alone
 	// queue is the queue's popover over the player bar.
-	queue struct {
-		open bool
-		at   int // as app.queueAt
-	}
+	queue queueState
 	// social is the comments of the album, playlist or podcast shown.
 	social pageSocial
 	// rowActs is the song whose row's buttons opened the menu open (#245).

@@ -297,8 +297,8 @@ func TestQueuePaneMenuRemoves(t *testing.T) {
 					t.Fatalf("第 3 首 is still queued: %d songs", len(a.pl.Queue()))
 				}
 			}
-			if len(a.pl.Queue()) != 5 || !a.more.queue.open {
-				t.Errorf("%d songs, pane open %v", len(a.pl.Queue()), a.more.queue.open)
+			if len(a.pl.Queue()) != 5 || !a.more.queue.open.Get() {
+				t.Errorf("%d songs, pane open %v", len(a.pl.Queue()), a.more.queue.open.Get())
 			}
 			tt.Advance(time.Second)
 			if len(a.pl.Queue()) != 5 {

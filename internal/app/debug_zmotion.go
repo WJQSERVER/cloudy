@@ -115,9 +115,9 @@ func motionScene(a *app) {
 
 		if want("queue") {
 			for range 6 {
-				step(0, func() { a.more.queue.open = true })
+				step(0, func() { a.more.queue.open.Set(true) })
 				time.Sleep(900 * time.Millisecond)
-				step(0, func() { a.more.queue.open = false })
+				step(0, func() { a.more.queue.open.Set(false) })
 				time.Sleep(700 * time.Millisecond)
 			}
 		}

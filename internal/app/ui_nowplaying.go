@@ -1574,10 +1574,13 @@ func (g *lyricGlide) step(s *ui.ScrollState) float32 {
 // queuePane lists the whole queue in play order, the track playing marked
 // among the others: a click plays one there, and the list stays as it is.
 func (a *app) queuePane() {
-	a.queueRows(&a.queueList, &a.queueAt, queueLook{
-		text: white, head: white.Alpha(0.5), artist: white.Alpha(0.55), time: white.Alpha(0.4),
-		on: white.Alpha(0.12), hover: white.Alpha(0.08), pill: white.Alpha(0.1), dark: a.nowPlaying.Get(),
-	}, 58, 42)
+	// Made again as the queue changes.
+	ui.DynamicOn(a.queueRev.Get, func(int) {
+		a.queueRows(&a.queueList, &a.queueAt, queueLook{
+			text: white, head: white.Alpha(0.5), artist: white.Alpha(0.55), time: white.Alpha(0.4),
+			on: white.Alpha(0.12), hover: white.Alpha(0.08), pill: white.Alpha(0.1), dark: a.nowPlaying.Get(),
+		}, 58, 42)
+	})
 }
 
 // npLineRest is how large Now Playing's lines are drawn beside the line

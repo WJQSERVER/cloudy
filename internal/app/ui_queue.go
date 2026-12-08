@@ -39,11 +39,24 @@ func (a *app) queueRows(list *ui.ListElement[int, any], at *int, look queueLook,
 		key = func(row int) any { return leaveKeyOf(leaving, row, func(r int) any { return queue[order[r]].ID }) }
 	}
 	now := c.Now()
-	// Taken out as the queue is built next: the player changes the order
-	// in place, which the rows after it read still as this one is.
+	// Taken out now, found by the song: the rows after it shift.
 	remove := func(r int) {
-		a.queueTakeOut = append(a.queueTakeOut, queue[order[r]])
-		a.redraw()
+		if r < 0 || r >= len(order) {
+			return
+		}
+		gone := queue[order[r]]
+		at := slices.IndexFunc(order, func(i int) bool {
+			q := pl.Queue()
+			return q[i].ID == gone.ID && q[i].ProgramID == gone.ProgramID
+		})
+		if at < 0 || !pl.RemoveAt(at) {
+			return
+		}
+		// Its row leaves where it was, the rows after it closing up.
+		a.rowsLeave("queue", now, rowGone{index: at, h: rowH, key: gone.ID, draw: func() {
+			a.queueGhost(&gone, look, rowH, coverSize)
+		}})
+		a.queueRev.Set(a.queueRev.Get() + 1)
 	}
 	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if len(order) > 0 {
@@ -62,10 +75,10 @@ func (a *app) queueRows(list *ui.ListElement[int, any], at *int, look queueLook,
 				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 				add.Style(s.Background(look.hover))
 			}
-			// TODO(mygo 1.0): this handler changes a.more.queue.open, a.toast, a.queueAdding, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+			// TODO(mygo 1.0): this handler changes a.more.queue.open.Get(), a.toast, a.queueAdding, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			add.OnClick(func() {
 				if a.profile == nil {
-					a.more.queue.open = false
+					a.more.queue.open.Set(false)
 					a.toast.Set("登录后才能添加歌单")
 					a.openLogin()
 				} else {
@@ -95,7 +108,6 @@ func (a *app) queueRows(list *ui.ListElement[int, any], at *int, look queueLook,
 		tr := &queue[i]
 		playing := r == cur
 		row := ui.ButtonBase().Key(tr.ID).Style(s.Height(rowH), s.Padding(0, 10, 0, 10), s.Gap(14), s.Radius(14), s.Align(s.Center)).FocusRing(false).Label(tr.Name).Group()
-		row.Style(s.Y(func() float32 { return a.leaveShift(leaving, r, 2, now) }))
 		a.contextMenu(row, look.dark, func() [][]menuAction {
 			acts := a.songActions(tr, 0)
 			if !playing {
@@ -195,74 +207,90 @@ func (a *app) queueRows(list *ui.ListElement[int, any], at *int, look queueLook,
 
 // queueButton opens the queue from the player bar, in a pane over the
 // page: the songs to play, the one playing in view.
+// queueState is the queue's popover: whether it shows, and the row it
+// was scrolled to as it opened.
+type queueState struct {
+	open *ui.Signal[bool] // made as the popover first shows
+	at   int
+}
+
 func (a *app) queueButton(color s.Color, size float32) {
 	q := &a.more.queue
-	tint := color
-	if q.open {
-		tint = a.pal.accent
+	if q.open == nil {
+		q.open = ui.NewSignal(false)
 	}
-	// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
-	b := iconButton(crisp(iconQueue), size, tint, "播放列表").Style(s.Width(size+18), s.Height(size+18))
-	// TODO(mygo 1.0): this handler changes q.open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+	b := iconButton(crisp(iconQueue), size, color, "播放列表").Style(s.Width(size+18), s.Height(size+18))
+	b.Style(s.TextColor(func() s.Color {
+		if q.open.Get() {
+			return a.pal.accent
+		}
+		return color
+	}))
 	b.OnClick(func() {
 		switch {
-		case q.open:
-			q.open = false
+		case q.open.Get():
+			q.open.Set(false)
 		case !a.growJustShut("queue"):
-			q.open = true
+			q.open.Set(true)
 		}
 	})
-	if !q.open {
-		q.at = -1
-	}
-	// It grows out of its button, up and to the left, and goes back into it.
-	k := a.growK("queue", q.open, growOpen)
-	if !q.open && k <= growGone {
-		return
-	}
-	r := b.Bounds()
-	if r.W <= 0 || r.H <= 0 {
-		return
-	}
-	ink := a.inkOn(false)
-	h := max(240, min(600, a.winHeight()-160))
-	full := ui.Rect{X: r.X + r.W - 400, Y: r.Y - 12 - h, W: 400, H: h}
-	ui.Overlay(func() {
-		spec := growSpec{key: "queue", k: k, open: q.open, from: r, fromRadius: min(r.H/2, 14), full: full, radius: 20}
-		shape, _ := a.growPane(spec, func(panel ui.Element) {
-			panel.Style(s.Padding(10, 8, 0, 8)).Style(s.TextColor(ink.text)).Label("播放列表")
-			panel.Children(func() {
-				ui.Row().Style(s.Padding(0, 10, 0, 10), s.Height(30), s.Align(s.Center)).Children(func() {
-					ui.Text("播放列表").Style(s.FontSize(15), s.FontWeight(700), s.Grow(1))
-					// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
-					iconButton(iconX, 12, ink.muted, "关闭").Style(s.Width(26), s.Height(26)).OnClick(func() {
-						q.open = false
+	// It grows out of its button, up and to the left, and goes back into
+	// it, made again as it opens or closes.
+	ui.DynamicOn(q.open.Get, func(open bool) {
+		if !open {
+			q.at = -1
+		}
+		// Its button is laid out, the dynamic running from a press.
+		k := a.growK("queue", open, growOpen)
+		if !open && k <= growGone {
+			return
+		}
+		r := b.Bounds()
+		if r.W <= 0 || r.H <= 0 {
+			return
+		}
+		ink := a.inkOn(false)
+		h := max(240, min(600, a.winHeight()-160))
+		full := ui.Rect{X: r.X + r.W - 400, Y: r.Y - 12 - h, W: 400, H: h}
+		ui.Overlay(func() {
+			spec := growSpec{key: "queue", k: k, open: open, from: r, fromRadius: min(r.H/2, 14), full: full, radius: 20}
+			shape, _ := a.growPane(spec, func(panel ui.Element) {
+				panel.Style(s.Padding(10, 8, 0, 8)).Style(s.TextColor(ink.text)).Label("播放列表")
+				panel.Children(func() {
+					ui.Row().Style(s.Padding(0, 10, 0, 10), s.Height(30), s.Align(s.Center)).Children(func() {
+						ui.Text("播放列表").Style(s.FontSize(15), s.FontWeight(700), s.Grow(1))
+						iconButton(iconX, 12, ink.muted, "关闭").Style(s.Width(26), s.Height(26)).OnClick(func() {
+							q.open.Set(false)
+						})
+					})
+					if len(a.pl.Queue()) == 0 {
+						a.queueEmpty(ink)
+						return
+					}
+					var list ui.ListElement[int, any]
+					// Made again as the queue changes.
+					ui.DynamicOn(a.queueRev.Get, func(int) {
+						a.queueRows(&list, &q.at, queueLook{
+							text: ink.text, head: ink.muted, artist: ink.muted, time: ink.faint,
+							on: a.pal.accent.Alpha(0.12), hover: ink.hover, pill: ink.hover,
+						}, 52, 38)
 					})
 				})
-				if len(a.pl.Queue()) == 0 {
-					a.queueEmpty(ink)
-					return
-				}
-				var list ui.ListElement[int, any]
-				a.queueRows(&list, &q.at, queueLook{
-					text: ink.text, head: ink.muted, artist: ink.muted, time: ink.faint,
-					on: a.pal.accent.Alpha(0.12), hover: ink.hover, pill: ink.hover,
-				}, 52, 38)
 			})
-		})
-		// A press on a row's menu, over the pane, is not one outside it:
-		// the menu closes first, and the pane stays for what it chose.
-		shape.OnPressOutside(func() {
-			if q.open && !a.menu.open {
-				q.open = false
-				a.growShut("queue")
-			}
-		})
-		shape.OverlayShortcut(0, ui.KeyEscape, func() {
-			if q.open {
-				q.open = false
-				a.growShut("queue")
-			}
+			// A press on a row's menu, over the pane, is not one outside it:
+			// the menu closes first, and the pane stays for what it chose.
+			shape.OnPressOutside(func() {
+				if q.open.Get() && !a.menu.open {
+					q.open.Set(false)
+					a.growShut("queue")
+				}
+			})
+			shape.OverlayShortcut(0, ui.KeyEscape, func() {
+				if q.open.Get() {
+					q.open.Set(false)
+					a.growShut("queue")
+				}
+			})
 		})
 	})
 }

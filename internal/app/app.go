@@ -185,6 +185,7 @@ type app struct {
 	modeBtn     ui.Element                  // the play mode's button
 	settingsRev *ui.Signal[int]             // counts settings changes, which their page follows
 	listRev     *ui.Signal[int]             // counts changes of the song rows, which the list follows
+	queueRev    *ui.Signal[int]             // counts changes of the queue, which its rows follow
 	trackRev    *ui.Signal[int]             // counts a new song, which what shows it follows
 	trackID     int64                       // the song the last count was of
 	trackLayout trackRowLayout
@@ -547,6 +548,7 @@ func Run() error {
 		modeUI:          ui.NewSignal(player.ModeOrder),
 		settingsRev:     ui.NewSignal(0),
 		listRev:         ui.NewSignal(0),
+		queueRev:        ui.NewSignal(0),
 		settingsView:    settingsView{open: ui.NewSignal(false), confirmGlass: ui.NewSignal(false)},
 		trackRev:        ui.NewSignal(0),
 		nowPlaying:      ui.NewSignal(false),
