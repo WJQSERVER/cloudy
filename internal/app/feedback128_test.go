@@ -100,7 +100,6 @@ func TestNowPlayingWordsSwitch(t *testing.T) {
 
 // The login dialog turns to the cookie field and back.
 func TestLoginDialogCookieFace(t *testing.T) {
-	clear(paneAnims) // the panes' animated values are the package's, shared by tests' windows
 	a := newTestApp()
 	a.settings = defaultSettings()
 	a.login = loginState{open: ui.NewSignal(true), gen: 1}

@@ -135,7 +135,6 @@ func TestSidebarSelectionKeepsTextAboveGlass(t *testing.T) {
 // The main surface leaves room for the desktop only when its glass is on,
 // and a settled glass playback page leaves that room even without the main page.
 func TestGlobalGlassWindowCoverage(t *testing.T) {
-	clear(paneAnims) // the panes' animated values are the package's, shared by tests' windows
 	a := newTestApp()
 	a.settings = defaultSettings()
 	a.settings.SidebarGlass, a.settings.MainGlass = false, false

@@ -1,6 +1,7 @@
 package app
 
 import (
+	"fmt"
 	"math"
 	"time"
 
@@ -438,17 +439,21 @@ func flyPanel(panel ui.Element, from ui.Rect, fromR, k float32, open bool) {
 	}
 }
 
-// paneAnims keeps how far each pane has come, by key: the view is made once,
-// so the value lives on past it and a frame steps it while the pane moves.
+// paneAnims keeps how far each pane of each window has come, by the
+// window's root and the key: the view is made once, so the value lives on
+// past it and a frame steps it while the pane moves. The window's root is
+// in the key as every window has its own panes: one left open in one
+// window is not open in another.
 var paneAnims = map[string]*ui.Animated{}
 
 // animAt is the animated value kept at key, going to v along anim: made once,
 // it moves on as frames come, and the styles bound to it follow.
 func animAt(key string, v float32, anim ui.Animation) *ui.Animated {
-	an := paneAnims[key]
+	at := fmt.Sprint(ui.Current().Root().ID(), "|", key)
+	an := paneAnims[at]
 	if an == nil {
 		an = ui.NewAnimated(v, anim)
-		paneAnims[key] = an
+		paneAnims[at] = an
 	}
 	an.Animate(v, anim)
 	return an

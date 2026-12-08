@@ -50,6 +50,9 @@ type coverState struct {
 	// flips counts the covers sent off, each one after a new element: the
 	// cover is made again as it flies in, the view around it not being.
 	flips *ui.Signal[int]
+	// slide is where a cover coming in still is from its place, followed
+	// at paint time.
+	slide *ui.Animated
 }
 
 type coverKey struct {
@@ -146,10 +149,17 @@ func (a *app) npCover(tr *netease.Track, art *artwork, size float32) {
 		}
 		cs.track, cs.at, cs.exit = tr.ID, at, &motion{Scale: 0.92}
 	}
-	// Flung away, the cover after it comes in from where the fling left.
-	if cs.enter != 0 {
-		enter, cs.enter = &motion{X: cs.enter, Scale: 0.92}, 0
+	// Flung away or played on, the cover after it comes in from where the
+	// last one went: slid from there, followed at paint time, the parent
+	// made in the same frame being no place for an Enter to come from.
+	slideFrom := cs.enter
+	cs.enter = 0
+	if enter != nil {
+		slideFrom, enter = enter.X, nil
 	}
+	cs.slide = ui.NewAnimated(slideFrom, coverSlide)
+	cs.slide.Set(0)
+	wrap.Style(ui.LivePose(func() s.Transform { return s.Transform{X: cs.slide.Get()} }))
 	exit := cs.exit
 	if cs.flung != 0 {
 		// Flown off already.

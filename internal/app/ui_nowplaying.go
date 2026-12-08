@@ -1077,7 +1077,11 @@ func (a *app) lyricsPane(tr *netease.Track, h float32) lyricToolSet {
 	}
 	// Where the line sung sits in the pane, read from the layout as it is
 	// made: a body cannot read it, but an effect runs once it is laid out.
-	focusY := ui.NewSignal(float32(0))
+	// Kept of the app, not of this part made again: what the padding follows.
+	if a.lyricGlide.focusAt == nil {
+		a.lyricGlide.focusAt = ui.NewSignal(float32(0))
+	}
+	focusY := a.lyricGlide.focusAt
 	scrollSize := scroll.Size()
 	if st.tilt > 0 {
 		scroll.Style(style.Dynamic(func() style.Attr {
@@ -1409,7 +1413,11 @@ type lyricGlide struct {
 	took    time.Time
 	hovered bool                // the pointer over the lines
 	lag     *ui.Signal[float32] // how far the lines are held back, as frames move it
-	focus   lyricFocus
+	// following is whether a frame loop moves the lag, kept of the app so
+	// that the view made again starts no second one.
+	following bool
+	focusAt   *ui.Signal[float32] // where the line sung sits, from the layout
+	focus     lyricFocus
 	// The layout changed last frame: an offset moved with it is no
 	// scroll of the listener.
 	reflowed bool
@@ -1494,11 +1502,15 @@ func (g *lyricGlide) follow() {
 		g.lag = ui.NewSignal(float32(0))
 	}
 	g.lag.Set(float32(g.atNow()))
+	if g.following {
+		return
+	}
+	g.following = true
 	ui.OnFrame(func(f ui.Frame) bool {
 		lag, v := g.at(f.Now)
 		g.lag.Set(float32(lag))
 		if !g.on || math.Abs(lag) < 0.5 && math.Abs(v) < 20 {
-			g.on = false
+			g.on, g.following = false, false
 			g.lag.Set(0)
 			return false
 		}

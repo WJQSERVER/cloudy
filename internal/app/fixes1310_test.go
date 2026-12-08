@@ -163,7 +163,6 @@ func TestCoversKeptOnDisk(t *testing.T) {
 // its own menu, the entry goes; 为你推荐 cannot be; an order saved before
 // an entry was added keeps it, where it comes by default.
 func TestSidebarAsChosen(t *testing.T) {
-	clear(paneAnims) // the panes' animated values are the package's, shared by tests' windows
 	a := newTestApp()
 	a.settings = defaultSettings()
 	tt := ui.NewTester(a.view, 1200, 800)

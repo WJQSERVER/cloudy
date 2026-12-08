@@ -133,7 +133,6 @@ func TestQueueRowLeaveFrames(t *testing.T) {
 // A song taken out of the listener's playlist leaves its row where it
 // was, the songs after it closing up; the list sorted again simply shows.
 func TestPlaylistSongLeaves(t *testing.T) {
-	clear(paneAnims) // the panes' animated values are the package's, shared by tests' windows
 	removeFromPlaylist = func(int64, ...int64) error { return nil }
 	defer func() { removeFromPlaylist = netease.RemoveFromPlaylist }()
 	a := editTestApp()

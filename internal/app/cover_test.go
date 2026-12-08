@@ -19,6 +19,9 @@ func coverApp(t *testing.T) (*app, *ui.Tester, ui.Rect) {
 	a.pl.Next()
 	a.pl.SetLyrics(nil)
 	a.nowPlaying.Set(true)
+	// As the window does: the player's changes count a new song, which
+	// what shows it follows.
+	a.pl.Changed = a.redraw
 	tt := ui.NewTester(a.view, 860, 560)
 	// Without the tilt and the swing, which the CPU draws slowly in depth:
 	// the gestures do as they would.
