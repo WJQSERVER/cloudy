@@ -161,11 +161,6 @@ func (a *app) growK(key string, open bool, opening ui.Animation) float32 {
 		g.ready = false
 	}
 	g.shown, g.kseen = open, a.mk.frame
-	if open && !g.ready && !g.laid && a.motion == motionFull {
-		// Its first frame, which lays out what it holds, may be slow to
-		// build: it grows from the next.
-		return a.growHold(key)
-	}
 	target := b2f(open)
 	anim := growClose
 	if open {
@@ -247,39 +242,55 @@ func (a *app) growPane(s growSpec, fill func(body ui.Element)) (shape, body ui.E
 			full.H = max(s.guess, 40)
 		}
 	}
-	rect, radius := growRect(s, full, a.motion == motionLite)
-	// TODO(mygo 1.0): .Left(rect.X) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Top(rect.Y) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Size(rect.W) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(…), s.Height(…), or the style s.Dynamic(func() s.Attr {…})
-	shape = ui.Box().Key(s.key+"-glass").Style(style.Position(style.Absolute), style.Left(rect.X), style.Top(rect.Y), style.Width(rect.W), style.Height(rect.H), style.Overflow(style.Clip))
-	if s.k < 0.5 {
-		// Still over what opened it, it leaves it the pointer: a click
-		// on the button closes it, or mutes, rather than land on glass.
-		shape.PassThrough(true)
+	// What it grows from is read in bindings: the animation moves it frame by
+	// frame, and a view runs once.
+	an := g.kAnim
+	kNow := func() float32 {
+		if an != nil {
+			return an.Get()
+		}
+		return s.k
 	}
+	at := func() (ui.Rect, float32) {
+		sp := s
+		sp.k = kNow()
+		return growRect(sp, full, a.motion == motionLite)
+	}
+	shape = ui.Box().Key(s.key+"-glass").Style(
+		style.Position(style.Absolute),
+		style.Left(func() float32 { r, _ := at(); return r.X }),
+		style.Top(func() float32 { r, _ := at(); return r.Y }),
+		style.Width(func() float32 { r, _ := at(); return r.W }),
+		style.Height(func() float32 { r, _ := at(); return r.H }),
+		style.Overflow(style.Clip),
+	)
+	// Still over what opened it, it leaves the pointer: a click on the
+	// button closes it, or mutes, rather than land on glass.
+	shape.PassThrough(func() bool { return kNow() < 0.5 })
+	_, radius := at()
 	a.paneGrowing(shape, radius, s.onDark, min(full.W, full.H))
 	if a.motion == motionLite {
-		shape.Style(ui.LiveOpacity(clamp01(s.k)))
-	} else if f := smoothstep(0, 0.18, s.k); f < 1 {
+		shape.Style(ui.LiveOpacity(func() float32 { return clamp01(kNow()) }))
+	} else {
 		// Out of the hover of what opened it, rather than at once.
-		shape.Style(ui.LiveOpacity(f))
+		shape.Style(ui.LiveOpacity(func() float32 { return smoothstep(0, 0.18, kNow()) }))
 	}
 	shape.Children(func() {
-		shown := accountShown(s.k, s.open)
-		// TODO(mygo 1.0): .Left(full.X - rect.X) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Top(full.Y - rect.Y) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Width(full.W) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		body = ui.Column().Key(s.key+"-body").Style(style.Position(style.Absolute), style.Left(full.X-rect.X), style.Top(full.Y-rect.Y), style.Width(full.W))
+		shown := func() float32 { return accountShown(kNow(), s.open) }
+		body = ui.Column().Key(s.key+"-body").Style(
+			style.Position(style.Absolute),
+			style.Left(func() float32 { r, _ := at(); return full.X - r.X }),
+			style.Top(func() float32 { r, _ := at(); return full.Y - r.Y }),
+			style.Width(full.W),
+		)
 		if s.full.H > 0 && s.rest > full.H {
-			body.Style(style.Top(full.Y+full.H-s.rest-rect.Y), style.Height(s.rest), style.Justify(style.End))
+			body.Style(style.Top(func() float32 { r, _ := at(); return full.Y + full.H - s.rest - r.Y }), style.Height(s.rest), style.Justify(style.End))
 		} else if s.full.H > 0 {
 			body.Style(style.Height(full.H))
 		}
-		if shown < 1 {
-			body.Style(ui.LiveOpacity(shown))
-		}
-		if blur := (1 - shown) * 6; blur > 0.05 && a.motion == motionFull {
-			body.Blur(blur)
+		body.Style(ui.LiveOpacity(shown))
+		if a.motion == motionFull {
+			body.Blur(func() float64 { return float64((1 - shown()) * 6) })
 		}
 		fill(body)
 		if b := body.LayoutBounds(); b.H > 0 {
@@ -295,10 +306,12 @@ func (a *app) growPane(s growSpec, fill func(body ui.Element)) (shape, body ui.E
 		if !s.open {
 			// Going, it takes the presses that would reach its rows,
 			// and only those: what opened it, under it, takes its own.
-			// TODO(mygo 1.0): .Left(full.X - rect.X) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Top(full.Y - rect.Y) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Size(full.W) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(…), s.Height(…), or the style s.Dynamic(func() s.Attr {…})
-			ui.Box().Key(s.key+"-going").Style(style.Position(style.Absolute), style.Left(full.X-rect.X), style.Top(full.Y-rect.Y), style.Width(full.W), style.Height(full.H))
+			ui.Box().Key(s.key+"-going").Style(
+				style.Position(style.Absolute),
+				style.Left(func() float32 { r, _ := at(); return full.X - r.X }),
+				style.Top(func() float32 { r, _ := at(); return full.Y - r.Y }),
+				style.Width(full.W), style.Height(full.H),
+			)
 		}
 	})
 	return shape, body
