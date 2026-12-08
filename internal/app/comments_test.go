@@ -98,13 +98,21 @@ func TestLikeComment(t *testing.T) {
 	likeComment = func(thread string, id int64, like bool) error { calls <- call{thread, id, like}; return nil }
 	defer func() { likeComment = netease.LikeComment }()
 	a, tt, _ := coverApp(t)
-	// The first page's load lands before the fixture is put in.
+	// The first page's load lands before the fixture is put in: waited
+	// for, as it comes from a goroutine.
 	tt.Frame()
+	for range 40 {
+		tt.Advance(100 * time.Millisecond)
+		tt.Frame()
+		if !a.comments.loading {
+			break
+		}
+	}
 	tt.Advance(time.Second)
 	tt.Frame()
 	a.profile = &netease.Profile{UserID: 1}
 	cm := netease.Comment{ID: 9, Content: "好听", LikedCount: 41}
-	a.comments = commentState{track: 2, thread: "R_SO_4_2", loaded: true, total: 1, hot: []netease.Comment{cm}, latest: []netease.Comment{cm}}
+	a.comments = commentState{gen: a.comments.gen + 1, track: 2, thread: "R_SO_4_2", loaded: true, total: 1, hot: []netease.Comment{cm}, latest: []netease.Comment{cm}}
 	a.npComments = true
 	tt = coverAgain(a, 860, 560)
 	tt.Frame()

@@ -21,6 +21,7 @@ var (
 // Playing shows, or those of what a page is about (ui_social.go): the hot
 // ones, and the latest, loaded a page at a time as they scroll.
 type commentState struct {
+	gen     int             // counts a fresh state: answers to the old one are dropped
 	rev     *ui.Signal[int] // counts the comments' changes, which their pane follows
 	track   int64           // the song, for Now Playing's
 	thread  string          // whose comments they are, as NetEase names it
@@ -78,6 +79,7 @@ const commentPage = 30
 func (a *app) commentsFor(tr *netease.Track) *commentState {
 	cs := &a.comments
 	if cs.track != tr.ID {
+		println("CMRESET", cs.track, tr.ID)
 		// The revision stays: what follows the comments runs again for
 		// the new song's, which start empty.
 		rev := cs.rev
@@ -92,12 +94,12 @@ func (a *app) loadComments(cs *commentState) {
 	if cs.loading {
 		return
 	}
-	thread, offset := cs.thread, len(cs.latest)
+	thread, offset, gen := cs.thread, len(cs.latest), cs.gen
 	cs.loading, cs.err = true, ""
 	go func() {
 		page, err := threadComments(thread, offset, commentPage)
 		a.post(func() {
-			if cs.thread != thread {
+			if cs.thread != thread || cs.gen != gen {
 				return
 			}
 			defer cs.moved()
