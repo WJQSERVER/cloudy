@@ -415,6 +415,7 @@ func (a *app) trackChanged() {
 	if tr := a.pl.Current(); tr != nil {
 		id = tr.ID
 	}
+	println("TRACKCHK", a.trackID, id)
 	if a.trackRev != nil && id != a.trackID {
 		a.trackID = id
 		a.trackRev.Set(a.trackRev.Get() + 1)
