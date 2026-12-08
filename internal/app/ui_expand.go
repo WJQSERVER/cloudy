@@ -348,6 +348,9 @@ func (a *app) dialog(key string, dim float32, open *ui.Signal[bool], fn func(pan
 // opened from a control (growFrom with its key) flies out of it, its glass
 // growing as it goes, and back into it as it closes.
 func (a *app) dialogProgress(key string, dim float32, open *ui.Signal[bool], fn func(panel ui.Element, progress float32, dismissed bool)) bool {
+	if open == nil {
+		return false // no state to open it with: it cannot be open
+	}
 	from, fromR, fly := a.growSource(key, open.Get())
 	fly = fly && a.motion == motionFull
 	var k float32

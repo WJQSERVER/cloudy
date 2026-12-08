@@ -374,6 +374,10 @@ func (a *app) uploadQueueDialog() {
 // queueDialog is a queue's window, following the queue while it shows.
 func (a *app) queueDialog(q *queueWindow, entries func() []queueEntry, spec queueSpec) {
 	c := ui.Current()
+	if q.open == nil {
+		// Made with the window, which may not have opened yet.
+		q.open = ui.NewSignal(false)
+	}
 	open, listed, sel := q.openSignal(), q.entries(), q.selection()
 	ui.Show(open.Get, func() {
 		// The queue is read frame by frame while the window shows: its rows,

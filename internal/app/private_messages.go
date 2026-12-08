@@ -84,13 +84,18 @@ type privateMessagesState struct {
 
 func (a *app) resetPrivateMessages() {
 	a.closePrivateMessages()
-	a.dm = privateMessagesState{listScroll: ui.NewScrollState()}
+	// The open signal is the view's, and outlives the data reset.
+	open := a.dm.open
+	if open == nil {
+		open = ui.NewSignal(false)
+	}
+	a.dm = privateMessagesState{listScroll: ui.NewScrollState(), open: open}
 }
 
 func (a *app) closePrivateMessages() {
 	d := &a.dm
 	d.presentation = privatePresentation{}
-	if !d.open.Get() {
+	if d.open == nil || !d.open.Get() {
 		return
 	}
 	d.open.Set(false)

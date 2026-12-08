@@ -518,6 +518,7 @@ func Run() error {
 		lyricScroll:  ui.NewScrollState(),
 		radar:        radarState{open: ui.NewSignal(false)},
 		accountOpen:  ui.NewSignal(false),
+		dm:           privateMessagesState{open: ui.NewSignal(false), listScroll: ui.NewScrollState()},
 		plView:       newPlView(),
 		route:        ui.NewSignal(route{}),
 		toast:        ui.NewSignal(""),
