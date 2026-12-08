@@ -223,6 +223,7 @@ type app struct {
 	recognized      recognizedSongs
 
 	nowPlaying  *ui.Signal[bool] // whether Now Playing covers the app
+	npAnim      *ui.Animated     // how far Now Playing opened, as it animates
 	npFull      bool             // Now Playing taking the whole screen
 	fullHintAt  time.Time        // when the bubble telling of F11 first showed in this run
 	sysAccent   string           // the desktop's accent as #RRGGBB, "" where it has none

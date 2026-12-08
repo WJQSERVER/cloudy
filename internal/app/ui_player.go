@@ -603,7 +603,12 @@ func (a *app) transportRow(color, dim, on style.Color, size float32, noMode bool
 		})
 		// TODO(mygo 1.0): playButton no longer takes a context: give the key to the element it makes with .Key
 		play := playButton(pl.Playing(), size*1.25, color)
-		a.playSpot = play.LayoutBounds()
+		playSize := play.Size()
+		ui.Watch(func() ui.Size { return playSize.Get() }, func(sz, _ ui.Size) {
+			if sz.Width > 0 {
+				a.playSpot = play.Bounds()
+			}
+		})
 		if a.playFlies != nil {
 			a.playFlies(play)
 		}
@@ -797,7 +802,12 @@ func (a *app) playerBarNow(c *ui.Context, foreground float32) {
 				art.OnClick(func() {
 					a.nowPlaying.Set(true)
 				})
-				a.barSpot.cover = art.LayoutBounds()
+				artSize := art.Size()
+				ui.Watch(func() ui.Size { return artSize.Get() }, func(sz, _ ui.Size) {
+					if sz.Width > 0 {
+						a.barSpot.cover = art.Bounds()
+					}
+				})
 				a.lifted(art)
 				art.Children(func() {
 					// Another song's comes in over the last one's.
@@ -823,7 +833,12 @@ func (a *app) playerBarNow(c *ui.Context, foreground float32) {
 					line, title := a.marqueeLine("bar-title", tr.Name, 13.5, 600, 0)
 					line.Label("播放栏歌名").Tooltip(tr.Name).
 						Style(appear(motionPane, false, &motion{Y: 10}, &motion{Y: -10})...)
-					a.barSpot.title = title.LayoutBounds()
+					titleSize := title.Size()
+					ui.Watch(func() ui.Size { return titleSize.Get() }, func(sz, _ ui.Size) {
+						if sz.Width > 0 {
+							a.barSpot.title = title.Bounds()
+						}
+					})
 					if a.npTitleFlying() {
 						title.Style(ui.LiveOpacity(float32(0)))
 					}
@@ -883,7 +898,12 @@ func (a *app) playerBarNow(c *ui.Context, foreground float32) {
 				}).Style(style.FontSize(10.5), style.FontFeatures("tnum"), style.TextColor(faint), style.Width(34), style.TextAlign(style.End))
 				// TODO(mygo 1.0): scrubber no longer takes a context: give the key to the element it makes with .Key
 				scrub := a.scrubber(&a.barScrub, track, p.text.Alpha(0.75), 14, p.accent).Style(style.Grow(1))
-				a.barSpot.scrub = scrub.LayoutBounds()
+				scrubSize := scrub.Size()
+				ui.Watch(func() ui.Size { return scrubSize.Get() }, func(sz, _ ui.Size) {
+					if sz.Width > 0 {
+						a.barSpot.scrub = scrub.Bounds()
+					}
+				})
 				a.barSpot.radius, a.barSpot.track, a.barSpot.fill, a.barSpot.smoke = cover, track, p.text.Alpha(0.75), p.accent
 				a.lifted(scrub)
 				// TODO(mygo 1.0): .TextColor(faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})

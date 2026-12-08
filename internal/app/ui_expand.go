@@ -206,6 +206,15 @@ func (a *app) flyScrub(r ui.Rect, track, fill, smoke style.Color, k, shown float
 		smoking = 1
 	}
 	ui.Box().Key("fly-scrub").Style(style.Position(style.Absolute), style.Left(r.X), style.Top(r.Y), style.Width(r.W), style.Height(r.H), style.Opacity(shown)).Draw(func(p *ui.Painter, b ui.Rect) {
+		// Where the flight is now, not as the view was made: it paints
+		// each frame of it.
+		live := k
+		if a.npAnim != nil {
+			live = a.npAnim.Get()
+		}
+		if a.npAnim != nil && !a.npAnim.Settled() {
+			p.AnimationFrame()
+		}
 		const thick = 4
 		y := b.Y + (b.H-thick)/2
 		head, cy := b.X+b.W*at, b.Y+b.H/2
@@ -219,7 +228,7 @@ func (a *app) flyScrub(r ui.Rect, track, fill, smoke style.Color, k, shown float
 			if in < 1 {
 				p.AnimationFrame()
 			}
-			in *= flyChorusIn(k, 0.34*in) // drawChorus washes at 0.34 of in
+			in *= flyChorusIn(live, 0.34*in) // drawChorus washes at 0.34 of in
 			for _, ch := range choruses {
 				if x0, x1, ok := chorusSpan(ch, b.X, b.W, dur); ok {
 					drawChorus(p, x0, x1, y, thick, chorusColor(fill, smoke), in, 0)

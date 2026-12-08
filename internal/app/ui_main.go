@@ -15,6 +15,11 @@ import (
 const sidebarWidth = 232
 
 func (a *app) view() {
+	// Kept of the window itself, not of a part made again: Now Playing's
+	// opening goes on across the parts remade as it changes.
+	if a.npAnim == nil {
+		a.npAnim = ui.NewAnimated(0, npOpening)
+	}
 	// Now Playing opening or closing changes the whole window: made again
 	// as it does.
 	ui.DynamicOn(a.nowPlaying.Get, func(bool) { a.viewNow() })

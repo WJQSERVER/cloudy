@@ -73,9 +73,11 @@ func (a *app) npProgress(root ui.Element, open bool) float32 {
 	if a.motion == motionOff || a.pl.Current() == nil {
 		return to
 	}
-	// Read once, as the view runs once: the elements of the layer take the
-	// animation as their transitions.
-	return clamp01(ui.AnimateTo(func() float32 { return to }, move).Get())
+	// One animation, kept on the app, which the field follows as it runs:
+	// the elements of the layer take it as their transitions.
+	a.npAnim.Animate(to, move)
+	ui.Watch(a.npAnim.Get, func(v, _ float32) { a.npK = v })
+	return clamp01(a.npAnim.Get())
 }
 
 // nowPlayingLayer holds Now Playing over the whole window, growing out of
@@ -141,8 +143,15 @@ func (a *app) nowPlayingLayerNow(open, settled bool) {
 		full.Children(func() {
 			a.nowPlayingView()
 			// Over the view, not in it: they don't fade with it, for what they
-			// take over from in the bar has left.
-			a.flights(a.pl.Current(), k)
+			// take over from in the bar has left. Made again at each step of
+			// the flight, which is drawn from where it is.
+			if a.npAnim != nil {
+				ui.DynamicOn(func() int { return int(a.npAnim.Get() * 240) }, func(int) {
+					a.flights(a.pl.Current(), a.npAnim.Get())
+				})
+			} else {
+				a.flights(a.pl.Current(), k)
+			}
 		})
 	})
 }
@@ -608,7 +617,12 @@ func (a *app) npInfo(tr *netease.Track, titleSize float32) {
 		a.radioChip(r)
 	}
 	_, title := a.marqueeLine("np-title", tr.Name, titleSize, 700, -0.3)
-	a.npSpot.title = title.LayoutBounds()
+	titleSz := title.Size()
+	ui.Watch(func() ui.Size { return titleSz.Get() }, func(sz, _ ui.Size) {
+		if sz.Width > 0 {
+			a.npSpot.title = title.Bounds()
+		}
+	})
 	// Match fly-title's grayscale glyph coverage so landing on Windows
 	// does not snap from grayscale AA to ClearType RGB subpixel fringes
 	// after the opening motion finishes.
@@ -647,7 +661,12 @@ func (a *app) npControls(tr *netease.Track, accent style.Color, calm float32) ui
 	pl := a.pl
 	var volume ui.Element
 	scrub := a.scrubber(&a.npScrub, white.Alpha(0.18), white.Alpha(0.9), 16, accent.Mix(white, 0.35))
-	a.npSpot.scrub = scrub.LayoutBounds()
+	scrubSz := scrub.Size()
+	ui.Watch(func() ui.Size { return scrubSz.Get() }, func(sz, _ ui.Size) {
+		if sz.Width > 0 {
+			a.npSpot.scrub = scrub.Bounds()
+		}
+	})
 	a.flown(scrub)
 	// As tall with the quality's badge as without it: the badge goes
 	// while the next song loads, and the column would move with it.
