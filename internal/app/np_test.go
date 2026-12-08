@@ -148,6 +148,8 @@ func TestQueueStaysAsATrackIsPlayed(t *testing.T) {
 	a.npPane = paneQueue
 	tt := ui.NewTester(a.view, 1200, 800)
 	tt.Frame()
+	// Now Playing opens over half a second: its clip is whole once it has.
+	tt.Advance(time.Second)
 	tt.Frame()
 	if err := tt.Click("歌05"); err != nil {
 		t.Fatal(err)
