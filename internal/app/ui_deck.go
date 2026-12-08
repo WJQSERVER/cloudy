@@ -160,6 +160,7 @@ func (a *app) deckNext(order []deckPage) {
 	if len(order) < 2 || d.flipping {
 		return
 	}
+	println("DECKNEXT", order[0], order[1])
 	d.leaving, d.flipping = order[0], true
 	d.stripCool = true
 	d.front, d.lift, d.pulling = order[1], 0, false
@@ -218,7 +219,7 @@ func (a *app) deckGrip(g ui.Element, pg deckPage) {
 		if d.pulling {
 			d.let = true
 			if d.lift > 0.4 || (d.pullSpeed > 1.5 && d.lift > 0.04) {
-				d.flipNow = true
+				a.deckNext(a.deckOrder(a.deckPages()))
 			}
 		}
 		d.pressed, d.pulling, d.pullSpeed = false, false, 0
@@ -238,8 +239,8 @@ func (a *app) deckGrip(g ui.Element, pg deckPage) {
 		}
 	})
 	g.Draggable(offset, ui.DraggableOptions{Axis: s.Vertical, Dragging: dragging})
-	g.OnShortcut(0, ui.KeyDown, func() { d.flipNow = true })
-	g.OnShortcut(0, ui.KeyUp, func() { d.backNow = true })
+	g.OnShortcut(0, ui.KeyDown, func() { a.deckNext(a.deckOrder(a.deckPages())) })
+	g.OnShortcut(0, ui.KeyUp, func() { a.deckBack(a.deckOrder(a.deckPages())) })
 }
 
 // deckFlat reports whether the page pg lies flat, as its card's shadow
@@ -464,7 +465,7 @@ func (a *app) homeDeck(now time.Time) {
 				}
 			})
 			strip.OnClick(func() {
-				d.flipNow = true
+				a.deckNext(a.deckOrder(a.deckPages()))
 			})
 			at := slices.Index(pages, order[0]) + 1
 			strip.Children(func() {

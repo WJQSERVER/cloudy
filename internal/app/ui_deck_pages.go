@@ -461,11 +461,15 @@ func (a *app) deckTabs(pages []deckPage) {
 					}
 				})
 			})
-			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 			tab.OnClick(func() {
 				if !(pg == d.front && !d.flipping) {
 					d.target, d.targeting = pg, true
 					a.deckLearned()
+					// Taken now: the view runs once, so the page can't come
+					// to it on a later frame.
+					if !d.flipping && d.front != d.target {
+						a.deckNext(a.deckOrder(a.deckPages()))
+					}
 				}
 			})
 		}
