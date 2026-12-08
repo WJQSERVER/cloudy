@@ -166,7 +166,15 @@ func TestCoverDownloadMenus(t *testing.T) {
 			a, tt := coverMenuApp(tc.now)
 			var err error
 			if tc.right {
-				err = tt.RightClick(tc.label)
+				// The app's own menu opens on the press: the Tester knows
+				// only the framework's menus.
+				r, ok := tt.Find(tc.label)
+				if !ok {
+					t.Fatalf("no %s", tc.label)
+				}
+				at := ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2}
+				tt.PressButton(at, 1, 1)
+				tt.ReleaseButton(at, 1)
 			} else {
 				err = tt.Click(tc.label)
 			}
