@@ -392,6 +392,8 @@ func (a *app) homeDeck(now time.Time) {
 				s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(deckTabW), s.Height(dailyHeight),
 				s.Y(func() float32 { return float32(depth)*deckPeek - deckPeek*under.Get() }),
 			)
+			// Under the front page: its rows show, but take nothing.
+			sheet.IgnoreInput(true)
 			if d.arrives && pg == d.arriving {
 				sheet.Style(
 					s.Opacity(func() float32 { return backIn.Get() }),
