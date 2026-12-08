@@ -470,6 +470,10 @@ func (a *app) initSignals() {
 	} {
 		mk(p)
 	}
+	// The queue popover's, read before its button is made too.
+	if a.more.queue.open == nil {
+		a.more.queue.open = ui.NewSignal(false)
+	}
 }
 
 func (a *app) redraw() {
