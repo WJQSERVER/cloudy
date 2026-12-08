@@ -112,6 +112,8 @@ func TestCoverSlidesWithTheSong(t *testing.T) {
 		dir  float32
 	}{{"next", a.pl.Next, 3, 1}, {"prev", a.pl.Prev, 2, -1}} {
 		step.play()
+		// As the player's post does in the window: the app is told.
+		a.redraw()
 		tt.Frame()
 		tt.Advance(60 * time.Millisecond)
 		tt.Frame()

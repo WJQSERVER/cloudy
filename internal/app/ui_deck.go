@@ -77,8 +77,9 @@ type deckState struct {
 
 	// The page a bookmark asked for, the pages before it flipping by in
 	// turn; and whether the listener edits what the calendar holds.
-	target             deckPage
-	targeting, editing bool
+	target    deckPage
+	targeting bool
+	editing   *ui.Signal[bool] // the manager of the pages shows
 }
 
 // The calendar's measures.

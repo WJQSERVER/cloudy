@@ -397,31 +397,20 @@ func (a *app) dialogProgressAt(key string, dim float32, open bool, openSig *ui.S
 			}
 			return style.RGBA(0, 0, 0, dim*clamp01(kk))
 		}))
-		// Made again at each step of the opening, as each frame was
-		// before 1.0: what it holds moves with the animation.
-		ui.DynamicOn(func() int {
-			if kAnim == nil {
-				return 0
+		// The look follows the growth's animated value in its bindings:
+		// opacity, scale and the backdrop's shade.
+		a.dialogScaling = k < 1 && a.motion == motionFull || fly && (k < 0.999 || k > 1.001)
+		a.dialogFlying, a.dialogFlyK = fly, k
+		fn(panel, clamp01(k), !shown.Peek())
+		a.dialogScaling, a.dialogFlying = false, false
+		if fly {
+			if panel.LayoutBounds().W > 0 {
+				a.growKeep(key).laid = true
 			}
-			return int(clamp01(kAnim.Get()) * 90)
-		}, func(int) {
-			kk := k
-			if kAnim != nil {
-				kk = kAnim.Peek()
-			}
-			a.dialogScaling = kk < 1 && a.motion == motionFull || fly && (kk < 0.999 || kk > 1.001)
-			a.dialogFlying, a.dialogFlyK = fly, kk
-			fn(panel, clamp01(kk), !shown.Peek())
-			a.dialogScaling, a.dialogFlying = false, false
-			if fly {
-				if panel.LayoutBounds().W > 0 {
-					a.growKeep(key).laid = true
-				}
-				flyPanel(panel, from, fromR, kk, open)
-			} else {
-				a.stylePaneProgress(panel, kk, nil)
-			}
-		})
+			flyPanel(panel, from, fromR, k, open)
+		} else {
+			a.stylePaneProgress(panel, k, kAnim)
+		}
 	})
 
 	return true

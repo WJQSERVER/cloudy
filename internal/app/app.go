@@ -472,6 +472,9 @@ func (a *app) initSignals() {
 			*p = ui.NewSignal(false)
 		}
 	}
+	if a.deck.editing == nil {
+		a.deck.editing = ui.NewSignal(false)
+	}
 	for _, p := range []**ui.Signal[bool]{
 		&a.settingsView.open, &a.settingsView.confirmGlass, &a.settingsView.fontPick.open,
 		&a.signingOut, &a.login.open, &a.dm.open, &a.songRecognition.open,

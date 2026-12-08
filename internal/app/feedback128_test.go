@@ -155,12 +155,17 @@ func TestHotCommentsSettings(t *testing.T) {
 	tt.Advance(time.Second)
 	toggle := func(label string) {
 		t.Helper()
-		title, ok1 := tt.Find(label)
-		pane, ok3 := tt.Find("歌词设置项")
-		if !ok1 || !ok3 {
-			t.Fatalf("no %s control: %v %v", label, ok1, ok3)
+		if _, ok := tt.Find(label); !ok {
+			t.Fatalf("no %s control", label)
 		}
-		tt.ClickAt(ui.Point{X: pane.X + pane.W - 30 - 14 - 22, Y: title.Y + title.H/2})
+		if _, ok := tt.Find("歌词设置项"); !ok {
+			t.Fatal("no lyrics settings")
+		}
+		// The switch is the element taking the click of that name; its text
+		// takes none.
+		if err := tt.Click(label); err != nil {
+			t.Fatal(err)
+		}
 		tt.Advance(time.Second)
 	}
 	if !tt.HasText("热评模式") || tt.HasText("仅在间奏时显示热评") {
@@ -517,7 +522,7 @@ func TestCalendarBookmarks(t *testing.T) {
 	}
 
 	// The settings name what it holds; their drawer changes it too.
-	a.deck.editing = false
+	a.deck.editing.Set(false)
 	a.openSettings()
 	a.settingsView.query = "台历"
 	tt.Frame()

@@ -253,18 +253,18 @@ func TestMinePageSearches(t *testing.T) {
 	a.route.Set(route{page: pageUser, id: 1})
 	tt := ui.NewTester(a.view, 1280, 820)
 	tt.Frame()
-	a.mineView.query = "gam"
+	a.mineView.queryText().Set("gam")
 	tt.Frame()
 	if tt.HasText("创建的歌单") || tt.HasText("订阅的播客") || !tt.HasText("收藏的专辑") || !tt.HasText("关注的歌手") {
 		t.Errorf("searching gam shows %v", tt.Texts())
 	}
-	a.mineView.query = "歌单 1"
+	a.mineView.queryText().Set("歌单 1")
 	tt.Frame()
 	// 歌单 1 is the liked songs: 歌单 10 to 14 are found, past the first row.
 	if !tt.HasText("歌单 14") || tt.HasText("展开全部 5") {
 		t.Errorf("searching 歌单 1 shows %v", tt.Texts())
 	}
-	a.mineView.query = "nothing"
+	a.mineView.queryText().Set("nothing")
 	tt.Frame()
 	if !tt.HasText("没有找到包含「nothing」的歌单、专辑、歌手或播客") {
 		t.Errorf("searching what is not there shows %v", tt.Texts())
@@ -305,7 +305,8 @@ func TestMinePageFrames(t *testing.T) {
 		save("mine-open-"+appearance, tt)
 		a.mineView.query = "a"
 		save("mine-search-"+appearance, tt)
-		a.mineView.only, a.mineView.query = onlyAlbums, "gam"
+		a.mineView.onlyKind().Set(onlyAlbums)
+		a.mineView.queryText().Set("gam")
 		save("mine-only-albums-"+appearance, tt)
 	}
 }
@@ -324,12 +325,14 @@ func TestMinePageNarrows(t *testing.T) {
 	if a.mineView.only != onlyPlaylists || !tt.HasText("歌单 14") || tt.HasText("展开全部 14") || tt.HasText("收藏的专辑") {
 		t.Fatalf("narrowed to playlists, the page shows %v", tt.Texts())
 	}
-	a.mineView.only, a.mineView.query = onlyAlbums, "gam"
+	a.mineView.onlyKind().Set(onlyAlbums)
+	a.mineView.queryText().Set("gam")
 	tt.Frame()
 	if !tt.HasText("收藏的专辑") || tt.HasText("关注的歌手") || len(filterAlbums(a.sortedAlbums(), mineQuery(a.mineView.query))) != 1 {
 		t.Errorf("narrowed to albums, gam shows %v", tt.Texts())
 	}
-	a.mineView.only, a.mineView.query = onlyArtists, "zebra"
+	a.mineView.onlyKind().Set(onlyArtists)
+	a.mineView.queryText().Set("zebra")
 	tt.Frame()
 	if !tt.HasText("没有找到包含「zebra」的歌手") {
 		t.Errorf("narrowed to artists, zebra shows %v", tt.Texts())

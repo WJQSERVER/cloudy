@@ -22,13 +22,15 @@ import (
 // mineView is the search on the listener's page and the kinds opened on
 // it, kept while it is away.
 type mineView struct {
-	query       string
-	querySig    *ui.Signal[string] // the search field's text, for the view to follow
-	box         ui.Element
-	open        map[string]bool // by the key of the kind
-	locateSaved bool            // reveal the saved playlist section once
+	query    string
+	querySig *ui.Signal[string] // the search field's text, for the view to follow
+	box      ui.Element
+	open     map[string]bool // by the key of the kind
+	// locateSaved reveals the saved playlist section once.
+	locateSaved bool
 	// only is the kind the page is narrowed to, of mineFilters: 0 for all.
-	only int
+	only    int
+	onlySig *ui.Signal[int] // the kind chosen, which the view follows
 }
 
 // queryText is the search field's text as a signal, the field following it;
@@ -39,6 +41,16 @@ func (v *mineView) queryText() *ui.Signal[string] {
 		ui.Watch(v.querySig.Get, func(q, _ string) { v.query = q })
 	}
 	return v.querySig
+}
+
+// onlyKind is the kind the page is narrowed to, as a signal the view
+// follows; only keeps it too, for what reads it outside the view.
+func (v *mineView) onlyKind() *ui.Signal[int] {
+	if v.onlySig == nil {
+		v.onlySig = ui.NewSignal(v.only)
+		ui.Watch(v.onlySig.Get, func(k, _ int) { v.only = k })
+	}
+	return v.onlySig
 }
 
 // mineFilters are the kinds the page may be narrowed to, the podcasts
@@ -53,8 +65,11 @@ const (
 )
 
 // shown reports whether the page shows kind, as it is narrowed.
-func (v *mineView) shown(kind string) bool {
-	switch v.only {
+func (v *mineView) shown(kind string) bool { return v.shownAt(v.only, kind) }
+
+// shownAt reports whether the page narrowed to only shows kind.
+func (v *mineView) shownAt(only int, kind string) bool {
+	switch only {
 	case onlyPlaylists:
 		return kind == mineMade || kind == mineSaved
 	case onlyAlbums:
@@ -114,6 +129,7 @@ func (a *app) openMine(kind string) {
 	if v.querySig != nil {
 		v.querySig.Set("")
 	}
+	v.onlyKind().Set(mineOnly(kind))
 	v.locateSaved = kind == mineSaved
 	r := route{page: pageUser, id: a.profile.UserID}
 	if a.route.Get() == r && !v.locateSaved {
@@ -265,9 +281,7 @@ func (a *app) mineSearch() {
 	ui.Row().Style(style.Align(style.Center), style.Gap(14), style.Margin(28, 0, 0, 0)).Children(func() {
 		a.mineField()
 		// TODO(mygo 1.0): segmented no longer takes a context: give the key to the element it makes with .Key
-		if a.segmented(&v.only, mineFilters...) {
-			v.box.Focus()
-		}
+		a.segmentedSig(v.onlyKind(), mineFilters, func(int) { v.box.Focus() })
 	})
 }
 
@@ -284,7 +298,7 @@ func (a *app) mineField() {
 			}
 			return style.Of(style.Background(p.hover), style.BorderWidth(1), style.BorderColor(p.hairline))
 		}))
-	hint := [...]string{"搜索歌单、专辑、歌手和播客", "搜索歌单名或创建者", "搜索专辑名或歌手名", "搜索歌手名"}[v.only]
+	hint := [...]string{"搜索歌单、专辑、歌手和播客", "搜索歌单名或创建者", "搜索专辑名或歌手名", "搜索歌手名"}[v.onlyKind().Get()]
 	field.Children(func() {
 		ui.Icon(iconSearch).Style(style.Width(13), style.Height(13), style.TextColor(p.muted))
 		ui.TextInputBase(query).
@@ -305,7 +319,7 @@ func (a *app) foldHead(kind, title string, n, perRow int, order func()) *ui.Sign
 	p := a.pal
 	v := &a.mineView
 	// Searched or narrowed to it, a kind shows all it has.
-	searching := mineQuery(v.query) != "" || v.only != onlyAll
+	searching := mineQuery(v.queryText().Peek()) != "" || v.onlyKind().Peek() != onlyAll
 	open := ui.NewSignal(searching || v.open[kind])
 	ui.Watch(open.Get, func(on, _ bool) {
 		if v.open == nil {
@@ -444,7 +458,18 @@ func (a *app) orderChip(label string, menu [][]menuAction) {
 func (a *app) minePage(d *userData) {
 	locateSaved := a.mineView.locateSaved
 	a.mineView.locateSaved = false
-	q := mineQuery(a.mineView.query)
+	// The signals, with what keeps the plain fields in step, are the
+	// page's, not of the part made again under it.
+	a.mineView.queryText()
+	a.mineView.onlyKind()
+	// Made again as the search or the kind chosen changes.
+	ui.Dynamic(func() { a.minePageNow(d, locateSaved) })
+}
+
+// minePageNow is the page as the search and the kind chosen are now.
+func (a *app) minePageNow(d *userData, locateSaved bool) {
+	q := mineQuery(a.mineView.queryText().Get())
+	only := a.mineView.onlyKind().Get()
 	a.mineSearch()
 	cardCols := a.columns(168)
 	cardGrid := func() ui.Element {
@@ -465,7 +490,7 @@ func (a *app) minePage(d *userData) {
 		made = d.playlists
 	}
 	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-	if made == nil && saved == nil && d.loading > 0 && a.mineView.shown(mineMade) {
+	if made == nil && saved == nil && d.loading > 0 && a.mineView.shownAt(only, mineMade) {
 		a.section("创建的歌单")
 		a.playlistCardsSkeleton(a.pageShimmer(), cardCols, 168, false)
 	} else {
@@ -476,7 +501,7 @@ func (a *app) minePage(d *userData) {
 				all, title = saved, "收藏的歌单"
 			}
 			lists := sortPlaylists(filterPlaylists(all, q), a.settings.PlaylistSort)
-			if !a.mineView.shown(kind) || !shows(len(lists)) || !mine && len(all) == 0 {
+			if !a.mineView.shownAt(only, kind) || !shows(len(lists)) || !mine && len(all) == 0 {
 				continue
 			}
 			group := ui.Column().Key(kind)
@@ -497,7 +522,7 @@ func (a *app) minePage(d *userData) {
 	}
 
 	albums := filterAlbums(a.sortedAlbums(), q)
-	if a.mineView.shown(mineAlbums) && len(a.myAlbums) > 0 && shows(len(albums)) {
+	if a.mineView.shownAt(only, mineAlbums) && len(a.myAlbums) > 0 && shows(len(albums)) {
 		open := a.foldHead(mineAlbums, "收藏的专辑", len(albums), cardCols, a.albumOrder)
 		a.foldGridBy(mineAlbums, open, len(albums), cardCols, 28, cardGrid, func(i int) {
 			al := &albums[i]
@@ -510,7 +535,7 @@ func (a *app) minePage(d *userData) {
 	}
 
 	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-	if d.artistsShown && a.mineView.shown(mineArtists) {
+	if d.artistsShown && a.mineView.shownAt(only, mineArtists) {
 		artists := filterArtists(d.artists, q)
 		if shows(len(artists)) {
 			cols := a.columns(132)
@@ -529,7 +554,7 @@ func (a *app) minePage(d *userData) {
 	}
 
 	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-	if d.podcastsShown && a.mineView.shown(minePodcasts) {
+	if d.podcastsShown && a.mineView.shownAt(only, minePodcasts) {
 		pods := filterPodcasts(d.podcasts, q)
 		if shows(len(pods)) {
 			cols := a.columns(340)
@@ -548,8 +573,8 @@ func (a *app) minePage(d *userData) {
 	}
 
 	if q != "" && found == 0 {
-		what := [...]string{"歌单、专辑、歌手或播客", "歌单", "专辑", "歌手"}[a.mineView.only]
-		a.empty(fmt.Sprintf("没有找到包含「%s」的%s", strings.TrimSpace(a.mineView.query), what))
+		what := [...]string{"歌单、专辑、歌手或播客", "歌单", "专辑", "歌手"}[only]
+		a.empty(fmt.Sprintf("没有找到包含「%s」的%s", strings.TrimSpace(a.mineView.queryText().Peek()), what))
 	}
 }
 

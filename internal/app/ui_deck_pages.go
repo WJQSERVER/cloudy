@@ -477,7 +477,7 @@ func (a *app) deckTabs(pages []deckPage) {
 		hovered := ui.NewSignal(false)
 		edit.OnHover(hovered.Set)
 		out := func() float32 {
-			if hovered.Get() || d.editing {
+			if hovered.Get() || d.editing.Get() {
 				return 3
 			}
 			return 0
@@ -488,7 +488,7 @@ func (a *app) deckTabs(pages []deckPage) {
 				mygostyle.Right(func() float32 { return 4 - out() }),
 				mygostyle.Width(deckTabW+dailyRadius-4), mygostyle.Radius(8),
 				mygostyle.Background(func() mygostyle.Color {
-					if hovered.Get() || d.editing {
+					if hovered.Get() || d.editing.Get() {
 						return a.pal.faint
 					}
 					return a.pal.faint.Alpha(0.6)
@@ -498,13 +498,13 @@ func (a *app) deckTabs(pages []deckPage) {
 				ui.Icon(iconSettings).Style(mygostyle.Width(12), mygostyle.Height(12), mygostyle.TextColor(a.pal.text))
 			})
 		})
-		// TODO(mygo 1.0): this handler changes d.editing, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+		// TODO(mygo 1.0): this handler changes d.editing.Get(), which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 		edit.OnClick(func() {
 			switch {
-			case d.editing:
-				d.editing = false
+			case d.editing.Get():
+				d.editing.Set(false)
 			case !a.growJustShut("deck-edit"):
-				d.editing = true
+				d.editing.Set(true)
 			}
 			// The pane is made again as it opens or closes.
 			d.moved()
@@ -847,9 +847,14 @@ func (a *app) deckSettings(k *settingsKit) {
 // are dragged to. It floats, as the queue does, rather than open a drawer
 // under the calendar that left the page empty to its left.
 func (a *app) deckEditPane(from ui.Element) {
+	// Made again as it opens or closes.
+	ui.DynamicOn(a.deck.editing.Get, func(editing bool) { a.deckEditPaneNow(from, editing) })
+}
+
+func (a *app) deckEditPaneNow(from ui.Element, editing bool) {
 	d := &a.deck
-	k := a.growK("deck-edit", d.editing, growOpen)
-	if !d.editing && k <= growGone {
+	k := a.growK("deck-edit", editing, growOpen)
+	if !editing && k <= growGone {
 		return
 	}
 	r := from.Bounds()
@@ -869,16 +874,16 @@ func (a *app) deckEditPane(from ui.Element) {
 	right := r.X + dailyRadius - 12
 	full := ui.Rect{X: right - w, Y: max(top+8, r.Y+r.H-h), W: w}
 	ui.Overlay(func() {
-		spec := growSpec{key: "deck-edit", k: k, open: d.editing, from: r, fromRadius: 8, full: full, guess: h, radius: 20}
+		spec := growSpec{key: "deck-edit", k: k, open: editing, from: r, fromRadius: 8, full: full, guess: h, radius: 20}
 		shape, _ := a.growPane(spec, func(panel ui.Element) {
 			panel.Style(mygostyle.Padding(10, 8, 12, 8)).Style(mygostyle.TextColor(ink.text)).Label("编辑台历")
 			panel.Children(func() {
 				ui.Row().Style(mygostyle.Padding(0, 10, 0, 10), mygostyle.Height(30), mygostyle.Align(mygostyle.Center)).Children(func() {
 					ui.Text("编辑台历").Style(mygostyle.FontSize(15), mygostyle.FontWeight(700), mygostyle.Grow(1))
-					// TODO(mygo 1.0): this handler changes d.editing, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+					// TODO(mygo 1.0): this handler changes editing, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 					// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
 					iconButton(iconX, 12, ink.muted, "关闭").Style(mygostyle.Width(26), mygostyle.Height(26)).OnClick(func() {
-						d.editing = false
+						editing = false
 						d.moved()
 					})
 				})
@@ -886,7 +891,7 @@ func (a *app) deckEditPane(from ui.Element) {
 			})
 		})
 		close := func() {
-			d.editing = false
+			editing = false
 			a.growShut("deck-edit")
 		}
 		shape.OnPressOutside(close)

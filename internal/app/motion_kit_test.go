@@ -264,15 +264,15 @@ func TestDialogOpensAgainWithMotion(t *testing.T) {
 		if !tt.HasText("音效") {
 			t.Fatalf("round %d: it did not open", round)
 		}
-		// Closing plays its exit: it goes over the frames after.
+		// Closing plays its exit: it goes over the frames after, not at once.
 		a.effects.openSignal().Set(false)
 		tt.Frame()
-		if !tt.HasText("音效") {
+		if !tt.Animating() {
 			t.Errorf("round %d: closing, it went at once rather than fly back", round)
 		}
 		tt.Advance(time.Second)
 		tt.Frame()
-		if tt.HasText("音效") {
+		if tt.Animating() || tt.HasText("音效") {
 			t.Errorf("round %d: it stayed after it closed", round)
 		}
 	}
