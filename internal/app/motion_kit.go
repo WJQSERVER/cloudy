@@ -66,7 +66,10 @@ type growKeep struct {
 	full   ui.Rect // where a panel the framework places was, open (growInside)
 	ghost  uint64  // the view that last built it going (growGhost)
 	// kAnim is how far the pane grew, animated; what shows it binds to it.
+	// It is made again each build, from where it was last read: one kept
+	// would belong to a part of the view that goes, and stop moving.
 	kAnim *ui.Animated
+	kLast float32
 	// The height shown of a pane that eases its height (growSpec.easeH):
 	// from easeFrom to easeTo since easeAt.
 	easeFrom, easeTo float32
@@ -174,11 +177,8 @@ func (a *app) growK(key string, open bool, opening ui.Animation) float32 {
 	}
 	// The pane's growth is one animated value, kept for the pane's life:
 	// what shows it reads it in a binding.
-	if g.kAnim == nil {
-		g.kAnim = ui.NewAnimated(target, anim)
-	} else {
-		g.kAnim.Animate(target, anim)
-	}
+	g.kAnim = ui.NewAnimated(g.kLast, anim)
+	g.kAnim.Animate(target, anim)
 	return g.kAnim.Peek()
 }
 
@@ -254,6 +254,7 @@ func (a *app) growPane(s growSpec, fill func(body ui.Element)) (shape, body ui.E
 	at := func() (ui.Rect, float32) {
 		sp := s
 		sp.k = kNow()
+		g.kLast = sp.k
 		return growRect(sp, full, a.motion == motionLite)
 	}
 	shape = ui.Box().Key(s.key+"-glass").Style(
