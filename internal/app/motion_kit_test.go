@@ -376,8 +376,10 @@ func TestSelectLensLandsWithTheHighlight(t *testing.T) {
 	if a.mk.lens == 0 {
 		t.Error("on its way to the option under the pointer, the highlight is no lens")
 	}
-	a.mk.lens = 0
 	tt.Advance(time.Second)
+	tt.Frame()
+	// Let it land, then look at a frame at rest.
+	a.mk.lens = 0
 	tt.Frame()
 	if a.mk.lens != 0 {
 		t.Error("landed, the highlight is still a lens")
