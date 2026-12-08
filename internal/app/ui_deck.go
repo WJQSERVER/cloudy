@@ -266,6 +266,9 @@ func (a *app) deckFlat(pg deckPage) bool {
 // homeDeck is the calendar at the head of the home page.
 func (a *app) homeDeck(now time.Time) {
 	c := ui.Current()
+	if a.deck.editing == nil {
+		a.deck.editing = ui.NewSignal(false)
+	}
 	pages := a.deckPages()
 	if len(pages) == 0 {
 		return

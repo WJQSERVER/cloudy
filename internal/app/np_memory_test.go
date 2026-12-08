@@ -52,6 +52,9 @@ func TestNowPlayingSettleSurvivesRedraw(t *testing.T) {
 		// Made again as the animation moves, as the window is where it
 		// shows: the settle is read from the frame that reaches it.
 		ui.Dynamic(func() {
+			if a.npAnim == nil {
+				a.npAnim = ui.NewAnimated(0, npOpening)
+			}
 			a.npAnim.Get()
 			open, settled := a.npState()
 			closed = !open && settled

@@ -45,6 +45,10 @@ func (a *app) npState() (open, settled bool) {
 	now := c.Now()
 	if open != a.npOpen {
 		a.npOpen, a.npChangedAt = open, now
+		// Settled once the transition's time is up, by a timer of its own:
+		// a redraw in between does not lose it.
+		a.npSettled.Set(false)
+		c.After(npSettle, func() { a.npSettled.Set(true) })
 		// The window buttons light over its dark backdrop, and as the
 		// theme over the pages (Windows).
 		if a.win != nil {
@@ -55,13 +59,7 @@ func (a *app) npState() (open, settled bool) {
 			a.win.SetWindowButtonsTheme(buttons)
 		}
 	}
-	remaining := npSettle - now.Sub(a.npChangedAt)
-	if remaining > 0 {
-		// Each build must ask again. Another redraw during the transition
-		// can replace the previous timer before the backdrop is released.
-		c.After(remaining, a.redraw)
-	}
-	return open, remaining <= 0
+	return open, a.npSettled.Get()
 }
 
 // npProgress is shared by the playback view and the page beneath it, so
