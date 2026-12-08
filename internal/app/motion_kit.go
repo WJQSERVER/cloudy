@@ -70,6 +70,7 @@ type growKeep struct {
 	// would belong to a part of the view that goes, and stop moving.
 	kAnim *ui.Animated
 	kLast float32
+	kWas  bool // it was open in the last build, as the value goes from where it was
 	// The height shown of a pane that eases its height (growSpec.easeH):
 	// from easeFrom to easeTo since easeAt.
 	easeFrom, easeTo float32
@@ -181,10 +182,11 @@ func (a *app) growK(key string, open bool, opening ui.Animation) float32 {
 	}
 	// The pane's growth is one animated value, kept for the pane's life:
 	// what shows it reads it in a binding.
-	if !open && g.kLast == 0 {
+	if !open && g.kWas && g.kLast == 0 {
 		// Closed without the value read: it was open, and goes from there.
 		g.kLast = 1
 	}
+	g.kWas = open
 	g.kAnim = ui.NewAnimated(g.kLast, anim)
 	return g.kAnim.Peek()
 }
