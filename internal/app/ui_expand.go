@@ -361,26 +361,28 @@ func (a *app) dialogProgress(key string, dim float32, open *ui.Signal[bool], fn 
 	if open == nil {
 		return false // no state to open it with: it cannot be open
 	}
-	from, fromR, fly := a.growSource(key, open.Get())
+	// Made again as it opens or closes: the view runs once.
+	built := false
+	ui.DynamicOn(open.Get, func(o bool) { built = a.dialogProgressAt(key, dim, o, open, fn) })
+	return built
+}
+
+// dialogProgressAt is dialogProgress for the pane key, open or not.
+func (a *app) dialogProgressAt(key string, dim float32, open bool, openSig *ui.Signal[bool], fn func(panel ui.Element, progress float32, dismissed bool)) bool {
+	from, fromR, fly := a.growSource(key, open)
 	fly = fly && a.motion == motionFull
-	var k float32
-	if fly {
-		if g := a.growKeep(key); open.Get() && !g.laid {
-			k = a.growHold(key)
-		} else {
-			k = a.growK(key, open.Get(), growOpen)
-		}
-	} else {
-		k = a.paneProgress(key, open.Get(), a.growKeep(key).edge)
-	}
-	if k <= 0 && !open.Get() || fly && k <= growGone && !open.Get() {
+	// One animated value, grown whichever way, which the pane's look binds
+	// to: read once, it would stop at its first frame.
+	k := a.growK(key, open, growOpen)
+	kAnim := a.growKeep(key).kAnim
+	if k <= 0 && !open || fly && k <= growGone && !open {
 		return false
 	}
 	a.dialogsUp++
 	shown := ui.NewSignal(true)
 	ui.Watch(shown.Get, func(v, _ bool) {
-		if !v && open.Get() {
-			open.Set(false)
+		if !v && open {
+			openSig.Set(false)
 			a.redraw()
 		}
 	})
@@ -394,9 +396,9 @@ func (a *app) dialogProgress(key string, dim float32, open *ui.Signal[bool], fn 
 			if panel.LayoutBounds().W > 0 {
 				a.growKeep(key).laid = true
 			}
-			flyPanel(panel, from, fromR, k, open.Get())
+			flyPanel(panel, from, fromR, k, open)
 		} else {
-			a.stylePaneProgress(panel, k)
+			a.stylePaneProgress(panel, k, kAnim)
 		}
 	})
 
@@ -471,7 +473,15 @@ func (a *app) paneProgress(key string, open bool, again ...bool) float32 {
 	return clamp01(animAt(key, b2f(open), motionPane).Get())
 }
 
-func (a *app) stylePaneProgress(panel ui.Element, k float32) {
+func (a *app) stylePaneProgress(panel ui.Element, k float32, an *ui.Animated) {
+	if an != nil {
+		// Follows the value as it moves.
+		panel.Style(ui.LiveOpacity(an.Get))
+		if a.motion == motionFull {
+			panel.Style(style.Scale(func() float32 { return lerp(0.92, 1, an.Get()) }))
+		}
+		return
+	}
 	if k < 1 {
 		panel.Style(ui.LiveOpacity(k))
 		if a.motion == motionFull {
