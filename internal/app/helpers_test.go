@@ -32,6 +32,7 @@ func newTestApp() *app {
 		settingsRev:     ui.NewSignal(0),
 		listRev:         ui.NewSignal(0),
 		queueRev:        ui.NewSignal(0),
+		queueAdding:     ui.NewSignal(false),
 		trackRev:        ui.NewSignal(0),
 		nowPlaying:      ui.NewSignal(false),
 		artistTab:       ui.NewSignal(0),

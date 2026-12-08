@@ -427,8 +427,8 @@ func TestQueueAddPlaylistAndClear(t *testing.T) {
 	if len(q) != 4 || q[2].ID != 7 || q[3].ID != 8 || a.pl.Current().ID != 1 {
 		t.Fatalf("queue %d, playing %v", len(q), a.pl.Current())
 	}
-	if !a.more.queue.open.Get() || a.queueAdding {
-		t.Errorf("queue open %v, drawer open %v", a.more.queue.open.Get(), a.queueAdding)
+	if !a.more.queue.open.Get() || a.queueAdding.Get() {
+		t.Errorf("queue open %v, drawer open %v", a.more.queue.open.Get(), a.queueAdding.Get())
 	}
 	if err := tt.Click("清空待播"); err != nil {
 		t.Fatal(err)

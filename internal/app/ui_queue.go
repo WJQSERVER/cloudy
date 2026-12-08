@@ -71,7 +71,7 @@ func (a *app) queueRows(list *ui.ListElement[int, any], at *int, look queueLook,
 			// before it chose.
 			// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
 			add := iconButton(iconPlus, 14, look.text, "添加歌单到播放列表").Style(s.Width(28), s.Height(28))
-			if a.queueAdding {
+			if a.queueAdding.Get() {
 				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 				add.Style(s.Background(look.hover))
 			}
@@ -82,12 +82,12 @@ func (a *app) queueRows(list *ui.ListElement[int, any], at *int, look queueLook,
 					a.toast.Set("登录后才能添加歌单")
 					a.openLogin()
 				} else {
-					a.queueAdding = !a.queueAdding
+					a.queueAdding.Set(!a.queueAdding.Get())
 				}
 			})
 			// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
 			pillButton(nil, "清空待播", look.pill, look.text).Tooltip("清空整个播放列表，正在播放的歌曲也会停止").OnClick(func() {
-				a.queueAdding = false
+				a.queueAdding.Set(false)
 				pl.Clear()
 				a.toast.Set("已清空播放列表")
 			})
@@ -378,32 +378,34 @@ func (a *app) ownLists() (lists []*netease.Playlist, names []string) {
 // they add one to the queue: the liked songs first, then the others; the
 // one chosen goes onto the end of the queue, and the drawer closes.
 func (a *app) queueAddDrawer(look queueLook) {
-	drawer("queue-add", a.queueAdding && a.profile != nil, func() {
-		lists, names := a.ownLists()
-		ui.Column().Style(s.Padding(2, 6, 8, 6), s.Gap(2)).Children(func() {
-			// TODO(mygo 1.0): .TextColor(look.head) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Text("添加歌单到播放列表").Style(s.FontSize(12), s.FontWeight(600), s.TextColor(look.head), s.Margin(2, 0, 4, 6))
-			// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			for i, pl := range lists {
-				id, name := pl.ID, names[i]
-				b := ui.ButtonBase().Key(id).Style(s.Height(40), s.Padding(0, 10, 0, 10), s.Gap(10), s.Radius(14), s.Align(s.Center), s.Justify(s.Start),
-					s.Hover(s.Background(look.hover)),
-					ui.Animate(&ui.Transition{Colors: true, Animation: ui.Animation{Duration: 100 * time.Millisecond}}),
-					s.TextColor(look.text)).
-					FocusRing(false).Label("加入播放列表 " + name)
-				b.Children(func() {
-					ui.Box().Style(s.Width(28), s.Height(28), s.Radius(8), s.NoShrink(true)).Children(func() { a.coverFill(pl.Cover(), 80, 8) })
-					ui.Text(name).Style(s.FontSize(13.5), s.SingleLine(true), s.Shrink(1), s.MinWidth(0))
-					ui.Box().Style(s.Grow(1))
-					// TODO(mygo 1.0): .TextColor(look.time) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					ui.Textf("%d 首", pl.TrackCount).Style(s.FontSize(12), s.TextColor(look.time), s.SingleLine(true), s.NoShrink(true))
-				})
-				// TODO(mygo 1.0): this handler changes a.queueAdding, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
-				b.OnClick(func() {
-					a.queueAdding = false
-					a.queuePlaylist(id)
-				})
-			}
+	ui.DynamicOn(a.queueAdding.Get, func(adding bool) {
+		drawer("queue-add", adding && a.profile != nil, func() {
+			lists, names := a.ownLists()
+			ui.Column().Style(s.Padding(2, 6, 8, 6), s.Gap(2)).Children(func() {
+				// TODO(mygo 1.0): .TextColor(look.head) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text("添加歌单到播放列表").Style(s.FontSize(12), s.FontWeight(600), s.TextColor(look.head), s.Margin(2, 0, 4, 6))
+				// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+				for i, pl := range lists {
+					id, name := pl.ID, names[i]
+					b := ui.ButtonBase().Key(id).Style(s.Height(40), s.Padding(0, 10, 0, 10), s.Gap(10), s.Radius(14), s.Align(s.Center), s.Justify(s.Start),
+						s.Hover(s.Background(look.hover)),
+						ui.Animate(&ui.Transition{Colors: true, Animation: ui.Animation{Duration: 100 * time.Millisecond}}),
+						s.TextColor(look.text)).
+						FocusRing(false).Label("加入播放列表 " + name)
+					b.Children(func() {
+						ui.Box().Style(s.Width(28), s.Height(28), s.Radius(8), s.NoShrink(true)).Children(func() { a.coverFill(pl.Cover(), 80, 8) })
+						ui.Text(name).Style(s.FontSize(13.5), s.SingleLine(true), s.Shrink(1), s.MinWidth(0))
+						ui.Box().Style(s.Grow(1))
+						// TODO(mygo 1.0): .TextColor(look.time) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+						ui.Textf("%d 首", pl.TrackCount).Style(s.FontSize(12), s.TextColor(look.time), s.SingleLine(true), s.NoShrink(true))
+					})
+					// TODO(mygo 1.0): this handler changes a.queueAdding, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+					b.OnClick(func() {
+						a.queueAdding.Set(false)
+						a.queuePlaylist(id)
+					})
+				}
+			})
 		})
 	})
 }
