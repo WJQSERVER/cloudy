@@ -125,8 +125,10 @@ func (a *app) nowPlayingLayerNow(open, settled bool) {
 		return
 	}
 	if !open {
-		// On its way out, the window under it takes the clicks.
+		// On its way out, the window under it takes the clicks, and once
+		// folded back into the bar it shows nothing more.
 		layer.PassThrough(true)
+		layer.Hidden(func() bool { return k() <= 0.001 })
 	}
 	from := a.barBox
 	if from.W <= 0 {

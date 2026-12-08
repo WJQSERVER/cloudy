@@ -403,7 +403,10 @@ func (a *app) homeDeck(now time.Time) {
 				if d.flipping && pg == d.leaving || depth > peeks {
 					continue
 				}
-				sheet := ui.Box().Key(pg).Style(
+				// Keyed by its place under the front, not the page alone: a
+				// page changing place is another element, not the old one
+				// reused.
+				sheet := ui.Box().Key([3]any{"under", depth, pg}).Style(
 					s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(deckTabW), s.Height(dailyHeight),
 					s.Y(func() float32 { return float32(depth)*deckPeek - deckPeek*under.Get() }),
 				)
@@ -427,7 +430,7 @@ func (a *app) homeDeck(now time.Time) {
 			// away, else lifted as far as it is pulled, the strip hovered, or
 			// lifting by itself.
 			front := order[0]
-			sheet := ui.Box().Key(front).Style(
+			sheet := ui.Box().Key([2]any{"front", front}).Style(
 				s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(deckTabW), s.Height(dailyHeight),
 				s.Origin(0.5, origin),
 				s.Y(func() float32 {
