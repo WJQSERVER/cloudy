@@ -375,6 +375,9 @@ func (a *app) dialogProgressAt(key string, dim float32, open bool, openSig *ui.S
 	// to: read once, it would stop at its first frame.
 	k := a.growK(key, open, growOpen)
 	kAnim := a.growKeep(key).kAnim
+	if kAnim != nil {
+		ui.Watch(kAnim.Get, func(v, _ float32) { println("KVAL", key, v) })
+	}
 	if k <= 0 && !open || fly && k <= growGone && !open {
 		return false
 	}
@@ -476,7 +479,7 @@ func (a *app) paneProgress(key string, open bool, again ...bool) float32 {
 func (a *app) stylePaneProgress(panel ui.Element, k float32, an *ui.Animated) {
 	if an != nil {
 		// Follows the value as it moves.
-		panel.Style(ui.LiveOpacity(an.Get))
+		panel.Style(ui.LiveOpacity(func() float32 { return an.Get() }))
 		if a.motion == motionFull {
 			panel.Style(style.Scale(func() float32 { return lerp(0.92, 1, an.Get()) }))
 		}

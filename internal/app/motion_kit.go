@@ -181,8 +181,11 @@ func (a *app) growK(key string, open bool, opening ui.Animation) float32 {
 	}
 	// The pane's growth is one animated value, kept for the pane's life:
 	// what shows it reads it in a binding.
+	if !open && g.kLast == 0 {
+		// Closed without the value read: it was open, and goes from there.
+		g.kLast = 1
+	}
 	g.kAnim = ui.NewAnimated(g.kLast, anim)
-	g.kAnim.Animate(target, anim)
 	return g.kAnim.Peek()
 }
 

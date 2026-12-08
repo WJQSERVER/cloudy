@@ -26,7 +26,7 @@ type introView struct {
 	loading  bool
 	sections []netease.IntroSection
 	err      string
-	scroll   ui.ScrollState
+	scroll   *ui.ScrollState
 }
 
 // introLine is the two lines of an introduction in a page's header, which
@@ -119,7 +119,10 @@ func (a *app) introDialog() {
 		_, h := sz.Width, sz.Height
 		panel.Style(style.Width(560)).Style(style.MaxHeight(max(240, h-120))).Style(style.TextColor(ink.text))
 		dialogHeader(ink, v.title, "", func() { v.open.Set(false) })
-		ui.ScrollView().Key("intro-scroll").TrackScroll(&v.scroll).Style(style.Shrink(1), style.MinHeight(0), style.Padding(0, 28, 26, 28)).Children(func() {
+		if v.scroll == nil {
+			v.scroll = ui.NewScrollState()
+		}
+		ui.ScrollView().Key("intro-scroll").TrackScroll(v.scroll).Style(style.Shrink(1), style.MinHeight(0), style.Padding(0, 28, 26, 28)).Children(func() {
 			ui.Column().Style(style.Gap(18)).Children(func() {
 				introText(v.text, ink)
 				// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
