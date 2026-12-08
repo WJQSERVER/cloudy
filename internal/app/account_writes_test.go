@@ -63,11 +63,12 @@ func TestPlaylistCreatedForEarlierLogin(t *testing.T) {
 	defer func() { addToPlaylist = old }()
 	added := make(chan int64, 1)
 	addToPlaylist = func(pid int64, _ ...int64) error { added <- pid; return nil }
-	a.naming.open, a.naming.busy = true, true
+	a.naming.open.Set(true)
+	a.naming.busy = true
 	gen := a.accountGen
 	a.nextLogin()
 	a.playlistCreated(gen, &netease.Playlist{ID: 9}, nil, &netease.Track{ID: 1}, nil)
-	if len(a.mine) != 0 || a.playlists[9] != nil || a.naming.open || a.naming.busy {
+	if len(a.mine) != 0 || a.playlists[9] != nil || a.naming.open.Get() || a.naming.busy {
 		t.Fatal("the next account has the earlier one's playlist")
 	}
 	select {

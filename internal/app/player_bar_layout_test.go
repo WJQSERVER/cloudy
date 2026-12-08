@@ -181,10 +181,10 @@ func TestPlayerBarCompactActions(t *testing.T) {
 	if err := chooseItem(tt, "添加到歌单", "新建歌单…"); err != nil {
 		t.Fatal(err)
 	}
-	if !a.naming.open || a.naming.add == nil || a.naming.add.ID != 7 {
+	if !a.naming.open.Get() || a.naming.add == nil || a.naming.add.ID != 7 {
 		t.Fatal("playlist action lost the current song")
 	}
-	a.naming.open = false
+	a.naming.open.Set(false)
 	tt.Frame()
 	if err := tt.Click("评论"); err != nil {
 		t.Fatal(err)

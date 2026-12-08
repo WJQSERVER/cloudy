@@ -165,7 +165,7 @@ func TestPrivateUnreadFrames(t *testing.T) {
 }
 
 func startTestPrivateInbox(a *app) {
-	a.dm.open = true
+	a.dm.open.Set(true)
 	a.dm.ctx, a.dm.cancel = context.WithCancel(context.Background())
 	a.startPrivateInbox()
 }
@@ -234,7 +234,7 @@ func TestPrivateInboxPanelLifetime(t *testing.T) {
 	tt.Key(0, ui.KeyEscape)
 	tt.Frame()
 	a.tickPrivateInbox(in.syncAt)
-	if a.dm.open || a.dm.inbox != nil || in.ctx.Err() == nil || contacts.Err() == nil || len(backend.contacts) != 0 {
+	if a.dm.open.Get() || a.dm.inbox != nil || in.ctx.Err() == nil || contacts.Err() == nil || len(backend.contacts) != 0 {
 		t.Fatal("closing left panel requests or the inbox running")
 	}
 }
@@ -1251,7 +1251,7 @@ func TestPrivateInboxGapUnreadAndReadBoundary(t *testing.T) {
 	chat.messages = []netease.PrivateMessage{makeMsg(1, 50, "old1"), makeMsg(2, 100, "old2")}
 	chat.before, chat.more = 50, true
 	chat.serverUnreadAt, chat.readAt, chat.unread = 100, 100, 0
-	a.dm.open = true
+	a.dm.open.Set(true)
 	a.dm.loaded = true
 	a.dm.selected = user.UserID
 	a.dm.ctx, a.dm.cancel = context.WithCancel(context.Background())

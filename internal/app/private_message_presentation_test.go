@@ -33,7 +33,7 @@ func TestPrivateStagedPresentation(t *testing.T) {
 	}
 	tt.Key(0, ui.KeyEscape)
 	tt.Frame()
-	if a.dm.open || a.dm.epoch != epoch+1 {
+	if a.dm.open.Get() || a.dm.epoch != epoch+1 {
 		t.Fatal("shell Escape did not cancel exactly once")
 	}
 	a.requestPrivateClose()
@@ -48,7 +48,7 @@ func TestPrivateStagedPresentation(t *testing.T) {
 	tt.Frame()
 	privateShowContents(tt)
 	if !a.dm.presentation.contents || !a.dm.presentation.chat {
-		t.Fatalf("completed pane did not admit content: %+v open=%v", a.dm.presentation, a.dm.open)
+		t.Fatalf("completed pane did not admit content: %+v open=%v", a.dm.presentation, a.dm.open.Get())
 	}
 	if _, ok := tt.Find("私信内容"); !ok {
 		t.Fatal("chat did not mount after contacts")
@@ -72,7 +72,7 @@ func TestPrivateStagedPresentation(t *testing.T) {
 	tt.Advance(50 * time.Millisecond)
 	settings := newTestApp()
 	settings.settings = a.settings
-	settings.settingsView.open = true
+	settings.settingsView.open.Set(true)
 	st := ui.NewTester(func() {
 		c := ui.Current()
 		settings.pal = paletteFor(c.Theme())
@@ -81,7 +81,7 @@ func TestPrivateStagedPresentation(t *testing.T) {
 	}, 1180, 780)
 	st.Frame()
 	st.Advance(time.Second)
-	settings.settingsView.open = false
+	settings.settingsView.open.Set(false)
 	st.Frame()
 	st.Advance(50 * time.Millisecond)
 	want, settingsVisible := st.Find("设置")
@@ -162,7 +162,7 @@ func TestPrivateStagedPresentation(t *testing.T) {
 	u.PressButton(ui.Point{X: 2, Y: 2}, 0, 1)
 	u.ReleaseButton(ui.Point{X: 2, Y: 2}, 0)
 	u.Frame()
-	if b.dm.open || b.dm.epoch != epoch+1 {
+	if b.dm.open.Get() || b.dm.epoch != epoch+1 {
 		t.Fatal("backdrop did not cancel exactly once")
 	}
 }

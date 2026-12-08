@@ -102,8 +102,8 @@ func TestNowPlayingSettingsAtTheCorner(t *testing.T) {
 			t.Fatal(err)
 		}
 		settle(tt)
-		if !a.settingsView.open || a.settingsView.tab != tc.want {
-			t.Errorf("pane %d: settings open %v on %v, want %v", tc.pane, a.settingsView.open, a.settingsView.tab, tc.want)
+		if !a.settingsView.open.Get() || a.settingsView.tab != tc.want {
+			t.Errorf("pane %d: settings open %v on %v, want %v", tc.pane, a.settingsView.open.Get(), a.settingsView.tab, tc.want)
 		}
 	}
 }

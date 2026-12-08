@@ -80,7 +80,7 @@ func TestSignOutAsks(t *testing.T) {
 	a := newTestApp()
 	a.profile = &netease.Profile{UserID: 1, Nickname: "n"}
 	a.askSignOut()
-	if !a.signingOut || a.profile == nil {
+	if !a.signingOut.Get() || a.profile == nil {
 		t.Fatal("signed out without asking")
 	}
 }

@@ -230,7 +230,7 @@ func TestCreatePlaylistForSong(t *testing.T) {
 		t.Fatalf("%v; the menu shows %q", err, tt.Texts())
 	}
 	tt.Frame()
-	if !a.naming.open || a.naming.add == nil || a.naming.add.ID != 2 {
+	if !a.naming.open.Get() || a.naming.add == nil || a.naming.add.ID != 2 {
 		t.Fatalf("the dialog is %+v, want it open to add song 2", a.naming)
 	}
 }
@@ -384,13 +384,13 @@ func TestPlaylistEditFrames(t *testing.T) {
 		save("playlist" + suffix)
 		a.newPlaylist(nil)
 		save("create" + suffix)
-		a.naming.open = false
+		a.naming.open.Set(false)
 		a.startRename(a.editable(11))
 		save("rename" + suffix)
-		a.naming.open = false
+		a.naming.open.Set(false)
 		a.confirmDelete(a.editable(11))
 		save("delete" + suffix)
-		a.deleting.open = false
+		a.deleting.open.Set(false)
 	}
 }
 

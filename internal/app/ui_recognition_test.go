@@ -38,14 +38,14 @@ func TestSongRecognitionDismissesCapture(t *testing.T) {
 	if err := tt.Click("听歌识曲"); err != nil {
 		t.Fatal(err)
 	}
-	if source := <-started; source != recognition.System || !a.songRecognition.open || a.songRecognition.cancel == nil {
-		t.Fatalf("open=%v, listening to %v", a.songRecognition.open, source)
+	if source := <-started; source != recognition.System || !a.songRecognition.open.Get() || a.songRecognition.cancel == nil {
+		t.Fatalf("open=%v, listening to %v", a.songRecognition.open.Get(), source)
 	}
 	ctx := a.songRecognition.request
 	settle(tt)
 	tt.Key(0, ui.KeyEscape)
 	tt.Frame()
-	if a.songRecognition.open || a.songRecognition.cancel != nil || ctx.Err() != context.Canceled {
+	if a.songRecognition.open.Get() || a.songRecognition.cancel != nil || ctx.Err() != context.Canceled {
 		t.Fatal("Escape should close the dialog and cancel recognition")
 	}
 }
@@ -57,7 +57,7 @@ func TestSongRecognitionChangesSource(t *testing.T) {
 	}
 	started := hearNothing(t)
 	a := newTestApp()
-	a.songRecognition.open = true
+	a.songRecognition.open.Set(true)
 	a.startSongRecognition()
 	if <-started != recognition.System {
 		t.Fatal("did not listen to the system first")
@@ -101,7 +101,7 @@ func TestSongRecognitionPlaysMatchedPosition(t *testing.T) {
 	a.pl.Cue([]netease.Track{track})
 	a.pl.Hold(5 * time.Second)
 	at := 45020 * time.Millisecond
-	a.songRecognition.open = true
+	a.songRecognition.open.Set(true)
 	a.songRecognition.results = []recognition.Result{{Track: track, Start: &at}}
 	tt := ui.NewTester(a.view, 900, 600)
 	tt.SetScale(0.25)
@@ -109,8 +109,8 @@ func TestSongRecognitionPlaysMatchedPosition(t *testing.T) {
 	if err := tt.Click("从 0:45 播放 Test song"); err != nil {
 		t.Fatal(err)
 	}
-	if a.songRecognition.open || a.pl.Position() != at {
-		t.Fatalf("click left dialog open=%v, position=%v, want %v", a.songRecognition.open, a.pl.Position(), at)
+	if a.songRecognition.open.Get() || a.pl.Position() != at {
+		t.Fatalf("click left dialog open=%v, position=%v, want %v", a.songRecognition.open.Get(), a.pl.Position(), at)
 	}
 }
 
@@ -159,7 +159,7 @@ func TestSongRecognitionOpensPages(t *testing.T) {
 		a := newTestApp()
 		a.albums[7] = &albumData{}
 		a.artists[5] = &artistData{}
-		a.songRecognition.open = true
+		a.songRecognition.open.Set(true)
 		a.songRecognition.results = []recognition.Result{{Track: track}}
 		tt := ui.NewTester(a.view, 900, 600)
 		tt.SetScale(0.25)
@@ -167,8 +167,8 @@ func TestSongRecognitionOpensPages(t *testing.T) {
 		if err := tt.Click(label); err != nil {
 			t.Fatal(err)
 		}
-		if a.songRecognition.open || a.route.Get() != want {
-			t.Fatalf("%s: open=%v, route=%+v, want %+v", label, a.songRecognition.open, a.route.Get(), want)
+		if a.songRecognition.open.Get() || a.route.Get() != want {
+			t.Fatalf("%s: open=%v, route=%+v, want %+v", label, a.songRecognition.open.Get(), a.route.Get(), want)
 		}
 	}
 }
@@ -180,7 +180,7 @@ func TestSongRecognitionGreyIsAsked(t *testing.T) {
 		t.Skip("system audio capture is available on Windows")
 	}
 	a := newTestApp()
-	a.songRecognition.open = true
+	a.songRecognition.open.Set(true)
 	a.songRecognition.results = []recognition.Result{{Track: netease.Track{ID: 19, Name: "VIP song", Fee: 1}}}
 	tt := ui.NewTester(a.view, 900, 600)
 	tt.SetScale(0.25)
@@ -188,8 +188,8 @@ func TestSongRecognitionGreyIsAsked(t *testing.T) {
 	if err := tt.Click("播放 VIP song"); err != nil {
 		t.Fatal(err)
 	}
-	if !a.songRecognition.open || !tt.HasText("这首歌需要 VIP 才能播放") {
-		t.Fatalf("open=%v, and no word of why it does not play", a.songRecognition.open)
+	if !a.songRecognition.open.Get() || !tt.HasText("这首歌需要 VIP 才能播放") {
+		t.Fatalf("open=%v, and no word of why it does not play", a.songRecognition.open.Get())
 	}
 }
 
@@ -208,7 +208,7 @@ func TestRecognizedSongsKept(t *testing.T) {
 	if len(songs) != recognizedLimit || songs[0].Track.ID != 10 || songs[1].Track.ID != recognizedLimit+5 {
 		t.Fatalf("%d songs, first %+v", len(songs), songs[0].Track)
 	}
-	a.songRecognition.open = true
+	a.songRecognition.open.Set(true)
 	tt := ui.NewTester(a.view, 900, 600)
 	tt.SetScale(0.25)
 	settle(tt)
@@ -224,7 +224,7 @@ func TestRecognizedSongsKept(t *testing.T) {
 		}
 		tt.Frame()
 	}
-	if len(a.recognized.songs) != 0 || !a.songRecognition.open {
+	if len(a.recognized.songs) != 0 || !a.songRecognition.open.Get() {
 		t.Fatalf("%d songs left", len(a.recognized.songs))
 	}
 }
@@ -236,7 +236,8 @@ func TestRecognitionOpensToListen(t *testing.T) {
 	}
 	started := hearNothing(t)
 	a := newTestApp()
-	a.songRecognition.open, a.recognized.open = true, true
+	a.songRecognition.open.Set(true)
+	a.recognized.open = true
 	tt := ui.NewTester(a.view, 900, 600)
 	tt.SetScale(0.25)
 	settle(tt)
@@ -246,8 +247,8 @@ func TestRecognitionOpensToListen(t *testing.T) {
 		t.Fatal(err)
 	}
 	<-started
-	if !a.songRecognition.open || a.recognized.open {
-		t.Fatalf("open=%v, records=%v", a.songRecognition.open, a.recognized.open)
+	if !a.songRecognition.open.Get() || a.recognized.open {
+		t.Fatalf("open=%v, records=%v", a.songRecognition.open.Get(), a.recognized.open)
 	}
 	a.closeSongRecognition()
 }

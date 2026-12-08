@@ -40,7 +40,7 @@ func TestPrivateClosureHideMain(t *testing.T) {
 	defer in.timer.Stop()
 
 	a.hideMain()
-	if a.dm.open || a.dm.inbox != nil || panel.Err() == nil || in.ctx.Err() == nil || history.Err() == nil {
+	if a.dm.open.Get() || a.dm.inbox != nil || panel.Err() == nil || in.ctx.Err() == nil || history.Err() == nil {
 		t.Fatal("hidden main window kept the private panel or its requests alive")
 	}
 	if in.timer.Stop() {

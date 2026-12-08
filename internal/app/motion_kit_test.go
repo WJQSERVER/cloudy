@@ -126,7 +126,7 @@ func TestSettingsFlyFromTheGear(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if !a.settingsView.open {
+	if !a.settingsView.open.Get() {
 		t.Fatal("the gear did not open the settings")
 	}
 	g := a.growKeep("settings")

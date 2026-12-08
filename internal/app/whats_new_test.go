@@ -24,7 +24,7 @@ func TestNoteVersion(t *testing.T) {
 	a.settings = defaultSettings()
 	a.settings.path = filepath.Join(t.TempDir(), "settings.json")
 	a.noteVersion("1.2.10")
-	if a.whatsNew.open || a.settings.LastVersion != "1.2.10" {
+	if a.whatsNew.open.Get() || a.settings.LastVersion != "1.2.10" {
 		t.Fatalf("a first install: %+v, last %q", a.whatsNew, a.settings.LastVersion)
 	}
 
@@ -37,23 +37,23 @@ func TestNoteVersion(t *testing.T) {
 	a.settings.UpdateNotes = &updateNotes{Version: "v1.2.10", Notes: "- 圆弧歌词"}
 	a.noteVersion("1.2.10")
 	w := a.whatsNew
-	if !w.open || w.notes != "- 圆弧歌词" || !w.cover || !w.try || w.loading {
+	if !w.open.Get() || w.notes != "- 圆弧歌词" || !w.cover || !w.try || w.loading {
 		t.Fatalf("the first launch after an update: %+v", w)
 	}
 	saved := loadSettingsFrom(a.settings.path)
 	if saved.LastVersion != "1.2.10" || saved.UpdateNotes != nil || !saved.CoverNoticed || !saved.TryNoticed {
 		t.Fatalf("saved: last %q, notes %+v, noticed %v", saved.LastVersion, saved.UpdateNotes, saved.CoverNoticed)
 	}
-	a.whatsNew.open = false
+	a.whatsNew.open.Set(false)
 	a.noteVersion("1.2.10")
-	if a.whatsNew.open {
+	if a.whatsNew.open.Get() {
 		t.Fatal("said again at the next launch")
 	}
 
 	// An update installed by hand: the notes come from GitHub, and the
 	// cover backgrounds were said already.
 	a.noteVersion("1.2.11")
-	if !a.whatsNew.open || a.whatsNew.cover || a.whatsNew.try || !a.whatsNew.loading {
+	if !a.whatsNew.open.Get() || a.whatsNew.cover || a.whatsNew.try || !a.whatsNew.loading {
 		t.Fatalf("an update installed by hand: %+v", a.whatsNew)
 	}
 	select {
@@ -65,9 +65,9 @@ func TestNoteVersion(t *testing.T) {
 		t.Fatal("did not fetch the notes")
 	}
 	// A development build has no version.
-	a.whatsNew.open = false
+	a.whatsNew.open.Set(false)
 	a.noteVersion("")
-	if a.whatsNew.open {
+	if a.whatsNew.open.Get() {
 		t.Error("a development build said what's new")
 	}
 }

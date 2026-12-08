@@ -206,8 +206,8 @@ func TestAutomixDownloadAsksFirst(t *testing.T) {
 		t.Fatal(err)
 	}
 	settle(tt)
-	if !a.automix.asking || a.automix.model.downloading {
-		t.Fatalf("asking %v, downloading %v", a.automix.asking, a.automix.model.downloading)
+	if !a.automix.asking.Get() || a.automix.model.downloading {
+		t.Fatalf("asking %v, downloading %v", a.automix.asking.Get(), a.automix.model.downloading)
 	}
 	// The dialog is made as the view is: one asked for after it shows
 	// once the view is made anew.
@@ -220,12 +220,12 @@ func TestAutomixDownloadAsksFirst(t *testing.T) {
 		t.Fatal(err)
 	}
 	settle(tt)
-	if a.automix.asking || a.automix.model.downloading {
+	if a.automix.asking.Get() || a.automix.model.downloading {
 		t.Fatal("cancelled, and downloading")
 	}
 	// The settings away, the only 下载 is the dialog's.
-	a.settingsView.open = false
-	a.automix.asking = true
+	a.settingsView.open.Set(false)
+	a.automix.asking.Set(true)
 	tt = ui.NewTester(a.view, 1200, 900)
 	settle(tt)
 	if err := tt.Click("下载"); err != nil {

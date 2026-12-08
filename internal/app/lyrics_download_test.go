@@ -189,7 +189,7 @@ func TestLyricDownloadMenuOptions(t *testing.T) {
 			if err := chooseItem(tt, tc.button, "下载歌词"); err != nil {
 				t.Fatal(err)
 			}
-			if !a.lyricDownload.open || a.lyricDownload.song.ID != 7 {
+			if !a.lyricDownload.open.Get() || a.lyricDownload.song.ID != 7 {
 				t.Fatal("lyrics options did not open for this song")
 			}
 			if !tc.timestamps {

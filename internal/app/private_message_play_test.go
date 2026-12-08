@@ -130,7 +130,7 @@ func TestPrivateCoverPlayInteraction(t *testing.T) {
 // A small cover is keyboard playable, and the same animation settles after hover and exit.
 func TestPrivateCoverPlayKeyboardAndMotion(t *testing.T) {
 	a, _ := privateTestApp(t)
-	a.dm.open = true
+	a.dm.open.Set(true)
 	a.pl.Cue([]netease.Track{{Name: "原曲"}})
 	a.albums[89] = &albumData{album: &netease.AlbumProfile{Album: netease.Album{ID: 89}}}
 	old := albumDetail
@@ -210,7 +210,7 @@ func TestPrivatePlayResourceRoutes(t *testing.T) {
 func privatePlayFixture(t *testing.T) (*app, *privatePlayRequest, []netease.Track) {
 	t.Helper()
 	a, _ := privateTestApp(t)
-	a.dm.open = true
+	a.dm.open.Set(true)
 	a.pl.Cue([]netease.Track{{Name: "原曲"}})
 	req := &privatePlayRequest{key: privateMediaKey{"album", 92}, account: a.accountGen, epoch: a.dm.epoch,
 		queue: a.pl.RadioGeneration(), radio: a.playGen, track: a.pl.Current()}

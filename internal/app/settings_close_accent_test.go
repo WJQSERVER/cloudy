@@ -28,14 +28,14 @@ func TestSettingsKeepCoverAccentAsTheyClose(t *testing.T) {
 		tt := ui.NewTester(func() { a.view(); accent = s.Palette.Accent }, 1200, 800)
 		settle(tt)
 		closed := accent
-		a.settingsView.open = true
+		a.settingsView.open.Set(true)
 		settle(tt)
 		settle(tt)
 		open := accent
 		if open == closed && !follow {
 			t.Fatalf("follow=%v: the open settings did not take the cover's color (%v)", follow, open)
 		}
-		a.settingsView.open = false
+		a.settingsView.open.Set(false)
 		for _, step := range []time.Duration{0, 30 * time.Millisecond, 60 * time.Millisecond, 120 * time.Millisecond} {
 			tt.Advance(step)
 			tt.Frame()

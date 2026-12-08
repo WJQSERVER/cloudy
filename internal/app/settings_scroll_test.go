@@ -14,7 +14,8 @@ func TestSettingsScrollKeepsDirectText(t *testing.T) {
 	a := newTestApp()
 	a.settings = defaultSettings()
 	a.settings.path = filepath.Join(t.TempDir(), "settings.json")
-	a.settingsView.open, a.settingsView.tab, a.updates = true, settingsAppearance, true
+	a.settingsView.open.Set(true)
+	a.settingsView.tab = settingsAppearance
 	tt := ui.NewTester(a.view, 1332, 849)
 	tt.Frame()
 	tt.Advance(time.Second)

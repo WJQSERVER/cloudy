@@ -96,7 +96,7 @@ func TestNowPlayingSpaceLeavesForegroundInput(t *testing.T) {
 	a.nowPlaying.Set(true)
 	tt.Frame()
 	tt.Advance(time.Second)
-	a.naming.open = true
+	a.naming.open.Set(true)
 	tt.Frame()
 	tt.Advance(time.Second)
 	tt.Frame()
@@ -109,10 +109,10 @@ func TestNowPlayingSpaceLeavesForegroundInput(t *testing.T) {
 	if a.naming.name != before+" " || !a.pl.Playing() {
 		t.Fatal("dialog Space was intercepted")
 	}
-	a.naming.open = false
+	a.naming.open.Set(false)
 	tt.Frame()
 	tt.Advance(time.Second)
-	a.keys.setup.open = true
+	a.keys.setup.open.Set(true)
 	a.keys.setup.recording.Set("play")
 	tt.Frame()
 	tt.Advance(time.Second)

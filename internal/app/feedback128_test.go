@@ -102,7 +102,7 @@ func TestNowPlayingWordsSwitch(t *testing.T) {
 func TestLoginDialogCookieFace(t *testing.T) {
 	a := newTestApp()
 	a.settings = defaultSettings()
-	a.login = loginState{open: true, gen: 1}
+	a.login = loginState{open: ui.NewSignal(true), gen: 1}
 	tt := ui.NewTester(a.view, 1000, 700)
 	tt.Advance(time.Second)
 	if err := tt.Click("没有手机 App？使用 Cookie 登录"); err != nil {
@@ -147,7 +147,8 @@ func TestHotCommentsAllAlong(t *testing.T) {
 func TestHotCommentsSettings(t *testing.T) {
 	a := newTestApp()
 	a.settings = defaultSettings()
-	a.settingsView.open, a.settingsView.tab = true, settingsLyrics
+	a.settingsView.open.Set(true)
+	a.settingsView.tab = settingsLyrics
 	tt := ui.NewTester(a.view, 1100, 760)
 	tt.SetPreferences(ui.Preferences{ReduceMotion: true})
 	tt.Advance(time.Second)
@@ -317,8 +318,8 @@ func TestHomeCalendar(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
-	if !a.style.open || a.route.Get().page == pageStyle {
-		t.Fatalf("换风格: open %v, page %v", a.style.open, a.route.Get().page)
+	if !a.style.open.Get() || a.route.Get().page == pageStyle {
+		t.Fatalf("换风格: open %v, page %v", a.style.open.Get(), a.route.Get().page)
 	}
 
 	b := newTestApp()

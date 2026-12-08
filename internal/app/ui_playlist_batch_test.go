@@ -204,8 +204,8 @@ func TestPlaylistBatchInlineDownload(t *testing.T) {
 	}
 	settle(tt)
 	// 下载 asks first (#86): the choice stays until it is confirmed.
-	if !a.dl.confirm.open || !a.batch.on {
-		t.Fatalf("confirm %v, batch %v", a.dl.confirm.open, a.batch.on)
+	if !a.dl.confirm.open.Get() || !a.batch.on {
+		t.Fatalf("confirm %v, batch %v", a.dl.confirm.open.Get(), a.batch.on)
 	}
 	if err := tt.Click("下载 1 首"); err != nil {
 		t.Fatal(err)
@@ -239,7 +239,7 @@ func TestBatchDownloadConfirmSkipsDownloaded(t *testing.T) {
 	}
 	a.confirmBatchDownload(a.chosenOf(tracks))
 	d := a.dl.confirm
-	if !d.open || d.chosen != 5 || d.have != 1 || d.pending != 1 || d.locked != 1 {
+	if !d.open.Get() || d.chosen != 5 || d.have != 1 || d.pending != 1 || d.locked != 1 {
 		t.Fatalf("confirm %+v", d)
 	}
 	if len(d.fresh) != 2 || d.fresh[0].ID != 1 || d.fresh[1].ID != 4 {
@@ -248,7 +248,7 @@ func TestBatchDownloadConfirmSkipsDownloaded(t *testing.T) {
 	if got := downloadConfirmNote(&d); !strings.Contains(got, "1 首已在下载队列") || !strings.Contains(got, "1 首暂时没有下载权限") {
 		t.Fatalf("note %q", got)
 	}
-	a.dl.confirm.open = false
+	a.dl.confirm.open.Set(false)
 	if !a.batch.on || len(a.chosenOf(tracks)) != 5 {
 		t.Fatal("cancelling the dialog dropped the choice")
 	}

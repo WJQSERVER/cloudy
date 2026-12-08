@@ -192,8 +192,8 @@ func TestSidebarAsChosen(t *testing.T) {
 	if err := chooseItem(tt, "编辑侧栏…"); err != nil {
 		t.Fatal(err)
 	}
-	if !a.settingsView.open || a.settingsView.tab != settingsHome || !a.sideDrawer {
-		t.Errorf("settings open %v at %d, list open %v", a.settingsView.open, a.settingsView.tab, a.sideDrawer)
+	if !a.settingsView.open.Get() || a.settingsView.tab != settingsHome || !a.sideDrawer {
+		t.Errorf("settings open %v at %d, list open %v", a.settingsView.open.Get(), a.settingsView.tab, a.sideDrawer)
 	}
 
 	// An order kept from before 我的专辑 was known puts it after 收藏的歌单.

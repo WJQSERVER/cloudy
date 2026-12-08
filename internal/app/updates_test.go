@@ -97,13 +97,13 @@ func TestNoCheckOnceInstalled(t *testing.T) {
 	a.settings = defaultSettings()
 	a.update = updateState{ready: true, up: &mygo.Update{Version: "9.9.9"}}
 	for _, auto := range []bool{true, false} {
-		a.update.open = false
+		a.update.open.Set(false)
 		a.startCheck(auto)
 		if a.update.checking || !a.update.ready {
 			t.Fatalf("auto %v: checks again: %+v", auto, a.update)
 		}
-		if a.update.open == auto {
-			t.Errorf("auto %v: the pane open is %v", auto, a.update.open)
+		if a.update.open.Get() == auto {
+			t.Errorf("auto %v: the pane open is %v", auto, a.update.open.Get())
 		}
 	}
 	select {
@@ -125,7 +125,7 @@ func TestCheckedUpdates(t *testing.T) {
 		t.Fatalf("after an up-to-date check: %+v", a.update)
 	}
 	a.checkedUpdates(&mygo.Update{Version: "9.9.9"}, nil)
-	if a.update.up == nil || !a.update.open {
+	if a.update.up == nil || !a.update.open.Get() {
 		t.Fatalf("an update found is not offered: %+v", a.update)
 	}
 	a.checkedUpdates(nil, mygo.ErrUpdatesDisabled)
@@ -151,17 +151,17 @@ func TestCheckedUpdates(t *testing.T) {
 	case <-time.After(2 * time.Second):
 		t.Fatal("did not install the update it was told to")
 	}
-	if a.update.open {
+	if a.update.open.Get() {
 		t.Error("the app's own check opened the pane to install")
 	}
-	a.update = updateState{open: true}
+	a.update = updateState{open: ui.NewSignal(true)}
 	a.checkedUpdates(&mygo.Update{Version: "9.9.10"}, nil)
 	select {
 	case <-installed:
 		t.Fatal("installed the update the listener checked for without asking")
 	case <-time.After(100 * time.Millisecond):
 	}
-	if !a.update.open || a.update.downloading || a.update.up == nil {
+	if !a.update.open.Get() || a.update.downloading || a.update.up == nil {
 		t.Errorf("the update the listener checked for is not offered: %+v", a.update)
 	}
 }
@@ -194,7 +194,7 @@ func TestManualCheckTakesOverAutoCheck(t *testing.T) {
 		t.Fatalf("the app's own check did not start: %+v", a.update)
 	}
 	a.startCheck(false)
-	if a.update.auto || !a.update.open {
+	if a.update.auto || !a.update.open.Get() {
 		t.Fatalf("the listener's check did not take it over: %+v", a.update)
 	}
 	// What the check found lands (a.post runs nothing without a window).
@@ -205,7 +205,7 @@ func TestManualCheckTakesOverAutoCheck(t *testing.T) {
 		t.Fatal("installed the update without asking, the listener having checked")
 	case <-time.After(100 * time.Millisecond):
 	}
-	if a.update.up == nil || !a.update.open || a.update.downloading {
+	if a.update.up == nil || !a.update.open.Get() || a.update.downloading {
 		t.Errorf("the update is not offered: %+v", a.update)
 	}
 }
@@ -247,13 +247,13 @@ func TestUpdatePaneFrames(t *testing.T) {
 		if dark {
 			appearance = "dark"
 		}
-		save("update-found-"+appearance, show(dark, updateState{open: true, checked: true, up: up}))
+		save("update-found-"+appearance, show(dark, updateState{open: ui.NewSignal(true), checked: true, up: up}))
 	}
-	save("update-checking", show(true, updateState{open: true, checking: true}))
-	save("update-downloading", show(true, updateState{open: true, up: up, downloading: true, got: 38, total: 100}))
-	save("update-ready", show(true, updateState{open: true, up: up, ready: true}))
-	save("update-error", show(true, updateState{open: true, checked: true, err: updateError(mygo.ErrUpdatesDisabled)}))
-	save("update-current", show(false, updateState{open: true, checked: true}))
+	save("update-checking", show(true, updateState{open: ui.NewSignal(true), checking: true}))
+	save("update-downloading", show(true, updateState{open: ui.NewSignal(true), up: up, downloading: true, got: 38, total: 100}))
+	save("update-ready", show(true, updateState{open: ui.NewSignal(true), up: up, ready: true}))
+	save("update-error", show(true, updateState{open: ui.NewSignal(true), checked: true, err: updateError(mygo.ErrUpdatesDisabled)}))
+	save("update-current", show(false, updateState{open: ui.NewSignal(true), checked: true}))
 }
 
 // Cloud-nya's data moves to Cloudy's directory, rather than the data of the

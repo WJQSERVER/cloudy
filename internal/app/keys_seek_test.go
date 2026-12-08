@@ -72,7 +72,7 @@ func TestSeekKeysEverywhere(t *testing.T) {
 		t.Fatalf("on Now Playing, after a click on nothing, → moved %v", got)
 	}
 	a.nowPlaying.Set(false)
-	a.settingsView.open = true
+	a.settingsView.open.Set(true)
 	tt.Advance(time.Second)
 	tt.Frame()
 	start = at()

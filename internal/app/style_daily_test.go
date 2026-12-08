@@ -38,7 +38,7 @@ func TestSaveStyles(t *testing.T) {
 	a.style.songs = netease.StyleSongs{Picked: picked}
 	a.style.cats = []netease.StyleCategory{{ID: 1000}, {ID: 3000}}
 	a.openStylePicker()
-	if !a.style.open || a.style.tab != 1000 || !slices.Equal(a.style.picked, []int64{10013, 10002}) {
+	if !a.style.open.Get() || a.style.tab != 1000 || !slices.Equal(a.style.picked, []int64{10013, 10002}) {
 		t.Fatalf("opened on %d %v", a.style.tab, a.style.picked)
 	}
 	if got := styleNames(picked); got != "R&B · 欧美流行" {

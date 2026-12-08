@@ -55,7 +55,7 @@ func TestDownloadQueueWindow(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if a.dl.view.open {
+	if a.dl.view.open.Get() {
 		t.Fatal("queue window stayed open")
 	}
 }

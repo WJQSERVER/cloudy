@@ -68,12 +68,12 @@ func TestPrivateMessagesMenuAndEscape(t *testing.T) {
 	if err := chooseItem(tt, "演示账号", "私信"); err != nil {
 		t.Fatal(err)
 	}
-	if !a.dm.open || a.accountOpen.Get() || a.settingsView.open {
+	if !a.dm.open.Get() || a.accountOpen.Get() || a.settingsView.open.Get() {
 		t.Fatal("menu did not open an independent DM pane")
 	}
 	tt.Key(0, ui.KeyEscape)
 	tt.Frame()
-	if a.dm.open {
+	if a.dm.open.Get() {
 		t.Fatal("Escape did not close DM")
 	}
 }
@@ -329,7 +329,7 @@ func TestPrivateMessagesStaleAndPagination(t *testing.T) {
 	a.accountGen++
 	a.resetPrivateMessages()
 	a.privateContactsAnswered(account, epoch, 0, netease.PrivateConversationPage{Items: []netease.PrivateConversation{{User: netease.MessageUser{UserID: 90004}}}}, nil)
-	if len(a.dm.contacts) != 0 || len(a.dm.chats) != 0 || a.dm.open {
+	if len(a.dm.contacts) != 0 || len(a.dm.chats) != 0 || a.dm.open.Get() {
 		t.Fatal("account change retained private data")
 	}
 }
@@ -346,7 +346,7 @@ func TestPrivateMessagesUserEntry(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if !a.dm.open || a.dm.selected != 90004 || a.dm.chats[90004].sending {
+	if !a.dm.open.Get() || a.dm.selected != 90004 || a.dm.chats[90004].sending {
 		t.Fatal("user entry did not start a blank chat")
 	}
 }

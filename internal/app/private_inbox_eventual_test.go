@@ -301,7 +301,7 @@ func TestPrivateInboxSameMsTargetCoverage(t *testing.T) {
 		chat.loaded = true
 		chat.messages = []netease.PrivateMessage{msgA}
 		chat.readAt, chat.serverUnreadAt = 300, 300
-		a.dm.open = true
+		a.dm.open.Set(true)
 		a.dm.loaded = true
 		a.dm.ctx, a.dm.cancel = context.WithCancel(context.Background())
 		a.startPrivateInbox()

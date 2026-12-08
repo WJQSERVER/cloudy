@@ -260,7 +260,7 @@ func TestDeleteDownload(t *testing.T) {
 	tr := netease.Track{ID: 8, Name: "要删除"}
 	a.dl.items = []download.Item{{Track: tr, Path: path}}
 	a.confirmDeleteDownload(tr)
-	if !a.dl.deletion.open {
+	if !a.dl.deletion.open.Get() {
 		t.Fatal("no delete confirmation")
 	}
 	a.deleteDownload()
@@ -315,7 +315,7 @@ func TestDownloadsBatchDelete(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if !a.dl.deletion.open {
+	if !a.dl.deletion.open.Get() {
 		t.Fatal("no delete confirmation")
 	}
 	tt = ui.NewTester(a.view, 1200, 800)

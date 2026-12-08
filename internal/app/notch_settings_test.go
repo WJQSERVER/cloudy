@@ -78,7 +78,7 @@ func TestNotchSettingsFrames(t *testing.T) {
 			a.settings = defaultSettings()
 			a.settings.Notch = on
 			a.notch = &notch{a: a}
-			a.settingsView.open = true
+			a.settingsView.open.Set(true)
 			a.settingsView.tab = settingsSystem
 			view := func() {
 				c := ui.Current()

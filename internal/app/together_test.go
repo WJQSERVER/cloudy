@@ -219,7 +219,7 @@ func TestTogetherFrames(t *testing.T) {
 				tg.room.Connected = false
 				tg.room.Members = tg.room.Members[:1]
 			}
-			tg.open = true
+			tg.open.Set(true)
 			tt := ui.NewTester(a.view, 1100, 720)
 			tt.SetDark(dark)
 			tt.Frame()
@@ -229,7 +229,7 @@ func TestTogetherFrames(t *testing.T) {
 			if state != "room" {
 				continue
 			}
-			tg.open = false
+			tg.open.Set(false)
 			tg.them = togetherTold{song: 1, playing: true, pos: 112 * time.Second, at: time.Now()}
 			tt.Advance(time.Second)
 			tt.Frame()

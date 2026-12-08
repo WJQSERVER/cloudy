@@ -120,7 +120,8 @@ func TestAccentFrames(t *testing.T) {
 		a := newTestApp()
 		accentHome(a)
 		a.settings.Accent = "#D97757"
-		a.settingsView.open, a.settingsView.tab = true, settingsAppearance
+		a.settingsView.open.Set(true)
+		a.settingsView.tab = settingsAppearance
 		tt := ui.NewTester(a.view, 1280, 820)
 		tt.SetDark(dark)
 		save("accent-settings-"+appearance, tt)

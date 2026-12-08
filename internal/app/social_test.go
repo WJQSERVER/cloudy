@@ -189,14 +189,14 @@ func TestAlbumDownloadAsks(t *testing.T) {
 		t.Fatal(err)
 	}
 	settle(tt)
-	if !a.dl.confirm.open || a.dl.queue.running != nil {
-		t.Fatalf("asked %v, job %+v", a.dl.confirm.open, a.dl.queue.running)
+	if !a.dl.confirm.open.Get() || a.dl.queue.running != nil {
+		t.Fatalf("asked %v, job %+v", a.dl.confirm.open.Get(), a.dl.queue.running)
 	}
 	if err := tt.Click("取消"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if a.dl.confirm.open || a.dl.queue.running != nil || len(a.dl.queue.waiting) != 0 {
+	if a.dl.confirm.open.Get() || a.dl.queue.running != nil || len(a.dl.queue.waiting) != 0 {
 		t.Error("cancelling downloaded")
 	}
 }

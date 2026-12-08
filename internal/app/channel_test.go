@@ -61,30 +61,30 @@ func TestPreviewsOnEveryDesktop(t *testing.T) {
 func TestChannelAskedOnce(t *testing.T) {
 	a := channelApp(t, "1.4.2")
 	a.noteVersion("1.4.2")
-	if !a.channel.open || a.whatsNew.open || !a.whatsNew.held {
-		t.Fatalf("after the update: %+v, what's new open %v held %v", a.channel, a.whatsNew.open, a.whatsNew.held)
+	if !a.channel.open.Get() || a.whatsNew.open.Get() || !a.whatsNew.held {
+		t.Fatalf("after the update: %+v, what's new open %v held %v", a.channel, a.whatsNew.open.Get(), a.whatsNew.held)
 	}
 	if loadSettingsFrom(a.settings.path).ChannelAsked {
 		t.Error("asked before it was answered")
 	}
 	a.channelSettled()
-	if a.whatsNew.open {
+	if a.whatsNew.open.Get() {
 		t.Fatal("says what's new over the question")
 	}
-	a.channel.open = false // Escape, or a press beside it
+	a.channel.open.Set(false) // Escape, or a press beside it
 	a.channelSettled()
 	s := loadSettingsFrom(a.settings.path)
 	if !s.ChannelAsked || s.UpdateChannel != "" {
 		t.Errorf("closed: asked %v, channel %q", s.ChannelAsked, s.UpdateChannel)
 	}
-	if !a.whatsNew.open || a.whatsNew.held || a.update.checking {
-		t.Errorf("after it: what's new %v, checking %v", a.whatsNew.open, a.update.checking)
+	if !a.whatsNew.open.Get() || a.whatsNew.held || a.update.checking {
+		t.Errorf("after it: what's new %v, checking %v", a.whatsNew.open.Get(), a.update.checking)
 	}
 	// The next update doesn't ask.
-	a.whatsNew.open = false
+	a.whatsNew.open.Set(false)
 	a.noteVersion("1.4.3")
-	if a.channel.open || !a.whatsNew.open {
-		t.Errorf("the next update: asks %v, what's new %v", a.channel.open, a.whatsNew.open)
+	if a.channel.open.Get() || !a.whatsNew.open.Get() {
+		t.Errorf("the next update: asks %v, what's new %v", a.channel.open.Get(), a.whatsNew.open.Get())
 	}
 }
 
@@ -115,12 +115,12 @@ func TestChannelChosenChecks(t *testing.T) {
 	if !a.settings.takesPreviews() || !a.settings.ChannelAsked || !mygo.Updater.Prereleases() {
 		t.Errorf("channel %q, asked %v, updater %v", a.settings.UpdateChannel, a.settings.ChannelAsked, mygo.Updater.Prereleases())
 	}
-	if a.whatsNew.open {
+	if a.whatsNew.open.Get() {
 		t.Error("says what's new over the check")
 	}
-	a.update.open = false
+	a.update.open.Set(false)
 	a.channelSettled()
-	if !a.whatsNew.open {
+	if !a.whatsNew.open.Get() {
 		t.Error("what's new never came")
 	}
 	mygo.Updater.SetPrereleases(false)
@@ -133,21 +133,21 @@ func TestChannelNotAsked(t *testing.T) {
 		a := channelApp(t, tc.version)
 		a.settings.loaded = false
 		a.noteVersion(tc.version)
-		if a.channel.open || a.whatsNew.open || !a.settings.ChannelAsked || a.settings.UpdateChannel != tc.channel {
-			t.Errorf("a first install of %s: asks %v, channel %q", tc.version, a.channel.open, a.settings.UpdateChannel)
+		if a.channel.open.Get() || a.whatsNew.open.Get() || !a.settings.ChannelAsked || a.settings.UpdateChannel != tc.channel {
+			t.Errorf("a first install of %s: asks %v, channel %q", tc.version, a.channel.open.Get(), a.settings.UpdateChannel)
 		}
 	}
 	a := channelApp(t, "1.4.2")
 	previewsHere = false
 	a.settings.UpdateChannel = channelPreview
 	a.noteVersion("1.4.2")
-	if a.channel.open || !a.whatsNew.open || a.settings.takesPreviews() {
+	if a.channel.open.Get() || !a.whatsNew.open.Get() || a.settings.takesPreviews() {
 		t.Error("asks where there are no previews")
 	}
 	a = channelApp(t, "1.4.2")
 	updatesEnabled = func() bool { return false }
 	a.noteVersion("1.4.2")
-	if a.channel.open || !a.whatsNew.open {
+	if a.channel.open.Get() || !a.whatsNew.open.Get() {
 		t.Error("asks where there are no updates")
 	}
 	mygo.Updater.SetPrereleases(false)
@@ -207,7 +207,7 @@ func TestGoingBackKeepsSettings(t *testing.T) {
 	a.settings.LastVersion = "1.5.0-preview.3"
 	a.settings.UpdateNotes = &updateNotes{Version: "1.4.2", Notes: "- 稳", Back: true}
 	a.noteVersion("1.4.2")
-	if !a.whatsNew.open || !a.whatsNew.back {
+	if !a.whatsNew.open.Get() || !a.whatsNew.back {
 		t.Errorf("back on the release: %+v", a.whatsNew)
 	}
 
@@ -291,11 +291,11 @@ func TestChannelFrames(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		ask := func(a *app) { a.channel = channelAsk{open: true, asking: true} }
+		ask := func(a *app) { a.channel = channelAsk{open: ui.NewSignal(true), asking: true} }
 		save("channel-ask", false, ask)
 		save("channel-ask-opaque", true, ask)
 		save("channel-back", false, func(a *app) {
-			a.update = updateState{open: true, checked: true, up: &mygo.Update{Version: "1.4.2", Older: true,
+			a.update = updateState{open: ui.NewSignal(true), checked: true, up: &mygo.Update{Version: "1.4.2", Older: true,
 				Date: time.Date(2026, 11, 29, 0, 0, 0, 0, time.UTC), Notes: "- 听歌识曲可以用麦克风\n- 新增发布渠道"}}
 		})
 		save("channel-settings", false, func(a *app) {

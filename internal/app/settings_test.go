@@ -20,7 +20,8 @@ func TestGlobalGlassRequiresConfirmation(t *testing.T) {
 	a := newTestApp()
 	a.settings = defaultSettings()
 	a.settings.path = filepath.Join(t.TempDir(), "settings.json")
-	a.settingsView.open, a.settingsView.tab = true, settingsAppearance
+	a.settingsView.open.Set(true)
+	a.settingsView.tab = settingsAppearance
 	a.settingsView.materialOpen = true
 	tt := ui.NewTester(a.view, 1000, 700)
 	tt.SetPreferences(ui.Preferences{ReduceMotion: true})
@@ -33,20 +34,20 @@ func TestGlobalGlassRequiresConfirmation(t *testing.T) {
 		tt.Frame()
 	}
 	click("切换全局液态玻璃")
-	if !a.settingsView.confirmGlass || a.settings.GlobalGlass {
+	if !a.settingsView.confirmGlass.Get() || a.settings.GlobalGlass {
 		t.Fatal("enabling glass should wait for confirmation")
 	}
 	click("取消")
-	if a.settingsView.confirmGlass || a.settings.GlobalGlass || !a.settingsView.open {
+	if a.settingsView.confirmGlass.Get() || a.settings.GlobalGlass || !a.settingsView.open.Get() {
 		t.Fatal("cancelling should leave settings open with global glass off")
 	}
 	click("切换全局液态玻璃")
 	click("确认开启")
-	if a.settingsView.confirmGlass || !a.settings.GlobalGlass || !loadSettingsFrom(a.settings.path).GlobalGlass {
+	if a.settingsView.confirmGlass.Get() || !a.settings.GlobalGlass || !loadSettingsFrom(a.settings.path).GlobalGlass {
 		t.Fatal("confirmation should apply and save global glass")
 	}
 	click("切换全局液态玻璃")
-	if a.settingsView.confirmGlass || a.settings.GlobalGlass || loadSettingsFrom(a.settings.path).GlobalGlass {
+	if a.settingsView.confirmGlass.Get() || a.settings.GlobalGlass || loadSettingsFrom(a.settings.path).GlobalGlass {
 		t.Fatal("disabling should apply and save directly")
 	}
 }
@@ -57,7 +58,8 @@ func TestSettingsCategoryNavigation(t *testing.T) {
 	defer fakeUpdateCheck(asked)()
 	a := newTestApp()
 	a.settings = defaultSettings()
-	a.settingsView.open, a.updates = true, true
+	a.settingsView.open.Set(true)
+	a.updates = true
 	tt := ui.NewTester(a.view, 1000, 700)
 	tt.SetPreferences(ui.Preferences{ReduceMotion: true})
 	tt.Frame()
@@ -140,7 +142,8 @@ func TestSettingsCategoryFrames(t *testing.T) {
 		for category := settingsAccount; category < settingsCategoryCount; category++ {
 			a := newTestApp()
 			a.settings = defaultSettings()
-			a.settingsView.open, a.updates = true, true
+			a.settingsView.open.Set(true)
+			a.updates = true
 			a.settingsView.tab = category
 			a.profile = &netease.Profile{UserID: 1, Nickname: "试听者"}
 			tt := ui.NewTester(a.view, float32(size.w), float32(size.h))
@@ -164,7 +167,8 @@ func TestSettingsCategoryFrames(t *testing.T) {
 func TestSettingsEveryCategory(t *testing.T) {
 	a := newTestApp()
 	a.settings = defaultSettings()
-	a.settingsView.open, a.updates = true, true
+	a.settingsView.open.Set(true)
+	a.updates = true
 	tt := ui.NewTester(a.view, 1000, 700)
 	tt.SetPreferences(ui.Preferences{ReduceMotion: true})
 	tt.Frame()
@@ -202,7 +206,8 @@ func TestSettingsEveryCategory(t *testing.T) {
 func TestSettingsSearch(t *testing.T) {
 	a := newTestApp()
 	a.settings = defaultSettings()
-	a.settingsView.open, a.updates = true, true
+	a.settingsView.open.Set(true)
+	a.updates = true
 	tt := ui.NewTester(a.view, 1000, 700)
 	tt.SetPreferences(ui.Preferences{ReduceMotion: true})
 	tt.Frame()
@@ -276,7 +281,8 @@ func TestSettingsSearchFrames(t *testing.T) {
 	}{{"settings-search.png", "缓存", 0, true}, {"settings-light.png", "", settingsAppearance, false}} {
 		a := newTestApp()
 		a.settings = defaultSettings()
-		a.settingsView.open, a.updates = true, true
+		a.settingsView.open.Set(true)
+		a.updates = true
 		a.settingsView.tab, a.settingsView.query = shot.tab, shot.query
 		tt := ui.NewTester(a.view, 1180, 780)
 		tt.SetDark(shot.dark)
@@ -303,7 +309,8 @@ func TestScrobbleNotOpen(t *testing.T) {
 	a.settings = defaultSettings()
 	a.settings.Scrobble = true
 	a.profile = &netease.Profile{UserID: 1, Nickname: "试听者"}
-	a.settingsView.open, a.settingsView.tab = true, settingsAccount
+	a.settingsView.open.Set(true)
+	a.settingsView.tab = settingsAccount
 	tt := ui.NewTester(a.view, 1000, 700)
 	tt.SetPreferences(ui.Preferences{ReduceMotion: true})
 	tt.Frame()

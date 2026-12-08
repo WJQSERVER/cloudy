@@ -40,7 +40,8 @@ func TestIgnoreSystemMotion(t *testing.T) {
 	}
 
 	// The row: there while the desktop asks for less motion, not otherwise.
-	a.settingsView.open, a.settingsView.tab = true, settingsAppearance
+	a.settingsView.open.Set(true)
+	a.settingsView.tab = settingsAppearance
 	tt.Frame()
 	if _, ok := tt.Find("无视系统动效设置"); !ok {
 		t.Error("no 无视系统动效设置 while the desktop asks for less motion")
