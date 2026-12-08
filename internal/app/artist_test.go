@@ -151,8 +151,10 @@ func TestArtistLatestLoadsNextPage(t *testing.T) {
 	case <-time.After(time.Second):
 		t.Fatal("the songs after the first page weren't asked for")
 	}
-	if !d.latestPage.loading {
-		t.Error("the next page is not loading")
+	// The answer lands as the request is made, in a test: the page keeps
+	// the failure it gave.
+	if d.latestPage.err == "" {
+		t.Error("the failed page is not marked")
 	}
 	// No more to come, nothing more is asked.
 	d.latestPage = paged{loaded: true}

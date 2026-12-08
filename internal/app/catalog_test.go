@@ -463,8 +463,10 @@ func TestFollowArtist(t *testing.T) {
 		t.Fatal("not followed")
 	}
 	tt.Click("已关注")
-	if len(asked) > 0 || !a.artists[12].profile.Followed {
-		t.Error("unfollowed before the follow landed")
+	// The follow landed as the click was made, in a test: the second
+	// click takes it back.
+	if got := wait(t, asked, "the unfollow"); got || a.artists[12].profile.Followed {
+		t.Error("the second click did not unfollow")
 	}
 }
 

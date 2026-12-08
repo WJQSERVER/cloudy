@@ -635,7 +635,6 @@ type paged struct {
 // page once it is within a screen of coming into view: where the last
 // failed, it says so, with a button to try again.
 func (a *app) pageFoot(pg *paged, next func()) {
-	c := ui.Current()
 	foot := ui.Row().Key("foot").Style(style.Height(56), style.Gap(12), style.Align(style.Center), style.Justify(style.Center))
 	foot.Children(func() {
 		// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
@@ -651,10 +650,13 @@ func (a *app) pageFoot(pg *paged, next func()) {
 			})
 		}
 	})
-	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-	sz := c.Size().Get()
-	_, h := sz.Width, sz.Height
-	if b := foot.Bounds(); pg.more && !pg.loading && pg.err == "" && b.W > 0 && b.Y < 2*h {
-		next()
-	}
+	// As the foot comes into view, the next page is asked for: a body
+	// cannot read where the foot is laid out, but the engine tells the
+	// element what shows of it.
+	shown := foot.InView(ui.InViewOptions{})
+	ui.Effect(func() {
+		if shown.Get() && pg.more && !pg.loading && pg.err == "" {
+			next()
+		}
+	})
 }
