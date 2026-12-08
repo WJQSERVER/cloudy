@@ -141,7 +141,6 @@ func (a *app) npCover(tr *netease.Track, art *artwork, size float32) {
 	// play order, and the cover before goes off the other way.
 	var enter *motion
 	if order, at := pl.PlayOrder(); cs.track != tr.ID {
-		println("NPCOVER", tr.ID, cs.track, cs.at, at, len(order), cs.enter)
 		if cs.exit != nil && cs.enter == 0 {
 			dir := float32(stepDir(cs.at, at, len(order)))
 			// Its copy leaves from this frame on, which first knows the way.

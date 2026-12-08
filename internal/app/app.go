@@ -415,40 +415,18 @@ func (a *app) trackChanged() {
 	if tr := a.pl.Current(); tr != nil {
 		id = tr.ID
 	}
-	println("TRACKCHK", a.trackID, id)
 	if a.trackRev != nil && id != a.trackID {
 		a.trackID = id
 		a.trackRev.Set(a.trackRev.Get() + 1)
 	}
 }
 
-// inWindow reports whether the window's context is current on this
-// goroutine, as in a handler or a build.
-func inWindow() (in bool) {
-	defer func() {
-		if recover() != nil {
-			in = false
-		}
-	}()
-	return ui.Current() != nil
-}
-
 func (a *app) post(fn func()) {
 	if a.win == nil {
-		// In a test the window's loop is the Tester's. From a handler, on
-		// its thread, it runs now, as the old frame did; from a goroutine,
-		// which has no window context, it waits for its next frame.
-		if a.mainC == nil || inWindow() {
-			fn()
-			a.syncThumbs()
-			a.redraw()
-			return
-		}
-		a.mainC.Post(func() {
-			fn()
-			a.syncThumbs()
-			a.redraw()
-		})
+		// No window loop: run it now, as the old frame did.
+		fn()
+		a.syncThumbs()
+		a.redraw()
 		return
 	}
 	a.win.Update(func() {

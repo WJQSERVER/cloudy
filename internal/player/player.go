@@ -1024,7 +1024,6 @@ func (p *Player) load(at int) {
 // loadSkipping loads the track at order[at], to play or not, from from,
 // skipping those that cannot play: skipped of them so far.
 func (p *Player) loadSkipping(at, skipped int, play bool, from time.Duration, direction int) {
-	println("LOADSKKIP", at)
 	p.loadAttempt(at, skipped, play, from, direction, 0)
 	// The app shows the song that is on now.
 	p.post(func() {})
