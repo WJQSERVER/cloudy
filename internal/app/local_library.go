@@ -18,10 +18,11 @@ import (
 // (settings.LocalFolders): read once, kept in an index of its own, and read
 // again as the folders change.
 type localLibrary struct {
-	items  []download.Item
-	tracks []netease.Track // items as the player queues them
-	loaded bool
-	err    string
+	pageData // the revision its page follows
+	items    []download.Item
+	tracks   []netease.Track // items as the player queues them
+	loaded   bool
+	err      string
 	// The folders being read: scanning is the scan's number while it runs,
 	// scanGen the last begun; scanned says how far it has read.
 	scanning, scanGen int
@@ -86,6 +87,7 @@ func (a *app) setLibrary(items []download.Item) {
 	}
 	a.lib.tracks = tracks
 	a.noteLocalFiles()
+	a.lib.moved()
 }
 
 // scanLibraryLater reads the folders away from the window.
@@ -109,6 +111,7 @@ func (a *app) scanLibraryLater() {
 		}
 		a.lib.scanning = 0
 		a.lib.err = ""
+		defer a.lib.moved()
 		if err != nil {
 			a.lib.err = "有文件夹无法读取：" + err.Error()
 		}
@@ -117,6 +120,7 @@ func (a *app) scanLibraryLater() {
 		a.redraw()
 	}
 	a.lib.scanning = gen
+	a.lib.moved()
 	if a.win == nil {
 		finish(run()) // no window to come back to (tests)
 		return

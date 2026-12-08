@@ -15,6 +15,12 @@ import (
 // titles of their own.
 func (a *app) localPage() {
 	a.loadLibrary(false)
+	// Made again as what was found changes.
+	ui.DynamicOn(a.lib.at().Get, func(int) { a.localPageNow() })
+}
+
+// localPageNow shows the local library, as it is now.
+func (a *app) localPageNow() {
 	if len(a.settings.LocalFolders) == 0 {
 		a.localEmpty("还没有添加本地音乐文件夹",
 			"添加存放音乐的文件夹后，Cloudy 会读取其中支持的音频（包括子文件夹），按歌手、专辑整理，文件夹有变化时自动更新。")
