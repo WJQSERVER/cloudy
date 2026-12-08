@@ -532,9 +532,11 @@ func drawer(key string, open bool, fn func()) {
 	// clipped as it goes.
 	p := ui.NewAnimated(0, ui.Animation{Duration: 240 * time.Millisecond, Ease: ui.EaseOut})
 	p.Set(1)
+	// The reader once: one made in the binding would be a fresh zero each time.
+	size := inner.Size()
 	box.Style(
 		mygostyle.Overflow(mygostyle.ClipY),
-		mygostyle.Height(func() float32 { return p.Get() * inner.Size().Get().Height }),
+		mygostyle.Height(func() float32 { return p.Get() * size.Get().Height }),
 		mygostyle.Opacity(func() float32 { return min(1, p.Get()*1.4) }),
 	)
 }
