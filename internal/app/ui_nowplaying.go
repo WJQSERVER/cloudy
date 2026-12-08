@@ -1028,28 +1028,37 @@ func (a *app) lyricsPane(tr *netease.Track, h float32) lyricToolSet {
 			st.bounce = clamp01(float32(a.settings.LyricBounce))
 		}
 	}
-	if box := scroll.LayoutBounds(); st.tilt > 0 && box.H > 0 && drum {
-		// Tall, the lyrics go round a drum: the line sung flat and centered
-		// two fifths of the way down the pane, those before and after it
-		// turning away over the top and under the foot (npDrum). The arc,
-		// set beside the cover, turned the whole pane about its left edge
-		// and put the line sung by the window's height, a little under the
-		// head: across the width, the lines slid off down to the right.
-		// By the room the pane shows, under the head and over its foot: the
-		// scroll's own box runs past it.
-		st.focusY = max(1, min(box.H, h-npPortraitFoot-box.Y)*npDrumFocus)
-		st.arcY = box.Y + st.focusY + lag + a.lyricScroll.Y() - beforeY
-		st.drumR = npDrumRadius(st.size, st.tilt, st.focusY)
-		st.center = true
-		scroll.Style(style.Padding(st.focusY, 8, max(h*0.5, box.H-st.focusY), 0))
-	} else if box := scroll.LayoutBounds(); st.tilt > 0 && box.H > 0 {
-		// The sung line passes through the rightmost point of the arc.
-		st.focusY = max(1, min(box.H, h*0.53-box.Y))
-		st.arcY = box.Y + st.focusY + lag + a.lyricScroll.Y() - beforeY
-		st.arcInset, st.arcRadius = min(125, box.W*0.17), box.H*0.82
-		scroll.Style(style.Padding(st.focusY, 8+st.arcInset*st.tilt, max(h*0.5, box.H-st.focusY), 0),
-			style.Origin(0, st.focusY/box.H), style.RotateY(-19*st.tilt), style.Perspective(max(700, box.W*2.7)))
+	// Where the line sung sits in the pane, read from the layout as it is
+	// made: a body cannot read it, but an effect runs once it is laid out.
+	focusY := ui.NewSignal(float32(0))
+	scrollSize := scroll.Size()
+	if st.tilt > 0 {
+		scroll.Style(style.Dynamic(func() style.Attr {
+			fy := focusY.Get()
+			if fy <= 0 {
+				return style.Attr{}
+			}
+			return style.Padding(fy, 8, max(h*0.5, scrollSize.Get().Height-fy), 0)
+		}))
 	}
+	// Where the line sung sits, from the layout as it is made: the effect
+	// runs once it is laid out, and again as the layout changes.
+	ui.Effect(func() {
+		if scrollSize.Get().Height <= 0 {
+			return
+		}
+		box := scroll.Bounds()
+		if st.tilt <= 0 || box.H <= 0 {
+			return
+		}
+		fy := max(1, min(box.H, h*0.53-box.Y))
+		if drum {
+			fy = max(1, min(box.H, h-npPortraitFoot-box.Y)*npDrumFocus)
+		}
+		if fy != focusY.Peek() {
+			focusY.Set(fy)
+		}
+	})
 	// The perspective lyrics blur as they always did; the regular view
 	// as the listener chose. Never to save power.
 	st.blurLevel = clamp01(float32(a.settings.LyricBlurLevel))
@@ -1061,6 +1070,7 @@ func (a *app) lyricsPane(tr *netease.Track, h float32) lyricToolSet {
 	}
 	defer a.quietCard(dim, h*0.18)
 	st.quiet = quiet
+	st.focus = focusY
 	a.timedLines(scroll, lines, pos, cur, lag, st, nil)
 	return lyricToolsAll
 }
@@ -1087,7 +1097,8 @@ type linesStyle struct {
 	drumR     float32 // the radius of the drum the lines go round, tall, or 0
 	bounce    float32 // the strength of the automatic scroll's overshoot
 	quiet     bool
-	shift     time.Duration // how early they run, as a line clicked seeks
+	shift     time.Duration       // how early they run, as a line clicked seeks
+	focus     *ui.Signal[float32] // where the line sung sits, read from the layout
 }
 
 // lineEdge is how much of a line shows by the lyrics pane's top and foot,
@@ -1262,39 +1273,55 @@ func (a *app) timedLines(scroll ui.Element, lines []lyrics.Line, pos time.Durati
 			foot()
 		}
 	})
-	box := scroll.LayoutBounds()
-	// The regular view too: the comments drawer narrows and widens the
-	// pane, the lines wrap again, and the offset kept would show lines not
-	// sung yet until the next one came (#56).
-	focus := lyricFocus{st.focusY, box.W, box.H, st.size, st.tilt, a.lyricFamily(), a.settings.LyricTrans, a.settings.LyricRoman}
-	// Wait for layout to take the new padding or type size before measuring the target.
-	if focus != a.lyricGlide.focus {
-		a.lyricGlide.focus = focus
-		// The new layout may move the offset to keep it in range: not the
-		// listener scrolling.
-		a.lyricGlide.reflowed = true
-		a.lyricAt = -2
-		// One frame more, to measure the new layout.
-		ui.OnFrame(func(ui.Frame) bool { return false })
-		return
+	// The line sung is followed once it is laid out: the effect reads the
+	// layout as it changes, where the body could only read it once.
+	scrollSize := scroll.Size()
+	var lineSize ui.Reader[ui.Size]
+	if active.Valid() {
+		lineSize = active.Size()
 	}
-	// Bring the line sung to the center of the arc, or a third of the way down.
-	// Not while the listener looks through the lines.
-	if cur != a.lyricAt && !a.holding() {
-		if st.focusY == 0 {
-			box = scroll.Bounds()
+	ui.Effect(func() {
+		if scrollSize.Get().Height <= 0 {
+			return
 		}
-		target := float32(0)
-		if active.Valid() {
-			// Where the glide is going, without where it still is.
-			if lb := active.LayoutBounds(); lb.H > 0 && box.H > 0 {
-				target = lb.Y - box.Y + a.lyricScroll.Y() - box.H*0.3
-				if st.focusY > 0 {
-					target = lb.Y + lb.H/2 - box.Y + a.lyricScroll.Y() - st.focusY
-				}
-			} else {
-				return // not laid out yet: the next frame scrolls
-			}
+		if lineSize != nil {
+			_ = lineSize.Get()
+		}
+		box := scroll.Bounds()
+		fy := st.focusY
+		if st.focus != nil {
+			fy = st.focus.Get()
+		}
+		// The regular view too: the comments drawer narrows and widens the
+		// pane, the lines wrap again, and the offset kept would show lines not
+		// sung yet until the next one came (#56).
+		focus := lyricFocus{fy, box.W, box.H, st.size, st.tilt, a.lyricFamily(), a.settings.LyricTrans, a.settings.LyricRoman}
+		// Wait for layout to take the new padding or type size: it runs again
+		// as the layout changes.
+		if focus != a.lyricGlide.focus {
+			a.lyricGlide.focus = focus
+			// The new layout may move the offset to keep it in range: not the
+			// listener scrolling.
+			a.lyricGlide.reflowed = true
+			a.lyricAt = -2
+			return
+		}
+		// Bring the line sung to the center of the arc, or a third of the way down.
+		// Not while the listener looks through the lines.
+		if cur == a.lyricAt || a.holding() {
+			return
+		}
+		if !active.Valid() {
+			a.lyricAt = cur
+			return
+		}
+		lb := active.Bounds()
+		if lb.H <= 0 || box.H <= 0 {
+			return // not laid out yet: the effect runs again as it is
+		}
+		target := lb.Y - box.Y + a.lyricScroll.Y() - box.H*0.3
+		if fy > 0 {
+			target = lb.Y + lb.H/2 - box.Y + a.lyricScroll.Y() - fy
 		}
 		a.lyricAt = cur
 		a.lyricGlide.to(a.lyricScroll, min(max(0, target), a.lyricScroll.MaxY()), st.bounce)
@@ -1302,7 +1329,7 @@ func (a *app) timedLines(scroll ui.Element, lines []lyrics.Line, pos time.Durati
 			// Opening: they are there, rather than scrolling as the view grows.
 			a.lyricGlide.on = false
 		}
-	}
+	})
 }
 
 // lyricFocus records the layout inputs that can move the line relative to the arc.
