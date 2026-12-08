@@ -1,6 +1,7 @@
 package app
 
 import (
+	"slices"
 	"strings"
 	"time"
 
@@ -643,7 +644,8 @@ func (a *app) paneSelectDo(label string, value *ui.Signal[string], options []str
 			ui.Animate(&ui.Transition{Pose: true, Opacity: true, Animation: growOpen}),
 		)
 		liquid := a.liquidOK()
-		hovered := ui.NewSignal(-1)
+		// At rest, the highlight is on the option chosen.
+		hovered := ui.NewSignal(slices.Index(options, value.Get()))
 		held := ui.NewSignal(false)
 		var pos *ui.Animated
 		if liquid {
