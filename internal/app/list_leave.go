@@ -118,7 +118,13 @@ func (a *app) leavingRows(list string) []*rowLeave {
 			}
 		}
 		// Closed up, a row is gone for good.
-		a.leaves[list] = slices.DeleteFunc(ls, func(l *rowLeave) bool { return l.close != nil && l.close.Get() >= 1 })
+		a.leaves[list] = slices.DeleteFunc(ls, func(l *rowLeave) bool {
+			if l == nil {
+				println("NIL LEAVE", list)
+				return true
+			}
+			return l.close != nil && l.close.Get() >= 1
+		})
 	}
 	c := ui.Current()
 	ls := a.leaves[list]
