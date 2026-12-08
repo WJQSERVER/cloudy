@@ -34,7 +34,8 @@ func TestDeleteOwnCommentKeepsTheApp(t *testing.T) {
 	// Among the latest, chosen over the best (2026-12-01).
 	a.comments.newest = true
 	a.npComments = true
-	tt.Frame()
+	// Made again with the comments out: a 1.0 view is made once.
+	tt = coverAgain(a, 860, 560)
 	tt.Advance(time.Second)
 	tt.Frame()
 	if err := tt.Click("删除评论"); err != nil {
@@ -184,7 +185,9 @@ func TestSidebarAsChosen(t *testing.T) {
 		t.Error("为你推荐 hidden")
 	}
 	// Its menu offers no hiding, only editing, which opens the settings
-	// with the list open.
+	// with the list open. The menu just closed: a right press in the moment
+	// after it closes rather than opens one (contextMenu), so let it pass.
+	tt.Advance(400 * time.Millisecond)
 	tt.Frame()
 	if err := tt.RightClick("为你推荐"); err != nil {
 		t.Fatal(err)

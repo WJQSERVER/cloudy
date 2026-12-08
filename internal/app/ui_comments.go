@@ -79,11 +79,11 @@ const commentPage = 30
 func (a *app) commentsFor(tr *netease.Track) *commentState {
 	cs := &a.comments
 	if cs.track != tr.ID {
-		println("CMRESET", cs.track, tr.ID)
-		// The revision stays: what follows the comments runs again for
-		// the new song's, which start empty.
-		rev := cs.rev
-		*cs = commentState{track: tr.ID, thread: tr.Thread(), scroll: ui.NewScrollState(), scrollNew: ui.NewScrollState(), rev: rev}
+		// The revision stays, and the generation counts on: what follows
+		// the comments runs again for the new song's, and answers to the
+		// old one are dropped.
+		rev, gen := cs.rev, cs.gen+1
+		*cs = commentState{gen: gen, track: tr.ID, thread: tr.Thread(), scroll: ui.NewScrollState(), scrollNew: ui.NewScrollState(), rev: rev}
 		a.loadComments(cs)
 	}
 	return cs

@@ -32,15 +32,16 @@ func TestListFloats(t *testing.T) {
 	if _, ok := tt.Find("回到顶部"); ok {
 		t.Fatal("at the top, the button back to it shows")
 	}
-	locate, ok := tt.Find("定位到正在播放")
-	if !ok {
+	if _, ok := tt.Find("定位到正在播放"); !ok {
 		t.Fatal("the song playing is out of view and no button goes to it")
 	}
-	tt.ClickAt(ui.Point{X: locate.X + locate.W/2, Y: locate.Y + locate.H/2})
-	for range 15 {
-		tt.Advance(time.Second / 60)
-		tt.Frame()
+	if err := tt.Click("定位到正在播放"); err != nil {
+		t.Fatal(err)
 	}
+	// A moment in: the glide is under way, not jumped to the row. (The
+	// Tester's Advance steps the clock by the time and a frame.)
+	tt.Advance(150 * time.Millisecond)
+	tt.Frame()
 	if mid, _ := a.trackList.Visible(); mid == 0 || mid >= a.trackRow[60]-8 {
 		t.Fatalf("locating jumped: first row %d a quarter second in", mid)
 	}
@@ -51,12 +52,13 @@ func TestListFloats(t *testing.T) {
 	if _, ok := tt.Find("定位到正在播放"); ok {
 		t.Fatal("the song in view, the locate button stays")
 	}
-	top, ok := tt.Find("回到顶部")
-	if !ok {
+	if _, ok := tt.Find("回到顶部"); !ok {
 		t.Fatal("scrolled down, no button back to the top")
 	}
 	before, _ := a.trackList.Visible()
-	tt.ClickAt(ui.Point{X: top.X + top.W/2, Y: top.Y + top.H/2})
+	if err := tt.Click("回到顶部"); err != nil {
+		t.Fatal(err)
+	}
 	tt.Advance(150 * time.Millisecond)
 	tt.Frame()
 	if mid, _ := a.trackList.Visible(); mid == 0 || mid >= before {

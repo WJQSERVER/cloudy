@@ -788,8 +788,9 @@ func (a *app) trackRowsGrouped(tracks []netease.Track, groups []albumGroup, cove
 	// The list's scroll state is kept bound: what reads it follows the
 	// user's scrolling, and a glide starts from where the list shows.
 	a.trackList.TrackScroll(a.listScroll)
+	size := a.trackList.Size()
 	ui.Effect(func() {
-		sz := a.trackList.Size().Get()
+		sz := size.Get()
 		if sz.Width > 0 && sz.Height > 0 {
 			a.listBox = ui.Rect{W: sz.Width, H: sz.Height}
 		}

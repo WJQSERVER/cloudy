@@ -85,7 +85,8 @@ func (a *app) npPortrait(tr *netease.Track, art *artwork, accent style.Color, w,
 				a.npControls(tr, accent, calm)
 			})
 		})
-		ui.Watch(func() ui.Size { return col.Size().Get() }, func(sz ui.Size, _ ui.Size) {
+		colSize := col.Size()
+		ui.Watch(colSize.Get, func(sz ui.Size, _ ui.Size) {
 			if calm != 0 || sz.Height <= 0 || math.Abs(float64(sz.Height-a.more.npHeadH)) <= 0.5 {
 				return
 			}
@@ -99,7 +100,8 @@ func (a *app) npPortrait(tr *netease.Track, art *artwork, accent style.Color, w,
 		// leaves at its foot, where the pane laid out puts them.
 		if tools != lyricToolsNone && calm < 0.5 {
 			at := ui.NewSignal(ui.Rect{})
-			ui.Watch(func() ui.Size { return pane.Size().Get() }, func(sz ui.Size, _ ui.Size) {
+			paneSize := pane.Size()
+			ui.Watch(paneSize.Get, func(sz ui.Size, _ ui.Size) {
 				if sz.Height == 0 {
 					return // not laid out yet: the next layout places them
 				}

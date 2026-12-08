@@ -36,4 +36,4 @@ require (
 	golang.org/x/net v0.59.0 // indirect
 )
 
-replace github.com/egoist/mygo => github.com/WJQSERVER/mygo v1.0.0-beta.4-u1
+replace github.com/egoist/mygo => /data/workspace/github/WJQSERVER/mygo

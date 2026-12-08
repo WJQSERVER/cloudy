@@ -6,8 +6,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/egoist/mygo/ui"
-
 	"netease-music-mygo/internal/netease"
 	"netease-music-mygo/internal/speech"
 )
@@ -103,15 +101,17 @@ func TestDownloadModelFromCaptions(t *testing.T) {
 		<-ctx.Done()
 		return ctx.Err()
 	}
-	tt := ui.NewTester(a.view, 1200, 800)
-	tt.Frame()
+	tt := coverAgain(a, 1200, 800)
 	tt.Frame()
 	if a.npPane != paneProgram {
 		t.Fatalf("pane %d: an episode without captions opens on 简介", a.npPane)
 	}
-	// The captions' pane, chosen as its tab would choose it: the tab row
-	// lies under the pane in Now Playing, which takes the clicks there.
-	a.npPane = paneCaptions
+	if err := tt.Click("字幕"); err != nil {
+		t.Fatal(err)
+	}
+	if a.npPane != paneCaptions {
+		t.Fatalf("the captions tab chose pane %d", a.npPane)
+	}
 	tt = coverAgain(a, 1200, 800)
 	if err := tt.Click("下载模型"); err != nil {
 		t.Fatal(err)
@@ -143,8 +143,7 @@ func TestCaptionClickSeeks(t *testing.T) {
 	a.captions.program = 42
 	a.captions.tr = &transcript{Model: speech.ModelName, Segments: segs, Spans: []span{{0, 20 * sec}}}
 	a.captions.lines = speech.Lines(segs)
-	tt := ui.NewTester(a.view, 1200, 800)
-	tt.Frame()
+	tt := coverAgain(a, 1200, 800)
 	tt.Frame()
 	if a.npPane != paneCaptions {
 		t.Fatalf("pane %d: an episode with captions opens on 字幕", a.npPane)

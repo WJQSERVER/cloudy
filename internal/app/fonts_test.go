@@ -70,8 +70,7 @@ func TestFontSettingsReadNoFontFiles(t *testing.T) {
 	defer func() { readFontFile = old }()
 	a := newTestApp()
 	a.settings = defaultSettings()
-	a.settingsView.open.Set(true)
-	a.settingsView.tab = settingsAppearance
+	a.openSettingsAt(settingsAppearance)
 	tt := ui.NewTester(a.view, 1000, 700)
 	tt.SetPreferences(ui.Preferences{ReduceMotion: true})
 	tt.Frame()

@@ -35,8 +35,9 @@ const (
 // deckState is which page of the calendar is in front, the page flipping
 // away and the one coming back at the foot, and the front page pulled up.
 type deckState struct {
-	front  deckPage
-	chosen bool // front was picked, as the pages came
+	pageData // the revision its pages follow
+	front    deckPage
+	chosen   bool // front was picked, as the pages came
 
 	leaving  deckPage
 	flipping bool // leaving flips away
@@ -138,6 +139,12 @@ func (a *app) deckPages() []deckPage {
 	return pages
 }
 
+// deckKey is what the deck's pages are made of: the revision of its state,
+// and how far the flip has gone.
+type deckKey struct {
+	rev, gone int
+}
+
 // deckOrder is the pages from the one in front back.
 func (a *app) deckOrder(pages []deckPage) []deckPage {
 	at := 0
@@ -162,6 +169,7 @@ func (a *app) deckNext(order []deckPage) {
 	}
 	println("DECKNEXT", order[0], order[1])
 	d.leaving, d.flipping = order[0], true
+	d.moved()
 	d.stripCool = true
 	d.front, d.lift, d.pulling = order[1], 0, false
 	a.deckLearned()
@@ -178,6 +186,7 @@ func (a *app) deckBack(order []deckPage) {
 		return
 	}
 	d.front, d.lift, d.pulling = order[len(order)-1], 0, false
+	d.moved()
 	a.deckLearned()
 	if d.loop != nil {
 		d.loop.Start()
@@ -374,141 +383,148 @@ func (a *app) homeDeck(now time.Time) {
 	})
 
 	deck.Children(func() {
-		// The board under the pages.
-		if n > 1 {
-			ui.Box().Key("board").Style(s.Position(s.Absolute), s.Top(float32(peeks)*deckPeek+deckBoard), s.Left(0), s.Right(deckTabW), s.Height(dailyHeight), s.Radius(dailyRadius), s.Background(a.pal.faint.Alpha(0.5)), s.Shadow(s.BoxShadow{X: 0, Y: 8, Blur: 20, Spread: -10, Color: a.pal.cardShade}))
-		}
-		a.deckTabs(pages)
-
-		// The pages under the front one, the farthest first, each lower
-		// and darker; the page flipping away is not among them till it
-		// has gone, and comes back fading in at the foot.
-		for depth := n - 1; depth >= 1; depth-- {
-			pg := order[depth]
-			if d.flipping && pg == d.leaving || depth > peeks {
-				continue
+		// The pages as the flip goes, which changes what is in front and
+		// what leaves: made again each step of it, as each frame was before
+		// 1.0. Pulling moves by bindings, so it stays one element.
+		ui.DynamicOn(func() deckKey {
+			return deckKey{d.at().Get(), int(min(1, gone.Get()) * 60)}
+		}, func(deckKey) {
+			// The board under the pages.
+			if n > 1 {
+				ui.Box().Key("board").Style(s.Position(s.Absolute), s.Top(float32(peeks)*deckPeek+deckBoard), s.Left(0), s.Right(deckTabW), s.Height(dailyHeight), s.Radius(dailyRadius), s.Background(a.pal.faint.Alpha(0.5)), s.Shadow(s.BoxShadow{X: 0, Y: 8, Blur: 20, Spread: -10, Color: a.pal.cardShade}))
 			}
-			sheet := ui.Box().Key(pg).Style(
-				s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(deckTabW), s.Height(dailyHeight),
-				s.Y(func() float32 { return float32(depth)*deckPeek - deckPeek*under.Get() }),
-			)
-			// Under the front page: its rows show, but take nothing.
-			sheet.IgnoreInput(true)
-			if d.arrives && pg == d.arriving {
-				sheet.Style(
-					s.Opacity(func() float32 { return backIn.Get() }),
-					s.Y(func() float32 { return float32(depth)*deckPeek + 10*(1-backIn.Get()) }),
-				)
-			}
-			sheet.Children(func() {
-				page(pg, true)
-				deckHoles()
-				deckShade(0.32 * (float32(depth) - under.Peek()))
-				deckEdge()
-			})
-		}
+			a.deckTabs(pages)
 
-		// The front page: rising into place as the page over it flips
-		// away, else lifted as far as it is pulled, the strip hovered, or
-		// lifting by itself.
-		front := order[0]
-		sheet := ui.Box().Key(front).Style(
-			s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(deckTabW), s.Height(dailyHeight),
-			s.Origin(0.5, origin),
-			s.Y(func() float32 {
-				g := gone.Get()
-				if d.flipping {
-					return deckPeek * (1 - clamp01(min(1, g)))
-				}
-				return 0
-			}),
-			s.RotateX(func() float32 { return deckLift(lift.Get()) }),
-			s.Perspective(deckDepth),
-		)
-		sheet.Children(func() {
-			page(front, false)
-			deckHoles()
-			// Its face turns from the light as it lifts.
-			deckShade(0.3 * lift.Peek())
-			deckEdge()
-		})
-
-		// The shadow the lifted page casts on the one under it.
-		cast := ui.Box().Key("cast").Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(deckTabW), s.Height(tall)).PassThrough(true)
-		cast.Draw(func(p *ui.Painter, r ui.Rect) {
-			for _, l := range []float32{lift.Peek(), float32(min(1, gone.Peek()))} {
-				if l < 0.005 || l > 0.995 {
+			// The pages under the front one, the farthest first, each lower
+			// and darker; the page flipping away is not among them till it
+			// has gone, and comes back fading in at the foot.
+			for depth := n - 1; depth >= 1; depth-- {
+				pg := order[depth]
+				if d.flipping && pg == d.leaving || depth > peeks {
 					continue
 				}
-				foot := r.Y + deckHoleY + reach*(1-l)
-				deep := 0.34 * float32(math.Sin(float64(l)*math.Pi))
-				band := 10 + 50*l
-				p.Clip(ui.Rect{X: r.X, Y: foot, W: r.W, H: r.H - (foot - r.Y)}, 0, func() {
-					p.FillGradient(ui.Rect{X: r.X, Y: foot, W: r.W, H: band}, ui.LinearGradient{Angle: 180, Stops: []ui.GradientStop{
-						{Color: s.RGBA(0, 0, 0, deep), At: 0}, {Color: s.RGBA(0, 0, 0, 0), At: 1},
-					}}, 0)
+				sheet := ui.Box().Key(pg).Style(
+					s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(deckTabW), s.Height(dailyHeight),
+					s.Y(func() float32 { return float32(depth)*deckPeek - deckPeek*under.Get() }),
+				)
+				// Under the front page: its rows show, but take nothing.
+				sheet.IgnoreInput(true)
+				if d.arrives && pg == d.arriving {
+					sheet.Style(
+						s.Opacity(func() float32 { return backIn.Get() }),
+						s.Y(func() float32 { return float32(depth)*deckPeek + 10*(1-backIn.Get()) }),
+					)
+				}
+				sheet.Children(func() {
+					page(pg, true)
+					deckHoles()
+					deckShade(0.32 * (float32(depth) - under.Peek()))
+					deckEdge()
 				})
 			}
-		})
-		ui.Watch(lift.Get, func(_, _ float32) { cast.Repaint() })
-		ui.Watch(gone.Get, func(_, _ float32) { cast.Repaint() })
 
-		// The strip at the foot, which flips.
-		if n > 1 && !d.flipping {
-			strip := ui.ButtonBase().Key("deck-next").Style(s.Position(s.Absolute), s.Left(0), s.Right(deckTabW), s.Top(dailyHeight-6), s.Height(deckPeek+deckBoard+6)).
-				FocusRing(false).Label("翻到" + deckName(order[1]))
-			strip.OnHover(func(in bool) {
-				d.stripHover = in
-				if !in {
-					d.stripCool = false
-				}
-				if d.loop != nil {
-					d.loop.Start()
-				}
-			})
-			strip.OnClick(func() {
-				a.deckNext(a.deckOrder(a.deckPages()))
-			})
-			at := slices.Index(pages, order[0]) + 1
-			strip.Children(func() {
-				deckStrip(order, at, func() float32 {
-					if stripHover.Get() {
-						return 1
-					}
-					return 0.62
-				})
-			})
-		}
-
-		// The page flipping away, over the rest: up and out around its
-		// holes, its foot rising evenly, till it is a line, and gone.
-		if d.flipping {
-			pg := d.leaving
-			leaf := ui.Box().Key(pg).Style(
+			// The front page: rising into place as the page over it flips
+			// away, else lifted as far as it is pulled, the strip hovered, or
+			// lifting by itself.
+			front := order[0]
+			sheet := ui.Box().Key(front).Style(
 				s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(deckTabW), s.Height(dailyHeight),
 				s.Origin(0.5, origin),
-				s.RotateX(func() float32 { return deckLift(min(1, gone.Get())) }),
+				s.Y(func() float32 {
+					g := gone.Get()
+					if d.flipping {
+						return deckPeek * (1 - clamp01(min(1, g)))
+					}
+					return 0
+				}),
+				s.RotateX(func() float32 { return deckLift(lift.Get()) }),
 				s.Perspective(deckDepth),
-				s.Opacity(func() float32 { return clamp01((0.97 - gone.Get()) / 0.12) }),
-			).PassThrough(true)
-			leaf.Children(func() {
-				page(pg, true)
+			)
+			sheet.Children(func() {
+				page(front, false)
 				deckHoles()
-				deckShade(0.3 * float32(min(1, gone.Peek())))
+				// Its face turns from the light as it lifts.
+				deckShade(0.3 * lift.Peek())
 				deckEdge()
 			})
-		}
 
-		// The word on how to flip, under the calendar.
-		hint := ui.Box().Key("deck-hint").Style(
-			s.Position(s.Absolute), s.Top(tall+10), s.Left(0), s.Right(deckTabW), s.Align(s.Center),
-			s.Opacity(func() float32 { return hintK.Get() }),
-			s.Y(func() float32 { return -6 * (1 - hintK.Get()) }),
-		).PassThrough(true)
-		hint.Children(func() {
-			ui.Row().Style(s.Height(30), s.Padding(0, 14, 0, 14), s.Gap(6), s.Radius(999), s.Align(s.Center), s.Background(s.RGBA(24, 24, 28, 0.9)), s.TextColor(white), s.Shadow(s.BoxShadow{X: 0, Y: 8, Blur: 20, Spread: -8, Color: s.RGBA(0, 0, 0, 0.4)})).Children(func() {
-				ui.Icon(iconUp).Style(s.Width(13), s.Height(13))
-				ui.Text("点下面这条、右边的书签，或把卡片往上拉，就能翻页").Style(s.FontSize(12), s.FontWeight(600), s.SingleLine(true))
+			// The shadow the lifted page casts on the one under it.
+			cast := ui.Box().Key("cast").Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(deckTabW), s.Height(tall)).PassThrough(true)
+			cast.Draw(func(p *ui.Painter, r ui.Rect) {
+				for _, l := range []float32{lift.Peek(), float32(min(1, gone.Peek()))} {
+					if l < 0.005 || l > 0.995 {
+						continue
+					}
+					foot := r.Y + deckHoleY + reach*(1-l)
+					deep := 0.34 * float32(math.Sin(float64(l)*math.Pi))
+					band := 10 + 50*l
+					p.Clip(ui.Rect{X: r.X, Y: foot, W: r.W, H: r.H - (foot - r.Y)}, 0, func() {
+						p.FillGradient(ui.Rect{X: r.X, Y: foot, W: r.W, H: band}, ui.LinearGradient{Angle: 180, Stops: []ui.GradientStop{
+							{Color: s.RGBA(0, 0, 0, deep), At: 0}, {Color: s.RGBA(0, 0, 0, 0), At: 1},
+						}}, 0)
+					})
+				}
+			})
+			ui.Watch(lift.Get, func(_, _ float32) { cast.Repaint() })
+			ui.Watch(gone.Get, func(_, _ float32) { cast.Repaint() })
+
+			// The strip at the foot, which flips.
+			if n > 1 && !d.flipping {
+				strip := ui.ButtonBase().Key("deck-next").Style(s.Position(s.Absolute), s.Left(0), s.Right(deckTabW), s.Top(dailyHeight-6), s.Height(deckPeek+deckBoard+6)).
+					FocusRing(false).Label("翻到" + deckName(order[1]))
+				strip.OnHover(func(in bool) {
+					d.stripHover = in
+					if !in {
+						d.stripCool = false
+					}
+					if d.loop != nil {
+						d.loop.Start()
+					}
+				})
+				strip.OnClick(func() {
+					a.deckNext(a.deckOrder(a.deckPages()))
+				})
+				at := slices.Index(pages, order[0]) + 1
+				strip.Children(func() {
+					deckStrip(order, at, func() float32 {
+						if stripHover.Get() {
+							return 1
+						}
+						return 0.62
+					})
+				})
+			}
+
+			// The page flipping away, over the rest: up and out around its
+			// holes, its foot rising evenly, till it is a line, and gone.
+			if d.flipping {
+				pg := d.leaving
+				leaf := ui.Box().Key(pg).Style(
+					s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(deckTabW), s.Height(dailyHeight),
+					s.Origin(0.5, origin),
+					s.RotateX(func() float32 { return deckLift(min(1, gone.Get())) }),
+					s.Perspective(deckDepth),
+					s.Opacity(func() float32 { return clamp01((0.97 - gone.Get()) / 0.12) }),
+				).PassThrough(true)
+				leaf.Children(func() {
+					page(pg, true)
+					deckHoles()
+					deckShade(0.3 * float32(min(1, gone.Peek())))
+					deckEdge()
+				})
+			}
+
+			// The word on how to flip, under the calendar.
+			hint := ui.Box().Key("deck-hint").Style(
+				s.Position(s.Absolute), s.Top(tall+10), s.Left(0), s.Right(deckTabW), s.Align(s.Center),
+				s.Opacity(func() float32 { return hintK.Get() }),
+				s.Y(func() float32 { return -6 * (1 - hintK.Get()) }),
+			).PassThrough(true)
+			hint.Children(func() {
+				ui.Row().Style(s.Height(30), s.Padding(0, 14, 0, 14), s.Gap(6), s.Radius(999), s.Align(s.Center), s.Background(s.RGBA(24, 24, 28, 0.9)), s.TextColor(white), s.Shadow(s.BoxShadow{X: 0, Y: 8, Blur: 20, Spread: -8, Color: s.RGBA(0, 0, 0, 0.4)})).Children(func() {
+					ui.Icon(iconUp).Style(s.Width(13), s.Height(13))
+					ui.Text("点下面这条、右边的书签，或把卡片往上拉，就能翻页").Style(s.FontSize(12), s.FontWeight(600), s.SingleLine(true))
+				})
 			})
 		})
 	})

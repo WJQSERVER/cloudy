@@ -2,6 +2,7 @@ package app
 
 import (
 	"math"
+	"reflect"
 	"time"
 
 	"github.com/egoist/mygo"
@@ -100,16 +101,17 @@ func (a *app) nowPlayingLayerNow(open, settled bool) {
 		// Shown again, its sleeve is there already, not coming in.
 		a.an.sleeveTrack = 0
 	}
-	k := a.npK
-	dim := 0.4 * k
-	if a.settings.GlobalGlass {
-		dim *= npPageBackground(k)
+	// How far Now Playing has opened, followed as it moves: the window is
+	// made once, so its boxes read the animation rather than a value.
+	k := func() float32 { return clamp01(a.npAnim.Get()) }
+	dim := func() float32 {
+		d := 0.4 * k()
+		if a.settings.GlobalGlass {
+			d *= npPageBackground(k())
+		}
+		return d
 	}
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-	if dim > 0.001 {
-		ui.Box().Key("now-playing-dim").Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0), style.Background(style.RGB(0, 0, 0)), style.Opacity(dim)).PassThrough(true)
-
-	}
+	ui.Box().Key("now-playing-dim").Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0), style.Background(style.RGB(0, 0, 0)), style.Opacity(dim)).PassThrough(true)
 	layer := ui.Box().Key("now-playing-layer").Style(style.Position(style.Absolute))
 	if !open && settled || a.pl.Current() == nil {
 		// Closed: nothing to paint or click.
@@ -130,16 +132,30 @@ func (a *app) nowPlayingLayerNow(open, settled bool) {
 	if from.W <= 0 {
 		from = ui.Rect{Y: h - playerBarHeight, W: w, H: playerBarHeight}
 	}
-	r := lerpRect(from, ui.Rect{W: w, H: h}, k)
-	layer.Style(style.Left(r.X)).Style(style.Top(r.Y)).Style(style.Width(r.W)).Style(style.Height(r.H))
-	if k < 1 {
-		layer.Style(style.Overflow(style.Clip))
-	}
+	at := func() ui.Rect { return lerpRect(from, ui.Rect{W: w, H: h}, k()) }
+	layer.Style(
+		style.Left(func() float32 { return at().X }),
+		style.Top(func() float32 { return at().Y }),
+		style.Width(func() float32 { return at().W }),
+		style.Height(func() float32 { return at().H }),
+		// Clipped while it grows out of the bar.
+		style.Dynamic(func() style.Attr {
+			if r := at(); r.W < w || r.H < h {
+				return style.Overflow(style.Clip)
+			}
+			return style.Attr{}
+		}),
+	)
 	layer.Children(func() {
-		full := ui.Box().Key("now-playing-full").Style(style.Position(style.Absolute), style.Left(-r.X), style.Top(-r.Y), style.Width(w), style.Height(h))
-		if k < 1 {
-			full.Effect(nowPlayingReveal{rect: r, radius: from.H / 2 * (1 - k)})
-		}
+		full := ui.Box().Key("now-playing-full").Style(
+			style.Position(style.Absolute),
+			style.Left(func() float32 { return -at().X }),
+			style.Top(func() float32 { return -at().Y }),
+			style.Width(w), style.Height(h),
+		)
+		// Rounded as the bar while it comes out of it, and square once it
+		// fills the window: read as it paints.
+		full.Effect(nowPlayingReveal{at: at, fromH: from.H})
 		full.Children(func() {
 			a.nowPlayingView()
 			// Over the view, not in it: they don't fade with it, for what they
@@ -150,7 +166,7 @@ func (a *app) nowPlayingLayerNow(open, settled bool) {
 					a.flights(a.pl.Current(), a.npAnim.Get())
 				})
 			} else {
-				a.flights(a.pl.Current(), k)
+				a.flights(a.pl.Current(), k())
 			}
 		})
 	})
@@ -160,8 +176,10 @@ func (a *app) nowPlayingLayerNow(open, settled bool) {
 // transformed child share a changing clip mask the size of the reveal.
 // The composite has the window's fixed size throughout the transition.
 type nowPlayingReveal struct {
-	rect   ui.Rect
-	radius float32
+	rect   ui.Rect        // where it is, when fixed
+	radius float32        // its corners, when fixed
+	at     func() ui.Rect // where it is, read as it paints
+	fromH  float32        // the bar's height, where it starts
 }
 
 func (nowPlayingReveal) EffectMargin() ui.Point { return ui.Point{} }
@@ -169,7 +187,17 @@ func (nowPlayingReveal) EffectMargin() ui.Point { return ui.Point{} }
 func (r nowPlayingReveal) PaintEffect(p *ui.Painter, box ui.Rect, content *ui.Bitmap, inset ui.Point) {
 	scale := p.Scale()
 	src := ui.Rect{X: inset.X, Y: inset.Y, W: box.W * scale, H: box.H * scale}
-	p.Clip(r.rect, r.radius, func() { p.ImageRegion(content, src, box, ui.ImageOptions{}) })
+	rect, radius := r.rect, r.radius
+	if r.at != nil {
+		// Rounded as the bar at first, square once it fills the window.
+		rect = r.at()
+		gone := float32(0)
+		if room := box.H - r.fromH; room > 0 {
+			gone = clamp01((box.H - rect.H) / room)
+		}
+		radius = r.fromH / 2 * gone
+	}
+	p.Clip(rect, radius, func() { p.ImageRegion(content, src, box, ui.ImageOptions{}) })
 }
 
 // nowPlayingView fills the window with what plays: its cover over a slow
@@ -199,7 +227,9 @@ func (a *app) nowPlayingView() {
 	// The pointer is over the view whenever it is in the window.
 	hover := ui.NewSignal(true)
 	root.OnHover(hover.Set)
-	pointerIn := hover.Get()
+	// Peeked: what shows with the pointer follows it in its own bindings
+	// (reveal), the view not being made again each time it moves.
+	pointerIn := hover.Peek()
 	a.npPointer = pointerIn
 	calm := a.npCalmness(root, pointerIn)
 	// The tabs and the buttons over the view show with the pointer in it,
@@ -207,7 +237,7 @@ func (a *app) nowPlayingView() {
 	// A menu open from it (律动效果, the song's menu) takes the pointer out
 	// of the view, over it: the controls stay while it is open, the one
 	// it came from among them.
-	controls := (pointerIn || a.menu.open) && !a.more.npCalm.calm
+	controls := func() bool { return (hover.Get() || a.menu.open) && !a.more.npCalm.calm }
 	k := a.npK
 	if k < 1 {
 		// The view comes in through the bar's glass, and what is on it later,
@@ -234,7 +264,9 @@ func (a *app) nowPlayingView() {
 	})
 }
 
-func (a *app) nowPlayingBody(tr *netease.Track, art *artwork, accent style.Color, w, h float32, pointerIn bool, calm float32) {
+func (a *app) nowPlayingBody(tr *netease.Track, art *artwork, accent style.Color, w, h float32, controls func() bool, calm float32) {
+	// Read once, for what decides as the view is made: no binding here.
+	controlsNow := ui.Untrack(controls)
 	a.commentsFor(tr)
 	a.npSpot = flightSpot{radius: 14, track: white.Alpha(0.18), fill: white.Alpha(0.9), smoke: accent.Mix(white, 0.35)}
 	// An episode has what it is about and its captions in place of lyrics;
@@ -272,21 +304,21 @@ func (a *app) nowPlayingBody(tr *netease.Track, art *artwork, accent style.Color
 			strip.DragWindow()
 		}
 		strip.Children(func() {
-			reveal(ui.Box().Key("close-reveal"), pointerIn).Children(func() {
+			reveal(ui.Box().Key("close-reveal"), controls).Children(func() {
 				// TODO(mygo 1.0): this handler changes a.nowPlaying.Get(), which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				iconButton(iconDown, 22, white.Alpha(0.7), "关闭").OnClick(func() {
 					a.nowPlaying.Set(false)
 				})
 			})
 		})
-		a.fullScreenButton(pointerIn)
+		a.fullScreenButton(controlsNow)
 		if a.npPane == paneStage {
 			// The stage takes the whole view: the lyrics are the show, the
 			// controls a slim bar at the foot.
 			// Calm, all but the lyrics and the progress fade away, as on
 			// the lyrics.
 			tabs := npTabsRow(w)
-			npFade(reveal(tabs, pointerIn), npCalmFade(calm)).Children(func() {
+			npFade(reveal(tabs, controls), npCalmFade(calm)).Children(func() {
 				a.paneTabs(tabs)
 				a.stageStyleButton()
 			})
@@ -297,19 +329,19 @@ func (a *app) nowPlayingBody(tr *netease.Track, art *artwork, accent style.Color
 		if a.npPane == paneAnalysis {
 			// The analysis takes the whole view too.
 			tabs := npTabsRow(w)
-			npFade(reveal(tabs, pointerIn), npCalmFade(calm)).Children(func() { a.paneTabs(tabs) })
-			a.analysisPane(tr, art, accent, w, h, pointerIn, calm)
+			npFade(reveal(tabs, controls), npCalmFade(calm)).Children(func() { a.paneTabs(tabs) })
+			a.analysisPane(tr, art, accent, w, h, controlsNow, calm)
 			return
 		}
 		if a.npPane == paneWall {
 			// The wall takes the whole view too, under the song playing.
-			a.wallPane(tr, art, accent, w, h, pointerIn)
+			a.wallPane(tr, art, accent, w, h, controlsNow)
 			return
 		}
 		if a.npPortraitView(w, h) {
 			// Tall, the cover and the controls go over the lyrics (#74).
 			tabs := npTabsRow(w)
-			npFade(reveal(tabs, pointerIn), npCalmFade(calm)).Children(func() { a.paneTabs(tabs) })
+			npFade(reveal(tabs, controls), npCalmFade(calm)).Children(func() { a.paneTabs(tabs) })
 			a.npPortrait(tr, art, accent, w, h, calm)
 			return
 		}
@@ -390,7 +422,7 @@ func (a *app) nowPlayingBody(tr *netease.Track, art *artwork, accent style.Color
 			padR := padX + a.npDrawer*npDrawerRoom(w)
 			a.more.npPaneW = w - padX - padR - side - npGapX(w)
 			tabs := npTabsRow(w)
-			npFade(reveal(tabs, pointerIn), npCalmFade(calm)).Children(func() { a.paneTabs(tabs) })
+			npFade(reveal(tabs, controls), npCalmFade(calm)).Children(func() { a.paneTabs(tabs) })
 			row := ui.Row().Key("np-row").Style(style.Grow(1), style.Padding(0, padR, foot, padX), style.Gap(npGapX(w)), style.Align(style.Stretch))
 			row.Children(func() {
 				var coverTop float32
@@ -474,7 +506,8 @@ func (a *app) nowPlayingBody(tr *netease.Track, art *artwork, accent style.Color
 					// How tall what plays and what goes under it came out awake,
 					// for the cover's sizes in the next frame.
 					endEl := ui.Box().Key("np-end").Style(style.Height(0))
-					ui.Watch(func() ui.Size { return infoEl.Size().Get() }, func(ui.Size, ui.Size) {
+					infoSize := infoEl.Size()
+					ui.Watch(infoSize.Get, func(ui.Size, ui.Size) {
 						ib, cv, end := infoEl.Bounds(), a.npSpot.cover, endEl.Bounds()
 						if calm != 0 || ib.H <= 0 || cv.H <= 0 || end.Y <= 0 {
 							return
@@ -496,7 +529,8 @@ func (a *app) nowPlayingBody(tr *netease.Track, art *artwork, accent style.Color
 					// tabs, which start level with the pane's top: they come and go
 					// with the pointer, so they sit out of the flow, never over it.
 					// It stays put as the view calms: the lyrics would slide.
-					ui.Watch(func() ui.Size { return pane.Size().Get() }, func(sz ui.Size, _ ui.Size) {
+					paneSize := pane.Size()
+					ui.Watch(paneSize.Get, func(sz ui.Size, _ ui.Size) {
 						if b := pane.Bounds(); sz.Height > 0 && coverTop > 0 && calm == 0 {
 							if top := max(coverTop-b.Y, npTabsHeight+8); top != a.npPaneTop {
 								a.npPaneTop = top
@@ -514,7 +548,8 @@ func (a *app) nowPlayingBody(tr *netease.Track, art *artwork, accent style.Color
 				// The lyrics' tools go under the volume, in the room the column
 				// leaves at its foot: out of its flow, which moves nothing in it.
 				if tools != lyricToolsNone && calm < 0.5 {
-					ui.Watch(func() ui.Size { return volume.Size().Get() }, func(sz ui.Size, _ ui.Size) {
+					volumeSize := volume.Size()
+					ui.Watch(volumeSize.Get, func(sz ui.Size, _ ui.Size) {
 						if sz.Height == 0 {
 							return // not laid out yet: the next layout places them
 						}
@@ -716,12 +751,29 @@ func npTabsRow(w float32) ui.Element {
 
 // reveal fades e in while the pointer is in the window, and out when it
 // leaves.
-func reveal(e ui.Element, shown bool) ui.Element {
-	k := float32(0)
-	if shown {
-		k = 1
+func reveal[V ui.BoolValue](e ui.Element, shown V) ui.Element {
+	return e.Style(style.Opacity(func() float32 {
+		if boolNow(shown) {
+			return 1
+		}
+		return 0
+	}), ui.Animate(&ui.Transition{Opacity: true, Animation: ui.Animation{Duration: 200 * time.Millisecond}}))
+}
+
+// boolNow reads v, a bool, or what follows one: a function, signal, memo
+// or async value.
+func boolNow[V ui.BoolValue](v V) bool {
+	switch x := any(v).(type) {
+	case func() bool:
+		return x()
+	case *ui.Signal[bool]:
+		return x.Get()
+	case *ui.Memo[bool]:
+		return x.Get()
+	case *ui.Async[bool]:
+		return x.Get()
 	}
-	return e.Style(style.Opacity(k), ui.Animate(&ui.Transition{Opacity: true, Animation: ui.Animation{Duration: 200 * time.Millisecond}}))
+	return reflect.ValueOf(v).Bool()
 }
 
 // lyricsPaneChosen is the pane of lyrics the listener chose last: what

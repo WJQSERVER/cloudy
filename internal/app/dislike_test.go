@@ -10,10 +10,15 @@ import (
 // the song NetEase gives for it takes its place.
 func TestDailyDislike(t *testing.T) {
 	asked := make(chan int64, 1)
+	// The answer waits: the song leaves before it comes, as it does over
+	// the network.
+	release := make(chan struct{})
 	dailyDislike = func(id int64) (netease.Track, bool, error) {
 		asked <- id
+		<-release
 		return netease.Track{ID: 9, Name: "新的一首"}, true, nil
 	}
+	defer close(release)
 	defer func() { dailyDislike = netease.DailyDislike }()
 	a := editTestApp()
 	a.daily = []netease.Track{{ID: 1, Name: "一"}, {ID: 2, Name: "二"}, {ID: 3, Name: "三"}}

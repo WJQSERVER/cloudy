@@ -140,8 +140,22 @@ func (a *app) sideReorder(shown []string) {
 
 // sideList lists the sidebar's entries and groups as the settings have
 // them; the search results, while there are some, after the entries before
-// the first group.
+// the first group. What it shows is made again as the settings change.
 func (a *app) sideList() {
+	ui.DynamicOn(a.settingsRevision().Get, func(int) { a.sideListNow() })
+}
+
+// settingsRevision is the count of settings changes, which their views
+// follow, made as first asked for: a view may be made without one.
+func (a *app) settingsRevision() *ui.Signal[int] {
+	if a.settingsRev == nil {
+		a.settingsRev = ui.NewSignal(0)
+	}
+	return a.settingsRev
+}
+
+// sideListNow lists the sidebar's entries as the settings have them now.
+func (a *app) sideListNow() {
 	searched := false
 	search := func() {
 		if !searched && a.searched.query != "" {

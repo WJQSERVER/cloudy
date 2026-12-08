@@ -12,6 +12,13 @@ import (
 // coverAgain builds Now Playing again, as the app is now: a 1.0 view is
 // made once, so what a test changes after it was made shows in the next.
 func coverAgain(a *app, w, h float32) *ui.Tester {
+	// The first build makes Now Playing's animation; settled, it is made
+	// again: the layer keeps the size it had as it was made, and what is
+	// outside it takes no clicks.
+	first := ui.NewTester(a.view, w, h)
+	first.SetPreferences(ui.Preferences{ReduceMotion: true})
+	first.Frame()
+	a.npAnim.Jump(1)
 	tt := ui.NewTester(a.view, w, h)
 	tt.SetPreferences(ui.Preferences{ReduceMotion: true})
 	tt.Frame()
@@ -67,7 +74,7 @@ func TestEpisodeComments(t *testing.T) {
 	a.pl.Cue([]netease.Track{{ID: 13, Name: "第一期", ProgramID: 3, PodcastID: 5, Duration: 600000}})
 	a.pl.SetLyrics(nil)
 	a.nowPlaying.Set(true)
-	tt := ui.NewTester(a.view, 1200, 800)
+	tt := coverAgain(a, 1200, 800)
 	tt.Advance(time.Second)
 	tt.Frame()
 	if thread := wait(t, asked, "the comments"); thread != "A_DJ_1_3" {

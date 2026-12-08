@@ -76,7 +76,7 @@ func (a *app) loadDrawerComments() {
 	s := &a.more.social
 	thread := a.drawerThread()
 	if s.cs.thread != thread || s.gen != a.accountGen {
-		s.cs, s.gen = commentState{thread: thread}, a.accountGen
+		s.cs, s.gen = commentState{gen: s.cs.gen + 1, thread: thread}, a.accountGen
 		a.loadComments(&s.cs)
 	}
 }
