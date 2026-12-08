@@ -99,7 +99,7 @@ func (a *app) cloudPage() {
 		})
 		return
 	}
-	a.toolRows(tracks, true, header)
+	a.toolRows(&tracks, true, header)
 }
 
 // cloudHeader is the drive's page as a playlist is (listHeader): the cover

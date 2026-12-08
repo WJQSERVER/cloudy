@@ -30,6 +30,7 @@ type rowLeave struct {
 	at    int
 	h     float32
 	since time.Time
+	close *ui.Animated // from 0 as it starts to 1 as the rows have closed up
 	key   any
 	item  any // what it shows, for a list drawing it itself
 	draw  func()
@@ -71,7 +72,13 @@ func (a *app) rowsLeave(list string, now time.Time, gone ...rowGone) {
 				l.at--
 			}
 		}
-		ls = append(ls, &rowLeave{at: at, h: g.h, since: now, key: g.key, item: g.item, draw: g.draw})
+		l := &rowLeave{at: at, h: g.h, since: now, key: g.key, item: g.item, draw: g.draw}
+		// Its gap closes in an animated value, which the rows after it bind
+		// to: a view runs once, so the shift cannot be read each frame.
+		_, close := rowLeaveTimes(a.motion)
+		l.close = ui.NewAnimated(0, ui.Animation{Duration: close, Ease: rowCloseEase})
+		l.close.Set(1)
+		ls = append(ls, l)
 	}
 	slices.SortStableFunc(ls, func(x, y *rowLeave) int { return x.at - y.at })
 	a.leaves[list] = ls
@@ -140,6 +147,9 @@ func leaveKeyOf(ls []*rowLeave, r int, key func(item int) any) any {
 // rowLeaveClosing is how far a row stands below its place as the rows
 // before it leave, k of the way closed: 0 closed.
 func (a *app) rowLeaveClosing(l *rowLeave, now time.Time) float32 {
+	if l.close != nil {
+		return 1 - l.close.Get()
+	}
 	_, close := rowLeaveTimes(a.motion)
 	t := clamp01(float32(now.Sub(l.since)) / float32(close))
 	if a.motion == motionLite {
@@ -186,7 +196,8 @@ func (a *app) leaveGhost(ls []*rowLeave, l *rowLeave, gap float32) {
 	}
 	// The ghost goes on fading by itself: an animated value asks for the
 	// frames it moves in, and its style follows it.
-	gone := ui.Keyframes([]ui.Keyframe{{Value: k}, {At: time.Duration(float32(fade) * (1 - k)), Value: 1, Ease: ui.EaseOut}}, ui.KeyframeOptions{NonMotion: true})
+	// At least a millisecond apart: At rounds toward zero near the end.
+	gone := ui.Keyframes([]ui.Keyframe{{Value: k}, {At: max(time.Millisecond, time.Duration(float32(fade)*(1-k))), Value: 1, Ease: ui.EaseOut}}, ui.KeyframeOptions{NonMotion: true})
 	// The list puts gap on both sides of a row: it takes none of them.
 	ui.Box().Key(leaveKey{l.key}).Style(style.Height(0), style.Margin(-gap, 0, 0, 0)).Children(func() {
 		ghost := ui.Column().Key("ghost").Style(style.Position(style.Absolute), style.Top(shift+gap), style.Left(0), style.Right(0), style.Height(l.h),
@@ -227,7 +238,8 @@ func (a *app) keyedRowsLeaving(list, view string, keys []any, item func(i int) a
 	case s.view != view:
 		delete(a.leaves, list)
 	case !slices.Equal(s.keys, keys):
-		if gone, ok := rowsGone(s.keys, keys); ok && len(gone) > 0 && len(gone) <= most {
+		gone, ok := rowsGone(s.keys, keys)
+		if ok && len(gone) > 0 && len(gone) <= most {
 			var leave []rowGone
 			for _, n := range gone {
 				k := s.keys[n]

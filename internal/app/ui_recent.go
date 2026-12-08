@@ -73,5 +73,5 @@ func (a *app) recentPage() {
 		a.centered("还没有播放记录：在 Cloudy 里听过的歌会出现在这里", nil)
 		return
 	}
-	a.toolRows(tracks, true, header)
+	a.toolRows(&tracks, true, header)
 }

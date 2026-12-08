@@ -256,6 +256,11 @@ func (a *app) npCover(tr *netease.Track, art *artwork, size float32) {
 		aim()
 	})
 	wrap.OnHover(func(in bool) {
+		if !in && a.npFlying() {
+			// The cover flying over it takes the pointer, not the pointer
+			// leaving: it keeps what it shows for the flight to land on.
+			return
+		}
 		cs.over.Set(in)
 		cs.shine.Set(b2f(in))
 		aim()

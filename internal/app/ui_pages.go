@@ -301,7 +301,7 @@ func (a *app) playlistPage() {
 		a.trackSkeleton(s, true, func() { a.playlistHeaderSkeleton(s) })
 		return
 	}
-	a.toolRows(pl.Tracks, true, func() { a.playlistHeader(pl) })
+	a.toolRows(&pl.Tracks, true, func() { a.playlistHeader(pl) })
 }
 
 func (a *app) playlistHeader(pl *netease.Playlist) {
@@ -756,9 +756,7 @@ func (a *app) trackRowsGrouped(tracks []netease.Track, groups []albumGroup, cove
 			return
 		}
 		view := ui.Column().Key(listView{grid, a.plView.album.Get()})
-		if y := a.leaveShift(leaving, i, 0, now); y > 0 {
-			view.Style(style.Translate(0, y))
-		}
+		view.Style(style.Y(func() float32 { println("BIND", len(leaving)); return a.leaveShift(leaving, i, 0, now) }))
 		a.slideIn(view, grid)
 		view.Children(func() {
 			if !grid {

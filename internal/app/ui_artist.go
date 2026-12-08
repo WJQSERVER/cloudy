@@ -387,12 +387,12 @@ func (a *app) artistPageNow(id int64, d *artistData) {
 		}
 	}
 	if a.artistTab.Get() == artistLatest && d.latest != nil {
-		a.toolRows(songs, true, header, func() {
+		a.toolRows(&songs, true, header, func() {
 			a.pageFoot(&d.latestPage, func() { a.loadLatest(d.profile.ID) })
 		})
 		return
 	}
-	a.toolRows(songs, true, header)
+	a.toolRows(&songs, true, header)
 }
 
 // scrollPage scrolls a page of cards and rows, inset as one of tracks is:

@@ -344,20 +344,21 @@ type listKey struct {
 	query string
 	sort  int
 	album string
+	rows  int // counts changes of the rows themselves, as a like
 }
 
 // toolRows lists tracks as trackRows does, with listTools under the header,
 // and footer, if any, after them, made again as the search, the order or
 // the album chosen changes.
-func (a *app) toolRows(tracks []netease.Track, covers bool, header func(), footer ...func()) {
+func (a *app) toolRows(tracks *[]netease.Track, covers bool, header func(), footer ...func()) {
 	c := ui.Current()
 	if a.plView.route == a.route.Get() {
 		a.albumMoved(c.Now())
 	}
 	ui.DynamicOn(func() listKey {
-		return listKey{a.plView.query.Get(), a.plView.sort.Get(), a.plView.album.Get()}
+		return listKey{a.plView.query.Get(), a.plView.sort.Get(), a.plView.album.Get(), a.listRev.Get()}
 	}, func(listKey) {
-		a.toolRowsNow(tracks, covers, header, footer...)
+		a.toolRowsNow(*tracks, covers, header, footer...)
 	})
 }
 

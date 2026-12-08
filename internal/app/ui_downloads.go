@@ -26,7 +26,7 @@ func (a *app) downloadsPage() {
 		a.downloadsEmpty()
 		return
 	}
-	a.toolRows(tracks, true, a.downloadsHeader)
+	a.toolRows(&tracks, true, a.downloadsHeader)
 }
 
 // scanText says how far the folder's reading has come.

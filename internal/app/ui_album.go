@@ -61,7 +61,7 @@ func (a *app) albumPage() {
 		a.trackSkeleton(s, false, func() { a.playlistHeaderSkeleton(s) })
 		return
 	}
-	a.toolRows(d.album.Songs, false, func() { a.albumHeader(d) })
+	a.toolRows(&d.album.Songs, false, func() { a.albumHeader(d) })
 }
 
 func (a *app) albumHeader(d *albumData) {

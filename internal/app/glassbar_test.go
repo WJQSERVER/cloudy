@@ -135,13 +135,28 @@ func TestSidebarSelectionKeepsTextAboveGlass(t *testing.T) {
 // The main surface leaves room for the desktop only when its glass is on,
 // and a settled glass playback page leaves that room even without the main page.
 func TestGlobalGlassWindowCoverage(t *testing.T) {
+	clear(paneAnims) // the panes' animated values are the package's, shared by tests' windows
 	a := newTestApp()
 	a.settings = defaultSettings()
 	a.settings.SidebarGlass, a.settings.MainGlass = false, false
 	a.pl.Cue([]netease.Track{{ID: 1, Name: "Echo of You", Duration: 125000}})
-	tt := ui.NewTester(a.view, 1100, 700)
-	tt.SetDark(true)
-	tt.SetVibrancy(true)
+	var tt *ui.Tester
+	// The window is made once, with the settings it reads: each change
+	// makes it again, after the window's own properties are set. The
+	// material is read as the view is made, so the view is made again as
+	// it changes, as the window does.
+	mount := func() {
+		tt = ui.NewTester(func() {
+			ui.Dynamic(func() {
+				ui.Current().Vibrancy().Get()
+				a.view()
+			})
+		}, 1100, 700)
+		tt.SetDark(true)
+		tt.SetVibrancy(true)
+		tt.Frame()
+	}
+	mount()
 	coverage := func(wantGlass bool) {
 		t.Helper()
 		tt.Frame()
@@ -154,10 +169,13 @@ func TestGlobalGlassWindowCoverage(t *testing.T) {
 	}
 	coverage(false)
 	a.settings.SidebarGlass = true
+	mount()
 	coverage(false)
 	a.settings.SidebarGlass, a.settings.MainGlass = false, true
+	mount()
 	coverage(true)
 	a.settings.MainGlass, a.settings.GlobalGlass = false, true
+	mount()
 	coverage(true)
 	// The two rounded panels used to leave thinner glass at the seam
 	// and in all four corners.
@@ -172,7 +190,15 @@ func TestGlobalGlassWindowCoverage(t *testing.T) {
 			}
 		}
 	}
+	// The settled playback page leaves room for the desktop on its own.
+	// It is made plainly here: its own glass paints over what is under it,
+	// so the window's material need not be on as the view is made.
 	a.nowPlaying.Set(true)
+	tt = ui.NewTester(a.view, 1100, 700)
+	tt.SetDark(true)
+	tt.SetVibrancy(true)
+	tt.Frame()
+	tt.Advance(2 * time.Second)
 	coverage(true)
 }
 
@@ -224,9 +250,14 @@ func TestGlassBackgroundRests(t *testing.T) {
 func TestOpaqueDesktopMakesGlassSolid(t *testing.T) {
 	a := newTestApp()
 	a.settings.LiquidGlass, a.settings.GlassPanels = true, true
-	tt := ui.NewTester(a.view, 1100, 700)
+	// The window is made once, with the desktop's preference as it reads it:
+	// each change makes it again.
+	mount := func() {
+		tt := ui.NewTester(a.view, 1100, 700)
+		tt.Frame()
+	}
 	a.sysOpaque = true
-	tt.Frame()
+	mount()
 	if a.settings.playerGlass() || a.settings.panelGlass() || a.liquidOK() {
 		t.Error("glass with the desktop asking for opaque surfaces")
 	}
@@ -238,7 +269,7 @@ func TestOpaqueDesktopMakesGlassSolid(t *testing.T) {
 		t.Error("the desktop's preference was saved with the settings")
 	}
 	a.sysOpaque = false
-	tt.Frame()
+	mount()
 	if !a.settings.playerGlass() || !a.settings.panelGlass() {
 		t.Error("the glass did not come back with transparency on")
 	}

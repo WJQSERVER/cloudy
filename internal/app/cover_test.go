@@ -203,7 +203,6 @@ func TestCoverTiltTransitionsOnNowPlayingToggle(t *testing.T) {
 		tt.Frame()
 		cur := grab(tt)
 		flying := a.npFlying()
-		t.Logf("close frame %d k=%.3f flying=%v np=%+v bar=%+v scale=%.3f", i, a.npK, flying, a.npSpot.cover, a.barSpot.cover, a.npCoverScale)
 		if !prevFlying && flying {
 			closeHandoverDiff = coverRegionDiff(prev, cur, pad, scale)
 		}
@@ -236,7 +235,6 @@ func TestCoverTiltTransitionsOnNowPlayingToggle(t *testing.T) {
 		if flying {
 			tiltBeforeLand = a.npSpot.tilt
 		}
-		t.Logf("open frame %d k=%.3f flying=%v np=%+v bar=%+v scale=%.3f diff=%.2f", i, a.npK, flying, a.npSpot.cover, a.barSpot.cover, a.npCoverScale, d)
 		if prevFlying && !flying {
 			landDiff = d
 		}

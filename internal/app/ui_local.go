@@ -33,7 +33,7 @@ func (a *app) localPage() {
 		a.localEmpty("没有找到音乐", msg)
 		return
 	}
-	a.toolRows(tracks, true, a.localHeader)
+	a.toolRows(&tracks, true, a.localHeader)
 }
 
 // libraryScanText says how far the reading of the folders has come.

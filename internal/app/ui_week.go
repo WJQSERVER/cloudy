@@ -443,7 +443,7 @@ func (a *app) thisWeekPage(now time.Time) {
 		a.weekNote("按北京时间算一周（周一到周日），和网易云的日子一致。在 Cloudy 里听的逐次记录，时长按实际听的秒数；手机等其他设备从网易云「最近播放」补记，同一首歌在两次补记之间重复听只算一次。")
 		a.weekSection("这周听过的歌", fmt.Sprintf("共 %d 首 · 按播放次数", len(r.songs)))
 	}
-	a.toolRows(tracks, true, header)
+	a.toolRows(&tracks, true, header)
 }
 
 // pastWeekPage is one of the weeks before this one, chosen from a strip of
@@ -460,7 +460,8 @@ func (a *app) pastWeekPage(now time.Time) {
 		a.weekHead("往期", sub)
 	}
 	if len(weeks) == 0 {
-		a.toolRows(nil, true, func() {
+		none := []netease.Track{}
+		a.toolRows(&none, true, func() {
 			header()
 			a.empty("上周及以前还没有听歌记录，过完这周就有了")
 		})
@@ -476,7 +477,7 @@ func (a *app) pastWeekPage(now time.Time) {
 	tracks := r.tracks()
 	a.knownPrivileges(tracks)
 	before := a.report(pick.AddDate(0, 0, -7))
-	a.toolRows(tracks, true, func() {
+	a.toolRows(&tracks, true, func() {
 		header()
 		a.weekStrip(weeks, pick)
 		a.weekPicker(weeks, pick, r, tracks)
@@ -930,7 +931,7 @@ func (a *app) allListenPage(now time.Time) {
 	}
 	a.knownPrivileges(tracks)
 	days := listenDays(l.plays)
-	a.toolRows(tracks, true, func() {
+	a.toolRows(&tracks, true, func() {
 		a.weekHead("全部听歌记录", "网易云账号的数据 + Cloudy 自己记下的")
 		a.allFigures(l, days, now)
 		a.allCalendar(days, l.since, now)

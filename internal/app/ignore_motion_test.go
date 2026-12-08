@@ -10,32 +10,34 @@ import (
 // listener asked it to move anyway (PR #28); its own 关闭 still stills it,
 // and the row offering it shows only where it changes something.
 func TestIgnoreSystemMotion(t *testing.T) {
-	// The window's preferences are read as it is made: each change makes it
-	// again, as the desktop's settings do.
-	ui.SetIgnoreReduceMotion(false)
 	defer ui.SetIgnoreReduceMotion(false)
-	less := ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}}
 	a := newTestApp()
 	a.settings = defaultSettings()
-	ui.NewTesterWith(a.view, 1100, 760, less)
+	less := ui.Preferences{ReduceMotion: true}
+	// The window is made once, with the desktop asking for less motion and
+	// what the settings say of ignoring it: each change makes it again, as
+	// the desktop's settings do.
+	mount := func() *ui.Tester {
+		a.changed()
+		return ui.NewTesterWith(a.view, 1100, 760, ui.TesterOptions{Preferences: less, ReduceMotion: !a.settings.IgnoreSystemMotion})
+	}
+	mount()
 	if a.motion != motionOff {
 		t.Fatalf("the desktop asks for less motion, motion is %d, want off", a.motion)
 	}
 	a.settings.IgnoreSystemMotion = true
-	a.changed()
-	ui.NewTesterWith(a.view, 1100, 760, less)
+	mount()
 	if a.motion != motionFull {
 		t.Fatalf("ignoring the desktop, motion is %d, want full", a.motion)
 	}
 	a.settings.Motion = "off"
-	ui.NewTesterWith(a.view, 1100, 760, less)
+	mount()
 	if a.motion != motionOff {
 		t.Fatalf("the app's own 关闭, motion is %d, want off", a.motion)
 	}
 	a.settings.Motion = ""
 	a.settings.IgnoreSystemMotion = false
-	a.changed()
-	ui.NewTesterWith(a.view, 1100, 760, less)
+	mount()
 	if a.motion != motionOff {
 		t.Fatalf("no longer ignoring the desktop, motion is %d, want off", a.motion)
 	}
@@ -44,7 +46,7 @@ func TestIgnoreSystemMotion(t *testing.T) {
 	a.settingsView.open.Set(true)
 	a.settingsView.tab = settingsAppearance
 	settingsTab.Set(settingsAppearance)
-	tt := ui.NewTesterWith(a.view, 1100, 760, less)
+	tt := mount()
 	if _, ok := tt.Find("无视系统动效设置"); !ok {
 		t.Error("no 无视系统动效设置 while the desktop asks for less motion")
 	}

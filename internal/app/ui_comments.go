@@ -342,9 +342,7 @@ func (a *app) commentsPaneNow(cs *commentState) {
 				}
 				id := latest[i].ID
 				row := ui.Column().Key(commentKey{false, id})
-				if y := a.leaveShift(leaving, i, 2, now); y > 0 {
-					row.Style(style.Translate(0, y))
-				}
+				row.Style(style.Y(func() float32 { return a.leaveShift(leaving, i, 2, now) }))
 				row.Children(func() {
 					a.commentRow(cs, &latest[i], now)
 				})

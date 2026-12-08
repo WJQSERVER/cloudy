@@ -95,10 +95,7 @@ func (a *app) queueRows(list *ui.ListElement[int, any], at *int, look queueLook,
 		tr := &queue[i]
 		playing := r == cur
 		row := ui.ButtonBase().Key(tr.ID).Style(s.Height(rowH), s.Padding(0, 10, 0, 10), s.Gap(14), s.Radius(14), s.Align(s.Center)).FocusRing(false).Label(tr.Name).Group()
-		if y := a.leaveShift(leaving, r, 2, now); y > 0 {
-			// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-			row.Style(s.Translate(0, y))
-		}
+		row.Style(s.Y(func() float32 { return a.leaveShift(leaving, r, 2, now) }))
 		a.contextMenu(row, look.dark, func() [][]menuAction {
 			acts := a.songActions(tr, 0)
 			if !playing {

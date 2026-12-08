@@ -14,6 +14,7 @@ import (
 // while it is out of view, and above it, scrolled well down, one back to
 // the top.
 func TestListFloats(t *testing.T) {
+	clear(paneAnims) // the panes' animated values are the package's, shared by tests' windows
 	a := editTestApp()
 	var tracks []netease.Track
 	for i := range 80 {

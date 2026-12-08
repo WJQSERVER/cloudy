@@ -131,6 +131,7 @@ func (a *app) signedIn(prof *netease.Profile) {
 	a.likeEdits, a.redCounts, a.playlistAt = nil, nil, nil
 	a.orderEdits = nil
 	a.likeRevision++
+	a.listRev.Set(a.listRev.Get() + 1)
 	a.likeBatches = 0
 	a.librarySync = librarySync{}
 	a.style = styleState{}

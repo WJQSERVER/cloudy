@@ -164,7 +164,21 @@ func TestLibrarySyncRejectsStaleReplies(t *testing.T) {
 func TestCachedPlaylistRefreshKeepsContent(t *testing.T) {
 	old := fetchPlaylist
 	calls := make(chan int64, 2)
-	fetchPlaylist = func(id int64) (*netease.Playlist, error) { calls <- id; return nil, errors.New("offline") }
+	release := make(chan struct{})
+	released := false
+	defer func() {
+		if !released {
+			close(release)
+		}
+	}()
+	// The request is held until the test has seen the page kept while it
+	// runs: a post runs at once with no window, so an answer let go sooner
+	// may land before the check.
+	fetchPlaylist = func(id int64) (*netease.Playlist, error) {
+		calls <- id
+		<-release
+		return nil, errors.New("offline")
+	}
 	defer func() { fetchPlaylist = old }()
 	a, pl := likedTestPage()
 	a.playlistAt[99] = time.Now().Add(-time.Minute)
@@ -172,6 +186,8 @@ func TestCachedPlaylistRefreshKeepsContent(t *testing.T) {
 	if wait(t, calls, "playlist refresh") != 99 || !a.loadingPl[99] || a.playlists[99] != pl {
 		t.Fatal("cached page was not refreshed in the background")
 	}
+	close(release)
+	released = true
 	a.playlistAnswered(a.accountGen, 99, nil, errors.New("offline"))
 	if a.playlists[99] != pl || a.loadingPl[99] {
 		t.Fatal("failed refresh discarded readable content")

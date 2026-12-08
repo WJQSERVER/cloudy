@@ -238,12 +238,9 @@ func (a *app) nowPlayingView() {
 	// of the view, over it: the controls stay while it is open, the one
 	// it came from among them.
 	controls := func() bool { return (hover.Get() || a.menu.open) && !a.more.npCalm.calm }
-	k := a.npK
-	if k < 1 {
-		// The view comes in through the bar's glass, and what is on it later,
-		// once there is room for it.
-		root.Style(ui.LiveOpacity(easeRange(k, 0, 0.3)))
-	}
+	// The view comes in through the bar's glass, and what is on it later,
+	// once there is room for it: followed as it moves, as this is made once.
+	root.Style(ui.LiveOpacity(func() float32 { return easeRange(clamp01(a.npAnim.Get()), 0, 0.3) }))
 	if !commentable(tr) {
 		a.npComments = false
 	}
@@ -256,9 +253,7 @@ func (a *app) nowPlayingView() {
 		// Over the backdrop, which is positioned too: positioned elements
 		// paint over those in the flow.
 		body := ui.Column().Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0)).Children(func() { a.nowPlayingBody(tr, art, accent, w, h, controls, calm) })
-		if k < 1 {
-			body.Style(ui.LiveOpacity(easeRange(k, npTextStart, 0.95)))
-		}
+		body.Style(ui.LiveOpacity(func() float32 { return easeRange(clamp01(a.npAnim.Get()), npTextStart, 0.95) }))
 		a.commentDrawer(tr, w)
 		a.npCalmCover()
 	})

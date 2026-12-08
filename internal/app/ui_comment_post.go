@@ -242,6 +242,8 @@ func (a *app) removeComment(cs *commentState, id int64) {
 			break
 		}
 	}
+	// The rows show it gone.
+	cs.moved()
 	go func() {
 		err := deleteComment(thread, id)
 		a.post(func() {
@@ -253,6 +255,7 @@ func (a *app) removeComment(cs *commentState, id int64) {
 			if kept != nil && cs.thread == thread {
 				cs.latest = append([]netease.Comment{*kept}, cs.latest...)
 				cs.total++
+				cs.moved()
 			}
 		})
 	}()

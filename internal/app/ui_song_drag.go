@@ -84,6 +84,7 @@ func (d *songDrag) settle() { d.settling, d.settleAt, d.jumped = true, time.Now(
 
 // dropSongs moves the songs dragged to where the one grabbed would be.
 func (a *app) dropSongs(pl *netease.Playlist) {
+	a.listRev.Set(a.listRev.Get() + 1)
 	d := &a.songDrag
 	if !d.moving() || d.pid != pl.ID {
 		return

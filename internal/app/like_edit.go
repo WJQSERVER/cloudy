@@ -114,6 +114,7 @@ func (a *app) applyLike(e *likeEdit, like bool) {
 	}
 	a.setLiked(id, like)
 	a.likeRevision++
+	a.listRev.Set(a.listRev.Get() + 1)
 	a.librarySync.at = time.Now()
 	delta := -1
 	if like {
