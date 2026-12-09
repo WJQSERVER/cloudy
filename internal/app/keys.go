@@ -376,11 +376,16 @@ const seekStep = 5 * time.Second
 // open, and a row of choices, as a segmented control, which takes them
 // before the window does.
 func (a *app) seekKeys() {
-	if a.pl.Current() == nil || a.menu.open || a.dialogsUp > 0 || a.volumeOpen {
-		return
+	// Registered always, and checked as they are pressed: what is open changes
+	// without the view running again.
+	seek := func(d time.Duration) {
+		if a.pl.Current() == nil || a.menu.open || a.dialogsUp > 0 || a.volumeOpen {
+			return
+		}
+		a.seekBy(d)
 	}
-	ui.Shortcut(0, ui.KeyLeft, func() { a.seekBy(-seekStep) })
-	ui.Shortcut(0, ui.KeyRight, func() { a.seekBy(seekStep) })
+	ui.Shortcut(0, ui.KeyLeft, func() { seek(-seekStep) })
+	ui.Shortcut(0, ui.KeyRight, func() { seek(seekStep) })
 }
 
 // seekBy moves playback by d, within the song: back before its start is
