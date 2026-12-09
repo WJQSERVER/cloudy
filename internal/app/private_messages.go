@@ -132,6 +132,10 @@ func (a *app) openPrivateMessages(user *netease.MessageUser) {
 		a.login.gen++
 	}
 	d := &a.dm
+	if d.open == nil {
+		// Kept as the state is replaced elsewhere.
+		d.open = ui.NewSignal(false)
+	}
 	opening := !d.open.Get()
 	if opening {
 		d.open.Set(true)
