@@ -582,16 +582,14 @@ func (a *app) landCover(e ui.Element) {
 	if f.url == "" {
 		return
 	}
-	// Where it lands is read once it is laid out, which a body cannot.
-	sz := e.Size()
-	ui.Watch(func() ui.Size { return sz.Get() }, func(_, sz ui.Size) {
-		if sz.Width <= 0 || f.url == "" || f.to.W > 0 {
+	// Where it lands is read as it paints, which a body cannot: the box it
+	// draws in is the one laid out.
+	e.DrawOver(func(p *ui.Painter, r ui.Rect) {
+		println("DRAWOVER", r.W, r.H, f.url != "", f.to.W)
+		if f.url == "" || f.to.W > 0 || r.W <= 0 || r.H <= 0 {
 			return
 		}
-		if to := e.Bounds(); to.W > 0 {
-			f.at = ui.Current().Now()
-			f.to = to
-		}
+		f.at, f.to = p.Now(), r
 	})
 	f.here = true
 	// The page's cover going takes the flight's place with it.
