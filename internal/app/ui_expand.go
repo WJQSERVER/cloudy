@@ -1,7 +1,6 @@
 package app
 
 import (
-	"fmt"
 	"math"
 	"time"
 
@@ -452,21 +451,18 @@ func flyPanel(panel ui.Element, from ui.Rect, fromR, k float32, open bool) {
 	}
 }
 
-// paneAnims keeps how far each pane of each window has come, by the
-// window's root and the key: the view is made once, so the value lives on
-// past it and a frame steps it while the pane moves. The window's root is
-// in the key as every window has its own panes: one left open in one
-// window is not open in another.
-var paneAnims = map[string]*ui.Animated{}
-
-// animAt is the animated value kept at key, going to v along anim: made once,
-// it moves on as frames come, and the styles bound to it follow.
-func animAt(key string, v float32, anim ui.Animation) *ui.Animated {
-	at := fmt.Sprint(ui.Current().Root().ID(), "|", key)
-	an := paneAnims[at]
+// animAt is the animated value kept at key of the app, going to v along
+// anim: made once, it moves on as frames come, and the styles bound to it
+// follow. The app's own, so a pane left open in one window is not open in
+// another.
+func (a *app) animAt(key string, v float32, anim ui.Animation) *ui.Animated {
+	if a.paneAnims == nil {
+		a.paneAnims = map[string]*ui.Animated{}
+	}
+	an := a.paneAnims[key]
 	if an == nil {
 		an = ui.NewAnimated(v, anim)
-		paneAnims[at] = an
+		a.paneAnims[key] = an
 	}
 	an.Animate(v, anim)
 	return an
@@ -477,11 +473,11 @@ func (a *app) paneProgress(key string, open bool, again ...bool) float32 {
 		return b2f(open)
 	}
 	if len(again) > 0 && again[0] {
-		if an := paneAnims[key]; an != nil {
+		if an := a.paneAnims[key]; an != nil {
 			an.Jump(0) // opening again, from closed, not where it was left
 		}
 	}
-	return clamp01(animAt(key, b2f(open), motionPane).Get())
+	return clamp01(a.animAt(key, b2f(open), motionPane).Get())
 }
 
 func (a *app) stylePaneProgress(panel ui.Element, k float32, an *ui.Animated) {

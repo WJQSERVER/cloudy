@@ -224,20 +224,21 @@ type app struct {
 	songRecognition recognitionView
 	recognized      recognizedSongs
 
-	nowPlaying  *ui.Signal[bool] // whether Now Playing covers the app
-	mainC       *ui.Context      // the window's context, for what posts from a goroutine
-	npAnim      *ui.Animated     // how far Now Playing opened, as it animates
-	npSettled   *ui.Signal[bool] // Now Playing's opening or closing transition is over
-	menuClosing *ui.Signal[bool] // the menu is going, still drawn
-	calmAnim    *ui.Animated     // how far Now Playing has calmed, as it animates
-	npFull      bool             // Now Playing taking the whole screen
-	fullHintAt  time.Time        // when the bubble telling of F11 first showed in this run
-	sysAccent   string           // the desktop's accent as #RRGGBB, "" where it has none
-	sysOpaque   bool             // the desktop asks for opaque surfaces: Windows's transparency effects off
-	npOpen      bool             // Now Playing as it last showed: open or not
-	npChangedAt time.Time        // when it last opened or closed
-	mem         memRelease       // memory given back when the app is quiet (releaseSoon)
-	npPane      int              // paneLyrics, paneQueue, paneStage, paneAnalysis, paneProgram, paneCaptions, paneWall or paneWiki
+	nowPlaying  *ui.Signal[bool]        // whether Now Playing covers the app
+	mainC       *ui.Context             // the window's context, for what posts from a goroutine
+	npAnim      *ui.Animated            // how far Now Playing opened, as it animates
+	npSettled   *ui.Signal[bool]        // Now Playing's opening or closing transition is over
+	paneAnims   map[string]*ui.Animated // how far each pane has come, by key
+	menuClosing *ui.Signal[bool]        // the menu is going, still drawn
+	calmAnim    *ui.Animated            // how far Now Playing has calmed, as it animates
+	npFull      bool                    // Now Playing taking the whole screen
+	fullHintAt  time.Time               // when the bubble telling of F11 first showed in this run
+	sysAccent   string                  // the desktop's accent as #RRGGBB, "" where it has none
+	sysOpaque   bool                    // the desktop asks for opaque surfaces: Windows's transparency effects off
+	npOpen      bool                    // Now Playing as it last showed: open or not
+	npChangedAt time.Time               // when it last opened or closed
+	mem         memRelease              // memory given back when the app is quiet (releaseSoon)
+	npPane      int                     // paneLyrics, paneQueue, paneStage, paneAnalysis, paneProgram, paneCaptions, paneWall or paneWiki
 	// npComments is whether the comments are out, in their drawer at
 	// the right of Now Playing (ui_comment_drawer.go).
 	npComments bool

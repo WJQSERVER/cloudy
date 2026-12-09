@@ -544,7 +544,7 @@ func (a *app) nowPlayingBody(tr *netease.Track, art *artwork, accent style.Color
 					// Eased: going over to the card or back moves the cover's top,
 					// which the lyrics would follow in one jump.
 					// Eased from where it was to where the pane now starts.
-					paneTop := animAt("np-pane-top", a.npPaneTop, ui.Animation{Duration: 300 * time.Millisecond, Ease: motionEase})
+					paneTop := a.animAt("np-pane-top", a.npPaneTop, ui.Animation{Duration: 300 * time.Millisecond, Ease: motionEase})
 					ui.Box().Style(style.Height(func() float32 { return paneTop.Get() }))
 					tools = a.npPaneBody(tr, h)
 				})
@@ -848,7 +848,7 @@ func (a *app) paneTabs(row ui.Element) {
 			a.npPill = at
 		}
 	}
-	x, w, h := animAt("np-pill-x", a.npPill.X, move), animAt("np-pill-w", a.npPill.W, move), a.npPill.H
+	x, w, h := a.animAt("np-pill-x", a.npPill.X, move), a.animAt("np-pill-w", a.npPill.W, move), a.npPill.H
 	// Drawn on the row, under the tabs: over them, it would bend their words.
 	row.Draw(func(p *ui.Painter, r ui.Rect) {
 		if !x.Settled() || !w.Settled() {
