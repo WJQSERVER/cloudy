@@ -99,7 +99,11 @@ func (a *app) noteVersion(current string) {
 	}
 	w := &a.whatsNew
 	held := a.channel.asking
-	*w = whatsNewState{open: ui.NewSignal(!held), held: held, back: back, version: current, notes: notes, cover: cover, try: try}
+	if w.open == nil {
+		w.open = ui.NewSignal(false)
+	}
+	w.open.Set(!held)
+	w.held, w.back, w.version, w.notes, w.cover, w.try = held, back, current, notes, cover, try
 	if notes != "" {
 		return
 	}

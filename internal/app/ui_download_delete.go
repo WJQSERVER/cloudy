@@ -40,7 +40,8 @@ func (a *app) confirmDeleteDownload(tr netease.Track) {
 		a.redraw()
 		return
 	}
-	a.dl.deletion = downloadDelete{open: ui.NewSignal(true), track: tr, path: path}
+	a.openDeletion()
+	a.dl.deletion.track, a.dl.deletion.path = tr, path
 	a.redraw()
 }
 
@@ -49,8 +50,18 @@ func (a *app) confirmDeleteSelectedDownloads() {
 	if len(items) == 0 {
 		return
 	}
-	a.dl.deletion = downloadDelete{open: ui.NewSignal(true), items: items}
+	a.openDeletion()
+	a.dl.deletion.items = items
 	a.redraw()
+}
+
+// openDeletion shows the dialog that asks to delete downloads, keeping its
+// open signal: the view follows the one it first made.
+func (a *app) openDeletion() {
+	if a.dl.deletion.open == nil {
+		a.dl.deletion.open = ui.NewSignal(false)
+	}
+	a.dl.deletion.open.Set(true)
 }
 
 func (a *app) deleteDownload() {

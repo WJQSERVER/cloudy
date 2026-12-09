@@ -1136,7 +1136,11 @@ func (a *app) settingsThemeGroup(k *settingsKit) {
 					if hex := a.chosenAccent(); hex != "" {
 						draft = style.Hex(hex)
 					}
-					a.settingsView.accentDraft = accentPick{open: ui.NewSignal(true), color: draft}
+					if a.settingsView.accentDraft.open == nil {
+						a.settingsView.accentDraft.open = ui.NewSignal(false)
+					}
+					a.settingsView.accentDraft.open.Set(true)
+					a.settingsView.accentDraft.color = draft
 					a.redraw()
 				})
 			})

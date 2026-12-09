@@ -166,7 +166,8 @@ func (a *app) newPlaylist(tr *netease.Track) {
 		a.openLogin()
 		return
 	}
-	a.naming = nameDialog{open: ui.NewSignal(true), add: tr}
+	a.openNaming()
+	a.naming.add = tr
 }
 
 // newPlaylistOf is newPlaylist for many songs: they are added to the
@@ -180,7 +181,8 @@ func (a *app) newPlaylistOf(tracks []netease.Track) {
 
 // startRename asks for a new name for the listener's playlist pl.
 func (a *app) startRename(pl *netease.Playlist) {
-	a.naming = nameDialog{open: ui.NewSignal(true), name: pl.Name, rename: pl.ID}
+	a.openNaming()
+	a.naming.name, a.naming.rename = pl.Name, pl.ID
 }
 
 // submitName makes the playlist named, or renames one: at once in the app,
@@ -250,9 +252,27 @@ func (a *app) playlistCreated(gen int, pl *netease.Playlist, err error, add *net
 	}
 }
 
+// openNaming shows the dialog that asks a playlist's name, keeping its open
+// signal: the view follows the one it first made.
+func (a *app) openNaming() {
+	if a.naming.open == nil {
+		a.naming.open = ui.NewSignal(false)
+	}
+	a.naming.open.Set(true)
+}
+
+// openDeleting shows the dialog that asks to delete a playlist.
+func (a *app) openDeleting() {
+	if a.deleting.open == nil {
+		a.deleting.open = ui.NewSignal(false)
+	}
+	a.deleting.open.Set(true)
+}
+
 // confirmDelete asks whether to delete the listener's playlist pl.
 func (a *app) confirmDelete(pl *netease.Playlist) {
-	a.deleting = deleteDialog{open: ui.NewSignal(true), id: pl.ID, name: pl.Name}
+	a.openDeleting()
+	a.deleting.id, a.deleting.name = pl.ID, pl.Name
 }
 
 // deleteChosen deletes the playlist the dialog asked about: at once from

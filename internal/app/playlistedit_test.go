@@ -212,7 +212,7 @@ func TestCreatePlaylist(t *testing.T) {
 	tt.Type("  周末  ")
 	tt.Key(0, ui.KeyEnter)
 	tt.Frame()
-	if got := <-names; got != "周末" {
+	if got := wait(t, names, "the playlist name"); got != "周末" {
 		t.Errorf("made a playlist named %q, want 周末", got)
 	}
 }
