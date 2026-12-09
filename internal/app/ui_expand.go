@@ -617,7 +617,8 @@ func (a *app) coverFlightView() {
 			k, done = 1-(1-t)*(1-t)*(1-t), t == 1
 		case !f.here:
 			// Nowhere to land yet: it fades where it was, if that stays so.
-			t := min(float32(now.Sub(f.asked))/float32(coverFlightWait), 1)
+			// Not before it was asked: a clock set back would hold it for ever.
+			t := min(float32(max(now.Sub(f.asked), 0))/float32(coverFlightWait), 1)
 			shown, done = 1-t, t == 1
 		}
 		f.here = false
