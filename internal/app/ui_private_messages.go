@@ -25,37 +25,53 @@ func (a *app) privateMessagesPanel() {
 		p.admit(k, d.open.Get(), a.motion)
 		panel.Style(s.Width(min(940, w-48))).Style(s.Height(max(h-72, 320))).Style(s.TextColor(ink.text)).Label("私信")
 		a.privateMessagePane(panel, func() {
-			if !p.contents {
-				return
-			}
-			ui.Column().Key("dm-visible-content").Style(s.Grow(1), s.MinHeight(0)).Children(func() {
-				ui.Row().Style(s.Height(68), s.Padding(0, 20, 0, 34), s.Gap(10), s.Align(s.Center)).Children(func() {
-					ui.Text("私信").Style(s.FontSize(20), s.FontWeight(700))
-					ui.Box().Style(s.Grow(1))
-					iconButton(iconX, 16, ink.muted, "关闭私信").OnClick(func() {
-						a.requestPrivateClose()
-					})
-				})
-				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-				if a.profile == nil {
-					ui.Column().Style(s.Grow(1), s.Align(s.Center), s.Justify(s.Center), s.Gap(16)).Children(func() {
-						ui.Text("登录后查看私信").Style(s.TextColor(ink.muted))
-						primaryButton("登录", nil, a.pal, false).OnClick(func() {
-							a.openLogin()
-						})
-					})
-					return
-				}
-				ui.Row().Style(s.Grow(1), s.MinHeight(0), s.Align(s.Stretch)).Children(func() {
-					a.privateContacts(min(264, (w-48)*0.34))
-					ui.Box().Style(s.Width(0.5), s.Background(ink.line))
-					// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-					if p.chat || d.selected == 0 {
-						a.privateChatBody()
-					} else {
-						ui.Box().Key("dm-chat-wait").Style(s.Grow(1), s.MinWidth(0))
+			// Made again as the inbox and the chat change.
+			// What it holds comes in as the pane grows: followed as the growth
+			// moves, and the panel made again as it does.
+			if an := a.growKeep("private-messages").kAnim; an != nil {
+				was := p.contents
+				ui.Watch(an.Get, func(v, _ float32) {
+					p.admit(v, d.open.Get(), a.motion)
+					if p.contents != was {
+						was = p.contents
+						d.moved()
 					}
 				})
+			}
+			ui.DynamicOn(d.at().Get, func(int) {
+				if !p.contents {
+					return
+				}
+				ui.Column().Key("dm-visible-content").Style(s.Grow(1), s.MinHeight(0)).Children(func() {
+					ui.Row().Style(s.Height(68), s.Padding(0, 20, 0, 34), s.Gap(10), s.Align(s.Center)).Children(func() {
+						ui.Text("私信").Style(s.FontSize(20), s.FontWeight(700))
+						ui.Box().Style(s.Grow(1))
+						iconButton(iconX, 16, ink.muted, "关闭私信").OnClick(func() {
+							a.requestPrivateClose()
+						})
+					})
+					// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+					if a.profile == nil {
+						ui.Column().Style(s.Grow(1), s.Align(s.Center), s.Justify(s.Center), s.Gap(16)).Children(func() {
+							ui.Text("登录后查看私信").Style(s.TextColor(ink.muted))
+							primaryButton("登录", nil, a.pal, false).OnClick(func() {
+								a.openLogin()
+							})
+						})
+						return
+					}
+					ui.Row().Style(s.Grow(1), s.MinHeight(0), s.Align(s.Stretch)).Children(func() {
+						a.privateContacts(min(264, (w-48)*0.34))
+						ui.Box().Style(s.Width(0.5), s.Background(ink.line))
+						// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+						if p.chat || d.selected == 0 {
+							a.privateChatBody()
+						} else {
+							ui.Box().Key("dm-chat-wait").Style(s.Grow(1), s.MinWidth(0))
+						}
+					})
+				})
+
 			})
 		})
 	})

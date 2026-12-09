@@ -436,6 +436,7 @@ func (a *app) privateInboxAnswered(in *privateInbox, account, gen int, request p
 		changed = a.applyPrivateContactsSnapshot(0, contacts.Items, true, now)
 		if !a.dm.loaded {
 			a.dm.loaded = true
+			a.dm.moved()
 			a.dm.more = contacts.More
 			a.dm.next = contacts.Next
 			changed = true

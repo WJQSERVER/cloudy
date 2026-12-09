@@ -52,6 +52,7 @@ type privateChat struct {
 
 // privateMessagesState is memory-only and is discarded at every account change.
 type privateMessagesState struct {
+	pageData               // the revision its panel follows
 	open                   *ui.Signal[bool]
 	loaded, loading, more  bool
 	epoch                  int
@@ -145,6 +146,7 @@ func (a *app) openPrivateMessages(user *netease.MessageUser) {
 		}
 		d.ctx, d.cancel = context.WithCancel(context.Background())
 		d.loaded = false
+		d.moved()
 		if !d.presentation.contents {
 			d.contactsIn = privateRowEntrance{pending: true}
 		}
@@ -251,6 +253,7 @@ func (a *app) privateContactsAnswered(account, epoch, offset int, page netease.P
 	a.clearPrivateBackoff(now)
 	a.applyPrivateContactsSnapshot(offset, page.Items, false, now)
 	d.loaded = true
+	d.moved()
 	d.more = page.More && page.Next > offset
 	d.next = page.Next
 }

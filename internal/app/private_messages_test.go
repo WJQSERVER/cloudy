@@ -51,7 +51,7 @@ func privateTestApp(t *testing.T) (*app, *fakePrivateMessages) {
 	a.settings.path = filepath.Join(t.TempDir(), "settings.json")
 	a.profile = &netease.Profile{UserID: 90001, Nickname: "演示账号"}
 	f := &fakePrivateMessages{sent: make(chan privateSendCall, 8)}
-	a.dm = privateMessagesState{loaded: true, client: f, chats: map[int64]*privateChat{}}
+	a.dm = privateMessagesState{open: a.dm.open, listScroll: a.dm.listScroll, loaded: true, client: f, chats: map[int64]*privateChat{}}
 	for _, u := range []netease.MessageUser{{UserID: 90002, Nickname: "演示联系人甲"}, {UserID: 90003, Nickname: "演示联系人乙"}} {
 		a.dm.contacts = append(a.dm.contacts, netease.PrivateConversation{User: u, Summary: "仅用于离线界面演示", Time: 1794801600000})
 		a.dm.chats[u.UserID] = &privateChat{user: u, loaded: true}
