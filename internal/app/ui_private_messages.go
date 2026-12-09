@@ -22,7 +22,7 @@ func (a *app) privateMessagesPanel() {
 		if dismissed {
 			a.requestPrivateClose()
 		}
-		p.admit(k, d.open.Get(), a.motion)
+		p.admit(k, d.open.Get(), a.motion, d.moved)
 		panel.Style(s.Width(min(940, w-48))).Style(s.Height(max(h-72, 320))).Style(s.TextColor(ink.text)).Label("私信")
 		a.privateMessagePane(panel, func() {
 			// Made again as the inbox and the chat change.
@@ -31,7 +31,7 @@ func (a *app) privateMessagesPanel() {
 			if an := a.growKeep("private-messages").kAnim; an != nil {
 				was := p.contents
 				ui.Watch(an.Get, func(v, _ float32) {
-					p.admit(v, d.open.Get(), a.motion)
+					p.admit(v, d.open.Get(), a.motion, d.moved)
 					if p.contents != was {
 						was = p.contents
 						d.moved()

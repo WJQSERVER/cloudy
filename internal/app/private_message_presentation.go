@@ -26,13 +26,19 @@ func (a *app) requestPrivateClose() {
 	a.redraw()
 }
 
-func (p *privatePresentation) admit(k float32, open bool, mode int) {
+func (p *privatePresentation) admit(k float32, open bool, mode int, changed ...func()) {
+	came := func() {
+		for _, f := range changed {
+			f()
+		}
+	}
 	c := ui.Current()
 	if !open {
 		return
 	}
 	if mode == motionOff {
 		p.contents, p.chat = true, true
+		came()
 		return
 	}
 	now := c.Now()
@@ -42,6 +48,7 @@ func (p *privatePresentation) admit(k float32, open bool, mode int) {
 		}
 		if now.After(p.completeAt) {
 			p.contents, p.contactsAt = true, now
+			came()
 		} else {
 			// The panel has finished growing: the content shows a moment
 			// later, once the glass is in.
@@ -51,6 +58,7 @@ func (p *privatePresentation) admit(k float32, open bool, mode int) {
 	if p.contents && !p.chat {
 		if now.Sub(p.contactsAt) >= rowStep {
 			p.chat = true
+			came()
 		} else {
 			c.After(rowStep-now.Sub(p.contactsAt), func() { p.admit(k, open, mode) })
 		}
