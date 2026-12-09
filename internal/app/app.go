@@ -228,6 +228,7 @@ type app struct {
 	mainC       *ui.Context      // the window's context, for what posts from a goroutine
 	npAnim      *ui.Animated     // how far Now Playing opened, as it animates
 	npSettled   *ui.Signal[bool] // Now Playing's opening or closing transition is over
+	menuClosing *ui.Signal[bool] // the menu is going, still drawn
 	calmAnim    *ui.Animated     // how far Now Playing has calmed, as it animates
 	npFull      bool             // Now Playing taking the whole screen
 	fullHintAt  time.Time        // when the bubble telling of F11 first showed in this run
@@ -468,6 +469,9 @@ func (a *app) postQuiet(shown func() bool) func(func()) {
 // initSignals makes the dialog and panel signals a fresh app lacks: a view
 // follows them, and a nil one cannot be followed.
 func (a *app) initSignals() {
+	if a.menuClosing == nil {
+		a.menuClosing = ui.NewSignal(false)
+	}
 	if a.npSettled == nil {
 		a.npSettled = ui.NewSignal(true)
 	}

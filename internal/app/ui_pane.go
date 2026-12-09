@@ -244,7 +244,9 @@ func (m *paneMenu) room(winH float32) float32 {
 
 // openMenu opens a menu at x, y, rising from up where there is no room below.
 func (a *app) openMenu(x, y, up float32, onDark bool, groups [][]menuAction, head func(ink paneInk)) {
-	a.menu = paneMenu{open: true, x: x, y: y, up: up, onDark: onDark, groups: groups, head: head}
+	// Grown out of a little box at the press, unless its button is known.
+	a.menu = paneMenu{open: true, x: x, y: y, up: up, onDark: onDark, groups: groups, head: head,
+		from: ui.Rect{X: x - 10, Y: y - 10, W: 20, H: 20}, fromR: 10}
 	menuSub.Set(nil)
 	menuQuery.Set("")
 	menuOpen.Set(true)
@@ -259,6 +261,8 @@ func (a *app) menuBelow(b ui.Element, onDark bool, groups [][]menuAction, head f
 	}
 	r := b.Bounds()
 	a.openMenu(r.X, r.Y+r.H+8, r.Y-8, onDark, groups, head)
+	// It grows out of its button, and back into it.
+	a.menu.from, a.menu.fromR = r, min(r.H/2, 14)
 	b.Ref(&a.menu.anchor)
 	a.menu.anchored = true
 }
@@ -302,13 +306,19 @@ var menuQuery = ui.NewSignal("")
 func (a *app) closeMenu() {
 	a.menu.open, a.menu.closedAt = false, time.Now()
 	menuOpen.Set(false)
+	// Kept a moment, to fold back into what opened it.
+	if a.menuClosing != nil && a.motion != motionOff {
+		a.menuClosing.Set(true)
+		ui.Current().After(300*time.Millisecond, func() { a.menuClosing.Set(false) })
+	}
 }
 
 // menuOverlay builds the menu open, if one is: over the button that opened
 // it, or the pointer.
 func (a *app) menuOverlay() {
 	m := &a.menu
-	ui.Show(menuOpen.Get, func() {
+	// Shown while it goes too: the closing fade is the growth's.
+	ui.Show(func() bool { return menuOpen.Get() || a.menuClosing != nil && a.menuClosing.Get() }, func() {
 		ui.Overlay(func() {
 			ui.Dynamic(func() {
 				c := ui.Current()
