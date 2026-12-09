@@ -85,15 +85,27 @@ func (a *app) viewNow() {
 	root := ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill))
 	npOpen, npSettled := a.npState()
 	a.npK = a.npProgress(root, npOpen)
+	// As the opening or closing goes, not as it was made: the page fades
+	// back as Now Playing folds away.
+	at := func() float32 {
+		if a.npAnim == nil {
+			return a.npK
+		}
+		return a.npAnim.Get()
+	}
+	backgroundNow := func() float32 {
+		if !a.settings.GlobalGlass {
+			return 1
+		}
+		return npPageBackground(at())
+	}
 	foreground := float32(1)
-	background := float32(1)
 	if a.settings.GlobalGlass {
 		// Give the two layers of text separate halves of the transition.
 		foreground = 1 - easeRange(a.npK, 0, npTextStart)
-		background = npPageBackground(a.npK)
 	}
 	root.Children(func() {
-		page := ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Stretch), s.Opacity(background))
+		page := ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Stretch), s.Opacity(backgroundNow))
 		page.Children(func() {
 			if npOpen {
 				// Covered by Now Playing: not built, which would cost each
