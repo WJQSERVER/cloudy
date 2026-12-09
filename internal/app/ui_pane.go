@@ -256,7 +256,7 @@ func (a *app) openMenu(x, y, up float32, onDark bool, groups [][]menuAction, hea
 // menuBelow opens a menu under b, a button, unless the press on b just closed
 // it: a click on a button of an open menu closes it, as a press outside it.
 func (a *app) menuBelow(b ui.Element, onDark bool, groups [][]menuAction, head func(ink paneInk)) {
-	if time.Since(a.menu.closedAt) < 300*time.Millisecond {
+	if ui.Current().Now().Sub(a.menu.closedAt) < 300*time.Millisecond {
 		return
 	}
 	r := b.Bounds()
@@ -279,7 +279,7 @@ func (a *app) contextMenu(el ui.Element, onDark bool, groups func() [][]menuActi
 		// A second right click closes the menu open, wherever it lands, rather
 		// than open another (1.3.12, the user's ask): the press closed it as a
 		// press outside, just now, or it is still open, its overlay built later.
-		if a.menu.open || time.Since(a.menu.closedAt) < 300*time.Millisecond {
+		if a.menu.open || ui.Current().Now().Sub(a.menu.closedAt) < 300*time.Millisecond {
 			a.closeMenu()
 			return
 		}
@@ -304,7 +304,7 @@ var menuQuery = ui.NewSignal("")
 
 // closeMenu puts the menu away.
 func (a *app) closeMenu() {
-	a.menu.open, a.menu.closedAt = false, time.Now()
+	a.menu.open, a.menu.closedAt = false, ui.Current().Now()
 	menuOpen.Set(false)
 	// Kept a moment, to fold back into what opened it.
 	if a.menuClosing != nil && a.motion != motionOff {
@@ -331,14 +331,22 @@ func (a *app) menuOverlay() {
 				// under the wheel. The menu goes, as a context menu does
 				// (1.3.12).
 				if m.source != 0 && m.src.Valid() {
-					if b := m.src.LayoutBounds(); b.H > 0 {
-						if m.srcAt.H == 0 {
-							m.srcAt = b
-						} else if abs32(b.Y-m.srcAt.Y) > 2 || abs32(b.X-m.srcAt.X) > 2 {
-							a.closeMenu()
-							return
+					// Its list may scroll under it: looked at each frame while it
+					// shows, for the menu goes as what it opened on moves away.
+					ui.OnFrame(func(ui.Frame) bool {
+						if !menuOpen.Get() {
+							return false
 						}
-					}
+						if b := m.src.Bounds(); b.H > 0 {
+							if m.srcAt.H == 0 {
+								m.srcAt = b
+							} else if abs32(b.Y-m.srcAt.Y) > 2 || abs32(b.X-m.srcAt.X) > 2 {
+								a.closeMenu()
+								return false
+							}
+						}
+						return true
+					})
 				}
 				if m.anchored && m.anchor.Valid() {
 					r := m.anchor.LayoutBounds()
@@ -363,6 +371,8 @@ func (a *app) menuOverlay() {
 					style.Exit(style.Opacity(0)),
 					ui.Animate(&ui.Transition{Opacity: true, Animation: growOpen}),
 				).Role(ui.RoleMenu).FocusGroup(ui.Vertical).Label("菜单")
+				// Going, it still shows but takes nothing.
+				panel.PassThrough(func() bool { return !menuOpen.Get() })
 				a.pane(panel, 20, m.onDark)
 				panel.Children(func() {
 					// The menu and a list of it are pages: the list comes in

@@ -202,11 +202,16 @@ func (a *app) submitName() {
 		}
 		old := pl.Name
 		a.setPlaylistName(id, name)
+		// What shows the name, the page and the sidebar, made again.
+		a.listRev.Set(a.listRev.Get() + 1)
+		a.settingsRev.Set(a.settingsRev.Get() + 1)
 		go func() {
 			err := renamePlaylist(id, name)
 			a.post(func() {
 				if err != nil {
 					a.setPlaylistName(id, old)
+					a.listRev.Set(a.listRev.Get() + 1)
+					a.settingsRev.Set(a.settingsRev.Get() + 1)
 					a.toast.Set("重命名失败，请稍后再试")
 				}
 			})

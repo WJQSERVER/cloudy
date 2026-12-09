@@ -636,15 +636,18 @@ func (a *app) myPlaylists(title string, lists []netease.Playlist, mine bool, col
 			rows.Style(appear(motionPane, false, &motion{Collapse: true}, &motion{Collapse: true})...)
 		}
 		rows.Children(func() {
-			if mine {
-				a.minePlaylistRows(rows, lists)
-				return
-			}
-			shown := a.sideShown(len(lists))
-			a.playlistRows(lists[:shown], false)
-			if shown < len(lists) {
-				a.sideMore(len(lists), mineSaved)
-			}
+			// Made again as the names or the order change.
+			ui.DynamicOn(a.settingsRevision().Get, func(int) {
+				if mine {
+					a.minePlaylistRows(rows, lists)
+					return
+				}
+				shown := a.sideShown(len(lists))
+				a.playlistRows(lists[:shown], false)
+				if shown < len(lists) {
+					a.sideMore(len(lists), mineSaved)
+				}
+			})
 		})
 	})
 }
