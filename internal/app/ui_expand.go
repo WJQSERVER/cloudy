@@ -521,6 +521,7 @@ type cardOrigin struct {
 // startCoverFlight sends fl flying, making the flight's view as it goes.
 func (a *app) startCoverFlight(fl coverFlight) {
 	a.flight = fl
+	a.landed.Set(false)
 	if a.flightRev != nil {
 		a.flightRev.Set(a.flightRev.Get() + 1)
 	}
@@ -590,14 +591,16 @@ func (a *app) landCover(e ui.Element) {
 			return
 		}
 		f.at, f.to = p.Now(), r
+		a.landed.Set(true)
 	})
 	f.here = true
 	// The page's cover going takes the flight's place with it.
 	ui.OnCleanup(func() { f.here = false })
-	// Hidden while the cover flies, shown once it has landed: a style set
-	// stays in 1.0, where a frame's was gone with it before.
+	// Hidden once the flight has found it, so the two are not shown at
+	// once: hidden before, it would not paint, and the flight would never
+	// find it.
 	e.Style(ui.LiveOpacity(func() float32 {
-		if f.url != "" {
+		if a.landed.Get() {
 			return 0
 		}
 		return 1
@@ -660,6 +663,7 @@ func (a *app) coverFlightBox() {
 		}
 		if done {
 			*f = coverFlight{}
+			a.landed.Set(false)
 		}
 	})
 	ui.OnFrame(func(ui.Frame) bool {

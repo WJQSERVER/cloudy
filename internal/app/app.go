@@ -187,6 +187,7 @@ type app struct {
 	listRev     *ui.Signal[int]             // counts changes of the song rows, which the list follows
 	queueRev    *ui.Signal[int]             // counts changes of the queue, which its rows follow
 	flightRev   *ui.Signal[int]             // counts cover flights, which their view follows
+	landed      *ui.Signal[bool]            // a flying cover has found where it lands, which hides it there
 	trackRev    *ui.Signal[int]             // counts a new song, which what shows it follows
 	trackID     int64                       // the song the last count was of
 	trackLayout trackRowLayout
@@ -471,6 +472,9 @@ func (a *app) postQuiet(shown func() bool) func(func()) {
 // initSignals makes the dialog and panel signals a fresh app lacks: a view
 // follows them, and a nil one cannot be followed.
 func (a *app) initSignals() {
+	if a.landed == nil {
+		a.landed = ui.NewSignal(false)
+	}
 	if a.flightRev == nil {
 		a.flightRev = ui.NewSignal(0)
 	}
