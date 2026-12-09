@@ -518,12 +518,20 @@ type cardOrigin struct {
 	radius float32
 }
 
+// startCoverFlight sends fl flying, making the flight's view as it goes.
+func (a *app) startCoverFlight(fl coverFlight) {
+	a.flight = fl
+	if a.flightRev != nil {
+		a.flightRev.Set(a.flightRev.Get() + 1)
+	}
+}
+
 // flyFrom sends a cover from its card, at from, to the page about to open.
 func (a *app) flyFrom(url string, from ui.Rect, radius float32) {
 	c := ui.Current()
 	a.cameFrom = cardOrigin{route: a.route.Get(), url: url, y: a.pageScroll.Y(), radius: radius}
 	if a.motion == motionFull {
-		a.flight = coverFlight{url: url, from: from, rFrom: radius, asked: c.Now()}
+		a.startCoverFlight(coverFlight{url: url, from: from, rFrom: radius, asked: c.Now()})
 	}
 }
 
@@ -536,7 +544,7 @@ func (a *app) flyBack(r route) {
 	}
 	a.cameFrom, a.restoreY = cardOrigin{}, o.y
 	if a.motion == motionFull && a.headAt.W > 0 && a.headGone < 160 {
-		a.flight = coverFlight{url: o.url, from: a.headAt, rTo: o.radius, back: true}
+		a.startCoverFlight(coverFlight{url: o.url, from: a.headAt, rTo: o.radius, back: true})
 	}
 }
 
@@ -570,25 +578,44 @@ func (a *app) heldCover() string {
 // landCover gives the flight of a cover, if there is one, where it lands: e,
 // wherever e is by now, which it hides until it has.
 func (a *app) landCover(e ui.Element) {
-	c := ui.Current()
 	f := &a.flight
 	if f.url == "" {
 		return
 	}
-	if to := e.LayoutBounds(); to.W > 0 {
-		if f.to.W == 0 {
-			f.at = c.Now()
+	// Where it lands is read once it is laid out, which a body cannot.
+	sz := e.Size()
+	ui.Watch(func() ui.Size { return sz.Get() }, func(_, sz ui.Size) {
+		if sz.Width <= 0 || f.url == "" || f.to.W > 0 {
+			return
 		}
-		f.to = to
-	}
+		if to := e.Bounds(); to.W > 0 {
+			f.at = ui.Current().Now()
+			f.to = to
+		}
+	})
 	f.here = true
-	e.Style(ui.LiveOpacity(float32(0)))
+	// The page's cover going takes the flight's place with it.
+	ui.OnCleanup(func() { f.here = false })
+	// Hidden while the cover flies, shown once it has landed: a style set
+	// stays in 1.0, where a frame's was gone with it before.
+	e.Style(ui.LiveOpacity(func() float32 {
+		if f.url != "" {
+			return 0
+		}
+		return 1
+	}))
 }
 
 // coverFlightView draws the cover on its way, if one is. It draws the frame
 // it lands on too, which still hides what it lands on: a drawing advanced by
 // a frame loop, which repaints it while it flies.
 func (a *app) coverFlightView() {
+	// Made as a flight starts, its box not there before.
+	ui.DynamicOn(a.flightRev.Get, func(int) { a.coverFlightBox() })
+}
+
+// coverFlightBox is the flight's box, drawn while it goes.
+func (a *app) coverFlightBox() {
 	f := &a.flight
 	if f.url == "" {
 		return
@@ -603,7 +630,8 @@ func (a *app) coverFlightView() {
 			return
 		}
 		now := p.Now()
-		if f.asked.IsZero() {
+		if f.asked.IsZero() || f.asked.After(now) {
+			// Never from the future, by a clock set back or another's time.
 			f.asked = now
 		}
 		k, shown, done := float32(0), float32(1), false
@@ -621,7 +649,6 @@ func (a *app) coverFlightView() {
 			t := min(float32(max(now.Sub(f.asked), 0))/float32(coverFlightWait), 1)
 			shown, done = 1-t, t == 1
 		}
-		f.here = false
 		r := lerpRect(f.from, f.to, k)
 		if f.to.W == 0 {
 			r = f.from

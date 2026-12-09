@@ -89,7 +89,7 @@ func (a *app) albumMoved(now time.Time) {
 		}
 		a.albumSlide(48, now)
 		if m.cover != "" && m.from.W > 0 && a.motion == motionFull {
-			a.flight = coverFlight{url: m.cover, from: m.from, rFrom: 14}
+			a.startCoverFlight(coverFlight{url: m.cover, from: m.from, rFrom: 14})
 		}
 	default:
 		g, open := a.albumOpen()
@@ -100,7 +100,7 @@ func (a *app) albumMoved(now time.Time) {
 		v.backRow = 0
 		a.albumSlide(-48, now)
 		if open && g.cover != "" && a.motion == motionFull && m.from.W > 0 {
-			a.flight = coverFlight{url: g.cover, from: m.from, rTo: 14, back: true}
+			a.startCoverFlight(coverFlight{url: g.cover, from: m.from, rTo: 14, back: true})
 		}
 	}
 }

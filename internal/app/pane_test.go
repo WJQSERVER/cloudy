@@ -145,9 +145,11 @@ func TestCoverFlight(t *testing.T) {
 	a.playlists[7] = &netease.Playlist{ID: 7, Name: "钢琴曲", CoverURL: "https://example.com/7.jpg"}
 	tt := ui.NewTester(a.view, 1200, 800)
 	tt.Frame()
-	a.flight = coverFlight{url: a.playlists[7].Cover(), from: ui.Rect{X: 300, Y: 300, W: 200, H: 200}, asked: time.Now()}
+	a.startCoverFlight(coverFlight{url: a.playlists[7].Cover(), from: ui.Rect{X: 300, Y: 300, W: 200, H: 200}, asked: time.Now()})
 	a.route.Set(route{page: pagePlaylist, id: 7})
 	tt.Frame()
+	tt.Frame()
+	// Once more: the cover's size is read after the frame that laid it out.
 	tt.Frame()
 	if a.flight.to.W == 0 {
 		t.Fatal("the cover found no place to land")
@@ -159,7 +161,7 @@ func TestCoverFlight(t *testing.T) {
 	}
 	a.route.Set(route{page: pageCharts})
 	tt.Frame()
-	a.flight = coverFlight{url: "nowhere", from: ui.Rect{W: 100, H: 100}, asked: time.Now()}
+	a.startCoverFlight(coverFlight{url: "nowhere", from: ui.Rect{W: 100, H: 100}, asked: time.Now()})
 	tt.Frame()
 	tt.Advance(time.Second)
 	tt.Frame()

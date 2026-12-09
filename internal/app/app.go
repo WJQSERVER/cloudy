@@ -186,6 +186,7 @@ type app struct {
 	settingsRev *ui.Signal[int]             // counts settings changes, which their page follows
 	listRev     *ui.Signal[int]             // counts changes of the song rows, which the list follows
 	queueRev    *ui.Signal[int]             // counts changes of the queue, which its rows follow
+	flightRev   *ui.Signal[int]             // counts cover flights, which their view follows
 	trackRev    *ui.Signal[int]             // counts a new song, which what shows it follows
 	trackID     int64                       // the song the last count was of
 	trackLayout trackRowLayout
@@ -470,6 +471,9 @@ func (a *app) postQuiet(shown func() bool) func(func()) {
 // initSignals makes the dialog and panel signals a fresh app lacks: a view
 // follows them, and a nil one cannot be followed.
 func (a *app) initSignals() {
+	if a.flightRev == nil {
+		a.flightRev = ui.NewSignal(0)
+	}
 	if a.menuClosing == nil {
 		a.menuClosing = ui.NewSignal(false)
 	}

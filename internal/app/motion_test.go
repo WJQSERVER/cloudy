@@ -118,7 +118,7 @@ func TestCoverFlightFrames(t *testing.T) {
 	}
 	a, tt, url := flightApp()
 	a.playlists[7] = &netease.Playlist{ID: 7, Name: "钢琴曲", CoverURL: url}
-	a.flight = coverFlight{url: url, from: ui.Rect{X: 300, Y: 420, W: 180, H: 180}, asked: time.Now()}
+	a.startCoverFlight(coverFlight{url: url, from: ui.Rect{X: 300, Y: 420, W: 180, H: 180}, asked: time.Now()})
 	a.open(route{page: pagePlaylist, id: 7})
 	watchCover(t, a, tt, 40, nil)
 }
@@ -133,7 +133,7 @@ func TestCoverFlightLoadingFrames(t *testing.T) {
 		t.Logf("loads at frame %d", loadsAt)
 		a, tt, url := flightApp()
 		a.loadingPl[7] = true
-		a.flight = coverFlight{url: url, from: ui.Rect{X: 300, Y: 420, W: 180, H: 180}, asked: time.Now()}
+		a.startCoverFlight(coverFlight{url: url, from: ui.Rect{X: 300, Y: 420, W: 180, H: 180}, asked: time.Now()})
 		a.open(route{page: pagePlaylist, id: 7})
 		long := ""
 		for range 12 {
@@ -226,7 +226,7 @@ func itoa(n int) string {
 func TestCoverShowsAllTheWay(t *testing.T) {
 	a, tt, url := flightApp()
 	a.playlists[7] = &netease.Playlist{ID: 7, Name: "钢琴曲", CoverURL: url}
-	a.flight = coverFlight{url: url, from: ui.Rect{X: 300, Y: 420, W: 180, H: 180}, asked: time.Now()}
+	a.startCoverFlight(coverFlight{url: url, from: ui.Rect{X: 300, Y: 420, W: 180, H: 180}, asked: time.Now()})
 	a.open(route{page: pagePlaylist, id: 7})
 	marks := watchCover(t, a, tt, 44, nil)
 	for i, m := range marks {
@@ -248,7 +248,7 @@ func TestCoverStaysAsPageLoads(t *testing.T) {
 	for _, loadsAt := range []int{10, 36} {
 		a, tt, url := flightApp()
 		a.loadingPl[7] = true
-		a.flight = coverFlight{url: url, from: ui.Rect{X: 300, Y: 420, W: 180, H: 180}, asked: time.Now()}
+		a.startCoverFlight(coverFlight{url: url, from: ui.Rect{X: 300, Y: 420, W: 180, H: 180}, asked: time.Now()})
 		a.open(route{page: pagePlaylist, id: 7})
 		long := ""
 		for range 40 {
