@@ -195,10 +195,10 @@ func TestPrivateAvatarsStayVisibleDuringStickerFrames(t *testing.T) {
 			}
 			checkAvatars := func() {
 				t.Helper()
-				for _, point := range points {
+				for i, point := range points {
 					pixel := tt.Image().RGBAAt(point.X, point.Y)
 					if pixel.G < 200 || pixel.R > 32 || pixel.B > 32 {
-						t.Fatalf("avatar lost coverage during sticker redraw: %v", pixel)
+						t.Fatalf("avatar %d at %v lost coverage during sticker redraw: %v", i, point, pixel)
 					}
 				}
 				if len(a.art.busy) != 0 {
