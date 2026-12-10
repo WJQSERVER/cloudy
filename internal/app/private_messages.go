@@ -204,6 +204,8 @@ func (a *app) selectPrivateChat(user netease.MessageUser) {
 		d.messagesIn = privateRowEntrance{pending: true}
 	}
 	d.selected = user.UserID
+	// What shows the chat is made again for the one chosen.
+	d.moved()
 	if (changed || !chat.loaded || chat.refreshSent) && !chat.loading {
 		a.requestPrivateHistory(false, changed)
 	} else if changed {

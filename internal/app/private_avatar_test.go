@@ -265,6 +265,8 @@ func TestPrivateAvatarFirstOpenReusesContactImage(t *testing.T) {
 	if err := tt.Click(label); err != nil {
 		t.Fatal(err)
 	}
+	// The chat is made as it is chosen, a frame on.
+	tt.Frame()
 	list, hasList := tt.Find("私信消息列表")
 	profile, hasProfile := tt.Find("查看主页")
 	if !hasList || !hasProfile || a.dm.selected != user.UserID {

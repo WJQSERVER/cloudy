@@ -155,10 +155,7 @@ func (a *app) preparePrivateMessagesIn(chat *privateChat, historyReady bool) {
 	}
 	// Visible is the committed viewport. Let the explicit tail jump and
 	// any new row data lay out before taking the one-time entrance batch.
-	first, last := 0, -1
-	if chat.history.Valid() {
-		first, last = chat.history.Visible()
-	}
+	first, last := chat.history.Visible()
 	if chat.bottom || !historyReady {
 		in.at = c.Now()
 	}

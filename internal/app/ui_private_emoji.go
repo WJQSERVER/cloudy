@@ -99,8 +99,9 @@ func (a *app) insertPrivateEmoji(chat *privateChat, glyph string) {
 		chat.draftSig.Set(chat.draft)
 	}
 	if d.composer != nil && d.composer.Valid() {
-		// The caret after what was put in.
-		d.composer.SetTextSelection(start+glyphSize, start+glyphSize)
+		// The caret after what was put in, once the field has its text.
+		caret, field := start+glyphSize, d.composer
+		ui.Current().After(0, func() { field.SetTextSelection(caret, caret) })
 	}
 	caret := start + glyphSize
 	d.stickers.emojiCaret = &caret

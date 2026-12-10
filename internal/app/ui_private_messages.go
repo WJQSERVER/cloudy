@@ -72,6 +72,7 @@ func (a *app) privateMessagesPanel() {
 						a.privateContacts(min(264, (w-48)*0.34))
 						ui.Box().Style(s.Width(0.5), s.Background(ink.line))
 						// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+						println("DMCHAT", p.chat, d.selected)
 						if p.chat || d.selected == 0 {
 							a.privateChatBody()
 						} else {
