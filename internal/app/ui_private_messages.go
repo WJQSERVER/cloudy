@@ -335,6 +335,7 @@ func (a *app) privateChatContent(chat *privateChat) {
 	// The chat keeps the list shown, which the rest of it scrolls and reads.
 	// It is a value of ListElement, sharing the element and its state.
 	chat.history = *list
+	chat.historyMade = true
 	if chat.bottom {
 		chat.history.ScrollToEnd()
 		chat.bottom = false

@@ -34,6 +34,7 @@ type privateChat struct {
 	before                         int64
 	gen                            int
 	history                        ui.ListElement[privateHistoryEntry, privateHistoryKey]
+	historyMade                    bool // the view has made the list, which reads where it shows
 	historyRows                    []privateHistoryEntry
 	historyCount                   int
 	bottom                         bool
