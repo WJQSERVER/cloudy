@@ -177,7 +177,8 @@ func TestPlayerBarCompactActions(t *testing.T) {
 	// With 再听一遍 the menu is taller than the window has room for: it
 	// scrolls to 添加到歌单, at its foot.
 	tt.Frame()
-	if r, ok := tt.Find("复制链接"); ok {
+	if r, ok := tt.Find("菜单"); ok {
+		// Over the menu itself, which is what scrolls.
 		tt.Scroll(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2}, 0, 600)
 		tt.Frame()
 	}
