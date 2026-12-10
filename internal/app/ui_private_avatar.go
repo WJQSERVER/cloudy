@@ -11,7 +11,7 @@ type privateAvatarKey struct {
 	userID  int64
 }
 
-func (a *app) privateAvatar(user netease.MessageUser, size float32, empty s.Color, visible bool) {
+func (a *app) privateAvatar(user netease.MessageUser, size float32, empty s.Color, visible func() bool) {
 	key := privateAvatarKey{account: a.accountGen, userID: user.UserID}
 	box := ui.Box().Key(key).Style(s.Width(size), s.Height(size), s.Radius(size/2), s.NoShrink(true))
 	// The last image shown for the contact, kept alive through cache
@@ -20,27 +20,32 @@ func (a *app) privateAvatar(user netease.MessageUser, size float32, empty s.Colo
 	if a.heldArt == nil {
 		a.heldArt = map[any]*artwork{}
 	}
-	held := a.heldArt[key]
-	if !visible || user.AvatarURL == "" {
-		delete(a.heldArt, key)
-		box.Style(s.Background(empty))
-		return
-	}
-	// The chat header shares the 38px contact row's artwork.
-	art := a.art.get(netease.Sized(user.AvatarURL, max(114, int(size*3))), false)
-	bmp := bitmap(art)
-	if bmp != nil {
-		held = art
-	} else {
-		bmp = bitmap(held)
-	}
-	if held == nil {
-		delete(a.heldArt, key)
-	} else {
-		a.heldArt[key] = held
-	}
-	if !artIn(bmp) {
-		box.Style(s.Background(empty))
-	}
-	box.Children(func() { artImage(bmp, size/2) })
+	// Shown as it comes into view, as it scrolls: followed, not read once.
+	shows := func() bool { return visible() && user.AvatarURL != "" }
+	box.Style(s.Background(func() s.Color {
+		if shows() {
+			return s.Transparent
+		}
+		return empty
+	}))
+	ui.Show(shows, func() {
+		// The chat header shares the 38px contact row's artwork.
+		art := a.art.get(netease.Sized(user.AvatarURL, max(114, int(size*3))), false)
+		bmp := bitmap(art)
+		held := a.heldArt[key]
+		if bmp != nil {
+			held = art
+		} else {
+			bmp = bitmap(held)
+		}
+		if held == nil {
+			delete(a.heldArt, key)
+		} else {
+			a.heldArt[key] = held
+		}
+		if !artIn(bmp) {
+			box.Style(s.Background(empty))
+		}
+		box.Children(func() { artImage(bmp, size/2) })
+	})
 }

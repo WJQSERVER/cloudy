@@ -16,6 +16,22 @@ const (
 )
 
 // TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
+// pickerKey is what the picker is made of: whether it shows, and which of
+// its own tabs.
+type pickerKey struct {
+	open, emoji, small, classic bool
+}
+
+// tabs are the picker's three own tabs, made as first asked for.
+func (p *privateStickerPicker) tabs() (emoji, small, classic *ui.Signal[bool]) {
+	if p.emoji == nil {
+		p.emoji = ui.NewSignal(false)
+		p.smallEmoji = ui.NewSignal(false)
+		p.classic = ui.NewSignal(false)
+	}
+	return p.emoji, p.smallEmoji, p.classic
+}
+
 // openSignal is whether the picker shows, made as it is first asked for.
 func (p *privateStickerPicker) openSignal() *ui.Signal[bool] {
 	if p.open == nil {
@@ -36,7 +52,7 @@ type privateStickerPicker struct {
 	page                        netease.PrivateStickerPage
 	pageGroup                   string // The group on screen can lag behind the requested group.
 	scroll                      *ui.ScrollState
-	emoji, smallEmoji, classic  bool
+	emoji, smallEmoji, classic  *ui.Signal[bool] // the tab shown, made as first asked for
 	emojiCaret                  *int
 }
 
@@ -61,13 +77,14 @@ func privateStickerGroupName(group netease.PrivateStickerGroup) string {
 }
 
 func (p *privateStickerPicker) title() string {
-	if p.smallEmoji {
+	_, smallEmoji, classic := p.tabs()
+	if smallEmoji.Get() {
 		return privateSmallEmojiTitle
 	}
-	if p.classic {
+	if classic.Get() {
 		return privateClassicEmojiTitle
 	}
-	if p.emoji {
+	if p.emoji.Get() {
 		return "Emoji"
 	}
 	for _, group := range p.groups {
@@ -94,7 +111,12 @@ func (a *app) privateStickerButton(chat *privateChat, ink paneInk) {
 		}
 	})
 	// Made again as it opens or closes.
-	ui.DynamicOn(open.Get, func(open bool) {
+	// Made again as it opens, and as its tabs change.
+	ui.DynamicOn(func() pickerKey {
+		e, sm, cl := p.tabs()
+		return pickerKey{open.Get(), e.Get(), sm.Get(), cl.Get()}
+	}, func(pk pickerKey) {
+		open := pk.open
 		const key = "dm-sticker-picker"
 		// It grows up out of its button, and goes back into it.
 		k := a.growK(key, open, growOpen)
@@ -110,7 +132,7 @@ func (a *app) privateStickerButton(chat *privateChat, ink paneInk) {
 				body.Children(func() {
 					title := p.title()
 					ui.Text(title).Key("sticker-title").Style(s.FontSize(16), s.FontWeight(600), s.NoShrink(true), s.SingleLine(true)).Label("表情分组：" + title)
-					if p.emoji || p.smallEmoji || p.classic {
+					if p.emoji.Get() || p.smallEmoji.Get() || p.classic.Get() {
 						a.privateEmojiGrid(chat, ink)
 						a.privateStickerTabs(ink)
 						return
@@ -242,7 +264,7 @@ func (a *app) privateStickerTabs(ink paneInk) {
 			}
 		}
 		tab := tabButton(id, name, hint)
-		tabContent(tab, !p.emoji && !p.smallEmoji && !p.classic && id == p.group, func() {
+		tabContent(tab, !p.emoji.Get() && !p.smallEmoji.Get() && !p.classic.Get() && id == p.group, func() {
 			if favorites {
 				// TODO(mygo 1.0): .TextColor(ink.text) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Icon(iconHeart).Style(s.Width(22), s.Height(22), s.TextColor(ink.text))
@@ -256,7 +278,10 @@ func (a *app) privateStickerTabs(ink paneInk) {
 		})
 		if p.openSignal().Get() {
 			tab.OnClick(func() {
-				p.emoji, p.smallEmoji, p.classic = false, false, false
+				e, sm, cl := p.tabs()
+				e.Set(false)
+				sm.Set(false)
+				cl.Set(false)
 				if p.group != id {
 					a.selectPrivateStickerGroup(id)
 				}
@@ -265,12 +290,12 @@ func (a *app) privateStickerTabs(ink paneInk) {
 	}
 	tabs := func() {
 		emoji := tabButton("local-emoji", "Emoji 分类", "Emoji")
-		tabContent(emoji, p.emoji, func() {
+		tabContent(emoji, p.emoji.Get(), func() {
 			// TODO(mygo 1.0): .TextColor(ink.text) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Icon(iconPrivateSmile).Style(s.Width(22), s.Height(22), s.TextColor(ink.text))
 		})
 		if p.openSignal().Get() {
-			emoji.OnClick(func() { p.emoji, p.smallEmoji, p.classic = true, false, false })
+			emoji.OnClick(func() { e, sm, cl := p.tabs(); e.Set(true); sm.Set(false); cl.Set(false) })
 		}
 		for _, group := range p.groups {
 			if privateFavoriteStickerGroup(group.ID.String()) {
@@ -278,7 +303,7 @@ func (a *app) privateStickerTabs(ink paneInk) {
 			}
 		}
 		small := tabButton("local-small-emoji", privateSmallEmojiTitle, privateSmallEmojiTitle)
-		tabContent(small, p.smallEmoji, func() {
+		tabContent(small, p.smallEmoji.Get(), func() {
 			marker := privateSmallEmojiMarkers[0]
 			var bmp *ui.Bitmap
 			if p.openSignal().Get() {
@@ -293,10 +318,10 @@ func (a *app) privateStickerTabs(ink paneInk) {
 			}
 		})
 		if p.openSignal().Get() {
-			small.OnClick(func() { p.emoji, p.smallEmoji, p.classic = false, true, false })
+			small.OnClick(func() { e, sm, cl := p.tabs(); e.Set(false); sm.Set(true); cl.Set(false) })
 		}
 		classic := tabButton("local-classic-emoji", privateClassicEmojiTitle, privateClassicEmojiTitle)
-		tabContent(classic, p.classic, func() {
+		tabContent(classic, p.classic.Get(), func() {
 			marker := privateClassicEmojiMarkers[0]
 			// Only a picture already loaded: the tab alone never asks for one.
 			bmp := bitmap(a.art.peek(privateSmallEmojiURLs[marker]))
@@ -307,7 +332,7 @@ func (a *app) privateStickerTabs(ink paneInk) {
 			}
 		})
 		if p.openSignal().Get() {
-			classic.OnClick(func() { p.emoji, p.smallEmoji, p.classic = false, false, true })
+			classic.OnClick(func() { e, sm, cl := p.tabs(); e.Set(false); sm.Set(false); cl.Set(true) })
 		}
 		for _, group := range p.groups {
 			if !privateFavoriteStickerGroup(group.ID.String()) {

@@ -27,6 +27,7 @@ type privateChat struct {
 	user                           netease.MessageUser
 	messages                       []netease.PrivateMessage
 	draft, err                     string
+	draftSig                       *ui.Signal[string] // the draft as the composer holds it
 	loaded, loading, sending, more bool
 	refreshSent, refreshingSent    bool
 	admittingHistory               bool
@@ -65,7 +66,8 @@ type privateMessagesState struct {
 	play                   *privatePlayRequest
 	contactsIn, messagesIn privateRowEntrance
 	listScroll             *ui.ScrollState
-	searchBox, composer    ui.Element
+	searchBox              ui.Element
+	composer               *ui.TextAreaElement // the draft's field, for its caret
 	stickers               privateStickerPicker
 	client                 privateMessageBackend
 	ctx                    context.Context

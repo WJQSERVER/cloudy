@@ -510,7 +510,7 @@ func TestPrivateAvatarKeepsImageOnlyForSameIdentity(t *testing.T) {
 			a.art.add("waiting-avatar", &artwork{failed: true, retryAt: time.Now().Add(time.Hour)})
 			tt := ui.NewTester(func() {
 				ui.Row().Children(func() {
-					a.privateAvatar(user, 40, a.inkOn(false).hover, true)
+					a.privateAvatar(user, 40, a.inkOn(false).hover, func() bool { return true })
 				})
 			}, 100, 100)
 			if got := tt.Image().RGBAAt(20, 20); got != green {

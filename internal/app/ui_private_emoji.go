@@ -30,7 +30,7 @@ func privateEmojiGlyph(glyph string, size float32) {
 
 func (a *app) privateEmojiGrid(chat *privateChat, ink paneInk) {
 	glyphs, key := privateEmojiGlyphs, "emoji-list"
-	small, classic := a.dm.stickers.smallEmoji, a.dm.stickers.classic
+	small, classic := a.dm.stickers.smallEmoji.Get(), a.dm.stickers.classic.Get()
 	if small {
 		glyphs, key = privateSmallEmojiMarkers, "small-emoji-list"
 	} else if classic {
@@ -81,10 +81,11 @@ func (a *app) insertPrivateEmoji(chat *privateChat, glyph string) {
 	d := &a.dm
 	draft := []rune(chat.draft)
 	start, end := len(draft), len(draft)
-	// The composer's own selection is kept by its text area, which
-	// privateMessagesState holds as a plain element: where the app last
-	// put the caret is what is known here.
-	if caret := d.stickers.emojiCaret; caret != nil {
+	// Where the caret is in the composer, as its text area says it, or
+	// where the app last put it.
+	if d.composer != nil && d.composer.Valid() {
+		start, end = d.composer.TextSelection()
+	} else if caret := d.stickers.emojiCaret; caret != nil {
 		start, end = *caret, *caret
 		start = max(0, min(start, len(draft)))
 		end = max(start, min(end, len(draft)))
@@ -94,6 +95,13 @@ func (a *app) insertPrivateEmoji(chat *privateChat, glyph string) {
 		return
 	}
 	chat.draft = string(draft[:start]) + glyph + string(draft[end:])
+	if chat.draftSig != nil {
+		chat.draftSig.Set(chat.draft)
+	}
+	if d.composer != nil && d.composer.Valid() {
+		// The caret after what was put in.
+		d.composer.SetTextSelection(start+glyphSize, start+glyphSize)
+	}
 	caret := start + glyphSize
 	d.stickers.emojiCaret = &caret
 	d.stickers.openSignal().Set(false)

@@ -133,12 +133,7 @@ func (a *app) privateContacts(width float32) {
 				key := privateMessageIdentity{id: contact.User.UserID}
 				entering = append(entering, row)
 				contactKeys = append(contactKeys, key)
-				bounds := row.LayoutBounds()
-				laidOut = laidOut && bounds.H > 0
-				inViewport := viewport.H > 0 && bounds.H > 0 && bounds.Y < viewport.Y+viewport.H && bounds.Y+bounds.H > viewport.Y
-				if inViewport {
-					keys = append(keys, key)
-				}
+				keys = append(keys, key)
 				row.Children(func() {
 					if selected {
 						pill := ui.Box().Key("dm-contact-pill").Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0), s.Radius(14), s.Background(ink.hover), s.BorderWidth(0.5), s.BorderColor(ink.line)).PassThrough(true)
@@ -146,7 +141,7 @@ func (a *app) privateContacts(width float32) {
 							pill.Style(ui.Animate(&ui.Transition{Animation: motionPane, Match: dmContactPillMatch{}}))
 						}
 					}
-					a.privateAvatar(contact.User, 38, ink.hover, inViewport)
+					a.privateAvatar(contact.User, 38, ink.hover, func() bool { return true })
 					ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinWidth(0), s.Gap(4)).Children(func() {
 						ui.Text(name).Style(s.FontSize(13), s.FontWeight(600), s.SingleLine(true))
 						ui.Text(contact.Summary).Style(s.FontSize(11.5), s.TextColor(ink.muted), s.SingleLine(true))
@@ -215,6 +210,7 @@ func (a *app) privateChatBody() {
 		})
 		t := c.Theme()
 		draft := ui.NewSignal(chat.draft)
+		chat.draftSig = draft // the emoji picker inserts into it
 		composer := ui.TextAreaBase(draft).
 			Placeholder("输入消息…").
 			OnChange(func() { chat.draft = draft.Get() })
@@ -242,7 +238,8 @@ func (a *app) privateChatBody() {
 			Surface), s.BorderWidth(1), s.BorderColor(s.Palette.
 			Border), s.FontSize(13)).
 			Key(fmt.Sprintf("dm-compose-%d", chat.user.UserID)).
-			Label("私信内容").FocusRing(false).Ref(&d.composer)
+			Label("私信内容").FocusRing(false)
+		d.composer = composer
 		ui.Row().Style(s.Align(s.Center), s.Gap(10)).Children(func() {
 			a.privateStickerButton(chat, ink)
 			ui.Textf("%d / 1000 · Enter 发送 · Shift+Enter 换行", len([]rune(chat.draft))).Style(s.FontSize(10.5), s.TextColor(ink.faint), s.Grow(1), s.Shrink(1), s.MinWidth(0))
@@ -265,7 +262,7 @@ func (a *app) privateChatContent(chat *privateChat) {
 		}
 	}
 	ui.Row().Style(s.Height(46), s.Gap(10), s.Align(s.Center)).Children(func() {
-		a.privateAvatar(chat.user, 36, ink.hover, true)
+		a.privateAvatar(chat.user, 36, ink.hover, func() bool { return true })
 		ui.Text(privateDisplayName(chat.user.Nickname)).Style(s.FontSize(14), s.FontWeight(600), s.SingleLine(true), s.Grow(1), s.Shrink(1), s.MinWidth(0))
 		if chat.unread > 0 || chat.hasNewTail {
 			textLink("有新消息", a.pal.accent).OnClick(func() {

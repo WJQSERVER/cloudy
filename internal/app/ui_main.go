@@ -210,7 +210,11 @@ func (a *app) viewNow() {
 	// A retained Handle may stay focused after its input is omitted. Check
 	// this build, after the page and foreground panels have bound their inputs.
 	editing := false
-	for _, field := range []ui.Element{a.searchBox, a.filterBox, a.dl.box, a.mineView.box, a.settingsView.searchBox, a.dm.searchBox, a.dm.composer, a.comments.draft.box, a.more.social.cs.draft.box, a.wallState.find.box} {
+	fields := []ui.Element{a.searchBox, a.filterBox, a.dl.box, a.mineView.box, a.settingsView.searchBox, a.dm.searchBox, a.comments.draft.box, a.more.social.cs.draft.box, a.wallState.find.box}
+	if a.dm.composer != nil {
+		fields = append(fields, a.dm.composer.Element)
+	}
+	for _, field := range fields {
 		if field.Valid() && field.Focused() {
 			editing = true
 		}

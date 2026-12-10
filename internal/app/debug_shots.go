@@ -229,12 +229,14 @@ func init() {
 					step(0, func() { a.dm.stickers.openSignal().Set(true) })
 					for _, g := range groups {
 						step(0, func() {
-							a.dm.stickers.emoji, a.dm.stickers.smallEmoji, a.dm.stickers.classic = false, false, false
+							a.dm.stickers.emoji.Set(false)
+							a.dm.stickers.smallEmoji.Set(false)
+							a.dm.stickers.classic.Set(false)
 							a.selectPrivateStickerGroup(g)
 						})
 						time.Sleep(2 * time.Second)
 					}
-					step(0, func() { a.dm.stickers.classic = true })
+					step(0, func() { a.dm.stickers.classic.Set(true) })
 					time.Sleep(2 * time.Second)
 					dmMark(fmt.Sprint("picker", round))
 					step(0, a.requestPrivateClose)

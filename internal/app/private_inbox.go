@@ -625,6 +625,8 @@ func (a *app) mergePrivateContacts(items []netease.PrivateConversation, fromHist
 		return chatChanged
 	}
 	a.dm.contacts = merged
+	// What shows them is made again.
+	a.dm.moved()
 	return true
 }
 
