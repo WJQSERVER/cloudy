@@ -203,6 +203,7 @@ func (a *app) growHold(key string) float32 {
 type growSpec struct {
 	key        string
 	k          float32 // how far it has grown
+	changed    func()  // as its height is measured, for the view to be made again
 	open       bool
 	from       ui.Rect // what opened it, in window DIPs; empty, it grows from its own middle
 	fromRadius float32
@@ -304,16 +305,29 @@ func (a *app) growPane(s growSpec, fill func(body ui.Element)) (shape, body ui.E
 			body.Blur(func() float64 { return float64((1 - shown()) * 6) })
 		}
 		fill(body)
-		if b := body.LayoutBounds(); b.H > 0 {
-			g.h, g.ready = b.H, true
-			if s.full.H > 0 && s.rest > full.H {
+		// How tall it is, read once it is laid out: a body cannot read the
+		// layout, and the pane is made again as the height comes.
+		sz := body.Size()
+		ui.Watch(func() ui.Size { return sz.Get() }, func(_, sz ui.Size) {
+			if sz.Height <= 0 || !s.open {
+				return
+			}
+			h := sz.Height
+			if s.full.H > 0 && s.rest > h {
 				// Resting on its bottom, the body is as tall as rest, not
 				// the pane: the pane is as tall as it was asked to be. A
 				// risen menu took the window's height for its own and grew
 				// out of a box down to the window's bottom (1.3.12).
-				g.h = full.H
+				h = full.H
 			}
-		}
+			if abs32(h-g.h) < 0.5 {
+				return
+			}
+			g.h, g.ready = h, true
+			if s.changed != nil {
+				s.changed()
+			}
+		})
 		if !s.open {
 			// Going, it takes the presses that would reach its rows,
 			// and only those: what opened it, under it, takes its own.

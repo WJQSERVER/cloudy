@@ -874,7 +874,7 @@ func (a *app) deckEditPaneNow(from ui.Element, editing bool) {
 	right := r.X + dailyRadius - 12
 	full := ui.Rect{X: right - w, Y: max(top+8, r.Y+r.H-h), W: w}
 	ui.Overlay(func() {
-		spec := growSpec{key: "deck-edit", k: k, open: editing, from: r, fromRadius: 8, full: full, guess: h, radius: 20}
+		spec := growSpec{key: "deck-edit", changed: a.deck.moved, k: k, open: editing, from: r, fromRadius: 8, full: full, guess: h, radius: 20}
 		shape, _ := a.growPane(spec, func(panel ui.Element) {
 			panel.Style(mygostyle.Padding(10, 8, 12, 8)).Style(mygostyle.TextColor(ink.text)).Label("编辑台历")
 			panel.Children(func() {

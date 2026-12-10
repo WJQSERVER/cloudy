@@ -16,8 +16,17 @@ const (
 )
 
 // TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
+// openSignal is whether the picker shows, made as it is first asked for.
+func (p *privateStickerPicker) openSignal() *ui.Signal[bool] {
+	if p.open == nil {
+		p.open = ui.NewSignal(false)
+	}
+	return p.open
+}
+
 type privateStickerPicker struct {
-	open, loading               bool
+	open                        *ui.Signal[bool] // the picker shows, made as first asked for
+	loading                     bool
 	groupsLoading, groupsLoaded bool
 	groupsErr                   string
 	groups                      []netease.PrivateStickerGroup
@@ -73,8 +82,7 @@ func (a *app) privateStickerButton(chat *privateChat, ink paneInk) {
 	p := &a.dm.stickers
 	// Whether the picker shows, as the view follows it; open keeps it for
 	// what reads it outside.
-	open := ui.NewSignal(p.open)
-	ui.Watch(open.Get, func(on, _ bool) { p.open = on })
+	open := p.openSignal()
 	button := iconButton(iconPrivateSmile, 18, ink.muted, "网易云表情").Style(s.Width(32), s.Height(32)).Disabled(chat.sending)
 	button.OnClick(func() {
 		open.Set(!open.Peek())
@@ -85,76 +93,79 @@ func (a *app) privateStickerButton(chat *privateChat, ink paneInk) {
 			a.selectPrivateStickerGroup(p.firstGroup())
 		}
 	})
-	const key = "dm-sticker-picker"
-	// It grows up out of its button, and goes back into it.
-	k := a.growK(key, open.Peek(), growOpen)
-	if k <= growGone && !open.Peek() {
-		return
-	}
-	from := button.Bounds()
-	content := func(panel ui.Element) {
-		panel.Style(s.Width(privateStickerPanelWidth), s.Height(310), s.TextColor(ink.text))
-		panel.Label("选择网易云表情")
-		a.growInside(panel, key, k, p.open, from, 14, 20, privateStickerPanelWidth, 310, func(body ui.Element) {
-			body.Style(s.Padding(privateStickerPanelPadding)).Style(s.Gap(8))
-			body.Children(func() {
-				title := p.title()
-				ui.Text(title).Key("sticker-title").Style(s.FontSize(16), s.FontWeight(600), s.NoShrink(true), s.SingleLine(true)).Label("表情分组：" + title)
-				if p.emoji || p.smallEmoji || p.classic {
-					a.privateEmojiGrid(chat, ink)
-					a.privateStickerTabs(ink)
-					return
-				}
-				ui.ScrollView().Key("sticker-grid").Style(s.Grow(1), s.MinHeight(0), s.Gap(5)).TrackScroll(p.scrollState()).Children(func() {
-					passive := p.loading && p.pageGroup != p.group
-					ui.Row().Key("sticker-tiles").Style(s.Wrap(true), s.Gap(5), s.Align(s.Center)).Children(func() {
-						for _, sticker := range p.page.Items {
-							a.privateStickerTile(chat, sticker, passive, ink)
+	// Made again as it opens or closes.
+	ui.DynamicOn(open.Get, func(open bool) {
+		const key = "dm-sticker-picker"
+		// It grows up out of its button, and goes back into it.
+		k := a.growK(key, open, growOpen)
+		if k <= growGone && !open {
+			return
+		}
+		from := button.Bounds()
+		content := func(panel ui.Element) {
+			panel.Style(s.Width(privateStickerPanelWidth), s.Height(310), s.TextColor(ink.text))
+			panel.Label("选择网易云表情")
+			a.growInside(panel, key, k, p.openSignal().Get(), from, 14, 20, privateStickerPanelWidth, 310, func(body ui.Element) {
+				body.Style(s.Padding(privateStickerPanelPadding)).Style(s.Gap(8))
+				body.Children(func() {
+					title := p.title()
+					ui.Text(title).Key("sticker-title").Style(s.FontSize(16), s.FontWeight(600), s.NoShrink(true), s.SingleLine(true)).Label("表情分组：" + title)
+					if p.emoji || p.smallEmoji || p.classic {
+						a.privateEmojiGrid(chat, ink)
+						a.privateStickerTabs(ink)
+						return
+					}
+					ui.ScrollView().Key("sticker-grid").Style(s.Grow(1), s.MinHeight(0), s.Gap(5)).TrackScroll(p.scrollState()).Children(func() {
+						passive := p.loading && p.pageGroup != p.group
+						ui.Row().Key("sticker-tiles").Style(s.Wrap(true), s.Gap(5), s.Align(s.Center)).Children(func() {
+							for _, sticker := range p.page.Items {
+								a.privateStickerTile(chat, sticker, passive, ink)
+							}
+						})
+						err := p.err
+						if p.group == "" {
+							err = p.groupsErr
+						}
+						switch {
+						case p.loading || p.group == "" && p.groupsLoading:
+							// TODO(mygo 1.0): .TextColor(ink.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+							ui.Text("正在加载表情…").Style(s.FontSize(12), s.TextColor(ink.muted))
+						case err != "":
+							// TODO(mygo 1.0): .TextColor(ink.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+							ui.Text(err).Style(s.FontSize(12), s.TextColor(ink.muted))
+							// TODO(mygo 1.0): textLink no longer takes a context: give the key to the element it makes with .Key
+							textLink("重试", ink.text).Label("重试加载表情").OnClick(func() {
+								if !p.openSignal().Get() {
+									return
+								}
+								if p.group == "" {
+									a.loadPrivateStickerGroups()
+								} else {
+									a.loadPrivateStickerPage()
+								}
+							})
+						case p.page.Cursor != "":
+							// A short page can have a cursor without providing anything to scroll.
+							// TODO(mygo 1.0): textLink no longer takes a context: give the key to the element it makes with .Key
+							textLink("加载更多表情", ink.text).OnClick(func() {
+								if p.openSignal().Get() {
+									a.loadPrivateStickerPage()
+								}
+							})
+							if at := p.scrollState(); at.Y() > 0 && at.MaxY()-at.Y() <= 20 {
+								a.loadPrivateStickerPage()
+							}
+						case len(p.page.Items) == 0:
+							// TODO(mygo 1.0): .TextColor(ink.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+							ui.Text("暂无可用表情").Style(s.FontSize(12), s.TextColor(ink.muted))
 						}
 					})
-					err := p.err
-					if p.group == "" {
-						err = p.groupsErr
-					}
-					switch {
-					case p.loading || p.group == "" && p.groupsLoading:
-						// TODO(mygo 1.0): .TextColor(ink.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-						ui.Text("正在加载表情…").Style(s.FontSize(12), s.TextColor(ink.muted))
-					case err != "":
-						// TODO(mygo 1.0): .TextColor(ink.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-						ui.Text(err).Style(s.FontSize(12), s.TextColor(ink.muted))
-						// TODO(mygo 1.0): textLink no longer takes a context: give the key to the element it makes with .Key
-						textLink("重试", ink.text).Label("重试加载表情").OnClick(func() {
-							if !p.open {
-								return
-							}
-							if p.group == "" {
-								a.loadPrivateStickerGroups()
-							} else {
-								a.loadPrivateStickerPage()
-							}
-						})
-					case p.page.Cursor != "":
-						// A short page can have a cursor without providing anything to scroll.
-						// TODO(mygo 1.0): textLink no longer takes a context: give the key to the element it makes with .Key
-						textLink("加载更多表情", ink.text).OnClick(func() {
-							if p.open {
-								a.loadPrivateStickerPage()
-							}
-						})
-						if at := p.scrollState(); at.Y() > 0 && at.MaxY()-at.Y() <= 20 {
-							a.loadPrivateStickerPage()
-						}
-					case len(p.page.Items) == 0:
-						// TODO(mygo 1.0): .TextColor(ink.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-						ui.Text("暂无可用表情").Style(s.FontSize(12), s.TextColor(ink.muted))
-					}
+					a.privateStickerTabs(ink)
 				})
-				a.privateStickerTabs(ink)
 			})
-		})
-	}
-	ui.PopoverBase(button, open, content, ui.Placement{Side: ui.SideTop, Align: s.Start})
+		}
+		ui.PopoverBase(button, p.openSignal(), content, ui.Placement{Side: ui.SideTop, Align: s.Start})
+	})
 }
 
 func (a *app) privateStickerTile(chat *privateChat, sticker netease.PrivateSticker, passive bool, ink paneInk) {
@@ -194,7 +205,7 @@ func (a *app) privateStickerTabs(ink paneInk) {
 	const size, gap = 40, 6
 	const width = privateStickerPanelWidth - 2*privateStickerPanelPadding
 	tabButton := func(key, name, hint string) ui.Element {
-		if !p.open {
+		if !p.openSignal().Get() {
 			// TODO(mygo 1.0): .TextColor(ink.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			return ui.Row().Key(key).Style(s.Width(size), s.Height(size), s.NoShrink(true), s.Align(s.Center), s.Justify(s.Center), s.TextColor(ink.muted))
 		}
@@ -243,7 +254,7 @@ func (a *app) privateStickerTabs(ink paneInk) {
 				ui.Box().Style(s.Width(16), s.Height(16), s.Radius(4), s.Background(ink.hover), s.BorderWidth(1), s.BorderColor(ink.muted))
 			}
 		})
-		if p.open {
+		if p.openSignal().Get() {
 			tab.OnClick(func() {
 				p.emoji, p.smallEmoji, p.classic = false, false, false
 				if p.group != id {
@@ -258,7 +269,7 @@ func (a *app) privateStickerTabs(ink paneInk) {
 			// TODO(mygo 1.0): .TextColor(ink.text) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Icon(iconPrivateSmile).Style(s.Width(22), s.Height(22), s.TextColor(ink.text))
 		})
-		if p.open {
+		if p.openSignal().Get() {
 			emoji.OnClick(func() { p.emoji, p.smallEmoji, p.classic = true, false, false })
 		}
 		for _, group := range p.groups {
@@ -270,7 +281,7 @@ func (a *app) privateStickerTabs(ink paneInk) {
 		tabContent(small, p.smallEmoji, func() {
 			marker := privateSmallEmojiMarkers[0]
 			var bmp *ui.Bitmap
-			if p.open {
+			if p.openSignal().Get() {
 				bmp = a.privateSmallEmojiBitmap(marker)
 			} else {
 				bmp = bitmap(a.art.peek(privateSmallEmojiURLs[marker]))
@@ -281,7 +292,7 @@ func (a *app) privateStickerTabs(ink paneInk) {
 				ui.Text("多").Style(s.FontSize(16), s.FontWeight(600), s.SingleLine(true))
 			}
 		})
-		if p.open {
+		if p.openSignal().Get() {
 			small.OnClick(func() { p.emoji, p.smallEmoji, p.classic = false, true, false })
 		}
 		classic := tabButton("local-classic-emoji", privateClassicEmojiTitle, privateClassicEmojiTitle)
@@ -295,7 +306,7 @@ func (a *app) privateStickerTabs(ink paneInk) {
 				ui.Text("经典").Style(s.FontSize(11), s.FontWeight(600), s.SingleLine(true))
 			}
 		})
-		if p.open {
+		if p.openSignal().Get() {
 			classic.OnClick(func() { p.emoji, p.smallEmoji, p.classic = false, false, true })
 		}
 		for _, group := range p.groups {
@@ -406,7 +417,8 @@ func (a *app) sendPrivateSticker(chat *privateChat, sticker netease.PrivateStick
 	if !d.open.Get() || d.selected != id || chat.sending {
 		return
 	}
-	d.stickers.open, chat.sending = false, true
+	d.stickers.openSignal().Set(false)
+	chat.sending = true
 	account, epoch, ctx, client := a.accountGen, d.epoch, d.ctx, d.client
 	go func() {
 		err := client.SendSticker(ctx, id, sticker)

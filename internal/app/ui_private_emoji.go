@@ -42,7 +42,7 @@ func (a *app) privateEmojiGrid(chat *privateChat, ink paneInk) {
 		for row := range slices.Chunk(glyphs, 7) {
 			ui.Row().Style(s.Height(35), s.Gap(4)).Children(func() {
 				for _, glyph := range row {
-					open := a.dm.stickers.open
+					open := a.dm.stickers.openSignal().Get()
 					var tile ui.Element
 					if open {
 						label := "插入 Emoji：" + glyph
@@ -96,6 +96,6 @@ func (a *app) insertPrivateEmoji(chat *privateChat, glyph string) {
 	chat.draft = string(draft[:start]) + glyph + string(draft[end:])
 	caret := start + glyphSize
 	d.stickers.emojiCaret = &caret
-	d.stickers.open = false
+	d.stickers.openSignal().Set(false)
 	d.composer.Focus()
 }

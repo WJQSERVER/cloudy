@@ -158,7 +158,7 @@ func TestPrivateStickerPickerClosesWithMotion(t *testing.T) {
 	}
 	assertClosing := func(r ui.Rect) {
 		t.Helper()
-		if _, ok := tt.Find("插入 Emoji：😀"); ok || a.dm.stickers.open {
+		if _, ok := tt.Find("插入 Emoji：😀"); ok || a.dm.stickers.openSignal().Get() {
 			t.Fatal("closing left the picker interactive")
 		}
 		x, y := int(r.X+32), int(r.Y+62)
@@ -321,7 +321,7 @@ func TestPrivateStickerPickerAndHistory(t *testing.T) {
 	}
 	tt.PressButton(ui.Point{X: old.X + old.W/2, Y: old.Y + old.H/2}, 0, 1)
 	tt.ReleaseButton(ui.Point{X: old.X + old.W/2, Y: old.Y + old.H/2}, 0)
-	if chat.sending || !a.dm.stickers.open || len(backend.sends) != 0 {
+	if chat.sending || !a.dm.stickers.openSignal().Get() || len(backend.sends) != 0 {
 		t.Fatal("the retained grid allowed a send during the switch")
 	}
 	oldPanel := checkSize()
@@ -353,7 +353,7 @@ func TestPrivateStickerPickerAndHistory(t *testing.T) {
 	case <-time.After(2 * time.Second):
 		t.Fatal("no native sticker send")
 	}
-	if a.dm.stickers.open || !chat.sending || chat.draft != "保留草稿" || len(chat.outgoing) != 0 || len(fake.sent) != 0 {
+	if a.dm.stickers.openSignal().Get() || !chat.sending || chat.draft != "保留草稿" || len(chat.outgoing) != 0 || len(fake.sent) != 0 {
 		t.Fatal("sticker selection altered the draft, text send, or busy state")
 	}
 	a.sendPrivateSticker(chat, sticker, time.Now())
@@ -479,7 +479,7 @@ func TestPrivateStickerPickerSharesPreload(t *testing.T) {
 	awaitPage("2", "")
 	answer("2", nil)
 	awaitPage("1", "")
-	if a.dm.stickers.open || a.dm.stickers.group != "" || !a.art.busy[path] {
+	if a.dm.stickers.openSignal().Get() || a.dm.stickers.group != "" || !a.art.busy[path] {
 		t.Fatal("warmup did not start a thumbnail load independently of the picker")
 	}
 	select {
@@ -642,7 +642,7 @@ func TestPrivateStickerPickerWarmsFullFirstScreen(t *testing.T) {
 	}
 	fillScreen("2")
 	waitForImages(31)
-	if p.open || p.group != "" || len(p.page.Items) != 0 || len(backend.pages) != 0 {
+	if p.openSignal().Get() || p.group != "" || len(p.page.Items) != 0 || len(backend.pages) != 0 {
 		t.Fatal("background pages selected a group or exceeded the warmup budget")
 	}
 	if page := p.pages["2"]; len(page.Items) != 30 || page.Cursor != "4" {

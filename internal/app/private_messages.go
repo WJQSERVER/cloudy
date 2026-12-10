@@ -186,7 +186,7 @@ func (a *app) selectPrivateChat(user netease.MessageUser) {
 	changed := prevID != user.UserID
 	chat := a.privateChatFor(user)
 	if changed {
-		d.stickers.open = false
+		d.stickers.openSignal().Set(false)
 		if previous := d.chats[prevID]; previous != nil {
 			clear(previous.arriving)
 		}

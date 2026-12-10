@@ -46,7 +46,7 @@ func TestPrivateEmojiPickerInsertsText(t *testing.T) {
 		t.Fatal("the selected Emoji category did not set its title")
 	}
 	click("插入 Emoji：😀")
-	if chat.draft != "前😀后" || len(fake.sent) != 0 || chat.sending || a.dm.stickers.open {
+	if chat.draft != "前😀后" || len(fake.sent) != 0 || chat.sending || a.dm.stickers.openSignal().Get() {
 		t.Fatalf("unexpected insertion result %q", chat.draft)
 	}
 	tt.Type("X")
@@ -78,7 +78,7 @@ func TestPrivateEmojiPickerInsertsText(t *testing.T) {
 	chat.draft = tooFull
 	tt.Frame()
 	chooseEmoji("❤️")
-	if chat.draft != tooFull || !a.dm.stickers.open {
+	if chat.draft != tooFull || !a.dm.stickers.openSignal().Get() {
 		t.Fatal("inserting an Emoji exceeded the rune limit or truncated the sequence")
 	}
 }

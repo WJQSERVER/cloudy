@@ -253,7 +253,7 @@ func (a *app) queueButton(color s.Color, size float32) {
 		h := max(240, min(600, a.winHeight()-160))
 		full := ui.Rect{X: r.X + r.W - 400, Y: r.Y - 12 - h, W: 400, H: h}
 		ui.Overlay(func() {
-			spec := growSpec{key: "queue", k: k, open: open, from: r, fromRadius: min(r.H/2, 14), full: full, radius: 20}
+			spec := growSpec{key: "queue", changed: func() { a.queueRev.Set(a.queueRev.Get() + 1) }, k: k, open: open, from: r, fromRadius: min(r.H/2, 14), full: full, radius: 20}
 			shape, _ := a.growPane(spec, func(panel ui.Element) {
 				panel.Style(s.Padding(10, 8, 0, 8)).Style(s.TextColor(ink.text)).Label("播放列表")
 				panel.Children(func() {

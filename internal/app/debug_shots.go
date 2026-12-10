@@ -226,7 +226,7 @@ func init() {
 							groups = append(groups, g.ID.String())
 						}
 					})
-					step(0, func() { a.dm.stickers.open = true })
+					step(0, func() { a.dm.stickers.openSignal().Set(true) })
 					for _, g := range groups {
 						step(0, func() {
 							a.dm.stickers.emoji, a.dm.stickers.smallEmoji, a.dm.stickers.classic = false, false, false

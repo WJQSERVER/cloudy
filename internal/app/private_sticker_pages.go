@@ -56,7 +56,7 @@ func (a *app) privateStickerGroupsAnswered(account, epoch int, groups []netease.
 		return
 	}
 	p.groups, p.groupsLoaded = groups, true
-	if p.open && p.group == "" && len(groups) != 0 {
+	if p.openSignal().Get() && p.group == "" && len(groups) != 0 {
 		a.selectPrivateStickerGroup(p.firstGroup())
 	}
 	a.preloadNextPrivateStickerPage()
