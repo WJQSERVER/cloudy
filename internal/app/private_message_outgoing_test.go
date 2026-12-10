@@ -195,12 +195,15 @@ func TestPrivateOutgoingMultipleAndClose(t *testing.T) {
 	send := func(text string) *privateOutgoing {
 		chat.draft = text
 		a.sendPrivateMessage(time.UnixMilli(1000 + int64(chat.nextOutgoing)))
+		// The row sent, taken before its answer: a post may run at once
+		// here, with no window, and clear it.
+		out := chat.activeOutgoing
 		select {
 		case <-backend.sent:
 		case <-time.After(3 * time.Second):
 			t.Fatal("no fake send")
 		}
-		return chat.activeOutgoing
+		return out
 	}
 	first := send("same")
 	a.sendPrivateMessage(time.UnixMilli(1000))
