@@ -178,9 +178,16 @@ func TestPlayerBarCompactActions(t *testing.T) {
 	// scrolls to 添加到歌单, at its foot.
 	tt.Frame()
 	if r, ok := tt.Find("菜单"); ok {
-		// Over the menu itself, which is what scrolls.
-		tt.Scroll(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2}, 0, 600)
-		tt.Frame()
+		// Over the menu itself, which is what scrolls, until what is wanted
+		// is within it.
+		for range 12 {
+			at, _ := tt.Find("添加到歌单")
+			if at.Y+at.H/2 <= r.Y+r.H-4 {
+				break
+			}
+			tt.Scroll(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2}, 0, 60)
+			tt.Frame()
+		}
 	}
 	if err := chooseItem(tt, "添加到歌单", "新建歌单…"); err != nil {
 		t.Fatal(err)
