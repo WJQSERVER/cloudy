@@ -172,7 +172,6 @@ func (a *app) deckNext(order []deckPage) {
 	if len(order) < 2 || d.flipping {
 		return
 	}
-	println("DECKNEXT", order[0], order[1])
 	d.leaving, d.flipping = order[0], true
 	d.moved()
 	d.stripCool = true

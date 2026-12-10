@@ -41,17 +41,16 @@ func TestStageHiResTogglePersists(t *testing.T) {
 func TestStageHiResKeepsWordLayout(t *testing.T) {
 	stage := &app{settings: settings{StageSparks: true}}
 	word := lyrics.Word{Text: "风过 AV ", Start: time.Second, End: 2 * time.Second}
-	position := word.Start
+	position := ui.NewSignal(word.Start)
 	tester := ui.NewTester(func() {
 		ui.Row().Style(s.Padding(20), s.Align(s.Center)).Children(func() {
-			// TODO(mygo 1.0): stageWord no longer takes a context: give the key to the element it makes with .Key
-			stage.stageWord(word, wordShape{scale: 1.3, rotate: 5, drift: -8, margin: 24}, position, 64, white, false)
+			stage.stageWord(word, wordShape{scale: 1.3, rotate: 5, drift: -8, margin: 24}, position, 64, white, func() bool { return false })
 			ui.Text("回声").Key("neighbor").Style(s.FontSize(64))
 		})
 	}, 500, 180)
 	tester.SetScale(1.25)
 	for _, at := range []time.Duration{word.Start, word.Start + 234*time.Millisecond, word.End + 1500*time.Millisecond} {
-		position = at
+		position.Set(at)
 		stage.settings.StageHiRes = false
 		tester.Frame()
 		baseline, found := tester.Find("回声")

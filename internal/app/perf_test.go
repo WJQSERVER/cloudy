@@ -241,8 +241,9 @@ func TestNowPlayingFrameBudget(t *testing.T) {
 func TestStageStillFrames(t *testing.T) {
 	a, tt, _ := playingApp()
 	a.settings.StageSparks = true
-	a.nowPlaying.Set(true)
+	// Set before the view is made: it reads the pane as it runs, once.
 	a.npPane = paneStage
+	a.nowPlaying.Set(true)
 	tt.Frame()
 	tt.SetPreferences(ui.Preferences{ReduceMotion: true})
 	tt.Frame()
@@ -270,6 +271,9 @@ func TestBackdropFadeEnds(t *testing.T) {
 	q[1].Album.PicURL, q[2].Album.PicURL = "a", "b"
 	tt.Frame()
 	a.pl.Next()
+	// As the window does: the player's change counts a new song, which what
+	// shows it follows.
+	a.redraw()
 	tt.Frame()
 	if a.backdropCache.before == nil {
 		t.Fatal("the backdrop changed songs without fading")

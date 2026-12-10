@@ -107,7 +107,10 @@ func (a *app) npTitleLive() bool {
 // at either end as what they take over from does.
 func (a *app) flights(tr *netease.Track, k float32) {
 	c := ui.Current()
-	a.npFlightShadow(k)
+	if k < 0.99 {
+		// Landing, the cover's own shadow takes over.
+		a.npFlightShadow(k)
+	}
 	if !a.npFlying() {
 		return
 	}
@@ -122,18 +125,31 @@ func (a *app) flights(tr *netease.Track, k float32) {
 	land := to.cover
 	land = ui.Rect{X: land.X + land.W*(1-s)/2, Y: land.Y + land.H*(1-s)/2, W: land.W * s, H: land.H * s}
 	cover := lerpRect(from.cover, land, k)
+	// At either end it is exactly the cover it takes over from or hands
+	// back to, for no edge of one to show beside the other.
+	switch {
+	case k > 1-flightEnd:
+		cover = land
+	case k < flightEnd:
+		cover = from.cover
+	}
 	radius := lerp(from.radius, to.radius, k)
+	if k > 1-flightEnd {
+		radius = to.radius
+	} else if k < flightEnd {
+		radius = from.radius
+	}
 	bmp := bitmap(a.art.get(netease.Sized(tr.Album.PicURL, 600), true))
 	if bmp == nil {
 		bmp = bitmap(a.art.get(netease.Sized(tr.Album.PicURL, 120), false))
 	}
-	box := ui.Box().Key("fly-cover").Style(style.Position(style.Absolute), style.Left(cover.X), style.Top(cover.Y), style.Width(cover.W), style.Height(cover.H), style.Radius(radius), style.Opacity(shown))
+	box := ui.Box().Key("fly-cover").Style(style.Position(style.Absolute), style.Left(cover.X), style.Top(cover.Y), style.Width(cover.W), style.Height(cover.H), style.Radius(radius), style.Opacity(shown)).PassThrough(true)
 	if a.spins() {
 		// Unwinding the short way, from however the record stood.
 		box.Style(style.Rotate(float32(math.Remainder(float64(a.spin.at(c.Now())), 360)) * (1 - k)))
 	}
 	if tx, ty := to.tilt.X*k, to.tilt.Y*k; math.Abs(float64(tx))+math.Abs(float64(ty)) > 0.05 {
-		box.Style(style.RotateX(tx), style.RotateY(ty), style.Perspective(900*max(s, 0.1)))
+		box.Style(style.RotateX(tx), style.RotateY(ty), style.Perspective(900))
 	}
 	if bmp == nil {
 		box.Style(style.Background(white.Alpha(0.08)))
@@ -158,7 +174,7 @@ func (a *app) flights(tr *netease.Track, k float32) {
 		if k < 0.3 {
 			weight = 600
 		}
-		ui.Text(tr.Name).Key("fly-title").Style(style.Position(style.Absolute), style.Left(t.X), style.Top(t.Y), style.Width(t.W/s), style.FontSize(22), style.FontWeight(weight), style.LetterSpacing(lerp(0, -0.3, k)), style.SingleLine(true), style.TextColor(ink), style.Origin(0, 0), style.Scale(s),
+		ui.Text(tr.Name).Key("fly-title").PassThrough(true).Style(style.Position(style.Absolute), style.Left(t.X), style.Top(t.Y), style.Width(t.W/s), style.FontSize(22), style.FontWeight(weight), style.LetterSpacing(lerp(0, -0.3, k)), style.SingleLine(true), style.TextColor(ink), style.Origin(0, 0), style.Scale(s),
 			// Gone as the title at rest takes over, followed as it paints:
 			// this tree is made a step of the flight at a time, and its
 			// last step is not the end of it.
@@ -181,7 +197,7 @@ func (a *app) flights(tr *netease.Track, k float32) {
 			icon = iconPause
 		}
 		// A round button has its icon 8 DIPs in, whatever its size.
-		ui.Icon(icon).Key("fly-play").Style(style.Position(style.Absolute), style.Left(r.X+8), style.Top(r.Y+8), style.Width(r.W-16), style.Height(r.H-16), style.TextColor(ink), style.Opacity(shown))
+		ui.Icon(icon).Key("fly-play").PassThrough(true).Style(style.Position(style.Absolute), style.Left(r.X+8), style.Top(r.Y+8), style.Width(r.W-16), style.Height(r.H-16), style.TextColor(ink), style.Opacity(shown))
 	}
 }
 
@@ -229,7 +245,7 @@ func (a *app) flyScrub(r ui.Rect, track, fill, smoke style.Color, k, shown float
 	if a.settings.Smoke && pl.Playing() && !pl.Loading() {
 		smoking = 1
 	}
-	ui.Box().Key("fly-scrub").Style(style.Position(style.Absolute), style.Left(r.X), style.Top(r.Y), style.Width(r.W), style.Height(r.H), style.Opacity(shown)).Draw(func(p *ui.Painter, b ui.Rect) {
+	ui.Box().Key("fly-scrub").PassThrough(true).Style(style.Position(style.Absolute), style.Left(r.X), style.Top(r.Y), style.Width(r.W), style.Height(r.H), style.Opacity(shown)).Draw(func(p *ui.Painter, b ui.Rect) {
 		// Where the flight is now, not as the view was made: it paints
 		// each frame of it.
 		live := k
@@ -681,7 +697,7 @@ func (a *app) coverFlightBox() {
 			return
 		case f.to.W > 0:
 			t := min(float32(now.Sub(f.at))/float32(coverFlightTime), 1)
-			k, done = 1-(1-t)*(1-t)*(1-t), t == 1
+			k, done = t*t*(3-2*t), t == 1
 		case !f.here:
 			// Nowhere to land yet: it fades where it was, if that stays so.
 			// Not before it was asked: a clock set back would hold it for ever.

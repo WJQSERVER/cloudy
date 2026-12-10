@@ -101,7 +101,7 @@ func (a *app) npCalmWait(wait time.Duration) {
 		if st.rev != rev {
 			return
 		}
-		if a.npBusy() || a.pl.Current() == nil || a.npPane == paneWall {
+		if !a.settings.NpCalm || a.npBusy() || a.pl.Current() == nil || a.npPane == paneWall {
 			return
 		}
 		a.npSetCalm(true)
@@ -164,7 +164,7 @@ func (a *app) npCalmness(root ui.Element, pointerIn *ui.Signal[bool]) func() flo
 	size := ui.Point{X: sz.Width, Y: sz.Height}
 	// As the view is made, once: a size or pointer change starts the wait
 	// again, a rebuilt view not.
-	if st.moved.IsZero() || size != st.size || st.woke {
+	if a.settings.NpCalm && (st.moved.IsZero() || size != st.size || st.woke) {
 		st.moved = c.Now()
 		a.npCalmWait(npCalmWaitFor(st.in))
 	}

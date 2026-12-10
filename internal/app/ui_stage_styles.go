@@ -66,13 +66,17 @@ const sparkTime = 0.6
 // is sung, seed telling one word's from another's: short streaks of the
 // accent, white-hot at first, fly out from its edge, slowing, shortening
 // and fading; more and farther off a line's last word. They are drawn only
-// while they fly, in frames the stage draws for the word anyway.
-func stageSparks(e ui.Element, since float32, seed float64, last bool, accent mygostyle.Color) {
-	if since < 0 || since >= sparkTime {
-		return
-	}
-	t := since / sparkTime
+// while they fly, reading the time as they paint, in frames the stage draws
+// for the word anyway.
+func stageSparks(e ui.Element, pos *ui.Signal[time.Duration], word lyrics.Word, last bool, accent mygostyle.Color) {
+	since := func() float32 { return float32((pos.Get() - word.Start).Seconds()) }
+	seed := float64(word.Start / time.Millisecond)
 	e.DrawOver(func(p *ui.Painter, r ui.Rect) {
+		s := since()
+		if s < 0 || s >= sparkTime {
+			return
+		}
+		t := s / sparkTime
 		cx, cy := r.X+r.W/2, r.Y+r.H/2
 		n, reach := 9, max(r.W, r.H)*0.75
 		if last {
@@ -91,6 +95,8 @@ func stageSparks(e ui.Element, since float32, seed float64, last bool, accent my
 			p.Line(cx+dx*tail, cy+dy*tail, cx+dx*head, cy+dy*head, 0.8+1.6*(1-t), color.Alpha(0.9*fade))
 		}
 	})
+	// What it draws is read as it paints: paint it again as the time moves.
+	ui.Effect(func() { pos.Get(); e.Repaint() })
 }
 
 func abs32(v float32) float32 { return max(v, -v) }
@@ -257,7 +263,7 @@ func partitaFit(l *lyrics.Line, rows []partitaRow, f float32, room ui.Rect) floa
 // middle, each sliding in from the side of its guide as its first word is
 // due, the words in it springing in as classic's do. The whole line is at
 // opacity fade, swelling a little as it goes.
-func (a *app) partitaLine(l *lyrics.Line, pos time.Duration, f, h float32, room ui.Rect, fade float32, accent mygostyle.Color, still bool) {
+func (a *app) partitaLine(l *lyrics.Line, pos *ui.Signal[time.Duration], f, h float32, room ui.Rect, fade func() float32, accent mygostyle.Color, still func() bool) {
 	const lookahead = 80 * time.Millisecond
 	rows := partitaRows(l, h)
 	if wordsLength(l.Words) > 40 {
@@ -265,52 +271,67 @@ func (a *app) partitaLine(l *lyrics.Line, pos time.Duration, f, h float32, room 
 	}
 	f *= 0.8
 	f = partitaFit(l, rows, f, room)
-	grow := 1 + 0.05*(1-fade)
-	ui.Column().Key(l.At).Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Top(0), mygostyle.Left(0), mygostyle.Right(0), mygostyle.Bottom(0), mygostyle.Align(mygostyle.Center), mygostyle.Justify(mygostyle.Center), mygostyle.Opacity(fade)).Style(mygostyle.ScaleX(grow), mygostyle.ScaleY(grow)).PassThrough(true).Children(func() {
-		// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+	ui.Column().Key(l.At).Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Top(0), mygostyle.Left(0), mygostyle.Right(0), mygostyle.Bottom(0), mygostyle.Align(mygostyle.Center), mygostyle.Justify(mygostyle.Center), mygostyle.Opacity(fade)).
+		Style(mygostyle.Dynamic(func() mygostyle.Attr {
+			g := 1 + 0.05*(1-fade())
+			return mygostyle.Of(mygostyle.ScaleX(g), mygostyle.ScaleY(g))
+		})).PassThrough(true).Children(func() {
 		for ri, row := range rows {
 			words := l.Words[row.from:row.to]
-			since := float32((pos - (words[0].Start - lookahead)).Seconds())
-			end := float32((pos - max(words[len(words)-1].End, words[len(words)-1].Start+150*time.Millisecond)).Seconds())
+			first := words[0].Start - lookahead
+			lastWord := words[len(words)-1]
+			lastEnd := max(lastWord.End, lastWord.Start+150*time.Millisecond)
 			side := float32(40)
 			if row.left {
 				side = -40
 			}
-			x, scale, opacity := row.x+side, float32(0.85), float32(0)
-			if since > 0 {
-				e := springStep(since)
-				if still {
-					e = 1
-				}
-				x, scale, opacity = lerp(row.x+side, row.x, e), lerp(0.85, 1, e), clamp01(since/0.1)
-				if still {
-					opacity = 1
-				}
-			}
-			// The guide, a corner under the row's end, drawn in as it
-			// comes, lit while it is sung.
-			guide, color, alpha := easeOutCubic(since/0.4), white, float32(0.14)
-			if still {
-				guide = 0
+			// Where the row is at pos, as a row of a line: it slides in
+			// from the side of its guide as its first word is due.
+			at := func() (x, scale, opacity float32) {
+				since := float32((pos.Get() - first).Seconds())
+				x, scale, opacity = row.x+side, float32(0.85), float32(0)
 				if since > 0 {
-					guide = 1
+					e := springStep(since)
+					if still() {
+						e = 1
+					}
+					x, scale, opacity = lerp(row.x+side, row.x, e), lerp(0.85, 1, e), clamp01(since/0.1)
+					if still() {
+						opacity = 1
+					}
 				}
+				return
 			}
-			switch {
-			case end > 0:
-				alpha = 0.22
-			case since > 0:
-				color, alpha = accent, 1
-			}
-
 			shapes, _ := partitaShapes(words, row, f)
 			shapes[len(shapes)-1].last = ri == len(rows)-1
 
 			pad := f * (row.scale*1.4 - 1) / 2
-			ui.Row().Key(ri).Style(mygostyle.Align(mygostyle.Center), mygostyle.Padding(3, 8), mygostyle.Margin(max(0, pad), 0, max(0, pad)+10, 0), mygostyle.Opacity(opacity)).Style(mygostyle.Translate(x, row.y)).Style(mygostyle.ScaleX(scale), mygostyle.ScaleY(scale)).
+			ui.Row().Key(ri).Style(mygostyle.Align(mygostyle.Center), mygostyle.Padding(3, 8), mygostyle.Margin(max(0, pad), 0, max(0, pad)+10, 0),
+				mygostyle.Dynamic(func() mygostyle.Attr {
+					x, sc, o := at()
+					return mygostyle.Of(mygostyle.Opacity(o), mygostyle.Translate(x, row.y), mygostyle.ScaleX(sc), mygostyle.ScaleY(sc))
+				})).
 				Draw(func(p *ui.Painter, r ui.Rect) {
+					// The guide, a corner under the row's end, drawn in as
+					// it comes, lit while it is sung: read as it paints.
+					since := float32((pos.Peek() - first).Seconds())
+					end := float32((pos.Peek() - lastEnd).Seconds())
+					guide := easeOutCubic(since / 0.4)
+					if still() {
+						guide = 0
+						if since > 0 {
+							guide = 1
+						}
+					}
 					if guide <= 0 {
 						return
+					}
+					color, alpha := white, float32(0.14)
+					switch {
+					case end > 0:
+						alpha = 0.22
+					case since > 0:
+						color, alpha = accent, 1
 					}
 					c := color.Alpha(alpha * guide)
 					bottom := r.Y + r.H
@@ -413,14 +434,7 @@ func splitParts(words []lyrics.Word, units [][2]int, n int) []tiltPart {
 	return append(parts, tiltPart{from: units[from][0], to: units[len(units)-1][1]})
 }
 
-// tiltLine shows l on 倾诉 as it is at pos, its parts one under another in
-// the middle of the stage, w wide: each rises in as it is due, its
-// characters fading in one after another, swelling as each is sung and
-// staying a little larger. The leaning part is lighter, spaced wider, in
-// the accent, its characters up and down by turns. The whole line is at
-// opacity fade, rising a little as it goes; with sparks, each word throws
-// them as it is sung.
-func tiltLine(l *lyrics.Line, pos time.Duration, w, fade float32, accent mygostyle.Color, sparks, still bool) {
+func tiltLine(l *lyrics.Line, pos *ui.Signal[time.Duration], w float32, fade func() float32, accent mygostyle.Color, sparks bool, still func() bool) {
 	size := min(w*0.06875, 90)
 	avail := w * 0.85
 	style := func(p tiltPart) (weight int, spacing float32) {
@@ -451,7 +465,8 @@ func tiltLine(l *lyrics.Line, pos time.Duration, w, fade float32, accent mygosty
 		size *= max(0.5, avail/m)
 	}
 
-	ui.Column().Key(l.At).Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Top(0), mygostyle.Left(0), mygostyle.Right(0), mygostyle.Bottom(0), mygostyle.Align(mygostyle.Center), mygostyle.Justify(mygostyle.Center), mygostyle.Gap(14), mygostyle.Opacity(fade), mygostyle.Translate(0, -12*(1-fade))).PassThrough(true).Children(func() {
+	ui.Column().Key(l.At).Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Top(0), mygostyle.Left(0), mygostyle.Right(0), mygostyle.Bottom(0), mygostyle.Align(mygostyle.Center), mygostyle.Justify(mygostyle.Center), mygostyle.Gap(14), mygostyle.Opacity(fade),
+		mygostyle.Dynamic(func() mygostyle.Attr { return mygostyle.Translate(0, -12*(1-fade())) })).PassThrough(true).Children(func() {
 		for pi, part := range parts {
 			tiltPartView(l.Words[part.from:part.to], part, pos, size, accent, sparks, pi == len(parts)-1, still)
 		}
@@ -460,30 +475,40 @@ func tiltLine(l *lyrics.Line, pos time.Duration, w, fade float32, accent mygosty
 
 // tiltPartView shows a part of a line on 倾诉, its words, as they are at
 // pos, last when the part ends the line.
-func tiltPartView(words []lyrics.Word, part tiltPart, pos time.Duration, size float32, accent mygostyle.Color, sparks, last, still bool) {
+func tiltPartView(words []lyrics.Word, part tiltPart, pos *ui.Signal[time.Duration], size float32, accent mygostyle.Color, sparks, last bool, still func() bool) {
 	ease := func(t float32) float32 { t = clamp01(t); return 1 - (1-t)*(1-t) }
 	// comeIn holds a part where it lands when the stage shows no motion.
 	comeIn := func(t float32, due bool) float32 {
 		if !due {
 			return 0
 		}
-		if still {
+		if still() {
 			return 1
 		}
 		return ease(t)
 	}
-	since := float32((pos - (words[0].Start - tiltLead)).Seconds())
+	since := func() float32 { return float32((pos.Get() - (words[0].Start - tiltLead)).Seconds()) }
 	weight, spacing, gap, color, pulse := 400, float32(0.08), float32(0.25), white, float32(0.15)
-	inHere := comeIn(since/0.55, since > 0)
-	rise, scale, stagger := 20*(1-inHere), float32(1), float32(0.04)
 	if part.lean {
 		weight, spacing, gap, color, pulse = 300, 0.15, 0.35, accent, 0.18
-		inHere = comeIn(since/0.6, since > 0)
-		rise, scale, stagger = 24*(1-inHere), 0.92+0.08*inHere, 0.05
 	} else if part.tail {
 		size *= 1.18
 	}
-	row := ui.Row().Style(mygostyle.Align(mygostyle.Center), mygostyle.Opacity(inHere)).Style(mygostyle.Translate(0, rise)).Style(mygostyle.ScaleX(scale), mygostyle.ScaleY(scale))
+	stagger := float32(0.04)
+	if part.lean {
+		stagger = 0.05
+	}
+	row := ui.Row().Style(mygostyle.Align(mygostyle.Center), mygostyle.Dynamic(func() mygostyle.Attr {
+		rise, scale := float32(0), float32(1)
+		if part.lean {
+			in := comeIn(since()/0.6, since() > 0)
+			rise, scale = 24*(1-in), 0.92+0.08*in
+		} else {
+			in := comeIn(since()/0.55, since() > 0)
+			rise = 20 * (1 - in)
+		}
+		return mygostyle.Of(mygostyle.Opacity(comeIn(since()/0.55, since() > 0)), mygostyle.Translate(0, rise), mygostyle.ScaleX(scale), mygostyle.ScaleY(scale))
+	}))
 	row.Children(func() {
 		k := 0 // characters so far, not counting spaces
 		for wi, word := range words {
@@ -501,41 +526,52 @@ func tiltPartView(words []lyrics.Word, part tiltPart, pos time.Duration, size fl
 				// and at most nine tenths, then settling a little larger.
 				start := word.Start + time.Duration(i)*each
 				d := float32(min(max(each.Seconds(), 0.2), 0.9))
-				t := float32((pos - start).Seconds())
-				swell := float32(0)
-				switch {
-				case t < 0:
-				case t <= d:
-					swell = float32(math.Sin(float64(t / d * math.Pi)))
-				default:
-					swell = 0.25 * clamp01((t-d)/(d*1.2))
-				}
-				if still && t >= 0 {
-					// Swollen as it settles, holding there.
-					swell = 0.25
-				}
-				s := 1 + swell*pulse
-				shown := ease((since - float32(k)*stagger) / 0.5)
-				if still {
-					// Each as it is due, no stagger between them.
-					shown = 0
-					if since-float32(k)*stagger >= 0 {
-						shown = 1
+				kk := k
+				look := func() (swell, shown float32) {
+					t := float32((pos.Get() - start).Seconds())
+					switch {
+					case t < 0:
+					case t <= d:
+						swell = float32(math.Sin(float64(t / d * math.Pi)))
+					default:
+						swell = 0.25 * clamp01((t-d)/(d*1.2))
 					}
+					if still() && t >= 0 {
+						// Swollen as it settles, holding there.
+						swell = 0.25
+					}
+					shown = ease((since() - float32(kk)*stagger) / 0.5)
+					if still() {
+						// Each as it is due, no stagger between them.
+						shown = 0
+						if since()-float32(kk)*stagger >= 0 {
+							shown = 1
+						}
+					}
+					return
 				}
-				ch := ui.Text(string(r)).Key([2]int{wi, i}).Style(mygostyle.FontSize(size), mygostyle.FontWeight(mygostyle.Weight(weight)), mygostyle.NoWrap(true), mygostyle.TextColor(color), mygostyle.MarginEnd(size*spacing), mygostyle.Opacity(shown)).Style(mygostyle.ScaleX(s), mygostyle.ScaleY(s))
+				ch := ui.Text(string(r)).Key([2]int{wi, i}).Style(mygostyle.FontSize(size), mygostyle.FontWeight(mygostyle.Weight(weight)), mygostyle.NoWrap(true), mygostyle.TextColor(color), mygostyle.MarginEnd(size*spacing), mygostyle.Opacity(func() float32 { _, shown := look(); return shown })).
+					Style(mygostyle.Dynamic(func() mygostyle.Attr {
+						swell, shown := look()
+						ss := 1 + swell*pulse
+						attrs := mygostyle.Of(mygostyle.ScaleX(ss), mygostyle.ScaleY(ss))
+						if part.lean {
+							// Up and down by turns, from twice as far.
+							y := size / 6 * (2 - shown)
+							if kk%2 == 0 {
+								y = -y
+							}
+							attrs = mygostyle.Of(attrs, mygostyle.Translate(0, y))
+						}
+						return attrs
+					}))
 				if part.lean {
-					// Up and down by turns, from twice as far.
-					y := size / 6 * (2 - shown)
-					if k%2 == 0 {
-						y = -y
-					}
-					ch.Style(mygostyle.Italic(true), mygostyle.LineHeight(1.25), mygostyle.Translate(0, y))
+					ch.Style(mygostyle.Italic(true), mygostyle.LineHeight(1.25))
 				} else {
 					ch.Style(mygostyle.LineHeight(1.35))
 				}
 				if sparks && i == 0 {
-					stageSparks(ch, t, float64(word.Start/time.Millisecond), last && wi == len(words)-1, accent)
+					stageSparks(ch, pos, word, last && wi == len(words)-1, accent)
 				}
 				i++
 				k++

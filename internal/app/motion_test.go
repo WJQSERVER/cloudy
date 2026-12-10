@@ -94,7 +94,6 @@ func watchCover(t *testing.T, a *app, tt *ui.Tester, frames int, at func(i int))
 			f = "F"
 		}
 		t.Logf("%3d ms %s  x %7.1f  y %7.1f  area %6d", i*16, f, m.x, m.y, m.area)
-		tt.Advance(motionFrame)
 	}
 	return marks
 }

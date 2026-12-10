@@ -227,7 +227,6 @@ func (a *app) nowPlayingView() {
 	a.npScrub.lamp = a.settings.NpLight
 
 	root := ui.Box().Key("now-playing").Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0), style.Background(style.Hex("#0b0b0d")), style.TextColor(white))
-	root.OnKey(func(ev ui.KeyEvent) bool { println("DBG NPKEY", int(ev.Key), int(ev.Mods)); return false })
 	artOpacity := float32(1)
 	if a.settings.GlobalGlass && c.Vibrancy().Get() {
 		root.Style(style.Background(style.Transparent))
@@ -273,6 +272,10 @@ func (a *app) nowPlayingView() {
 func (a *app) nowPlayingBody(tr *netease.Track, art *artwork, accent style.Color, w, h float32, controls func() bool, calmAt func() float32) {
 	// Read once, for what decides as the view is made: no binding here.
 	controlsNow := ui.Untrack(controls)
+	// What the layout is sized by, as it is made: the fade and the folds
+	// follow the calm as it paints, but a layout made again each frame of
+	// it would move what is already laid out.
+	calm := ui.Untrack(calmAt)
 	a.commentsFor(tr)
 	a.npSpot = flightSpot{radius: 14, track: white.Alpha(0.18), fill: white.Alpha(0.9), smoke: accent.Mix(white, 0.35)}
 	// An episode has what it is about and its captions in place of lyrics;
@@ -369,7 +372,6 @@ func (a *app) nowPlayingBody(tr *netease.Track, art *artwork, accent style.Color
 		toolsAt := ui.NewSignal(ui.Rect{})
 		ui.Dynamic(func() {
 			layout.Get()
-			calmV := calmAt()
 			infoH, under := cs.infoH, cs.under
 			if infoH <= 0 {
 				infoH = 52
@@ -404,7 +406,7 @@ func (a *app) nowPlayingBody(tr *netease.Track, art *artwork, accent style.Color
 			if !cardC {
 				side = max(side, coverC)
 			}
-			lay := npCalmLay(calmV)
+			lay := npCalmLay(calm)
 			// What is in the column is as wide as the cover as it is now, for the
 			// progress and the controls to line up with it; the room the column
 			// keeps past it, for the calm cover, stays empty.
@@ -516,7 +518,7 @@ func (a *app) nowPlayingBody(tr *netease.Track, art *artwork, accent style.Color
 					infoSize := infoEl.Size()
 					ui.Watch(infoSize.Get, func(ui.Size, ui.Size) {
 						ib, cv, end := infoEl.Bounds(), a.npSpot.cover, endEl.Bounds()
-						if calmV != 0 || ib.H <= 0 || cv.H <= 0 || end.Y <= 0 {
+						if calm != 0 || ib.H <= 0 || cv.H <= 0 || end.Y <= 0 {
 							return
 						}
 						got := end.Y - max(ib.Y+ib.H, cv.Y+cv.H)
@@ -538,7 +540,7 @@ func (a *app) nowPlayingBody(tr *netease.Track, art *artwork, accent style.Color
 					// It stays put as the view calms: the lyrics would slide.
 					paneSize := pane.Size()
 					ui.Watch(paneSize.Get, func(sz ui.Size, _ ui.Size) {
-						if b := pane.Bounds(); sz.Height > 0 && coverTop > 0 && calmV == 0 {
+						if b := pane.Bounds(); sz.Height > 0 && coverTop > 0 && calm == 0 {
 							if top := max(coverTop-b.Y, npTabsHeight+8); top != a.npPaneTop {
 								a.npPaneTop = top
 								bump()
@@ -554,7 +556,7 @@ func (a *app) nowPlayingBody(tr *netease.Track, art *artwork, accent style.Color
 				})
 				// The lyrics' tools go under the volume, in the room the column
 				// leaves at its foot: out of its flow, which moves nothing in it.
-				if tools != lyricToolsNone && calmV < 0.5 {
+				if tools != lyricToolsNone && calm < 0.5 {
 					volumeSize := volume.Size()
 					ui.Watch(volumeSize.Get, func(sz ui.Size, _ ui.Size) {
 						if sz.Height == 0 {

@@ -16,10 +16,19 @@ type recentState struct {
 	sure bool
 }
 
+// recentRevision counts what changes the songs 最近播放 shows: one cleared.
+// The page follows it, as it was made again each frame before 1.0.
+var recentRevision = ui.NewSignal(0)
+
 // recentPage lists the songs played on this computer, the one playing and
 // then the latest first. It needs no account: the songs are this
 // computer's own.
 func (a *app) recentPage() {
+	ui.DynamicOn(recentRevision.Get, func(int) { a.recentPageNow() })
+}
+
+// recentPageNow is the page as the songs played are now.
+func (a *app) recentPageNow() {
 	r := &a.recent
 	tracks := a.recentSongs()
 	header := func() {
@@ -56,6 +65,9 @@ func (a *app) recentPage() {
 					clear.OnClick(func() {
 						if sure.Get() {
 							a.clearHistory()
+							// The page is made again, empty.
+							recentRevision.Set(recentRevision.Get() + 1)
+							return
 						}
 						sure.Set(!sure.Get())
 					})

@@ -831,17 +831,24 @@ func (a *app) deckSummary() string {
 // it holds, whose button opens a drawer under it to change that.
 func (a *app) deckSettings(k *settingsKit) {
 	k.group("首页", func() {
-		open := a.deckDrawer
-		label := "管理"
-		if open {
-			label = "收起"
-		}
-		k.opens("deck-manage", label+"台历内容", "台历内容", a.deckSummary(), open, func() { a.deckDrawer = !open })
-		if !k.probe {
-			drawer("deck-drawer", open, func() {
-				ui.Box().Style(mygostyle.Padding(0, 20, 16, 20)).Children(func() { a.deckManager(k.ink) })
+		// The drawer follows a signal of its own, seeded from the app's, for
+		// the row and the drawer made again as it opens.
+		open := ui.NewSignal(a.deckDrawer)
+		ui.DynamicOn(open.Get, func(showing bool) {
+			label := "管理"
+			if showing {
+				label = "收起"
+			}
+			k.opens("deck-manage", label+"台历内容", "台历内容", a.deckSummary(), showing, func() {
+				a.deckDrawer = !a.deckDrawer
+				open.Set(a.deckDrawer)
 			})
-		}
+			if !k.probe {
+				drawer("deck-drawer", showing, func() {
+					ui.Box().Style(mygostyle.Padding(0, 20, 16, 20)).Children(func() { a.deckManager(k.ink) })
+				})
+			}
+		})
 		// The sections under the calendar, in the same group: a group of
 		// one row is not one (#228).
 		a.homeSettings(k)
@@ -896,7 +903,17 @@ func (a *app) deckEditPaneNow(from ui.Rect, editing bool) {
 						d.moved()
 					})
 				})
-				ui.Box().Style(mygostyle.Padding(0, 8, 0, 8)).Children(func() { a.deckManager(ink) })
+				ui.Show(func() bool {
+					// The rows go as the pane has gone, which the animation tells:
+					// it is no longer the front's to show once it closes.
+					if editing {
+						return true
+					}
+					an := a.growKeep("deck-edit").kAnim
+					return an != nil && an.Get() > growGone
+				}, func() {
+					ui.Box().Style(mygostyle.Padding(0, 8, 0, 8)).Children(func() { a.deckManager(ink) })
+				})
 			})
 		})
 		close := func() {

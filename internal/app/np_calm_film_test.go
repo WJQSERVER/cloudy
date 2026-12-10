@@ -49,7 +49,6 @@ func calmFrames(t *testing.T, w, h int, film string) (covers, titles []ui.Rect) 
 			r, _ := tt.Find("专辑封面")
 			ti, _ := tt.Find("客客气气 COURTESY")
 			covers, titles = append(covers, r), append(titles, ti)
-			t.Logf("FRAME %d calm %v anim %.3f cover %v title %v", i, a.more.npCalm.calm, a.npCalmNow(), r, ti)
 			if film != "" && i%3 == 0 {
 				img := tt.Image()
 				cp := image.NewRGBA(img.Bounds())
