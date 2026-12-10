@@ -136,14 +136,38 @@ func (a *app) startPageDelete(it pageImageItem, dotW float32, now time.Time) {
 		a.choosePageImage("")
 		l.wasChosen = true
 	}
+	// Gone from the list at once, the picture still burning out: its copy
+	// kept for the undo, which writes it back.
+	index := slices.IndexFunc(a.pageImages(), func(x pageImageItem) bool { return x.Path == it.Path })
+	a.settlePageUndo()
+	u := &pageUndo{item: it, index: index, chosen: l.wasChosen, at: now}
+	g.undo = u
+	if index >= 0 {
+		a.settings.PageImages = slices.DeleteFunc(slices.Clone(a.pageImages()), func(x pageImageItem) bool { return x.Path == it.Path })
+		a.changed()
+	}
 	if isKeptPageImage(it.Path) {
-		l.read = make(chan []byte, 1)
 		go func() {
 			b, _ := os.ReadFile(it.Path)
-			l.read <- b
+			u.data = b
+			os.Remove(it.Path)
 		}()
 	}
 	a.redraw()
+	// Its motion ends by itself: looked at as frames come, to settle it.
+	a.pageLeaveTick()
+}
+
+// pageLeaveTick settles the picture on its way once its motion is over,
+// asking again while it is not: a view runs once, so nothing else would.
+func (a *app) pageLeaveTick() {
+	ui.Current().After(50*time.Millisecond, func() {
+		a.settlePageLeave(ui.Current().Now(), false)
+		a.redraw()
+		if a.pageGallery.leave != nil {
+			a.pageLeaveTick()
+		}
+	})
 }
 
 // settlePageLeave ends the picture on its way, if its motion is over at
@@ -156,21 +180,6 @@ func (a *app) settlePageLeave(now time.Time, atOnce bool) {
 		return
 	}
 	g.leave = nil
-	if l.back {
-		return
-	}
-	index := slices.IndexFunc(a.pageImages(), func(it pageImageItem) bool { return it.Path == l.item.Path })
-	if index < 0 {
-		return
-	}
-	// Its copy, to write back if asked, read by now as a rule.
-	var data []byte
-	if l.read != nil {
-		data = <-l.read
-	}
-	a.settlePageUndo()
-	g.undo = &pageUndo{item: l.item, index: index, chosen: l.wasChosen, data: data, at: now}
-	a.deletePageImage(l.item.Path)
 }
 
 // settlePageUndo stops offering to put back the picture last deleted.
