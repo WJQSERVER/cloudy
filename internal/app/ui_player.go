@@ -667,6 +667,15 @@ func (a *app) playerBar(foreground float32) {
 
 // playerBarNow shows the player bar, as the song is now.
 func (a *app) playerBarNow(c *ui.Context, foreground float32) {
+	// As wide as the window is, the bar lays out differently: made again
+	// as it resizes.
+	ui.DynamicOn(func() float32 { return c.Size().Get().Width }, func(float32) {
+		a.playerBarLayout(c, foreground)
+	})
+}
+
+// playerBarLayout shows the player bar, at the window's width.
+func (a *app) playerBarLayout(c *ui.Context, foreground float32) {
 	p := a.pal
 	pl := a.pl
 	tr := pl.Current()
@@ -751,7 +760,13 @@ func (a *app) playerBarNow(c *ui.Context, foreground float32) {
 		middle, sideGrow = 160, 0
 	}
 	bar := ui.Row().Style(style.Position(style.Absolute), style.Gap(gap), style.Align(style.Center))
-	a.barBox = bar.LayoutBounds()
+	// Where the bar is, read once it is laid out.
+	barSz := bar.Size()
+	ui.Watch(func() ui.Size { return barSz.Get() }, func(sz, _ ui.Size) {
+		if sz.Width > 0 {
+			a.barBox = bar.Bounds()
+		}
+	})
 	if floats {
 		// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Radius is an attribute now: put s.Radius(…) in the element's Style, given a signal or a function of the state
