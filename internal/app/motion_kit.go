@@ -327,7 +327,9 @@ func (a *app) growPane(s growSpec, fill func(body ui.Element)) (shape, body ui.E
 			}
 			g.h, g.ready = h, true
 			if s.changed != nil {
-				s.changed()
+				// After the flush: a write in a watch's own apply waits for
+				// the next one.
+				ui.Current().After(time.Millisecond, s.changed)
 			}
 		})
 		if !s.open {
