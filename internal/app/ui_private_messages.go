@@ -34,7 +34,9 @@ func (a *app) privateMessagesPanel() {
 					p.admit(v, d.open.Get(), a.motion, d.moved)
 					if p.contents != was {
 						was = p.contents
-						d.moved()
+						// After the flush: a write in a watch's own apply waits
+						// for the next one.
+						ui.Current().After(time.Millisecond, d.moved)
 					}
 				})
 			}
