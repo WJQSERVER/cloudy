@@ -1398,6 +1398,10 @@ func (a *app) timedLines(scroll ui.Element, lines []lyrics.Line, pos time.Durati
 		if fy > 0 {
 			target = lb.Y + lb.H/2 - box.Y + a.lyricScroll.Y() - fy
 		}
+		if max := a.lyricScroll.MaxY(); max <= 0 && target > 0 {
+			// Not scrolled as far as it can be: the effect runs again then.
+			return
+		}
 		a.lyricAt = cur
 		a.lyricGlide.to(a.lyricScroll, min(max(0, target), a.lyricScroll.MaxY()), st.bounce)
 		if a.npK < 0.5 {
@@ -1504,6 +1508,8 @@ func (g *lyricGlide) to(s *ui.ScrollState, target, bounce float32) {
 	lag, v := g.at(now)
 	shown := float64(s.Y()) + lag
 	g.target, g.pending = target, true
+	// Applied now: the step that would is a body's, run once.
+	s.ScrollTo(s.X(), target)
 	g.on = !c.Preferences().ReduceMotion
 	g.start, g.a = now, shown-float64(target)
 	// Long seeks should land gently as well. Limit the bounce of a jump
@@ -1530,6 +1536,8 @@ func (g *lyricGlide) follow() {
 		return
 	}
 	g.following = true
+	// The loop goes with the part made again: let it start anew after.
+	ui.OnCleanup(func() { g.following = false })
 	ui.OnFrame(func(f ui.Frame) bool {
 		lag, v := g.at(f.Now)
 		g.lag.Set(float32(lag))
