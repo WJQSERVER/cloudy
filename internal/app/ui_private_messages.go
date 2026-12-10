@@ -39,6 +39,12 @@ func (a *app) privateMessagesPanel() {
 				})
 			}
 			ui.DynamicOn(d.at().Get, func(int) {
+				defer func() {
+					if r := recover(); r != nil {
+						println("DM PANIC", fmt.Sprint(r))
+						panic(r)
+					}
+				}()
 				if !p.contents {
 					return
 				}
