@@ -21,7 +21,14 @@ func (a *app) privateAvatar(user netease.MessageUser, size float32, empty s.Colo
 		a.heldArt = map[any]*artwork{}
 	}
 	// Shown as it comes into view, as it scrolls: followed, not read once.
-	shows := func() bool { return visible() && user.AvatarURL != "" }
+	shows := func() bool {
+		on := visible() && user.AvatarURL != ""
+		if !on {
+			// Gone from view, its image need not be kept.
+			delete(a.heldArt, key)
+		}
+		return on
+	}
 	box.Style(s.Background(func() s.Color {
 		if shows() {
 			return s.Transparent

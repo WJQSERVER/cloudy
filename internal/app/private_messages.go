@@ -97,6 +97,8 @@ func (a *app) resetPrivateMessages() {
 
 func (a *app) closePrivateMessages() {
 	d := &a.dm
+	// Nothing of it shows to keep its images alive.
+	a.heldArt = nil
 	d.presentation = privatePresentation{}
 	if d.open == nil || !d.open.Get() {
 		return
