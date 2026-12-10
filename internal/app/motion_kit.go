@@ -311,7 +311,9 @@ func (a *app) growPane(s growSpec, fill func(body ui.Element)) (shape, body ui.E
 		// layout, and the pane is made again as the height comes.
 		sz := body.Size()
 		ui.Watch(func() ui.Size { return sz.Get() }, func(sz, _ ui.Size) {
-			if sz.Height <= 0 || !s.open {
+			if s.full.H > 0 || sz.Height <= 0 || !s.open {
+				// A pane that knows its height (a menu, a popover) is not
+				// measured: only one that fits its content is.
 				return
 			}
 			h := sz.Height
