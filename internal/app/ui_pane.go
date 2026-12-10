@@ -250,6 +250,7 @@ func (a *app) openMenu(x, y, up float32, onDark bool, groups [][]menuAction, hea
 	menuSub.Set(nil)
 	menuQuery.Set("")
 	menuOpen.Set(true)
+	menuRev.Set(menuRev.Get() + 1)
 	a.redraw()
 }
 
@@ -296,6 +297,9 @@ func (a *app) contextMenu(el ui.Element, onDark bool, groups func() [][]menuActi
 var (
 	menuOpen = ui.NewSignal(false)
 	menuSub  = ui.NewSignal[*menuAction](nil)
+	// menuRev counts the menus opened: one opened in place of another, while
+	// the first is still shown, is made anew by it.
+	menuRev = ui.NewSignal(0)
 )
 
 // menuQuery is what a long menu's list is searched for: the search field's
@@ -313,19 +317,41 @@ func (a *app) closeMenu() {
 	}
 }
 
+// menuShow is what the menu open is made of: rebuilt as any of it changes,
+// while the growth's own animation moves it without a rebuild.
+type menuShow struct {
+	open  bool
+	sub   *menuAction
+	query string
+	w, h  float32
+	rev   int
+}
+
 // menuOverlay builds the menu open, if one is: over the button that opened
 // it, or the pointer.
 func (a *app) menuOverlay() {
 	m := &a.menu
+	size := ui.Current().Size()
 	// Shown while it goes too: the closing fade is the growth's.
 	ui.Show(func() bool { return menuOpen.Get() || a.menuClosing != nil && a.menuClosing.Get() }, func() {
 		ui.Overlay(func() {
-			ui.Dynamic(func() {
-				c := ui.Current()
-				sz := c.Size().Get()
-				w, h := sz.Width, sz.Height
+			// What it shows is made anew as it changes; how far it has grown
+			// is read by the pane's bindings as frames come, not here, which
+			// would make it anew every frame.
+			ui.DynamicOn(func() menuShow {
+				sz := size.Get()
+				return menuShow{open: menuOpen.Get(), sub: menuSub.Get(), query: menuQuery.Get(), w: sz.Width, h: sz.Height, rev: menuRev.Get()}
+			}, func(sh menuShow) {
+				open := sh.open
+				// How far it has grown out of what opened it.
+				k := a.growK("menu", open, growOpen)
+				if !open && k <= growGone {
+					m.source = 0
+					return
+				}
+				w, h := sh.w, sh.h
 				ink := a.inkOn(m.onDark)
-				sub := menuSub.Get()
+				sub := sh.sub
 				m.sub = sub
 				// What it was opened on moved, or left: its list scrolled,
 				// under the wheel. The menu goes, as a context menu does
@@ -357,55 +383,75 @@ func (a *app) menuOverlay() {
 						return
 					}
 					m.x, m.y, m.up = r.X, r.Y+r.H+8, r.Y-8
+					// It grows out of its button, and back into it.
+					m.from, m.fromR = r, min(r.H/2, 14)
 				}
 				x, y := min(max(m.x, 8), w-menuWidth-8), m.y
 				tall := m.height(h)
-				if y+tall > h-8 {
+				// Up or down is chosen once, as it opens: a page of it
+				// taller or shorter keeps the side it opened to.
+				if m.at.W == 0 {
+					m.rise = y+tall > h-8
+				}
+				if m.rise {
 					y = max(m.up-tall, 8)
 				}
 				m.at = ui.Rect{X: x, Y: y, W: menuWidth, H: tall}
-				panel := ui.Column().Style(
-					style.Position(style.Absolute), style.Left(x), style.Top(y), style.Width(menuWidth),
-					style.Padding(6), style.Gap(1), style.TextColor(ink.text),
-					style.Enter(style.Opacity(0)),
-					style.Exit(style.Opacity(0)),
-					ui.Animate(&ui.Transition{Opacity: true, Animation: growOpen}),
-				).Role(ui.RoleMenu).FocusGroup(ui.Vertical).Label("菜单")
-				// Going, it still shows but takes nothing.
-				panel.PassThrough(func() bool { return !menuOpen.Get() })
-				a.pane(panel, 20, m.onDark)
-				panel.Children(func() {
-					// The menu and a list of it are pages: the list comes in
-					// place of the menu, and back the other way.
-					if sub != nil {
-						a.menuRowIn(menuAction{label: "返回", title: sub.label, icon: iconBack}, false, menuIcon, ink).OnClick(func() {
-							menuSub.Set(nil)
-							m.sub = nil
-							menuQuery.Set("")
-						})
-						menuLine(ink)
+				if !m.anchored {
+					// Out of the pointer: a little of itself round it, as the
+					// menus grew. Risen, it grows up out of where it rose
+					// from, pushed down from the window's top or not.
+					ox, oy := m.x, m.y
+					if m.rise {
+						oy = m.up
+					}
+					const shrink = 0.86
+					m.from = ui.Rect{X: ox + (x-ox)*shrink, Y: oy + (y-oy)*shrink, W: menuWidth * shrink, H: tall * shrink}
+					m.fromR = 20
+				}
+				full := ui.Rect{X: x, Y: y, W: menuWidth, H: tall}
+				spec := growSpec{key: "menu", k: k, open: open, from: m.from, fromRadius: m.fromR, full: full, guess: tall, radius: 20, onDark: m.onDark}
+				if m.rise {
+					// Its pages rest on its bottom, by its button.
+					spec.rest = h
+				}
+				shape, _ := a.growPane(spec, func(panel ui.Element) {
+					panel.Style(
+						style.Padding(6), style.Gap(1), style.TextColor(ink.text),
+					).Role(ui.RoleMenu).FocusGroup(ui.Vertical).Label("菜单")
+					panel.Children(func() {
+						// The menu and a list of it are pages: the list comes in
+						// place of the menu, and back the other way.
+						if sub != nil {
+							a.menuRowIn(menuAction{label: "返回", title: sub.label, icon: iconBack}, false, menuIcon, ink).OnClick(func() {
+								menuSub.Set(nil)
+								m.sub = nil
+								menuQuery.Set("")
+							})
+							menuLine(ink)
+							a.menuSearch(ink)
+							ui.ScrollView().Key("menu-list").Style(style.MaxHeight(menuListHeight), style.Gap(1)).Children(func() {
+								ui.Dynamic(func() { a.menuGroups(matching(sub.sub, menuQuery.Get()), menuSlot(sub.sub), ink) })
+							})
+							return
+						}
+						if m.head != nil {
+							m.head(ink)
+							menuLine(ink)
+						}
 						a.menuSearch(ink)
-						ui.ScrollView().Key("menu-list").Style(style.MaxHeight(menuListHeight), style.Gap(1)).Children(func() {
-							ui.Dynamic(func() { a.menuGroups(matching(sub.sub, menuQuery.Get()), menuSlot(sub.sub), ink) })
-						})
-						return
-					}
-					if m.head != nil {
-						m.head(ink)
-						menuLine(ink)
-					}
-					a.menuSearch(ink)
-					slot := menuSlot(m.groups)
-					if room := m.room(h); menuRows(m.groups) > room {
-						ui.ScrollView().Key("menu-groups").Style(style.MaxHeight(room), style.Gap(1)).Children(func() {
+						slot := menuSlot(m.groups)
+						if room := m.room(h); menuRows(m.groups) > room {
+							ui.ScrollView().Key("menu-groups").Style(style.MaxHeight(room), style.Gap(1)).Children(func() {
+								ui.Dynamic(func() { a.menuGroups(matching(m.groups, menuQuery.Get()), slot, ink) })
+							})
+						} else {
 							ui.Dynamic(func() { a.menuGroups(matching(m.groups, menuQuery.Get()), slot, ink) })
-						})
-					} else {
-						ui.Dynamic(func() { a.menuGroups(matching(m.groups, menuQuery.Get()), slot, ink) })
-					}
+						}
+					})
 				})
-				panel.OnPressOutside(func() { a.closeMenu() })
-				panel.OverlayShortcut(0, ui.KeyEscape, func() { a.closeMenu() })
+				shape.OnPressOutside(func() { a.closeMenu() })
+				shape.OverlayShortcut(0, ui.KeyEscape, func() { a.closeMenu() })
 			})
 		})
 	})
