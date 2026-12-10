@@ -523,8 +523,12 @@ func TestCalendarBookmarks(t *testing.T) {
 
 	// The settings name what it holds; their drawer changes it too.
 	a.deck.editing.Set(false)
+	println("DBGDECK before settings: editing", a.deck.editing.Get(), "kLast", a.growKeep("deck-edit").kLast, "week text", tt.HasText("最近 7 天听得最多的歌"))
+	tt.Frame()
+	tt.Advance(time.Second)
+	println("DBGDECK after close: editing", a.deck.editing.Get(), "kLast", a.growKeep("deck-edit").kLast, "week text", tt.HasText("最近 7 天听得最多的歌"))
 	a.openSettings()
-	a.settingsView.query = "台历"
+	settingsQuery.Set("台历")
 	tt.Frame()
 	tt.Advance(time.Second)
 	if !tt.HasText("5 页：风格 · 日推 · 雷达 · 周报 · FM") || tt.HasText("最近 7 天听得最多的歌") {

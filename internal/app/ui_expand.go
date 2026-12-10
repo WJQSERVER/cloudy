@@ -81,7 +81,22 @@ func (a *app) npFlying() bool {
 // resting title paint over each other during the handover, so ownership
 // switches cleanly where the two coincide.
 func (a *app) npTitleFlying() bool {
-	return a.npFlying() && a.npK > flightTouch && a.npK < 1-flightTouch && a.barSpot.title.W > 0 && a.npSpot.title.W > 0
+	return a.npTitleAt(a.npK)
+}
+
+// npTitleAt is npTitleFlying at k, for a binding to read as it paints.
+func (a *app) npTitleAt(k float32) bool {
+	return a.motion == motionFull && k > flightTouch && k < 1-flightTouch && a.barSpot.cover.W > 0 && a.npSpot.cover.W > 0 && a.barSpot.title.W > 0 && a.npSpot.title.W > 0
+}
+
+// npTitleLive is whether the flight draws the title as it is now, followed
+// in a binding rather than read once as the view is made.
+func (a *app) npTitleLive() bool {
+	k := a.npK
+	if a.npAnim != nil {
+		k = clamp01(a.npAnim.Get())
+	}
+	return a.npTitleAt(k)
 }
 
 // flights draws what stays through Now Playing opening, at k of the way from
@@ -143,7 +158,16 @@ func (a *app) flights(tr *netease.Track, k float32) {
 		if k < 0.3 {
 			weight = 600
 		}
-		ui.Text(tr.Name).Key("fly-title").Style(style.Position(style.Absolute), style.Left(t.X), style.Top(t.Y), style.Width(t.W/s), style.FontSize(22), style.FontWeight(weight), style.LetterSpacing(lerp(0, -0.3, k)), style.SingleLine(true), style.TextColor(ink), style.Origin(0, 0), style.Scale(s))
+		ui.Text(tr.Name).Key("fly-title").Style(style.Position(style.Absolute), style.Left(t.X), style.Top(t.Y), style.Width(t.W/s), style.FontSize(22), style.FontWeight(weight), style.LetterSpacing(lerp(0, -0.3, k)), style.SingleLine(true), style.TextColor(ink), style.Origin(0, 0), style.Scale(s),
+			// Gone as the title at rest takes over, followed as it paints:
+			// this tree is made a step of the flight at a time, and its
+			// last step is not the end of it.
+			style.Opacity(func() float32 {
+				if a.npTitleLive() {
+					return 1
+				}
+				return 0
+			}))
 	}
 	if to.scrub.W > 0 {
 		// The gray track keeps the playback view's color throughout its flight.
@@ -381,7 +405,17 @@ func (a *app) dialogProgressAt(key string, dim float32, open bool, openSig *ui.S
 		return false
 	}
 	a.dialogsUp++
-	shown := ui.NewSignal(true)
+	// Kept across the builds that animate it: made anew, a closing dialog
+	// would come back live.
+	g := a.growKeep(key)
+	if g.shownSig == nil {
+		g.shownSig = ui.NewSignal(true)
+	}
+	if open && !g.wasOpen {
+		g.shownSig.Set(true)
+	}
+	g.wasOpen = open
+	shown := g.shownSig
 	ui.Watch(shown.Get, func(v, _ bool) {
 		if !v && open {
 			openSig.Set(false)
@@ -585,8 +619,12 @@ func (a *app) landCover(e ui.Element) {
 	}
 	// Where it lands is read as it paints, which a body cannot: the box it
 	// draws in is the one laid out.
-	e.DrawOver(func(p *ui.Painter, r ui.Rect) {
-		println("DRAWOVER", r.W, r.H, f.url != "", f.to.W)
+	e.DrawOver(func(p *ui.Painter, _ ui.Rect) {
+		// Where it shows, in the window's DIPs: the rect a Draw gets is in
+		// the space of the layer it paints in, which a page's transition
+		// may paint it into, offset by the room beside the page; the
+		// element's bounds are the window's.
+		r := e.Bounds()
 		if f.url == "" || f.to.W > 0 || r.W <= 0 || r.H <= 0 {
 			return
 		}
@@ -810,16 +848,23 @@ func (a *app) coverAccent() (style.Color, bool) {
 
 // followCover takes the cover playing, which the colors that follow it read
 // whether Now Playing shows or not. They stay the last song's while its cover
-// loads, rather than going gray between the two.
+// loads, rather than going gray between the two. The view is made once, so it
+// follows the song change, which the app counts, rather than reading the
+// player as it happened to be.
 func (a *app) followCover() {
-	tr := a.pl.Current()
-	if tr == nil {
-		a.npArt = nil
-		return
-	}
-	if art := a.art.get(netease.Sized(tr.Album.PicURL, 600), true); art != nil || tr.Album.PicURL == "" {
-		a.npArt = art
-	}
+	ui.Effect(func() {
+		if a.trackRev != nil {
+			a.trackRev.Get()
+		}
+		tr := a.pl.Current()
+		if tr == nil {
+			a.npArt = nil
+			return
+		}
+		if art := a.art.get(netease.Sized(tr.Album.PicURL, 600), true); art != nil || tr.Album.PicURL == "" {
+			a.npArt = art
+		}
+	})
 }
 
 // sidebarColor is the color of the sidebar: the theme's own. It used to take

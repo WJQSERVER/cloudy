@@ -95,7 +95,7 @@ func TestPageImageSizes(t *testing.T) {
 func TestPageImageSettings(t *testing.T) {
 	a := newTestApp()
 	a.settings = defaultSettings()
-	a.settingsView.tab = settingsAppearance
+	settingsTab.Set(settingsAppearance)
 	tt := ui.NewTester(a.settingsBody, 640, 4000)
 	tt.Frame()
 	if !tt.HasText("自定义背景") || !tt.HasText("未使用") {
@@ -106,6 +106,7 @@ func TestPageImageSettings(t *testing.T) {
 	}
 	withPageImage(t, a, redPicture(t, 8, 8), false)
 	a.settings.PageImageLabel = "夕阳.jpg"
+	a.settingsRev.Set(a.settingsRev.Get() + 1) // the page made again, as choosing one does
 	tt.Frame()
 	for _, s := range []string{"夕阳.jpg", "图片显示程度", "模糊图片"} {
 		if !tt.HasText(s) {
@@ -252,7 +253,7 @@ func TestPageImageSettingsFrames(t *testing.T) {
 	for _, dark := range []bool{false, true} {
 		a := newTestApp()
 		a.settings = defaultSettings()
-		a.settingsView.tab = settingsAppearance
+		settingsTab.Set(settingsAppearance)
 		withPageImage(t, a, redPicture(t, 8, 8), false)
 		a.settings.PageImageLabel = "夕阳.jpg"
 		tt := ui.NewTester(a.settingsBody, 640, 1500)
@@ -300,7 +301,7 @@ func TestPageGalleryFrames(t *testing.T) {
 	for _, dark := range []bool{false, true} {
 		a := newTestApp()
 		a.settings = defaultSettings()
-		a.settingsView.tab = settingsAppearance
+		settingsTab.Set(settingsAppearance)
 		a.settings.PageImages = items
 		a.settings.PageImage, a.settings.PageImageLabel = items[1].Path, items[1].Label
 		a.pageGallery.thumbs = map[string]*pageThumb{}
@@ -333,7 +334,7 @@ func TestPageGalleryFrames(t *testing.T) {
 func TestPageGalleryRowToggles(t *testing.T) {
 	a := newTestApp()
 	a.settings = defaultSettings()
-	a.settingsView.tab = settingsAppearance
+	settingsTab.Set(settingsAppearance)
 	tt := ui.NewTester(a.settingsBody, 900, 1400)
 	tt.Frame()
 	r, ok := tt.Find("自定义背景")

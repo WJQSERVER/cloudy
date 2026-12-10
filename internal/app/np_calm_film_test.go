@@ -49,6 +49,7 @@ func calmFrames(t *testing.T, w, h int, film string) (covers, titles []ui.Rect) 
 			r, _ := tt.Find("专辑封面")
 			ti, _ := tt.Find("客客气气 COURTESY")
 			covers, titles = append(covers, r), append(titles, ti)
+			t.Logf("FRAME %d calm %v anim %.3f cover %v title %v", i, a.more.npCalm.calm, a.npCalmNow(), r, ti)
 			if film != "" && i%3 == 0 {
 				img := tt.Image()
 				cp := image.NewRGBA(img.Bounds())
@@ -218,8 +219,10 @@ func TestNowPlayingCalmHidesPointerEverywhere(t *testing.T) {
 	defer func() { npCursor = old }()
 	tt := ui.NewTester(a.view, 1200, 800)
 	tt.Frame()
+	tt.Advance(time.Second)
+	tt.Frame()
 	r, ok := tt.Find("第 2 句")
-	if !ok {
+	if !ok || r.W <= 0 {
 		t.Fatal("no line")
 	}
 	x, y := r.X+r.W/2, r.Y+r.H/2

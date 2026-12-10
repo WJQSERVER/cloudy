@@ -227,6 +227,7 @@ func (a *app) nowPlayingView() {
 	a.npScrub.lamp = a.settings.NpLight
 
 	root := ui.Box().Key("now-playing").Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0), style.Background(style.Hex("#0b0b0d")), style.TextColor(white))
+	root.OnKey(func(ev ui.KeyEvent) bool { println("DBG NPKEY", int(ev.Key), int(ev.Mods)); return false })
 	artOpacity := float32(1)
 	if a.settings.GlobalGlass && c.Vibrancy().Get() {
 		root.Style(style.Background(style.Transparent))
@@ -234,12 +235,14 @@ func (a *app) nowPlayingView() {
 	}
 	// The pointer is over the view whenever it is in the window.
 	hover := ui.NewSignal(true)
-	root.OnHover(hover.Set)
+	root.OnHover(func(in bool) {
+		hover.Set(in)
+		a.npCalmPointerIn(in)
+	})
 	// Peeked: what shows with the pointer follows it in its own bindings
 	// (reveal), the view not being made again each time it moves.
-	pointerIn := hover.Peek()
-	a.npPointer = pointerIn
-	calm := a.npCalmness(root, pointerIn)
+	a.npPointer = hover.Peek()
+	calm := a.npCalmness(root, hover)
 	// The tabs and the buttons over the view show with the pointer in it,
 	// unless it has been still a while.
 	// A menu open from it (律动效果, the song's menu) takes the pointer out
@@ -267,7 +270,7 @@ func (a *app) nowPlayingView() {
 	})
 }
 
-func (a *app) nowPlayingBody(tr *netease.Track, art *artwork, accent style.Color, w, h float32, controls func() bool, calm float32) {
+func (a *app) nowPlayingBody(tr *netease.Track, art *artwork, accent style.Color, w, h float32, controls func() bool, calmAt func() float32) {
 	// Read once, for what decides as the view is made: no binding here.
 	controlsNow := ui.Untrack(controls)
 	a.commentsFor(tr)
@@ -321,19 +324,19 @@ func (a *app) nowPlayingBody(tr *netease.Track, art *artwork, accent style.Color
 			// Calm, all but the lyrics and the progress fade away, as on
 			// the lyrics.
 			tabs := npTabsRow(w)
-			npFade(reveal(tabs, controls), npCalmFade(calm)).Children(func() {
+			npFadeLive(reveal(tabs, controls), calmAt).Children(func() {
 				a.paneTabs(tabs)
 				a.stageStyleButton()
 			})
 			a.stage(tr, accent)
-			a.stageBar(tr, art, accent, calm)
+			a.stageBar(tr, art, accent, calmAt)
 			return
 		}
 		if a.npPane == paneAnalysis {
 			// The analysis takes the whole view too.
 			tabs := npTabsRow(w)
-			npFade(reveal(tabs, controls), npCalmFade(calm)).Children(func() { a.paneTabs(tabs) })
-			a.analysisPane(tr, art, accent, w, h, controlsNow, calm)
+			npFadeLive(reveal(tabs, controls), calmAt).Children(func() { a.paneTabs(tabs) })
+			a.analysisPane(tr, art, accent, w, h, controlsNow, calmAt())
 			return
 		}
 		if a.npPane == paneWall {
@@ -344,8 +347,8 @@ func (a *app) nowPlayingBody(tr *netease.Track, art *artwork, accent style.Color
 		if a.npPortraitView(w, h) {
 			// Tall, the cover and the controls go over the lyrics (#74).
 			tabs := npTabsRow(w)
-			npFade(reveal(tabs, controls), npCalmFade(calm)).Children(func() { a.paneTabs(tabs) })
-			a.npPortrait(tr, art, accent, w, h, calm)
+			npFadeLive(reveal(tabs, controls), calmAt).Children(func() { a.paneTabs(tabs) })
+			a.npPortrait(tr, art, accent, w, h, calmAt())
 			return
 		}
 
@@ -366,6 +369,7 @@ func (a *app) nowPlayingBody(tr *netease.Track, art *artwork, accent style.Color
 		toolsAt := ui.NewSignal(ui.Rect{})
 		ui.Dynamic(func() {
 			layout.Get()
+			calmV := calmAt()
 			infoH, under := cs.infoH, cs.under
 			if infoH <= 0 {
 				infoH = 52
@@ -400,7 +404,7 @@ func (a *app) nowPlayingBody(tr *netease.Track, art *artwork, accent style.Color
 			if !cardC {
 				side = max(side, coverC)
 			}
-			lay := npCalmLay(calm)
+			lay := npCalmLay(calmV)
 			// What is in the column is as wide as the cover as it is now, for the
 			// progress and the controls to line up with it; the room the column
 			// keeps past it, for the calm cover, stays empty.
@@ -425,7 +429,7 @@ func (a *app) nowPlayingBody(tr *netease.Track, art *artwork, accent style.Color
 			padR := padX + a.npDrawer*npDrawerRoom(w)
 			a.more.npPaneW = w - padX - padR - side - npGapX(w)
 			tabs := npTabsRow(w)
-			npFade(reveal(tabs, controls), npCalmFade(calm)).Children(func() { a.paneTabs(tabs) })
+			npFadeLive(reveal(tabs, controls), calmAt).Children(func() { a.paneTabs(tabs) })
 			row := ui.Row().Key("np-row").Style(style.Grow(1), style.Padding(0, padR, foot, padX), style.Gap(npGapX(w)), style.Align(style.Stretch))
 			row.Children(func() {
 				var coverTop float32
@@ -485,7 +489,7 @@ func (a *app) nowPlayingBody(tr *netease.Track, art *artwork, accent style.Color
 						}
 						// The heart and the comments at the left, the menu at the
 						// right, as under a song in a list. Calm, they fold up.
-						a.npFold("np-actions", calm, func() {
+						a.npFoldLive("np-actions", calmAt, func() {
 							ui.Row().Key("np-actions").Style(style.Padding(gap, 0, 10, 0), style.Margin(0, -6, 0, -6), style.Gap(14), style.Align(style.Center)).Children(func() {
 								actions(20)
 								ui.Spacer()
@@ -497,13 +501,13 @@ func (a *app) nowPlayingBody(tr *netease.Track, art *artwork, accent style.Color
 					} else {
 						ui.Row().Style(style.Gap(8), style.Align(style.Center), style.Margin(npTitleGap+8, 0, 18, 0)).Children(func() {
 							infoEl = ui.Column().Key("np-info").Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(4)).Children(info)
-							npFade(ui.Row().Key("np-actions").Style(style.Gap(8), style.Align(style.Center)), npCalmFade(calm)).Children(func() {
+							npFadeLive(ui.Row().Key("np-actions").Style(style.Gap(8), style.Align(style.Center)), calmAt).Children(func() {
 								actions(22)
 								a.songMenu(tr, 22, white.Alpha(0.7)).Style(style.Margin(0, -8, 0, 0))
 							})
 						})
 					}
-					volume = a.npControls(tr, accent, calm)
+					volume = a.npControlsLive(tr, accent, calmAt)
 					// How tall what is under the cover came out, for the cover's
 					// size in the next frame.
 					// How tall what plays and what goes under it came out awake,
@@ -512,7 +516,7 @@ func (a *app) nowPlayingBody(tr *netease.Track, art *artwork, accent style.Color
 					infoSize := infoEl.Size()
 					ui.Watch(infoSize.Get, func(ui.Size, ui.Size) {
 						ib, cv, end := infoEl.Bounds(), a.npSpot.cover, endEl.Bounds()
-						if calm != 0 || ib.H <= 0 || cv.H <= 0 || end.Y <= 0 {
+						if calmV != 0 || ib.H <= 0 || cv.H <= 0 || end.Y <= 0 {
 							return
 						}
 						got := end.Y - max(ib.Y+ib.H, cv.Y+cv.H)
@@ -534,7 +538,7 @@ func (a *app) nowPlayingBody(tr *netease.Track, art *artwork, accent style.Color
 					// It stays put as the view calms: the lyrics would slide.
 					paneSize := pane.Size()
 					ui.Watch(paneSize.Get, func(sz ui.Size, _ ui.Size) {
-						if b := pane.Bounds(); sz.Height > 0 && coverTop > 0 && calm == 0 {
+						if b := pane.Bounds(); sz.Height > 0 && coverTop > 0 && calmV == 0 {
 							if top := max(coverTop-b.Y, npTabsHeight+8); top != a.npPaneTop {
 								a.npPaneTop = top
 								bump()
@@ -550,7 +554,7 @@ func (a *app) nowPlayingBody(tr *netease.Track, art *artwork, accent style.Color
 				})
 				// The lyrics' tools go under the volume, in the room the column
 				// leaves at its foot: out of its flow, which moves nothing in it.
-				if tools != lyricToolsNone && calm < 0.5 {
+				if tools != lyricToolsNone && calmV < 0.5 {
 					volumeSize := volume.Size()
 					ui.Watch(volumeSize.Get, func(sz ui.Size, _ ui.Size) {
 						if sz.Height == 0 {
@@ -665,9 +669,14 @@ func (a *app) npInfo(tr *netease.Track, titleSize float32) {
 	// does not snap from grayscale AA to ClearType RGB subpixel fringes
 	// after the opening motion finishes.
 	title.Style(style.Translate(-1e-4, 0))
-	if a.npTitleFlying() {
-		title.Style(ui.LiveOpacity(float32(0)))
-	}
+	// Hidden while the flight draws it, followed as it goes: this view is
+	// made once, so whether it flies then is not what it is later.
+	title.Style(ui.LiveOpacity(func() float32 {
+		if a.npTitleLive() {
+			return 0
+		}
+		return 1
+	}))
 	if !tr.Explicit() {
 		a.artistLinks(tr, white.Alpha(0.6), white, true).Style(style.FontSize(15), style.SingleLine(true))
 		return
@@ -696,6 +705,11 @@ func (a *app) npActions(tr *netease.Track, size float32) {
 // what plays; calm, all but the progress fold up. It returns the volume's
 // row, which the lyrics' tools go under.
 func (a *app) npControls(tr *netease.Track, accent style.Color, calm float32) ui.Element {
+	return a.npControlsLive(tr, accent, func() float32 { return calm })
+}
+
+// npControlsLive is npControls with the calmness read as it paints.
+func (a *app) npControlsLive(tr *netease.Track, accent style.Color, calm func() float32) ui.Element {
 	pl := a.pl
 	var volume ui.Element
 	scrub := a.scrubber(&a.npScrub, white.Alpha(0.18), white.Alpha(0.9), 16, accent.Mix(white, 0.35))
@@ -708,7 +722,7 @@ func (a *app) npControls(tr *netease.Track, accent style.Color, calm float32) ui
 	a.flown(scrub)
 	// As tall with the quality's badge as without it: the badge goes
 	// while the next song loads, and the column would move with it.
-	a.npFold("np-times", calm, func() {
+	a.npFoldLive("np-times", calm, func() {
 		ui.Row().Style(style.Height(16), style.Align(style.Center)).Children(func() {
 			ui.Text(clock(pl.Position())).Style(style.FontSize(11), style.FontFeatures("tnum"), style.TextColor(white.Alpha(0.5)))
 			ui.Spacer()
@@ -728,7 +742,7 @@ func (a *app) npControls(tr *netease.Track, accent style.Color, calm float32) ui
 	})
 	// Calm, the controls fold up, play too: what plays is all
 	// there is to see.
-	a.npFold("np-transport", calm, func() {
+	a.npFoldLive("np-transport", calm, func() {
 		ui.Box().Style(style.Padding(14, 0, 18, 0)).Children(func() {
 			a.playFlies = a.flown
 			a.transport(white, white.Alpha(0.45), accent, 28)
@@ -736,7 +750,7 @@ func (a *app) npControls(tr *netease.Track, accent style.Color, calm float32) ui
 			a.npSpot.play = a.playSpot
 		})
 	})
-	a.npFold("np-volume", calm, func() {
+	a.npFoldLive("np-volume", calm, func() {
 		volume = ui.Row().Key("np-volume-row").Style(style.Justify(style.Center)).Children(func() {
 			a.npVolume(28, white.Alpha(0.7), white.Alpha(0.18), white.Alpha(0.5))
 		})
@@ -943,13 +957,13 @@ func (a *app) qualityBadge() {
 
 // stageBar is the slim bar along the foot of the stage: what plays, where
 // it is, and the controls.
-func (a *app) stageBar(tr *netease.Track, art *artwork, accent style.Color, calm float32) {
+func (a *app) stageBar(tr *netease.Track, art *artwork, accent style.Color, calm func() float32) {
 	a.tickTimes()
 	pl := a.pl
 	ui.Column().Style(style.Padding(0, 48, 28, 48), style.Gap(10)).Children(func() {
 		a.scrubber(&a.npScrub, white.Alpha(0.18), white.Alpha(0.9), 14, accent.Mix(white, 0.35))
 		// Calm, what plays and the controls fade, the progress stays.
-		npFade(ui.Row().Key("stage-controls"), npCalmFade(calm)).Style(style.Gap(14), style.Align(style.Center)).Children(func() {
+		npFadeLive(ui.Row().Key("stage-controls"), calm).Style(style.Gap(14), style.Align(style.Center)).Children(func() {
 			ui.Row().Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.Gap(12), style.Align(style.Center)).Children(func() {
 				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if bmp := bitmap(art); bmp != nil {

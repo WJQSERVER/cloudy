@@ -86,16 +86,18 @@ func TestUnlikeKeepsPlaylistAndScroll(t *testing.T) {
 		flushTestLike(a, id)
 	}
 	id := wait(t, calls, "the unlike")
-	tt.Frame()
-	after, _ := a.trackList.Visible()
 	if a.playlists[99] != pl || a.loadingPl[99] || len(pl.Tracks) != 79 || a.liked[id] {
 		t.Fatal("unlike emptied or reloaded the page instead of removing one row")
 	}
+	// 1.0 runs what was posted at the next frame's start: the failure is
+	// answered before that frame, as NetEase's reply would come, so the
+	// frame runs the page again with the song back.
+	a.likeAnswered(a.accountGen, id, false, errors.New("offline"))
+	tt.Frame()
+	after, _ := a.trackList.Visible()
 	if after < first-1 || after > first+1 || a.plView.query.Get() != "歌曲" || a.plView.sort.Get() != 1 {
 		t.Fatalf("lost scroll/search/sort: before=%d after=%d", first, after)
 	}
-	a.likeAnswered(a.accountGen, id, false, errors.New("offline"))
-	tt.Frame()
 	if a.playlists[99] != pl || !slices.EqualFunc(original, pl.Tracks, func(x, y netease.Track) bool { return x.ID == y.ID }) || a.mine[0].TrackCount != 80 {
 		t.Fatal("failed unlike did not restore just that song in its old position")
 	}

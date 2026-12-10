@@ -114,7 +114,6 @@ func (a *app) applyLike(e *likeEdit, like bool) {
 	}
 	a.setLiked(id, like)
 	a.likeRevision++
-	a.listRev.Set(a.listRev.Get() + 1)
 	a.librarySync.at = time.Now()
 	delta := -1
 	if like {
@@ -155,4 +154,7 @@ func (a *app) applyLike(e *likeEdit, like bool) {
 		}
 		a.playlistAt[pid] = time.Now()
 	}
+	// After the songs changed: the list is made again from them as this
+	// signal changes, and reads them as they are by then.
+	a.listRev.Set(a.listRev.Get() + 1)
 }

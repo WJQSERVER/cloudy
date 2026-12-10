@@ -80,6 +80,10 @@ type deckState struct {
 	target    deckPage
 	targeting bool
 	editing   *ui.Signal[bool] // the manager of the pages shows
+	// editFrom is where the 编辑台历 button was as it was clicked: the
+	// pane grows out of it, and it is known only then, the button made
+	// anew as the calendar's pages are.
+	editFrom ui.Rect
 }
 
 // The calendar's measures.

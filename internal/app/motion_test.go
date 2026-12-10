@@ -398,6 +398,8 @@ func TestColorsFollowTheCoverPlaying(t *testing.T) {
 	}
 	was := a.npArt
 	a.pl.Next()
+	// As the player's change does in the window: the app is told.
+	a.redraw()
 	tt.Frame()
 	if a.npArt == was {
 		t.Error("the colors stayed the last song's")

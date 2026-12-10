@@ -85,6 +85,11 @@ func (a *app) viewNow() {
 	root := ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill))
 	npOpen, npSettled := a.npState()
 	a.npK = a.npProgress(root, npOpen)
+	if a.motion == motionOff || a.pl.Current() == nil {
+		// Nothing moves: npProgress is at its end, and the layer's bindings,
+		// which follow the animation itself, with it.
+		a.npAnim.Jump(b2f(npOpen))
+	}
 	// As the opening or closing goes, not as it was made: the page fades
 	// back as Now Playing folds away.
 	at := func() float32 {
@@ -99,11 +104,14 @@ func (a *app) viewNow() {
 		}
 		return npPageBackground(at())
 	}
-	foreground := float32(1)
-	if a.settings.GlobalGlass {
+	foregroundNow := func() float32 {
+		if !a.settings.GlobalGlass {
+			return 1
+		}
 		// Give the two layers of text separate halves of the transition.
-		foreground = 1 - easeRange(a.npK, 0, npTextStart)
+		return 1 - easeRange(at(), 0, npTextStart)
 	}
+	foreground := foregroundNow()
 	root.Children(func() {
 		page := ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Stretch), s.Opacity(backgroundNow))
 		page.Children(func() {
@@ -148,7 +156,7 @@ func (a *app) viewNow() {
 				side.Style(s.Background(a.sideColor.Alpha(0.55)), ui.Animate(&ui.Transition{Colors: true, Animation: ui.Animation{Duration: 700 * time.Millisecond}}))
 			}
 			side.Children(func() {
-				a.sidebar(foreground)
+				a.sidebar(foregroundNow)
 				a.sidebarResizer(winW)
 			})
 			// Keyed, so that a popover of the sidebar opening or closing
@@ -165,7 +173,7 @@ func (a *app) viewNow() {
 			main.Children(func() {
 				// A new page is made as the route changes, as it was each
 				// frame before 1.0; the bars under it stay as they are.
-				ui.DynamicOn(a.route.Get, func(route) { a.content(foreground) })
+				ui.DynamicOn(a.route.Get, func(route) { a.content(foregroundNow) })
 				// The bars float over the page, which scrolls under them:
 				// positioned, they paint over it.
 				a.pageTop(foreground)
@@ -178,6 +186,13 @@ func (a *app) viewNow() {
 		a.nowPlayingLayer(npOpen, npSettled)
 		a.splash()
 	})
+	if searchFocus && a.searchBox.Valid() {
+		// Asked by the search shortcut while Now Playing covered the page:
+		// the field, made again with the page as it goes, takes the focus
+		// once it is there.
+		searchFocus = false
+		a.searchBox.Focus()
+	}
 	a.dialogsUp = 0 // counted as they are built, for the keys after (seekKeys)
 	// Under the dialogs its songs' menus open.
 	a.songRecognitionDialog()
@@ -361,6 +376,10 @@ func (g *pageGlass) to(art *artwork) {
 	g.before, g.shown, g.at = g.shown, art, time.Now()
 }
 
+// searchFocus is set by the search shortcut when the field is not made,
+// Now Playing covering the page: the view takes it as it is made again.
+var searchFocus bool
+
 func (a *app) shortcuts() {
 	// The side buttons of a mouse, the keys of keyboards that have them
 	// and swipes between pages, and the keys of Music.
@@ -376,7 +395,9 @@ func (a *app) shortcuts() {
 			return
 		}
 		a.nowPlaying.Set(false)
-		a.searchBox.Focus()
+		// The field is not made while Now Playing covers the page: it takes
+		// the focus as the view is made again, without it.
+		searchFocus = true
 	})
 	if !a.nowPlaying.Get() {
 		a.setNpFull(false)
@@ -556,7 +577,7 @@ func (a *app) goForward() {
 	a.pageDir = 1
 }
 
-func (a *app) sidebar(foreground float32) {
+func (a *app) sidebar(foreground func() float32) {
 	// Under the window buttons where they sit over the sidebar, as the
 	// traffic lights do; elsewhere, as close to the top as to the sides.
 	c := ui.Current()
@@ -567,7 +588,7 @@ func (a *app) sidebar(foreground float32) {
 	// Where nothing in it takes the press, the sidebar moves the window, as
 	// the title bar it reaches up into would.
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(top, 14, 14, 14), s.Gap(4), s.Opacity(foreground)).DragWindow().Children(func() {
-		if foreground == 0 {
+		if a.nowPlaying.Get() {
 			a.mineSidebar.drag = 0
 			// Keep the sidebar's box and window drag region, but not its
 			// fully transparent controls. Scroll and collapsed groups live
@@ -811,7 +832,7 @@ func (a *app) pageTop(foreground float32) {
 	}
 }
 
-func (a *app) content(foreground float32) {
+func (a *app) content(foreground func() float32) {
 	// A new page starts at its top. Not as it is opened: a control in a
 	// list, as a page's tabs in its header, opens it as the list builds.
 	c := ui.Current()
@@ -832,13 +853,6 @@ func (a *app) content(foreground float32) {
 	w, _ := sz.Width, sz.Height
 	page := ui.Box().Key(a.route.Get()).Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(a.pageRoomNow(w-a.sideWidth(w))), s.Bottom(0), s.Opacity(foreground))
 	a.pageMotion(page)
-	if foreground == 0 {
-		// Global glass has already faded this page out. Keep its keyed
-		// shell and transition, but do not build invisible rows and text
-		// on every frame of Now Playing's reveal. The app owns scrolling
-		// and selection, just as when the settled playback view covers it.
-		return
-	}
 	if url := a.pageArt(); url != "" && !a.settings.mainGlass() {
 		a.pageAura(page, url)
 	}

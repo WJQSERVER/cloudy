@@ -68,9 +68,11 @@ type growKeep struct {
 	// kAnim is how far the pane grew, animated; what shows it binds to it.
 	// It is made again each build, from where it was last read: one kept
 	// would belong to a part of the view that goes, and stop moving.
-	kAnim *ui.Animated
-	kLast float32
-	kWas  bool // it was open in the last build, as the value goes from where it was
+	kAnim    *ui.Animated
+	kLast    float32
+	kWas     bool             // it was open in the last build, as the value goes from where it was
+	shownSig *ui.Signal[bool] // the dialog's shown, kept as it is made again
+	wasOpen  bool             // open in the last build, to reset shown only as it reopens
 	// The height shown of a pane that eases its height (growSpec.easeH):
 	// from easeFrom to easeTo since easeAt.
 	easeFrom, easeTo float32
@@ -308,7 +310,7 @@ func (a *app) growPane(s growSpec, fill func(body ui.Element)) (shape, body ui.E
 		// How tall it is, read once it is laid out: a body cannot read the
 		// layout, and the pane is made again as the height comes.
 		sz := body.Size()
-		ui.Watch(func() ui.Size { return sz.Get() }, func(_, sz ui.Size) {
+		ui.Watch(func() ui.Size { return sz.Get() }, func(sz, _ ui.Size) {
 			if sz.Height <= 0 || !s.open {
 				return
 			}

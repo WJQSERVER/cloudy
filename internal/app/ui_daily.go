@@ -212,18 +212,18 @@ func (a *app) queueIs(songs []netease.Track) bool {
 // pointer; on the song that plays, a round button lit up, its bars moving
 // with the music as it plays, which turn to pause under the pointer, or to
 // play when paused. The row's click is the button's.
-func (a *app) pickMark(num string, numColor style.Color, size float32, hover func() bool, current, playing bool) {
+func (a *app) pickMark(num string, numColor style.Color, size float32, hover func() bool, current, playing func() bool) {
 	box := ui.Box().Style(style.Width(size), style.Height(size), style.NoShrink(true), style.Align(style.Center), style.Justify(style.Center), style.Radius(999),
 		style.Background(func() style.Color {
 			switch {
-			case !current:
+			case !current():
 				return style.Transparent
 			case hover():
 				return white.Alpha(0.3)
 			}
 			return white.Alpha(0.2)
 		}), style.Scale(func() float32 {
-			if current {
+			if current() {
 				return 1
 			}
 			return 0.7
@@ -232,7 +232,7 @@ func (a *app) pickMark(num string, numColor style.Color, size float32, hover fun
 	box.Children(func() {
 		ui.Dynamic(func() {
 			switch {
-			case current && playing && !hover():
+			case current() && playing() && !hover():
 				ui.Box().Style(style.Width(size*0.48), style.Height(size*0.42)).Draw(func(p *ui.Painter, r ui.Rect) {
 					lv, live := a.pl.Levels()
 					a.pickBars.step(p.Now(), lv, live)
@@ -241,9 +241,9 @@ func (a *app) pickMark(num string, numColor style.Color, size float32, hover fun
 						p.AnimationFrameRate(dailyRate)
 					}
 				})
-			case current && playing:
+			case current() && playing():
 				ui.Icon(iconPause).Style(style.Width(icon), style.Height(icon))
-			case current || hover():
+			case current() || hover():
 				// A play icon sits a little right of its middle, as it looks.
 				ui.Icon(iconPlay).Style(style.Width(icon), style.Height(icon), style.Margin(0, 0, 0, 1))
 			default:
@@ -429,34 +429,48 @@ func (a *app) dailyPlayButton(songs []netease.Track, ours, playing bool) {
 // dailyPicks lists the day's first songs, numbered, the one playing with
 // its bars; each plays the day's songs from it.
 func (a *app) dailyPicks(songs []netease.Track, ours bool) {
-	cur := a.pl.Current()
-	playing := a.pl.Playing()
 	ui.Column().Key("picks").Style(style.Width(236), style.NoShrink(true), style.Gap(2)).Children(func() {
 		for i := range min(3, len(songs)) {
 			tr := &songs[i]
-			row := ui.ButtonBase().Key(tr.ID).Style(style.Direction(style.Horizontal), style.Gap(12), style.Padding(7, 12), style.Radius(14), style.Align(style.Center)).FocusRing(false).Label(tr.Name)
+			// What the row shows of the player follows it: a new song, which
+			// trackRev counts, and a click on the row, which sets them too.
+			cur := a.pl.Current()
+			on := ours && cur != nil && cur.ID == tr.ID
+			mine, plays := ui.NewSignal(on), ui.NewSignal(on && a.pl.Playing())
+			sync := func() {
+				cur := a.pl.Current()
+				on := cur != nil && cur.ID == tr.ID && a.queueIs(songs)
+				mine.Set(on)
+				plays.Set(on && a.pl.Playing())
+			}
+			ui.Watch(a.trackRev.Get, func(_, _ int) { sync() })
+			row := ui.ButtonBase().Key(tr.ID).Style(style.Direction(style.Horizontal), style.Gap(12), style.Padding(7, 12), style.Radius(14), style.Align(style.Center)).FocusRing(false)
+			row.Label(func() string {
+				if plays.Get() {
+					return "暂停 " + tr.Name
+				}
+				return tr.Name
+			})
 			a.songContext(row, tr, 0)
 			hover := ui.NewSignal(false)
 			row.OnHover(hover.Set)
 			row.Style(style.Background(white.Alpha(0)), style.Hover(style.Background(white.Alpha(0.1))), ui.Animate(&ui.Transition{Colors: true, Animation: motionHover}))
-			current := ours && cur != nil && cur.ID == tr.ID
-			if current && playing {
-				row.Label("暂停 " + tr.Name)
-			}
 			row.Children(func() {
-				// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-				a.pickMark(fmt.Sprintf("%02d", i+1), white.Alpha(0.45), 24, hover.Get, current, playing)
+				a.pickMark(fmt.Sprintf("%02d", i+1), white.Alpha(0.45), 24, hover.Get, mine.Get, plays.Get)
 				ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(1)).Children(func() {
 					ui.Text(tr.Name).Style(style.FontSize(13), style.FontWeight(600), style.MaxLines(1))
 					a.artistLinks(tr, white.Alpha(0.6), white).Style(style.FontSize(11.5), style.MaxLines(1))
 				})
 			})
 			row.OnClick(func() {
-				if current {
+				// As it is now, not as the row was made: another row may
+				// have started playing since.
+				if cur := a.pl.Current(); cur != nil && cur.ID == tr.ID {
 					a.pl.TogglePlay()
 				} else {
 					a.playPicked(songs, i)
 				}
+				sync()
 			})
 		}
 	})

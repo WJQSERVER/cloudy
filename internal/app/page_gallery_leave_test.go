@@ -133,6 +133,7 @@ func TestPageGalleryShutSettles(t *testing.T) {
 	confirmDelete(t, tt, items[1])
 	tt.Frame()
 	a.pageGallery.open = false
+	a.pageGallery.moved() // the pane made again, as it closes
 	tt.Frame()
 	if len(a.pageImages()) != 1 || a.pageGallery.leave != nil || a.pageGallery.undo != nil {
 		t.Errorf("shut: %d kept, leave %v, undo %v", len(a.pageImages()), a.pageGallery.leave, a.pageGallery.undo)
@@ -322,6 +323,7 @@ func TestPageGalleryHeightEases(t *testing.T) {
 		t.Fatalf("from %v to %v, %v tall: it jumped", g.easeFrom, g.easeTo, g.h)
 	}
 	a.motion = motionOff
+	a.pageGallery.moved() // the pane made again, as it is with motion off
 	tt.Frame()
 	if g.easeFrom != g.h {
 		t.Error("with motion off it eases")

@@ -205,7 +205,9 @@ func TestUnlikeRowsGlideIntoGap(t *testing.T) {
 				if math.Abs(float64(start.Y-end.Y)) > 1 {
 					t.Fatal("disabled motion still animated the move")
 				}
-			} else if math.Abs(float64(start.Y-before.Y)) > 1 || middle.Y >= start.Y || middle.Y <= end.Y+1 {
+			} else if start.Y >= before.Y || start.Y <= end.Y+1 || middle.Y >= start.Y || middle.Y <= end.Y+1 {
+				// In 1.0 the move is time-based: the first painted frame is
+				// already a little on its way, but not there yet.
 				t.Fatal("row snapped or did not progress through the move")
 			}
 		})

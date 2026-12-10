@@ -293,19 +293,12 @@ func (a *app) miniViewNow() {
 	// TODO(mygo 1.0): .Background(a.miniSurface()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	root := ui.Box().Key("mini").Style(s.Width(s.Fill), s.Height(s.Fill), s.Radius(miniRadius(layout, h)), s.TextColor(white), s.Background(a.miniSurface()), s.BorderWidth(1), s.BorderColor(white.Alpha(0.14)))
 	locked := a.settings.MiniLocked
-	if !locked {
-		root.DragWindow()
-	}
 	over := ui.NewSignal(false)
 	root.OnHover(over.Set)
-	root.OnPointer(func(ev ui.PointerEvent) {
-		if ev.Kind == ui.PointerPress && ev.Button == 1 {
-			// Its panel, from anywhere on it: a narrow strip has no room
-			// for the gear. Taken here, not with RightClicked, which makes
-			// the window's handle a button that a press no longer moves.
-			miniRightClick(a)
-		}
-	})
+	// Its panel opens from anywhere on it: a narrow strip has no room for
+	// the gear. A context menu with no items asks for it, the panel being a
+	// window of its own, and takes no press from the window's handle.
+	root.ContextMenu(func(*ui.Menu) { miniRightClick(a) })
 	root.OnScroll(func(ev ui.ScrollEvent) bool {
 		if a.scrollVolume(ev.DY) {
 			a.more.miniVolumeAt = c.Now()
@@ -314,6 +307,11 @@ func (a *app) miniViewNow() {
 		return false
 	})
 	root.Children(func() {
+		// The handle that moves the window, under all that shows on it: a
+		// press on it, or on what takes none over it, moves the window,
+		// unless it is locked, which it reads as the press comes.
+		ui.Box().Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0)).
+			HitTest(func(x, y float32, r ui.Rect) bool { return !a.settings.MiniLocked }).DragWindow()
 		switch layout {
 		case miniStrip:
 			a.miniStripView(tr, w, h, over.Peek())

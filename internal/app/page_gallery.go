@@ -167,6 +167,8 @@ func (a *app) choosePageImage(path string) {
 	}
 	a.pageImg = pageImageState{}
 	a.loadPageImage()
+	// The gallery shows the picture chosen: made again.
+	a.pageGallery.moved()
 	a.changed()
 }
 
@@ -243,6 +245,7 @@ func (a *app) pageImageRows(k *settingsKit) {
 		default:
 			a.growFromRect("page-gallery", o.at, 14)
 			g.open = true
+			g.moved()
 		}
 	}
 	k.rowOf(settingRow{label: "自定义背景", desc: "用自己的图片作为主界面的背景，铺在侧栏和页面后面；播放页仍用封面", opens: o}, func() {
@@ -317,7 +320,7 @@ func (a *app) pageGalleryPaneNow(from ui.Rect) {
 	}
 	full := ui.Rect{X: (ww - w) / 2, Y: max(24, (wh-h)/2), W: w}
 	ui.Overlay(func() {
-		spec := growSpec{key: "page-gallery", changed: a.pageGallery.moved, k: k, open: g.open, from: from, fromRadius: 14, full: full, guess: h, radius: 26, easeH: true}
+		spec := growSpec{key: "page-gallery", k: k, open: g.open, from: from, fromRadius: 14, full: full, guess: h, radius: 26, easeH: true}
 		shape, _ := a.growPane(spec, func(panel ui.Element) {
 			// Solid, not glass: it opens over the settings, a pane of their
 			// own, and a light glass over another let their rows read
@@ -329,7 +332,10 @@ func (a *app) pageGalleryPaneNow(from ui.Rect) {
 					// The picture last deleted can be put back for a while.
 					undo := ui.Box().Key("page-undo-room").Style(style.Margin(0, 4, 0, 0))
 					if u := g.undo; u != nil {
-						c.After(time.Until(u.at.Add(pageUndoFor)), a.settlePageUndo)
+						c.After(u.at.Add(pageUndoFor).Sub(c.Now()), func() {
+							a.settlePageUndo()
+							g.moved()
+						})
 						undo.Children(func() {
 							b := settingAction(ink, a.pal.accent, "撤销删除", nil, false, false)
 							b.OnClick(func() {
@@ -383,8 +389,12 @@ func (a *app) pageGalleryPaneNow(from ui.Rect) {
 				})
 			})
 		})
+		// The pane is as tall as its body, which growPane measures: a body
+		// cannot read the layout, so it is read there, and the pane is made
+		// again as the height comes.
 		close := func() {
 			g.open, g.shutAt = false, c.Now()
+			g.moved()
 			a.growShut("page-gallery")
 		}
 		shape.OnPressOutside(close)
@@ -503,9 +513,15 @@ func (a *app) pageCard(it pageImageItem, ink paneInk, shift func() (float32, flo
 		})
 		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 		card.OnClick(func() {
-			if !chosen && !leaving {
-				a.choosePageImage(it.Path)
+			// Read as it is clicked: the card was made before what is chosen
+			// last changed.
+			if a.settings.PageImage == it.Path {
+				return
 			}
+			if _, leaving := a.pageLeaving(it, ui.Current().Now()); leaving {
+				return
+			}
+			a.choosePageImage(it.Path)
 		})
 		weight := 500
 		if chosen {

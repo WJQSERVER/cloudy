@@ -72,6 +72,8 @@ func (a *app) deckRemove(pg deckPage) {
 	}
 	s.DeckOff = append(s.DeckOff, deckID(pg))
 	a.changed()
+	// What the calendar shows is made again: its pages, its bookmarks.
+	a.deck.moved()
 }
 
 // deckAdd puts pg back in the calendar, after the pages in it.
@@ -111,6 +113,8 @@ func (a *app) deckSetOrder(order []deckPage) {
 	}
 	a.settings.DeckOrder = ids
 	a.changed()
+	// What the calendar shows is made again: its pages, its bookmarks.
+	a.deck.moved()
 }
 
 // deckHas reports whether pg has what it shows.
@@ -500,6 +504,9 @@ func (a *app) deckTabs(pages []deckPage) {
 		})
 		// TODO(mygo 1.0): this handler changes d.editing.Get(), which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 		edit.OnClick(func() {
+			// Where it was, read now: the pane grows out of it, and the
+			// button is made anew as the pages are.
+			d.editFrom = edit.Bounds()
 			switch {
 			case d.editing.Get():
 				d.editing.Set(false)
@@ -509,7 +516,7 @@ func (a *app) deckTabs(pages []deckPage) {
 			// The pane is made again as it opens or closes.
 			d.moved()
 		})
-		a.deckEditPane(edit)
+		a.deckEditPane(d.editFrom)
 	})
 }
 
@@ -846,18 +853,20 @@ func (a *app) deckSettings(k *settingsKit) {
 // right side: the bookmarks stay in view beside it, in the order its rows
 // are dragged to. It floats, as the queue does, rather than open a drawer
 // under the calendar that left the page empty to its left.
-func (a *app) deckEditPane(from ui.Element) {
+// deckEditPane is the pane editing what the calendar holds, growing out of
+// where its button was.
+func (a *app) deckEditPane(from ui.Rect) {
 	// Made again as it opens or closes.
 	ui.DynamicOn(a.deck.editing.Get, func(editing bool) { a.deckEditPaneNow(from, editing) })
 }
 
-func (a *app) deckEditPaneNow(from ui.Element, editing bool) {
+func (a *app) deckEditPaneNow(from ui.Rect, editing bool) {
 	d := &a.deck
 	k := a.growK("deck-edit", editing, growOpen)
 	if !editing && k <= growGone {
 		return
 	}
-	r := from.Bounds()
+	r := from
 	if r.W <= 0 || r.H <= 0 {
 		return
 	}

@@ -1,6 +1,7 @@
 package app
 
 import (
+	"math"
 	"slices"
 	"time"
 
@@ -21,7 +22,16 @@ const (
 	// songLiftOut is how far the pane of a song lifted reaches out past its
 	// row, on each side, and songLiftUp over and under it.
 	songLiftOut, songLiftUp = 8, 1
+	// songDragEdge is how near the list's top or bottom the pointer scrolls
+	// it, and songDragSpeed how far it scrolls in a frame there.
+	songDragEdge  = 24
+	songDragSpeed = 12
 )
+
+// songDragValue is what a song's row drags: the app's own, so that the drag
+// follows where it is as the rows of the list make room, rather than the
+// list moving its rows itself.
+type songDragValue struct{}
 
 // songDrag is the song being dragged, or settling where it was let go.
 type songDrag struct {
@@ -37,11 +47,18 @@ type songDrag struct {
 	base        float32 // where the first song's row is, in the window, as it scrolls
 	left, width float32 // where the rows are
 
-	settling  bool
-	settleAt  time.Time
-	jumped    bool         // the card's way to where it settles began
-	settleOff *ui.Animated // how far it still is from its row, on its way there
-	watching  bool         // whether the list's drag is followed
+	settling   bool
+	settleAt   time.Time
+	jumped     bool    // the card's way to where it settles began
+	settleFrom float32 // how far from its row it was as it settled
+	dropped    bool    // let go over the list, where it goes
+	grabY      float32 // where the row was grabbed, from its top
+	pressed    int     // the song whose row was pressed, and where
+	pressedY   float32
+	pressedAt  bool
+	list       *ui.ListElement[int, any] // the list whose drag is followed
+	rows       map[int]ui.Element        // the rows built, by the song listed at each
+	loop       *ui.FrameLoop             // asks for the frames the card moves in
 }
 
 // moving reports whether the song is in the pointer's hand.
@@ -52,22 +69,10 @@ func (d *songDrag) moving() bool { return d.on && !d.settling }
 func (a *app) followSongDrag(pl *netease.Playlist, lowest float32) {
 	d := &a.songDrag
 	if d.on && (pl == nil || pl.ID != d.pid) {
-		d.on = false
+		d.reset()
 	}
 	if pl == nil {
 		return
-	}
-	if !d.watching && a.trackList != nil {
-		// The list drags its rows itself in 1.0 (ListElement.Reorder), drawing
-		// the row that follows the pointer and the line where it goes: the app
-		// keeps what goes on and where the rows are, for what else asks.
-		d.watching = true
-		a.trackList.OnDragging(func(on bool) {
-			d.on, d.pid = on, pl.ID
-			if first, _ := a.trackList.Visible(); first >= 0 {
-				d.base = float32(first) * songRowH
-			}
-		})
 	}
 	if !d.moving() {
 		return
@@ -79,16 +84,154 @@ func (a *app) followSongDrag(pl *netease.Playlist, lowest float32) {
 	d.slot = min(max(d.slot, 0), len(pl.Tracks)-1)
 }
 
-// settle lets the song go where it is.
-func (d *songDrag) settle() { d.settling, d.settleAt, d.jumped = true, time.Now(), false }
+// reset lets go of a drag.
+func (d *songDrag) reset() {
+	d.on, d.settling, d.dropped = false, false, false
+	d.jumped = false
+}
+
+// settle lets the song go where it is, its card gliding from where it is to
+// its row.
+func (d *songDrag) settle() {
+	if d.settling {
+		return
+	}
+	d.settling, d.settleAt, d.jumped = true, ui.Current().Now(), false
+}
+
+// settleTime is how long a settling card takes: the motion's own length.
+func settleTime() time.Duration {
+	if motionLand.Duration > 0 {
+		return motionLand.Duration
+	}
+	return motionLand.Spring.Duration
+}
+
+// dragBegan starts dragging the song listed at from, the row of which the
+// pointer grabbed y below its top, in pl.
+func (a *app) dragBegan(pl *netease.Playlist, from int, y float32) {
+	d := &a.songDrag
+	if from < 0 || from >= len(pl.Tracks) {
+		return
+	}
+	*d = songDrag{
+		on: true, pid: pl.ID, id: pl.Tracks[from].ID, from: from, slot: from,
+		n: d.n + 1, base: d.base, left: d.left, width: d.width,
+		grabY: y, list: d.list, rows: d.rows, loop: d.loop,
+	}
+	d.ids = []int64{d.id}
+	if a.batchActive(pl.ID) && a.batch.selected[d.id] {
+		d.ids = d.ids[:0]
+		for _, tr := range a.chosenOf(pl.Tracks) {
+			d.ids = append(d.ids, tr.ID)
+		}
+	}
+	if d.loop != nil {
+		d.loop.Start()
+	}
+	a.redraw()
+}
+
+// dragMoved follows the pointer dragging rows of pl to at: the song's row
+// and the place it would take among the songs.
+func (a *app) dragMoved(pl *netease.Playlist, at ui.Point) {
+	d := &a.songDrag
+	if d.on && d.pid != pl.ID {
+		d.reset()
+	}
+	base, ok := d.rowBase()
+	if !ok {
+		return
+	}
+	if !d.on {
+		from := d.pressed
+		if !d.pressedAt {
+			from = int(math.Floor(float64((at.Y - base) / songRowH)))
+		}
+		from = min(max(from, 0), len(pl.Tracks)-1)
+		y := at.Y - base - float32(from)*songRowH
+		if d.pressedAt {
+			y = d.pressedY - base - float32(from)*songRowH
+		}
+		d.pressedAt = false
+		a.dragBegan(pl, from, y)
+	} else if d.settling && !d.dropped {
+		// Back over the list before it settled: it goes on.
+		d.settling, d.jumped = false, false
+	}
+	if !d.moving() {
+		return
+	}
+	d.y = at.Y - d.grabY
+	slot := int(math.Round(float64((d.y - base) / songRowH)))
+	d.slot = min(max(slot, 0), len(pl.Tracks)-1)
+	// Near the list's top or bottom it scrolls, as the list's own reorder does.
+	if r := a.trackList.LayoutBounds(); r.H > 0 {
+		switch {
+		case at.Y < r.Y+songDragEdge:
+			a.trackList.ScrollBy(-songDragSpeed * min((r.Y+songDragEdge-at.Y)/songDragEdge, 1))
+		case at.Y > r.Y+r.H-songDragEdge:
+			a.trackList.ScrollBy(songDragSpeed * min((at.Y-(r.Y+r.H-songDragEdge))/songDragEdge, 1))
+		}
+	}
+}
+
+// dragOver notes that what pl drags came over the list, or left it, as it
+// is let go or given up.
+func (a *app) dragOver(pl *netease.Playlist, over bool) {
+	d := &a.songDrag
+	if over || !d.on || d.pid != pl.ID || d.dropped {
+		return
+	}
+	d.settle()
+}
+
+// noteRow notes where the rows are, from row, the song's listed at i, and
+// what the row drags, the app following the drag itself.
+func (d *songDrag) noteRow(row ui.Element, i int) {
+	row.DragFrom(func() any { return songDragValue{} })
+	row.OnPointer(func(ev ui.PointerEvent) {
+		if ev.Kind != ui.PointerPress || ev.Button != 0 {
+			return
+		}
+		d.pressed, d.pressedY, d.pressedAt = i, ev.Window.Y, true
+		// A press while the last card settles starts another drag.
+		if d.settling {
+			d.on, d.settling, d.dropped, d.jumped = false, false, false, false
+		}
+	})
+	if r := row.LayoutBounds(); r.H > 0 {
+		d.base, d.left, d.width = r.Y-float32(i)*songRowH, r.X, r.W
+	}
+	if d.rows == nil {
+		d.rows = map[int]ui.Element{}
+	}
+	d.rows[i] = row
+}
+
+// rowBase finds where the first song's row is now, as the list scrolls:
+// from any row built, which stands the songs apart by their height.
+func (d *songDrag) rowBase() (float32, bool) {
+	for i, row := range d.rows {
+		if !row.Valid() {
+			delete(d.rows, i)
+			continue
+		}
+		if r := row.LayoutBounds(); r.H > 0 {
+			d.base, d.left, d.width = r.Y-float32(i)*songRowH, r.X, r.W
+			return d.base, true
+		}
+	}
+	return d.base, d.rows != nil
+}
 
 // dropSongs moves the songs dragged to where the one grabbed would be.
 func (a *app) dropSongs(pl *netease.Playlist) {
-	a.listRev.Set(a.listRev.Get() + 1)
 	d := &a.songDrag
-	if !d.moving() || d.pid != pl.ID {
+	if !d.on || d.pid != pl.ID {
 		return
 	}
+	d.dropped = true
 	d.settle()
 	if d.slot == d.from && len(d.ids) == 1 {
 		return
@@ -106,6 +249,8 @@ func (a *app) dropSongs(pl *netease.Playlist) {
 		at++
 	}
 	a.moveSongs(pl.ID, d.ids, before)
+	// After the songs changed: the list is made again from them.
+	a.listRev.Set(a.listRev.Get() + 1)
 }
 
 // part is how many rows up or down the song listed at i moves to make room
@@ -126,38 +271,46 @@ func (d *songDrag) goesAlong(id int64) bool {
 	return d.moving() && id != d.id && slices.Contains(d.ids, id)
 }
 
-// noteRow notes where the rows are, from row, the song's listed at i.
-func (d *songDrag) noteRow(row ui.Element, i int) {
-	if d.on && i == d.from && !d.settling {
-		// Kept though it scrolled out of view.
-		return
-	}
-	if r := row.LayoutBounds(); r.H > 0 {
-		d.base, d.left, d.width = r.Y-float32(i)*songRowH, r.X, r.W
-	}
-}
-
 // songCard shows the song dragged over the list, with cells, the columns of
 // its row, the place in the list it is at, and how far it is lifted. The room
 // between top and bottom is where the list shows. It follows itself frame by
 // frame while it settles, a branch of what it shows now.
 func (a *app) songCard(pl *netease.Playlist, top, bottom float32, cells func(card ui.Element, tr *netease.Track, at int, lift float32)) {
 	d := &a.songDrag
-	if !d.on || pl == nil {
+	if pl == nil {
+		if d.on {
+			d.reset()
+			a.redraw()
+		}
 		return
 	}
-	at := slices.IndexFunc(pl.Tracks, func(tr netease.Track) bool { return tr.ID == d.id })
-	if at < 0 || d.settling && a.motion != motionFull {
-		d.on = false
-		a.redraw()
-		return
+	// The rows drag what the app follows itself (songDragValue): where the
+	// pointer is and where the rows are.
+	if d.list != a.trackList {
+		d.list = a.trackList
+		a.trackList.OnDragMove(func(_ songDragValue, at ui.Point) { a.dragMoved(pl, at) })
+		a.trackList.OnDragOver(func(_ songDragValue, over bool) { a.dragOver(pl, over) })
+		a.trackList.OnDrop(func(_ songDragValue, at ui.Point) {
+			if d.on {
+				a.dragMoved(pl, at)
+				a.dropSongs(pl)
+			}
+		})
 	}
 	p := a.pal
-	tr := &pl.Tracks[at]
 	over := ui.Box().Key("song-drag").Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0)).IgnoreInput(true).AccessHidden(true)
 	frame := ui.NewSignal(0)
 	over.Children(func() {
 		ui.DynamicOn(frame.Get, func(_ int) {
+			if !d.on {
+				return
+			}
+			at := slices.IndexFunc(pl.Tracks, func(tr netease.Track) bool { return tr.ID == d.id })
+			if at < 0 {
+				d.on = false
+				return
+			}
+			tr := &pl.Tracks[at]
 			o := over.Bounds()
 			card := ui.Box().Key(d.n).Style(s.Position(s.Absolute), s.Height(songRowH), s.Width(d.width), s.Left(d.left-o.X))
 			// Where it is: in the hand, or on its way to its row, wherever the
@@ -166,11 +319,12 @@ func (a *app) songCard(pl *netease.Playlist, top, bottom float32, cells func(car
 			shown := d.slot
 			if d.settling {
 				home := d.base + float32(at)*songRowH
-				if d.settleOff == nil {
-					d.settleOff = ui.NewAnimated(d.y-home, motionLand)
-					d.settleOff.Set(0)
+				if !d.jumped {
+					d.jumped = true
+					d.settleFrom = d.y - home
 				}
-				off := d.settleOff.Get()
+				k := clamp01(float32(ui.Current().Now().Sub(d.settleAt)) / float32(settleTime()))
+				off := d.settleFrom * (1 - easeOutCubic(k))
 				y, away = home+off, abs32(off)
 			}
 			// Settling, the pane stays until the song is nearly home, so that the
@@ -180,8 +334,7 @@ func (a *app) songCard(pl *netease.Playlist, top, bottom float32, cells func(car
 				lift = clamp01(away / 6)
 			}
 			if d.settling && lift < 0.01 && away < 0.5 {
-				d.on, d.settleOff = false, nil
-				a.redraw()
+				d.on = false
 				return
 			}
 			y = min(max(y, top-songRowH), bottom)
@@ -212,7 +365,7 @@ func (a *app) songCard(pl *netease.Playlist, top, bottom float32, cells func(car
 			})
 		})
 	})
-	ui.OnFrame(func(ui.Frame) bool {
+	d.loop = ui.OnFrame(func(ui.Frame) bool {
 		frame.Update(func(n int) int { return n + 1 })
 		return d.on
 	})

@@ -191,30 +191,48 @@ func boxBlurRect(px, tmp [][3]float64, w, h, r int) {
 // shape, at the share the listener chose, and over the top and the foot a
 // little more of the window's color, where the bars are.
 func (a *app) imagePageBackdrop(page ui.Element) {
-	g, bg := &a.pageImg, a.pal.bg
-	show := a.settings.pageImageShowOf()
-	if a.settings.PageImage == "" {
-		// None chosen: the one there was goes out.
-		g, show = &a.pageImgOut, 0
+	bg := a.pal.bg
+	// The picture now, and how much of it shows: none chosen, the one there
+	// was goes out.
+	picture := func() (*pageImageState, float32) {
+		g, show := &a.pageImg, a.settings.pageImageShowOf()
+		if a.settings.PageImage == "" {
+			g, show = &a.pageImgOut, 0
+		}
+		return g, show
 	}
-	// It comes in as it loads, and goes out as another comes.
-	showAnim := ui.NewAnimated(0, ui.Animation{Duration: backdropFade})
+	_, show := picture()
+	// It comes in as it loads, and goes out as another comes: how much
+	// shows moves, and what paints reads it as it moves. A view runs once,
+	// so the value is kept here, and follows the settings as they change.
+	showAnim := ui.NewAnimated(show, ui.Animation{Duration: backdropFade})
 	if a.motion == motionOff {
 		showAnim.Jump(show)
-	} else {
-		showAnim.Set(show)
 	}
-	if g == &a.pageImgOut && (showAnim.Peek() < 0.005 || a.motion == motionOff) {
-		a.pageImgOut = pageImageState{}
-	}
-	bmp, w, h := g.bmp, float32(g.w), float32(g.h)
-	// The picture fades in, and the drawing reads the value as it moves.
 	ui.Effect(func() {
-		showAnim.Get()
+		if a.settingsRev != nil {
+			a.settingsRev.Get()
+		}
+		_, to := picture()
+		if a.motion == motionOff {
+			showAnim.Jump(to)
+		} else {
+			showAnim.Set(to)
+		}
 		page.Repaint()
+	})
+	ui.Effect(func() {
+		v := showAnim.Get()
+		page.Repaint()
+		// Gone, the picture there was is let go.
+		if v < 0.005 && a.settings.PageImage == "" && a.pageImgOut.bmp != nil {
+			a.pageImgOut = pageImageState{}
+		}
 	})
 	page.Draw(func(p *ui.Painter, r ui.Rect) {
 		p.Fill(r, bg, 0)
+		g, _ := picture()
+		bmp, w, h := g.bmp, float32(g.w), float32(g.h)
 		if bmp == nil || w <= 0 || h <= 0 {
 			return
 		}
@@ -226,5 +244,8 @@ func (a *app) imagePageBackdrop(page ui.Element) {
 		p.FillGradient(ui.Rect{X: r.X, Y: r.Y, W: r.W, H: min(120, r.H/3)}, ui.LinearGradient{Angle: 180, From: bg.Alpha(0.35), To: bg.Alpha(0)}, 0)
 		foot := min(140, r.H/3)
 		p.FillGradient(ui.Rect{X: r.X, Y: r.Y + r.H - foot, W: r.W, H: foot}, ui.LinearGradient{Angle: 180, From: bg.Alpha(0), To: bg.Alpha(0.4)}, 0)
+		if show != showAnim.Target() {
+			p.AnimationFrame()
+		}
 	})
 }

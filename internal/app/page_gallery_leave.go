@@ -136,9 +136,20 @@ func (a *app) startPageDelete(it pageImageItem, dotW float32, now time.Time) {
 		a.choosePageImage("")
 		l.wasChosen = true
 	}
+	if isKeptPageImage(it.Path) {
+		// Read as it starts to go, so the copy is there to write back:
+		// its file is deleted once read, as on Windows an open file
+		// cannot be.
+		l.read = make(chan []byte, 1)
+		go func() {
+			b, _ := os.ReadFile(it.Path)
+			l.read <- b
+		}()
+	}
 	if a.motion == motionOff {
 		// Nothing moves: it goes at once.
-		a.pageDeleteNow(it, l.wasChosen, now)
+		g.leave = nil
+		a.pageDeleteNow(it, l.wasChosen, now, l.read)
 		return
 	}
 	a.redraw()
@@ -147,24 +158,28 @@ func (a *app) startPageDelete(it pageImageItem, dotW float32, now time.Time) {
 }
 
 // pageDeleteNow takes the picture out of the list, its copy kept for the
-// undo, which writes it back.
-func (a *app) pageDeleteNow(it pageImageItem, wasChosen bool, now time.Time) {
+// undo, which writes it back. data is the copy, read as it started to go.
+func (a *app) pageDeleteNow(it pageImageItem, wasChosen bool, now time.Time, read chan []byte) {
 	g := &a.pageGallery
 	index := slices.IndexFunc(a.pageImages(), func(x pageImageItem) bool { return x.Path == it.Path })
-	a.settlePageUndo()
-	u := &pageUndo{item: it, index: index, chosen: wasChosen, at: now}
-	g.moved()
-	g.undo = u
+	var data []byte
+	if read != nil {
+		data = <-read
+	}
 	if index >= 0 {
 		a.settings.PageImages = slices.DeleteFunc(slices.Clone(a.pageImages()), func(x pageImageItem) bool { return x.Path == it.Path })
+	}
+	a.settlePageUndo()
+	u := &pageUndo{item: it, index: index, chosen: wasChosen, data: data, at: now}
+	g.undo = u
+	// The list has changed, and the undo is offered: the gallery is made
+	// again.
+	g.moved()
+	if index >= 0 {
 		a.changed()
 	}
-	if isKeptPageImage(it.Path) {
-		go func() {
-			b, _ := os.ReadFile(it.Path)
-			u.data = b
-			os.Remove(it.Path)
-		}()
+	if isKeptPageImage(it.Path) && data != nil {
+		os.Remove(it.Path)
 	}
 }
 
@@ -193,7 +208,7 @@ func (a *app) settlePageLeave(now time.Time, atOnce bool) {
 	if l.back {
 		return
 	}
-	a.pageDeleteNow(l.item, l.wasChosen, now)
+	a.pageDeleteNow(l.item, l.wasChosen, now, l.read)
 }
 
 // settlePageUndo stops offering to put back the picture last deleted.
@@ -233,6 +248,10 @@ func (a *app) undoPageDelete(now time.Time) {
 		a.changed()
 	}
 	g.leave = &pageLeave{item: u.item, at: now, back: true, dotW: 24}
+	// The gallery is made again: the picture is back in it, coming in.
+	g.moved()
+	// Its motion ends by itself: looked at as frames come, to settle it.
+	a.pageLeaveTick()
 	a.redraw()
 }
 

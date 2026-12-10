@@ -247,6 +247,10 @@ func TestDragMakesRoom(t *testing.T) {
 // Moves go one at a time, the next once the one before is kept.
 func TestMovesGoOneByOne(t *testing.T) {
 	a, calls, answers := orderTestApp(t)
+	// A tester's window loop: an answer posted from the moves' goroutines
+	// runs at the next frame, not inline, as it did without a window.
+	tt := ui.NewTester(a.view, 1200, 900)
+	tt.Frame()
 	a.moveSongs(10, []int64{5}, netease.AtTop)
 	a.moveSongs(10, []int64{1}, netease.AtEnd)
 	wantCall(t, calls, []int64{5}, netease.AtTop)
