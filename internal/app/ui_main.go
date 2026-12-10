@@ -263,23 +263,31 @@ func (a *app) viewNow() {
 // Only the image and a tint are painted; no full-window refraction runs.
 func (a *app) glassPageBackdrop(page ui.Element) {
 	g := &a.pageGlass
-	url := ""
-	if tr := a.pl.Current(); tr != nil {
-		url = tr.Album.PicURL
-	}
-	// The cover of the next song shows once it is ready, faded over the
-	// one before, which stays till then: a cover on its way has neither
-	// colors nor a backdrop, and would show the plain page between them.
-	switch {
-	case url == "":
-		g.to(nil)
-	default:
-		if cover := a.art.get(netease.Sized(url, 600), true); cover != nil && cover.failed {
-			g.to(nil)
-		} else if cover != nil && cover.backdrop != nil {
-			g.to(cover)
+	// Followed as the song and its cover arrive: the view runs once, so
+	// this runs again from an effect reading them.
+	ui.Effect(func() {
+		url := ""
+		if tr := a.pl.Current(); tr != nil {
+			url = tr.Album.PicURL
 		}
-	}
+		if a.trackRev != nil {
+			a.trackRev.Get()
+		}
+		a.art.at().Get()
+		// The cover of the next song shows once it is ready, faded over the
+		// one before, which stays till then: a cover on its way has neither
+		// colors nor a backdrop, and would show the plain page between them.
+		switch {
+		case url == "":
+			g.to(nil)
+		default:
+			if cover := a.art.get(netease.Sized(url, 600), true); cover != nil && cover.failed {
+				g.to(nil)
+			} else if cover != nil && cover.backdrop != nil {
+				g.to(cover)
+			}
+		}
+	})
 	tint := a.pal.bg
 	if g.shown != nil {
 		tint = g.shown.tint
@@ -292,7 +300,7 @@ func (a *app) glassPageBackdrop(page ui.Element) {
 	}
 	tintAnim := ui.NewAnimatedColor(tint, ui.Animation{Duration: backdropFade})
 	at, still := g.at, a.motion == motionOff
-	if still || time.Since(at) >= backdropFade {
+	if still || ui.Current().Now().Sub(at) >= backdropFade {
 		g.before = nil
 	}
 	shown, before := backdrop(g.shown), backdrop(g.before)
@@ -368,7 +376,7 @@ func (g *pageGlass) to(art *artwork) {
 	if art == g.shown {
 		return
 	}
-	g.before, g.shown, g.at = g.shown, art, time.Now()
+	g.before, g.shown, g.at = g.shown, art, ui.Current().Now()
 }
 
 // searchFocus is set by the search shortcut when the field is not made,
