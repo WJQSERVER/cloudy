@@ -191,10 +191,15 @@ func TestPrivateOutgoingMultipleAndClose(t *testing.T) {
 	a, backend := privateTestApp(t)
 	a.openPrivateMessages(nil)
 	a.selectPrivateChat(a.dm.contacts[0].User)
+	// A window, so what a goroutine posts lands on its next frame rather
+	// than running at once on the goroutine.
+	tt := ui.NewTester(a.view, 1180, 780)
+	tt.Frame()
 	chat := a.dm.chats[90002]
 	send := func(text string) *privateOutgoing {
 		chat.draft = text
 		a.sendPrivateMessage(time.UnixMilli(1000 + int64(chat.nextOutgoing)))
+		tt.Frame()
 		// The row sent, taken before its answer: a post may run at once
 		// here, with no window, and clear it.
 		out := chat.activeOutgoing
