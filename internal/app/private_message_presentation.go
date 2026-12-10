@@ -42,25 +42,17 @@ func (p *privatePresentation) admit(k float32, open bool, mode int, changed ...f
 		return
 	}
 	now := c.Now()
-	if !p.contents && k == 1 {
-		if p.completeAt.IsZero() {
-			p.completeAt = now
-		}
-		if now.After(p.completeAt) {
-			p.contents, p.contactsAt = true, now
-			came()
-		} else {
-			// The panel has finished growing: the content shows a moment
-			// later, once the glass is in.
-			c.After(time.Millisecond, func() { p.admit(k, open, mode) })
-		}
+	if !p.contents && k >= 0.99 {
+		// The panel has all but finished growing: its content shows.
+		p.contents, p.contactsAt = true, now
+		came()
 	}
 	if p.contents && !p.chat {
 		if now.Sub(p.contactsAt) >= rowStep {
 			p.chat = true
 			came()
 		} else {
-			c.After(rowStep-now.Sub(p.contactsAt), func() { p.admit(k, open, mode) })
+			c.After(rowStep-now.Sub(p.contactsAt), func() { p.admit(k, open, mode, changed...) })
 		}
 	}
 }
