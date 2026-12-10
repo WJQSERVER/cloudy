@@ -1396,15 +1396,18 @@ func (a *app) timedLines(scroll ui.Element, lines []lyrics.Line, pos time.Durati
 		if lb.H <= 0 || box.H <= 0 {
 			return // not laid out yet: the effect runs again as it is
 		}
-		target := lb.Y - box.Y + a.lyricScroll.Y() - box.H*0.3
+		// Where the line is, in the window: the scroll already moves it, so
+		// its offset is not added again.
+		target := lb.Y - box.Y - box.H*0.3
 		if fy > 0 {
-			target = lb.Y + lb.H/2 - box.Y + a.lyricScroll.Y() - fy
+			target = lb.Y + lb.H/2 - box.Y - fy
 		}
 		if max := a.lyricScroll.MaxY(); max <= 0 && target > 0 {
 			// Not scrolled as far as it can be: the effect runs again then.
 			return
 		}
 		a.lyricAt = cur
+		println("SEEK", target, a.lyricScroll.Y(), a.lyricScroll.MaxY(), fy, lb.Y, box.Y)
 		a.lyricGlide.to(a.lyricScroll, min(max(0, target), a.lyricScroll.MaxY()), st.bounce)
 		if a.npK < 0.5 {
 			// Opening: they are there, rather than scrolling as the view grows.
