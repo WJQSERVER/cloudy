@@ -35,24 +35,36 @@ func (a *app) privateAvatar(user netease.MessageUser, size float32, empty s.Colo
 		}
 		return empty
 	}))
-	ui.Show(shows, func() {
-		// The chat header shares the 38px contact row's artwork.
-		art := a.art.get(netease.Sized(user.AvatarURL, max(114, int(size*3))), false)
-		bmp := bitmap(art)
-		held := a.heldArt[key]
-		if bmp != nil {
-			held = art
-		} else {
-			bmp = bitmap(held)
-		}
-		if held == nil {
-			delete(a.heldArt, key)
-		} else {
-			a.heldArt[key] = held
-		}
-		if !artIn(bmp) {
-			box.Style(s.Background(empty))
-		}
-		box.Children(func() { artImage(bmp, size/2) })
+	// Made again as pictures arrive.
+	ui.DynamicOn(func() privateAvatarKey2 {
+		return privateAvatarKey2{shows(), a.art.at().Get()}
+	}, func(privateAvatarKey2) {
+		ui.Show(shows, func() {
+			// The chat header shares the 38px contact row's artwork.
+			art := a.art.get(netease.Sized(user.AvatarURL, max(114, int(size*3))), false)
+			bmp := bitmap(art)
+			held := a.heldArt[key]
+			if bmp != nil {
+				held = art
+			} else {
+				bmp = bitmap(held)
+			}
+			if held == nil {
+				delete(a.heldArt, key)
+			} else {
+				a.heldArt[key] = held
+			}
+			if !artIn(bmp) {
+				box.Style(s.Background(empty))
+			}
+			box.Children(func() { artImage(bmp, size/2) })
+		})
 	})
+}
+
+// privateAvatarKey2 is what the avatar is made of: whether it shows, and
+// the pictures arrived.
+type privateAvatarKey2 struct {
+	shown bool
+	art   int
 }

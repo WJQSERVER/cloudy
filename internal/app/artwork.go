@@ -45,7 +45,8 @@ type artwork struct {
 // their data, which takes a fraction of the pixels. Its methods run on
 // the main thread; post runs a function there.
 type artCache struct {
-	art map[string]*artwork
+	pageData // the revision its views follow, as pictures arrive
+	art      map[string]*artwork
 	// gone are the covers dropped, for as long as something else holds
 	// them: Now Playing keeps the cover it shows, which comes back as it
 	// was rather than loading again.
@@ -78,6 +79,7 @@ func newArtCache(post func(func())) *artCache {
 // covers take more than the limit, down to three quarters of it, so that
 // it sorts them seldom. Those showing were asked for last, and stay.
 func (c *artCache) add(key string, a *artwork) {
+	defer c.moved()
 	// The covers let go of are swept now and then, not only once the cache
 	// is over its limit: browsing for hours leaves thousands of them.
 	if c.adds++; c.adds%32 == 0 {

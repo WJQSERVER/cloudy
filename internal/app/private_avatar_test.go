@@ -492,6 +492,9 @@ func TestPrivateAvatarsKeepDisplayedImageUntilReplacementLoads(t *testing.T) {
 				}
 			}
 			tt.Frame()
+			// The replacement fades in over the old one.
+			tt.Advance(artFade.Duration)
+			tt.Frame()
 			check(true)
 		})
 	}
@@ -508,11 +511,12 @@ func TestPrivateAvatarKeepsImageOnlyForSameIdentity(t *testing.T) {
 			draw.Draw(old, old.Bounds(), &image.Uniform{C: green}, image.Point{}, draw.Src)
 			a.art.add(user.AvatarURL, &artwork{bmp: ui.NewBitmap(old), used: time.Now()})
 			a.art.add("waiting-avatar", &artwork{failed: true, retryAt: time.Now().Add(time.Hour)})
-			tt := ui.NewTester(func() {
+			view := func() {
 				ui.Row().Children(func() {
 					a.privateAvatar(user, 40, a.inkOn(false).hover, func() bool { return true })
 				})
-			}, 100, 100)
+			}
+			tt := ui.NewTester(view, 100, 100)
 			if got := tt.Image().RGBAAt(20, 20); got != green {
 				t.Fatalf("first avatar pixel = %v, want %v", got, green)
 			}
@@ -522,7 +526,8 @@ func TestPrivateAvatarKeepsImageOnlyForSameIdentity(t *testing.T) {
 			} else {
 				user.UserID++
 			}
-			tt.Frame()
+			// A view run once: another is made for the new identity.
+			tt = ui.NewTester(view, 100, 100)
 			if got := tt.Image().RGBAAt(20, 20); got == green {
 				t.Fatal("a different user or account inherited the old avatar")
 			}
