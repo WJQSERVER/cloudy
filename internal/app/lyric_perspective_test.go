@@ -152,7 +152,8 @@ func TestLyricToolsWheelValues(t *testing.T) {
 		if during.LyricScale != before.LyricScale || during.LyricShift[id] != before.LyricShift[id] {
 			t.Fatal("the wheel saved settings before it rested")
 		}
-		a.lyricWheelAt = time.Now().Add(-lyricWheelRest)
+		// The wheel rests, and what it set is kept.
+		tt.Advance(lyricWheelRest + 50*time.Millisecond)
 		tt.Frame()
 	}
 	click("歌词字号增大")

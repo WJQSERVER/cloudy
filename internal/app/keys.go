@@ -226,7 +226,6 @@ func (a *app) lyricScale() float32 {
 // the tabs' until the pointer is on them, and a value set brighter than one
 // left as it was. set says which of them the lyrics showing have use for.
 func (a *app) lyricTools(id int64, at ui.Rect, set lyricToolSet) {
-	c := ui.Current()
 	s := &a.settings
 	shift := s.LyricShift[id]
 	move := func(by int) {
@@ -243,19 +242,6 @@ func (a *app) lyricTools(id int64, at ui.Rect, set lyricToolSet) {
 		s.LyricScale = math.Max(0.7, math.Min(float64(a.lyricScale())+by, 1.6))
 	}
 	scale := int(math.Round(float64(a.lyricScale()) * 100))
-	// What the wheel set is kept once it rests, not at each notch.
-	if !a.lyricWheelAt.IsZero() {
-		if left := lyricWheelRest - time.Since(a.lyricWheelAt); left > 0 {
-			// The wheel rested: what it set is kept.
-			c.After(left+20*time.Millisecond, func() {
-				a.lyricWheelAt, a.lyricWheel = time.Time{}, 0
-				a.settings.save()
-			})
-		} else {
-			a.lyricWheelAt, a.lyricWheel = time.Time{}, 0
-			a.settings.save()
-		}
-	}
 	// Hidden till the pointer comes over them: most of the time no one
 	// needs them, and they are in the way of the cover's calm.
 	// TODO(mygo 1.0): .Left(at.X) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
@@ -345,7 +331,15 @@ func (a *app) lyricWheelOn(b ui.Element, hint string, step func(int)) {
 			a.lyricWheel -= float32(n)
 			step(n)
 		}
-		a.lyricWheelAt = time.Now()
+		// What the wheel set is kept once it rests, not at each notch: a
+		// timer of its own, the last notch's replacing the one before.
+		if a.lyricWheelCancel != nil {
+			a.lyricWheelCancel()
+		}
+		a.lyricWheelCancel = ui.Current().After(lyricWheelRest, func() {
+			a.lyricWheelCancel, a.lyricWheel = nil, 0
+			a.settings.save()
+		})
 		a.redraw()
 		return true
 	})

@@ -247,15 +247,15 @@ type app struct {
 	npDrawer   float32 // how far out the drawer is, eased, 0 to 1
 	// an is the analysis pane's state (ui_analysis.go), anScrub its
 	// progress bar's.
-	an           anView
-	anScrub      scrubState
-	npPaneTop    float32 // how far the cover beside the pane starts below its top
-	lyricScroll  *ui.ScrollState
-	lyricGlide   lyricGlide
-	lyricWheel   float32   // the wheel over a lyric value, short of a step
-	lyricWheelAt time.Time // when it last turned, its value not kept yet
-	lyricAt      int
-	lyricTrack   int64
+	an               anView
+	anScrub          scrubState
+	npPaneTop        float32 // how far the cover beside the pane starts below its top
+	lyricScroll      *ui.ScrollState
+	lyricGlide       lyricGlide
+	lyricWheel       float32 // the wheel over a lyric value, short of a step
+	lyricWheelCancel func()  // the rest timer of the wheel, not yet kept
+	lyricAt          int
+	lyricTrack       int64
 	// lyricClock follows where the music is as the line sung is lit, and
 	// sweepLaid are the lines lit so laid out to be, the latest first:
 	// Now Playing's and the desktop lyrics' (lyric_sweep.go); deskClock
