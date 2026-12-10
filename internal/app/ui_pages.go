@@ -773,6 +773,9 @@ func (a *app) trackRowsGrouped(tracks []netease.Track, groups []albumGroup, cove
 			a.albumGridLine(i-1, cols, groups, tracks)
 		})
 	}).Style(style.Grow(1), style.Padding(top+pageGap, pagePad-12, listBottom+32, pagePad-12))
+	if a.listMade != nil {
+		a.listMade.Set(a.listMade.Get() + 1)
+	}
 	a.trackList.ScrollbarInsets(style.Pad(top, 0, listBottom, 0))
 	if own != nil {
 		a.trackList.Reorder(func([]int, int) { a.dropSongs(own) })

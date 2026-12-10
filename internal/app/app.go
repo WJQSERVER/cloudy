@@ -186,6 +186,7 @@ type app struct {
 	settingsRev *ui.Signal[int]             // counts settings changes, which their page follows
 	listRev     *ui.Signal[int]             // counts changes of the song rows, which the list follows
 	queueRev    *ui.Signal[int]             // counts changes of the queue, which its rows follow
+	listMade    *ui.Signal[int]             // counts the song list made, which what floats over it follows
 	flightRev   *ui.Signal[int]             // counts cover flights, which their view follows
 	landed      *ui.Signal[bool]            // a flying cover has found where it lands, which hides it there
 	trackRev    *ui.Signal[int]             // counts a new song, which what shows it follows
@@ -584,6 +585,7 @@ func Run() error {
 		modeUI:          ui.NewSignal(player.ModeOrder),
 		settingsRev:     ui.NewSignal(0),
 		listRev:         ui.NewSignal(0),
+		listMade:        ui.NewSignal(0),
 		queueRev:        ui.NewSignal(0),
 		queueAdding:     ui.NewSignal(false),
 		settingsView:    settingsView{open: ui.NewSignal(false), confirmGlass: ui.NewSignal(false)},

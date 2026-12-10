@@ -31,6 +31,7 @@ func newTestApp() *app {
 		modeUI:          ui.NewSignal(player.ModeOrder),
 		settingsRev:     ui.NewSignal(0),
 		listRev:         ui.NewSignal(0),
+		listMade:        ui.NewSignal(0),
 		queueRev:        ui.NewSignal(0),
 		queueAdding:     ui.NewSignal(false),
 		trackRev:        ui.NewSignal(0),

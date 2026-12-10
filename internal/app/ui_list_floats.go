@@ -21,7 +21,7 @@ func (a *app) listFloats(bottom float32, grid bool) {
 	// where that fell short of it (album titles are taller), the list
 	// steps the rest once it stops.
 	ui.Watch(a.listScroll.Scrolling, func(scrolling, _ bool) {
-		if scrolling || a.listLocate <= 0 {
+		if scrolling || a.listLocate <= 0 || a.trackList == nil {
 			return
 		}
 		first, last := a.trackList.Visible()
@@ -35,6 +35,13 @@ func (a *app) listFloats(bottom float32, grid bool) {
 		a.listScroll.Y()
 		if a.trackRev != nil {
 			a.trackRev.Get()
+		}
+		if a.listMade != nil {
+			// The list, made after the page is: its rows are known then.
+			a.listMade.Get()
+		}
+		if a.trackList == nil {
+			return
 		}
 		first, last := a.trackList.Visible()
 		if last < first {

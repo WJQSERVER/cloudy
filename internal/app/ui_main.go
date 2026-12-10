@@ -709,9 +709,13 @@ const topBarHeight = 40
 // once it has moved up, content is under the bar at the top.
 func (a *app) startMark() {
 	b := ui.Box().Key("start-mark").Style(s.Height(0))
+	// Its own size too: the effect first runs before the frame has laid it
+	// out, and runs again once it has.
+	sz := b.Size()
 	ui.Effect(func() {
 		// Follow the page's scroll: the mark's place is the frame's, read
 		// after it lays out.
+		_ = sz.Get()
 		if a.pageScroll != nil {
 			a.pageScroll.Y()
 		}
@@ -730,7 +734,9 @@ func (a *app) startMark() {
 func (a *app) endMark() {
 	c := ui.Current()
 	b := ui.Box().Key("end-mark").Style(s.Height(0))
+	sz := b.Size()
 	ui.Effect(func() {
+		_ = sz.Get()
 		if a.pageScroll != nil {
 			a.pageScroll.Y()
 		}
