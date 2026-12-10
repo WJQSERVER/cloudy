@@ -224,27 +224,22 @@ func (a *app) viewNow() {
 	a.paneToasts()
 	// A retained Handle may stay focused after its input is omitted. Check
 	// this build, after the page and foreground panels have bound their inputs.
-	editing := false
-	fields := []ui.Element{a.searchBox, a.filterBox, a.dl.box, a.mineView.box, a.settingsView.searchBox, a.dm.searchBox, a.comments.draft.box, a.more.social.cs.draft.box, a.wallState.find.box}
-	if a.dm.composer != nil {
-		fields = append(fields, a.dm.composer.Element)
-	}
-	for _, field := range fields {
-		if field.Valid() && field.Focused() {
-			editing = true
+	// Space plays and pauses wherever the focus is, as in Music, unless
+	// something there takes typing - checked as it is pressed, for the focus
+	// changes without the view running again. On the container around
+	// everything, it comes before a button the pointer focused, which would
+	// take Space as a click; on the window, it would come after.
+	playSpace := func() {
+		if ui.Current().FocusTakesText() || a.keys.setup.recording.Peek() != "" {
+			return
 		}
+		a.pl.TogglePlay()
 	}
-	if !editing && a.keys.setup.recording.Peek() == "" {
-		// Space plays and pauses wherever the focus is, as in Music. On
-		// the container around everything, it comes before a button the
-		// pointer focused, which would take Space as a click; on the
-		// window, it would come after.
-		root.OnShortcut(0, ui.KeySpace, a.pl.TogglePlay)
-		// And where nothing has the focus, as once Now Playing covers the
-		// button that had it.
-		ui.Shortcut(0, ui.KeySpace, a.pl.TogglePlay)
-		a.seekKeys()
-	}
+	root.OnShortcut(0, ui.KeySpace, playSpace)
+	// And where nothing has the focus, as once Now Playing covers the
+	// button that had it.
+	ui.Shortcut(0, ui.KeySpace, playSpace)
+	a.seekKeys()
 	// As it is set: the view runs once, so it cannot read it later.
 	ui.Watch(a.toast.Get, func(t, _ string) {
 		if t == "" {
@@ -394,7 +389,13 @@ func (a *app) shortcuts() {
 			a.openWallFind()
 			return
 		}
+		was := a.nowPlaying.Get()
 		a.nowPlaying.Set(false)
+		if !was {
+			// Nothing to remake: the field takes the focus now.
+			a.searchBox.Focus()
+			return
+		}
 		// The field is not made while Now Playing covers the page: it takes
 		// the focus as the view is made again, without it.
 		searchFocus = true
