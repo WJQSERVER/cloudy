@@ -264,8 +264,10 @@ func (a *app) nowPlayingView() {
 		// paint over those in the flow.
 		body := ui.Column().Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0)).Children(func() { a.nowPlayingBody(tr, art, accent, w, h, controls, calm) })
 		body.Style(ui.LiveOpacity(func() float32 { return easeRange(clamp01(a.npAnim.Get()), npTextStart, 0.95) }))
-		a.commentDrawer(tr, w)
+		// The calm cover takes the pointer to wake on it: under the drawer,
+		// whose rows are clicked through it.
 		a.npCalmCover()
+		a.commentDrawer(tr, w)
 	})
 }
 
