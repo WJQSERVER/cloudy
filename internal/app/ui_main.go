@@ -723,10 +723,16 @@ func (a *app) startMark() {
 	sz := b.Size()
 	ui.Effect(func() {
 		// Follow the page's scroll: the mark's place is the frame's, read
-		// after it lays out.
+		// after it lays out. A list scrolls itself, not the page.
 		_ = sz.Get()
 		if a.pageScroll != nil {
 			a.pageScroll.Y()
+		}
+		if a.listScroll != nil {
+			a.listScroll.Y()
+		}
+		if a.listMade != nil {
+			a.listMade.Get()
 		}
 		r := b.Bounds()
 		if r.W <= 0 {
@@ -748,6 +754,12 @@ func (a *app) endMark() {
 		_ = sz.Get()
 		if a.pageScroll != nil {
 			a.pageScroll.Y()
+		}
+		if a.listScroll != nil {
+			a.listScroll.Y()
+		}
+		if a.listMade != nil {
+			a.listMade.Get()
 		}
 		r := b.Bounds()
 		if r.W <= 0 {
@@ -827,24 +839,29 @@ func (a *app) pageTop(foreground float32) {
 			a.openSettings()
 		})
 	})
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-	if len(a.history) > 0 || len(a.forward) > 0 {
-		ui.Row().Style(s.Position(s.Absolute), s.Top(0), s.Left(20), s.Height(topBar()), s.Align(s.Center), s.Opacity(foreground)).Children(func() {
-			back := iconButton(iconBack, 18, a.pal.muted, "返回").Disabled(len(a.history) == 0)
-			if len(a.history) == 0 {
-				back.Style(ui.LiveOpacity(0.35))
-			}
-			back.OnClick(func() {
-				a.back()
-			})
-			if len(a.forward) > 0 {
-				iconButton(iconForward, 18, a.pal.muted, "前进").OnClick(func() {
-					a.goForward()
+	// The back button, and the playlist over the page once its header has
+	// scrolled away, are made again as the route changes: what is behind
+	// them is, and Now Playing covering the page keeps them as they were.
+	ui.DynamicOn(a.route.Get, func(route) {
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+		if len(a.history) > 0 || len(a.forward) > 0 {
+			ui.Row().Style(s.Position(s.Absolute), s.Top(0), s.Left(20), s.Height(topBar()), s.Align(s.Center), s.Opacity(foreground)).Children(func() {
+				back := iconButton(iconBack, 18, a.pal.muted, "返回").Disabled(len(a.history) == 0)
+				if len(a.history) == 0 {
+					back.Style(ui.LiveOpacity(0.35))
+				}
+				back.OnClick(func() {
+					a.back()
 				})
-			}
-			a.playlistTop()
-		})
-	}
+				if len(a.forward) > 0 {
+					iconButton(iconForward, 18, a.pal.muted, "前进").OnClick(func() {
+						a.goForward()
+					})
+				}
+				a.playlistTop()
+			})
+		}
+	})
 }
 
 func (a *app) content(foreground func() float32) {
@@ -909,6 +926,15 @@ func (a *app) content(foreground func() float32) {
 			a.weekPage()
 		case pageHistoryDaily:
 			a.historyPage()
+		}
+	})
+	// The marks of the page and what floats over its list are made before
+	// the list is laid out: once the page has its size, they are told to
+	// look again, rather than keep what they read of an empty frame.
+	size := page.Size()
+	ui.Watch(func() ui.Size { return size.Get() }, func(sz, _ ui.Size) {
+		if sz.Width > 0 && a.listMade != nil {
+			a.listMade.Set(a.listMade.Get() + 1)
 		}
 	})
 }

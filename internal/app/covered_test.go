@@ -71,7 +71,7 @@ func firstShown(a *app) string {
 	b := *a
 	// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
 	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
-	b.trackList, b.pageScroll = nil, ui.NewScrollState()
+	b.trackList, b.pageScroll, b.listScroll = nil, ui.NewScrollState(), ui.NewScrollState()
 	tt := ui.NewTester(b.view, 1200, 800)
 	tt.Frame()
 	return shown(tt)
