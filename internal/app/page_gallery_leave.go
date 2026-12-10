@@ -136,11 +136,24 @@ func (a *app) startPageDelete(it pageImageItem, dotW float32, now time.Time) {
 		a.choosePageImage("")
 		l.wasChosen = true
 	}
-	// Gone from the list at once, the picture still burning out: its copy
-	// kept for the undo, which writes it back.
+	if a.motion == motionOff {
+		// Nothing moves: it goes at once.
+		a.pageDeleteNow(it, l.wasChosen, now)
+		return
+	}
+	a.redraw()
+	// Its motion ends by itself: looked at as frames come, to settle it.
+	a.pageLeaveTick()
+}
+
+// pageDeleteNow takes the picture out of the list, its copy kept for the
+// undo, which writes it back.
+func (a *app) pageDeleteNow(it pageImageItem, wasChosen bool, now time.Time) {
+	g := &a.pageGallery
 	index := slices.IndexFunc(a.pageImages(), func(x pageImageItem) bool { return x.Path == it.Path })
 	a.settlePageUndo()
-	u := &pageUndo{item: it, index: index, chosen: l.wasChosen, at: now}
+	u := &pageUndo{item: it, index: index, chosen: wasChosen, at: now}
+	g.moved()
 	g.undo = u
 	if index >= 0 {
 		a.settings.PageImages = slices.DeleteFunc(slices.Clone(a.pageImages()), func(x pageImageItem) bool { return x.Path == it.Path })
@@ -153,9 +166,6 @@ func (a *app) startPageDelete(it pageImageItem, dotW float32, now time.Time) {
 			os.Remove(it.Path)
 		}()
 	}
-	a.redraw()
-	// Its motion ends by itself: looked at as frames come, to settle it.
-	a.pageLeaveTick()
 }
 
 // pageLeaveTick settles the picture on its way once its motion is over,
@@ -180,6 +190,10 @@ func (a *app) settlePageLeave(now time.Time, atOnce bool) {
 		return
 	}
 	g.leave = nil
+	if l.back {
+		return
+	}
+	a.pageDeleteNow(l.item, l.wasChosen, now)
 }
 
 // settlePageUndo stops offering to put back the picture last deleted.
@@ -202,6 +216,7 @@ func (a *app) undoPageDelete(now time.Time) {
 		return
 	}
 	g.undo = nil
+	g.leave = nil // the burn it was on is no more
 	if isKeptPageImage(u.item.Path) {
 		if u.data == nil || os.WriteFile(u.item.Path, u.data, 0o644) != nil {
 			a.toast.Set("没能恢复这张图片")

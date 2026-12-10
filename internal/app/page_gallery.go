@@ -29,6 +29,7 @@ type pageImageItem struct {
 // deleted and when (a second click deletes it), and the pictures' small
 // copies for its previews, by path.
 type pageGallery struct {
+	pageData // the revision its pane follows
 	open     bool
 	shutAt   time.Time // when a press outside it closed it
 	deleting string
@@ -234,6 +235,7 @@ func (a *app) pageImageRows(k *settingsKit) {
 		switch {
 		case g.open:
 			g.open = false
+			g.moved()
 			a.growShut("page-gallery")
 		case c.Now().Sub(g.shutAt) < pageShutFor:
 			// The press that closed it, outside it, on this row: the
@@ -282,6 +284,12 @@ const (
 // 不使用, then the pictures kept, each as the window would look over it,
 // the one chosen ringed, then 添加图片.
 func (a *app) pageGalleryPane(from ui.Rect) {
+	// Made again as a picture comes or goes, or the undo is offered.
+	ui.DynamicOn(a.pageGallery.at().Get, func(int) { a.pageGalleryPaneNow(from) })
+}
+
+// pageGalleryPaneNow is the gallery, as it is now.
+func (a *app) pageGalleryPaneNow(from ui.Rect) {
 	c := ui.Current()
 	g := &a.pageGallery
 	// A picture on its way ends with its motion, or as the gallery shuts,
@@ -333,6 +341,8 @@ func (a *app) pageGalleryPane(from ui.Rect) {
 					// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
 					iconButton(iconX, 12, ink.muted, "关闭").Style(style.Width(28), style.Height(28)).OnClick(func() {
 						g.open = false
+						g.moved()
+						g.moved()
 						a.growShut("page-gallery")
 					})
 				})
