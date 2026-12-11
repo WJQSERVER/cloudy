@@ -394,6 +394,10 @@ func TestPrivateInboxManualOverlapAndBackoff(t *testing.T) {
 				contacts:            make(chan context.Context, 4),
 			}
 			a.dm.client, a.dm.selected = backend, 90002
+			// A window, so a backend reply is posted to a frame instead of
+			// running on its goroutine before the assertions below.
+			tt := ui.NewTester(a.view, 1180, 780)
+			tt.SetPreferences(ui.Preferences{ReduceMotion: true})
 			startTestPrivateInbox(a)
 			t.Cleanup(a.closePrivateMessages)
 			in, chat := a.dm.inbox, a.dm.chats[a.dm.selected]
@@ -1368,9 +1372,12 @@ func TestPrivateInboxGapUnreadAndReadBoundary(t *testing.T) {
 	}
 
 	// 5) After the gap is closed, reading at the bottom clears unread and sends Read ACK once.
-	chat.history.ScrollToEnd()
+	// Reading the tail: the chat jumps there as it is made again, and
+	// the read follows the list reaching its end.
+	chat.bottom = true
+	a.dm.moved()
 	tt.Frame()
-	tt.Advance(time.Millisecond)
+	tt.Advance(privateHistoryFollow.Duration)
 	tt.Frame()
 	if got := receivePrivateRequest(t, backend.reads); got != user.UserID || chat.unread != 0 || chat.read.attempt == nil {
 		t.Fatalf("closed gap did not clear unread and trigger Read: got=%d unread=%d attempt=%v", got, chat.unread, chat.read.attempt)

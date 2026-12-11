@@ -58,7 +58,13 @@ func TestPrivateHistoryRemovesDeletedMessages(t *testing.T) {
 				t.Fatal("a failed refresh removed a message")
 			}
 			chat.arriving = map[privateMessageIdentity]*privateBubbleEntrance{privateMessageID(middle): {}}
-			if !reply(page, nil) || chat.historyRows != nil || len(chat.arriving) != 0 || len(chat.messages) != 2 {
+			ok := reply(page, nil)
+			// The rows are remade as the answer lands, so B's row is gone
+			// from a nil or a made list.
+			bGone := chat.historyRows == nil || !slices.ContainsFunc(chat.historyRows, func(row privateHistoryEntry) bool {
+				return row.key.kind == privateHistoryMessage && row.key.message == privateMessageID(middle)
+			})
+			if !ok || !bGone || len(chat.arriving) != 0 || len(chat.messages) != 2 {
 				t.Fatal("deleting B did not invalidate rows and discard only its entrance")
 			}
 			tt.Frame()

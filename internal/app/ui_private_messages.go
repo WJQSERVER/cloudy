@@ -15,6 +15,11 @@ func (a *app) privateMessagesPanel() {
 	d := &a.dm
 	p := &d.presentation
 	open := d.open
+	ui.Watch(open.Get, func(v, was bool) {
+		if was && !v {
+			a.privateClosed()
+		}
+	})
 	sz := c.Size().Get()
 	w, h := sz.Width, sz.Height
 	ink := a.inkOn(false)
@@ -22,7 +27,7 @@ func (a *app) privateMessagesPanel() {
 		if dismissed {
 			a.requestPrivateClose()
 		}
-		p.admit(k, d.open.Get(), a.motion, d.moved)
+		p.admit(k, d.open.Get(), a.motionLevel(), d.moved)
 		panel.Style(s.Width(min(940, w-48))).Style(s.Height(max(h-72, 320))).Style(s.TextColor(ink.text)).Label("私信")
 		a.privateMessagePane(panel, func() {
 			// Made again as the inbox and the chat change.
@@ -31,7 +36,13 @@ func (a *app) privateMessagesPanel() {
 			if an := a.growKeep("private-messages").kAnim; an != nil {
 				was := p.contents
 				ui.Watch(an.Get, func(v, _ float32) {
-					p.admit(v, d.open.Get(), a.motion, d.moved)
+					if !d.open.Get() && v <= 0 {
+						// The shared dialog keeps its content while it
+						// closes; once it is gone, so is what it held.
+						a.privatePresentationGone()
+						return
+					}
+					p.admit(v, d.open.Get(), a.motionLevel(), d.moved)
 					if p.contents != was {
 						was = p.contents
 						// After the flush: a write in a watch's own apply waits
@@ -41,12 +52,6 @@ func (a *app) privateMessagesPanel() {
 				})
 			}
 			ui.DynamicOn(d.at().Get, func(int) {
-				defer func() {
-					if r := recover(); r != nil {
-						println("DM PANIC", fmt.Sprint(r))
-						panic(r)
-					}
-				}()
 				if !p.contents {
 					return
 				}
@@ -72,7 +77,6 @@ func (a *app) privateMessagesPanel() {
 						a.privateContacts(min(264, (w-48)*0.34))
 						ui.Box().Style(s.Width(0.5), s.Background(ink.line))
 						// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-						println("DMCHAT", p.chat, d.selected)
 						if p.chat || d.selected == 0 {
 							a.privateChatBody()
 						} else {
@@ -210,8 +214,18 @@ func (a *app) privateChatBody() {
 				Children(func() { a.privateChatContent(chat) })
 		})
 		t := c.Theme()
-		draft := ui.NewSignal(chat.draft)
-		chat.draftSig = draft // the emoji picker inserts into it
+		if chat.sendingSig == nil {
+			chat.sendingSig = ui.NewSignal(chat.sending)
+		}
+		draft := chat.draftSig
+		if draft == nil {
+			draft = ui.NewSignal(chat.draft)
+			chat.draftSig = draft // the emoji picker inserts into it
+		} else if draft.Peek() != chat.draft {
+			// The app writes the draft too, as a send clears it: the
+			// composer follows the field.
+			draft.Set(chat.draft)
+		}
 		composer := ui.TextAreaBase(draft).
 			Placeholder("输入消息…").
 			OnChange(func() { chat.draft = draft.Get() })
@@ -241,12 +255,31 @@ func (a *app) privateChatBody() {
 			Key(fmt.Sprintf("dm-compose-%d", chat.user.UserID)).
 			Label("私信内容").FocusRing(false)
 		d.composer = composer
+		if d.focusComposer {
+			// The chat was made again around the draft: the new field
+			// takes back the focus, once the frame that removes the old
+			// one has let go of it.
+			d.focusComposer = false
+			c.After(time.Millisecond, func() {
+				if d.composer != nil {
+					d.composer.Focus()
+				}
+			})
+		}
 		ui.Row().Style(s.Align(s.Center), s.Gap(10)).Children(func() {
 			a.privateStickerButton(chat, ink)
-			ui.Textf("%d / 1000 · Enter 发送 · Shift+Enter 换行", len([]rune(chat.draft))).Style(s.FontSize(10.5), s.TextColor(ink.faint), s.Grow(1), s.Shrink(1), s.MinWidth(0))
-			primaryButton("发送", nil, a.pal, chat.sending || strings.TrimSpace(chat.draft) == "" || len([]rune(chat.draft)) > 1000).OnClick(func() {
-				a.sendPrivateMessage(c.Now())
-				d.composer.Focus()
+			ui.Text(func() string {
+				return fmt.Sprintf("%d / 1000 · Enter 发送 · Shift+Enter 换行", len([]rune(draft.Get())))
+			}).Style(s.FontSize(10.5), s.TextColor(ink.faint), s.Grow(1), s.Shrink(1), s.MinWidth(0))
+			// The button follows the draft: what is typed enables it, and
+			// what is sent disables it again.
+			ui.DynamicOn(func() bool {
+				return chat.sendingSig.Get() || strings.TrimSpace(draft.Get()) == "" || len([]rune(draft.Get())) > 1000
+			}, func(disabled bool) {
+				primaryButton("发送", nil, a.pal, disabled).OnClick(func() {
+					a.sendPrivateMessage(c.Now())
+					d.composer.Focus()
+				})
 			})
 		})
 	})
@@ -285,7 +318,7 @@ func (a *app) privateChatContent(chat *privateChat) {
 	})
 	chat.prepareHistoryRows()
 	entries := chat.historyRows // an inline retry/older action may invalidate the next build
-	a.preparePrivateMessagesIn(chat, historyReady)
+	a.preparePrivateMessagesIn(chat)
 	// The history list, a row for each entry as it comes into view.
 	list := ui.List(entries, func(e privateHistoryEntry) privateHistoryKey { return e.key }, func(entry privateHistoryEntry, item ui.ListRow) {
 		switch entry.key.kind {
@@ -337,14 +370,40 @@ func (a *app) privateChatContent(chat *privateChat) {
 	chat.history = *list
 	chat.historyMade = true
 	if chat.bottom {
+		// Follow the end while it shows: the list may be made again
+		// before it gets there, so it jumps on every frame until it is.
+		list.FollowEnd()
 		chat.history.ScrollToEnd()
-		chat.bottom = false
 	}
+	// Reading follows the scroll: reaching the end ends the jump and
+	// sends the read acknowledgement, in a frame the view does not run
+	// again.
+	ui.Watch(chat.history.AtEnd, func(atEnd, _ bool) {
+		if !atEnd {
+			return
+		}
+		chat.bottom = false
+		if !chat.loaded || !a.privateReading(chat.user.UserID) {
+			return
+		}
+		if (chat.unread > 0 || chat.hasNewTail) && a.privateChatReadReady(chat) {
+			chat.clearPrivateUnread()
+		}
+		a.markPrivateRead(chat)
+	})
 	if a.motion == motionFull {
 		chat.history.FollowAnimation(privateHistoryFollow)
 	}
 	if a.dm.messagesIn.pending && (len(chat.messages) > 0 || len(chat.outgoing) > 0) {
-		list.Style(ui.LiveOpacity(float32(0))) // Measure the tail without flashing the previous viewport.
+		// Measure the tail without flashing the previous viewport; the
+		// rows paint as the entrance begins.
+		shown := a.historyShownSignal()
+		list.Style(ui.LiveOpacity(func() float32 {
+			if shown.Get() {
+				return 1
+			}
+			return 0
+		}))
 	}
 	if !historyReady && chat.loaded && a.privateReading(chat.user.UserID) {
 		// Check after the new list has committed its tail, including when

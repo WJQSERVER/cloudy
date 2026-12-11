@@ -46,6 +46,9 @@ func TestPrivateOutgoingInteraction(t *testing.T) {
 	tt.Type("合成立即发送")
 	tt.Frame()
 	save("01-before")
+	// The Tester's clock is the app's, not the wall clock: the click
+	// handler stamps at the clock it runs on.
+	clickedAt := a.mainC.Now()
 	if err := tt.Click("发送"); err != nil {
 		t.Fatal(err)
 	}
@@ -60,7 +63,7 @@ func TestPrivateOutgoingInteraction(t *testing.T) {
 	}
 	out := chat.outgoing[0]
 	at := out.at
-	if at != time.Now() {
+	if at != clickedAt {
 		t.Fatal("send animation did not start at click clock")
 	}
 	chat.prepareHistoryRows()
@@ -87,7 +90,7 @@ func TestPrivateOutgoingInteraction(t *testing.T) {
 	}
 	a.privateSendAnswered(a.accountGen, a.dm.epoch, 90002, out.key, context.DeadlineExceeded)
 	tt.Frame()
-	if out.failedAt != time.Now() || out.at != at {
+	if out.failedAt != a.mainC.Now() || out.at != at {
 		t.Fatal("failure restarted send animation or lacks transition clock")
 	}
 	failedAt := out.failedAt
@@ -173,7 +176,7 @@ func TestPrivateOutgoingInteraction(t *testing.T) {
 	if _, ok := tt.Find("发送失败说明"); !ok {
 		t.Fatal("ReduceMotion delayed failure")
 	}
-	if out.failedAt != time.Now() || !out.failed {
+	if out.failedAt != a.mainC.Now() || !out.failed {
 		t.Fatal("immediate failure state lost")
 	}
 	chat.draft = "合成下一条"

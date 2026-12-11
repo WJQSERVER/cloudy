@@ -169,7 +169,7 @@ func TestPrivateClosureEmptyHistoryRetry(t *testing.T) {
 
 func testPrivateClosureEmptyHistoryRetry(t *testing.T, alreadyLoaded bool) {
 	t.Helper()
-	a, _ := privateTestApp(t)
+	a, backend := privateTestApp(t)
 	a.settings.Motion = "off"
 	user := a.dm.contacts[0].User
 	chat := a.dm.chats[user.UserID]
@@ -182,6 +182,9 @@ func testPrivateClosureEmptyHistoryRetry(t *testing.T, alreadyLoaded bool) {
 	tt := ui.NewTester(a.view, 1180, 780)
 	tt.SetPreferences(ui.Preferences{ReduceMotion: true})
 	privateShowContents(tt)
+	// The reply is held, so the retry's pending state is what shows.
+	backend.holdHistory = make(chan struct{})
+	defer close(backend.holdHistory)
 	if err := tt.Click("重试消息"); err != nil {
 		t.Fatal(err)
 	}

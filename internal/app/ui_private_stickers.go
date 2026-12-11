@@ -443,7 +443,7 @@ func (a *app) sendPrivateSticker(chat *privateChat, sticker netease.PrivateStick
 		return
 	}
 	d.stickers.openSignal().Set(false)
-	chat.sending = true
+	chat.setSending(true)
 	account, epoch, ctx, client := a.accountGen, d.epoch, d.ctx, d.client
 	go func() {
 		err := client.SendSticker(ctx, id, sticker)
@@ -456,7 +456,8 @@ func (a *app) privateStickerAnswered(account, epoch int, id int64, err error) {
 		return
 	}
 	chat := a.dm.chats[id]
-	chat.sending = false
+	chat.setSending(false)
+	a.dm.moved()
 	if err != nil {
 		a.toast.Set("表情发送未确认，请先刷新会话")
 		return

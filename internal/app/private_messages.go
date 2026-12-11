@@ -28,6 +28,7 @@ type privateChat struct {
 	messages                       []netease.PrivateMessage
 	draft, err                     string
 	draftSig                       *ui.Signal[string] // the draft as the composer holds it
+	sendingSig                     *ui.Signal[bool]   // sending, as the composer's button follows it
 	loaded, loading, sending, more bool
 	refreshSent, refreshingSent    bool
 	admittingHistory               bool
@@ -52,6 +53,14 @@ type privateChat struct {
 	read                           privateReadState
 }
 
+// setSending keeps the field and the signal the composer follows together.
+func (c *privateChat) setSending(sending bool) {
+	c.sending = sending
+	if c.sendingSig != nil {
+		c.sendingSig.Set(sending)
+	}
+}
+
 // privateMessagesState is memory-only and is discarded at every account change.
 type privateMessagesState struct {
 	pageData               // the revision its panel follows
@@ -73,6 +82,9 @@ type privateMessagesState struct {
 	client                 privateMessageBackend
 	ctx                    context.Context
 	cancel                 context.CancelFunc
+	coverHover             *ui.Signal[privateMediaKey] // the share cover the pointer is over
+	historyShown           *ui.Signal[bool]            // the history may paint: its entrance has begun
+	focusComposer          bool                        // give the draft the focus as the chat is made again
 	presentation           privatePresentation
 	inbox                  *privateInbox
 	retryAt                time.Time
@@ -81,6 +93,9 @@ type privateMessagesState struct {
 	// shown is whether the panel was built: once its exit ends, what it
 	// held is given back (releaseSoon).
 	shown bool
+	// closed is whether the close was finished, by the app or by the shared
+	// dialog's Escape, which only turns open off.
+	closed bool
 	// stickerArt is the cover cache keys of the stickers shown, let go of
 	// as the panel goes.
 	stickerArt map[string]bool
@@ -98,13 +113,28 @@ func (a *app) resetPrivateMessages() {
 
 func (a *app) closePrivateMessages() {
 	d := &a.dm
-	// Nothing of it shows to keep its images alive.
-	a.heldArt = nil
-	d.presentation = privatePresentation{}
 	if d.open == nil || !d.open.Get() {
 		return
 	}
 	d.open.Set(false)
+	a.privateClosed()
+}
+
+// privateClosed finishes one close: the app's, or the one the shared dialog
+// started with Escape, which only turned open off.
+func (a *app) privateClosed() {
+	d := &a.dm
+	if d.closed {
+		return
+	}
+	d.closed = true
+	if d.composer != nil && d.composer.Focused() {
+		// Opened again, the draft takes back the focus it had.
+		d.focusComposer = true
+	}
+	// Nothing of it shows to keep its images alive.
+	a.heldArt = nil
+	d.presentation = privatePresentation{}
 	a.stopPrivateInbox()
 	// Keep fetched sticker pages until resetPrivateMessages clears the account.
 	d.stickers = d.stickers.afterClose()
@@ -122,11 +152,32 @@ func (a *app) closePrivateMessages() {
 		chat.refreshingSent = false
 		chat.loading = false
 		if chat.sending {
-			chat.sending = false
+			chat.setSending(false)
 			chat.activeOutgoing.fail(nil)
 			chat.activeOutgoing = nil
 			chat.refreshSent = true
 		}
+	}
+}
+
+// privatePresentationGone lets go of what the closed pane showed: the
+// presentation, and the rows' images.
+func (a *app) privatePresentationGone() {
+	d := &a.dm
+	if d.presentation.contents || d.presentation.chat {
+		d.presentation = privatePresentation{}
+		if c := ui.Current(); c != nil {
+			c.After(time.Millisecond, d.moved)
+		}
+	}
+	if d.shown {
+		d.shown = false
+		a.art.letGo(d.stickerArt)
+		d.stickerArt = nil
+		a.releaseSoon()
+	}
+	if g := a.growKeep("private-messages"); g.shownSig != nil && g.shownSig.Peek() {
+		g.shownSig.Set(false)
 	}
 }
 
@@ -144,6 +195,7 @@ func (a *app) openPrivateMessages(user *netease.MessageUser) {
 	}
 	opening := !d.open.Get()
 	if opening {
+		d.closed = false
 		d.open.Set(true)
 		d.epoch++
 		if d.listScroll == nil {
@@ -156,6 +208,7 @@ func (a *app) openPrivateMessages(user *netease.MessageUser) {
 			d.contactsIn = privateRowEntrance{pending: true}
 		}
 		d.messagesIn = privateRowEntrance{pending: true}
+		a.historyShownSignal().Set(false)
 	}
 	if a.profile != nil {
 		if d.client == nil {
@@ -175,6 +228,7 @@ func (a *app) openPrivateMessages(user *netease.MessageUser) {
 			a.selectPrivateChat(*user)
 		}
 		if chat := d.chats[d.selected]; opening && chat != nil {
+			d.focusComposer = true
 			chat.bottom = true
 			if !chat.loading {
 				a.requestPrivateHistory(false, true)
@@ -203,6 +257,7 @@ func (a *app) selectPrivateChat(user netease.MessageUser) {
 		}
 		chat.bottom = true
 		d.messagesIn = privateRowEntrance{pending: true}
+		a.historyShownSignal().Set(false)
 	}
 	d.selected = user.UserID
 	// What shows the chat is made again for the one chosen.
@@ -294,6 +349,7 @@ func (a *app) requestPrivateHistory(older, admission bool) {
 	}
 	chat.err = ""
 	chat.gen++
+	d.moved() // the pending state shows, and the stale rows go
 	account, epoch, gen, id, client, ctx := a.accountGen, d.epoch, chat.gen, d.selected, d.client, d.ctx
 	go func() {
 		page, err := client.History(ctx, id, before)
@@ -321,6 +377,7 @@ func (a *app) privateHistoryAnswered(account, epoch int, id int64, gen int, befo
 		a.recordPrivateBackoff(err, now)
 		chat.err = err.Error()
 		chat.historyRows = nil
+		a.dm.moved()
 		if afterSend {
 			chat.refreshSent = true
 			if a.dm.selected == id {
@@ -345,6 +402,8 @@ func (a *app) privateHistoryAnswered(account, epoch int, id int64, gen int, befo
 		}
 	}
 	a.applyPrivateHistory(id, before, page, !chat.admittingHistory, after, false)
+	// Loading ended too, which the pending state shows.
+	a.dm.moved()
 	if before == 0 {
 		if in := a.dm.inbox; in != nil && in.pending != nil && in.pending.id == id &&
 			privateMessagesTailTime(chat.messages) >= chat.contactAt {
@@ -362,6 +421,7 @@ func (a *app) updatePrivateHistory(id, before int64, page netease.PrivateHistory
 func (a *app) applyPrivateHistory(id, before int64, page netease.PrivateHistoryPage, incremental bool, after int64, fromAuto bool) bool {
 	chat := a.dm.chats[id]
 	initial := !chat.loaded
+	wasAtEnd := chat.historyAtEnd()
 	known := make(map[privateMessageIdentity]bool, len(chat.messages))
 	for _, msg := range chat.messages {
 		known[privateMessageID(msg)] = true
@@ -479,6 +539,10 @@ func (a *app) applyPrivateHistory(id, before int64, page netease.PrivateHistoryP
 	chat.gapUntil = nextGapUntil
 	if changed {
 		chat.historyRows = nil
+		if wasAtEnd {
+			// A reader at the tail keeps it as the history grows.
+			chat.bottom = true
+		}
 	}
 	if len(arrivals) > 0 {
 		var aliases map[privateMessageIdentity]*privateOutgoing
@@ -595,7 +659,7 @@ func (a *app) sendPrivateMessage(at time.Time) {
 	if a.profile == nil || !d.open.Get() || d.client == nil || chat == nil || chat.sending || strings.TrimSpace(chat.draft) == "" || len([]rune(chat.draft)) > 1000 {
 		return
 	}
-	chat.sending = true
+	chat.setSending(true)
 	d.messagesIn = privateRowEntrance{}
 	account, epoch, id, text, client, ctx := a.accountGen, d.epoch, d.selected, chat.draft, d.client, d.ctx
 	out := chat.addOutgoing(text, at, a.profile.UserID)
@@ -604,6 +668,11 @@ func (a *app) sendPrivateMessage(at time.Time) {
 	}
 	chat.activeOutgoing = out
 	chat.draft = ""
+	if chat.draftSig != nil {
+		chat.draftSig.Set("")
+	}
+	d.focusComposer = true
+	d.moved() // the local row and the draft showed
 	go func() {
 		err := client.Send(ctx, id, text)
 		a.post(func() { a.privateSendAnswered(account, epoch, id, out.key, err) })
@@ -618,9 +687,10 @@ func (a *app) privateSendAnswered(account, epoch int, id int64, key uint64, err 
 	if chat == nil || chat.activeOutgoing == nil || chat.activeOutgoing.key != key {
 		return
 	}
-	chat.sending = false
+	chat.setSending(false)
 	out := chat.activeOutgoing
 	chat.activeOutgoing = nil
+	defer a.dm.moved()
 	if err != nil {
 		out.fail(err)
 		return

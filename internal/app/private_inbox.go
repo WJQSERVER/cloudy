@@ -459,6 +459,11 @@ func (a *app) privateInboxAnswered(in *privateInbox, account, gen int, request p
 			in.pending = nil
 		}
 	}
+	if changed {
+		// What the panel shows changed: it is made again, as a redraw
+		// alone would not run the view.
+		a.dm.moved()
+	}
 	return changed
 }
 

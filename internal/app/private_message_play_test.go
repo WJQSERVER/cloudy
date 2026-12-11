@@ -33,9 +33,11 @@ func TestPrivateCoverPlayInteraction(t *testing.T) {
 	defer func() { albumDetail = old }()
 	called := make(chan int64, 4)
 	var calls atomic.Int32
+	release := make(chan struct{})
 	albumDetail = func(id int64) (*netease.AlbumProfile, error) {
 		calls.Add(1)
 		called <- id
+		<-release
 		return nil, errors.New("synthetic offline")
 	}
 	a := privateCardApp(t)
@@ -47,7 +49,9 @@ func TestPrivateCoverPlayInteraction(t *testing.T) {
 	tt.SetDark(true)
 	tt.SetPreferences(ui.Preferences{ReduceMotion: true})
 	tt.Frame()
-	tt.Advance(time.Second)
+	// The panel's contacts and the chat rows come in over their entrance;
+	// the cover is compared by pixels, so let it settle first.
+	tt.Advance(4 * time.Second)
 	cover, ok := tt.Find("分享封面")
 	if !ok {
 		t.Fatal("missing cover")
@@ -107,7 +111,10 @@ func TestPrivateCoverPlayInteraction(t *testing.T) {
 	if calls.Load() != 1 || a.dm.play != req || a.dm.selected != 90002 || a.dm.chats[90002].sending || a.route.Get().page == pageUser {
 		t.Fatal("play click repeated or triggered a chat/profile action")
 	}
+	// The lookup is still pending: answer it now, then let its goroutine
+	// finish, so the late answer changes nothing.
 	a.privatePlayAnswered(req, nil, errors.New("offline"))
+	close(release)
 	tt.Frame()
 	tt.Advance(50 * time.Millisecond)
 	if !bytes.Equal(hover, privateViewPixels(tt, cover)) {
@@ -120,6 +127,7 @@ func TestPrivateCoverPlayInteraction(t *testing.T) {
 	}
 	for _, raw := range []string{`{"album":{"name":"缺少资源编号"}}`, `{"msg":"纯文字没有播放操作"}`} {
 		a.dm.chats[90002].messages[0].Raw = raw
+		a.dm.moved() // the message changed under the pane, which follows its revision
 		tt.Frame()
 		if tt.Click("播放分享专辑") == nil || a.dm.play != nil || calls.Load() != 1 {
 			t.Fatal("plain text or ID-less share exposed a play action")
@@ -135,11 +143,12 @@ func TestPrivateCoverPlayKeyboardAndMotion(t *testing.T) {
 	a.albums[89] = &albumData{album: &netease.AlbumProfile{Album: netease.Album{ID: 89}}}
 	old := albumDetail
 	defer func() { albumDetail = old }()
-	called := make(chan int64, 2)
+	called := make(chan int64)
 	albumDetail = func(id int64) (*netease.AlbumProfile, error) { called <- id; return nil, errors.New("offline") }
 	media := netease.PrivateMessageMedia{Kind: "album", ID: 89}
 	tt := ui.NewTester(func() {
 		c := ui.Current()
+		a.mainC = c // what a goroutine posts to lands on the Tester's next frame
 		a.pal = paletteFor(c.Theme())
 		ui.Box().Style(s.Padding(24)).Children(func() { a.privateMediaCover(media) })
 	}, 160, 140)

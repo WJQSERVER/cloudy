@@ -139,18 +139,32 @@ func (a *app) preparePrivateContactsIn(query string, keys []privateMessageIdenti
 	in.start(keys, c.Now())
 }
 
-func (a *app) preparePrivateMessagesIn(chat *privateChat, historyReady bool) {
+// historyShownSignal is whether the chat's rows may paint: hidden while
+// their entrance is measured, so the old viewport does not flash.
+func (a *app) historyShownSignal() *ui.Signal[bool] {
+	if a.dm.historyShown == nil {
+		a.dm.historyShown = ui.NewSignal(true)
+	}
+	return a.dm.historyShown
+}
+
+func (a *app) preparePrivateMessagesIn(chat *privateChat) {
 	c := ui.Current()
 	in := &a.dm.messagesIn
 	if !in.pending || !a.dm.open.Get() {
 		return
 	}
+	// Read now, not as the chat was first shown: a retry runs after the
+	// list is made, in a frame the view does not run again.
+	historyReady := chat.historyRows != nil && chat.historyCount == len(chat.messages)
 	if a.motion == motionOff {
 		in.pending = false
+		a.historyShownSignal().Set(true)
 		return
 	}
 	if len(chat.messages) == 0 && len(chat.outgoing) == 0 {
-		in.pending = !chat.loaded || chat.loading
+		// Nothing to bring in yet: the entrance waits for the first row
+		// rather than being consumed by an empty reply.
 		return
 	}
 	// Visible is the committed viewport. Let the explicit tail jump and
@@ -164,7 +178,7 @@ func (a *app) preparePrivateMessagesIn(chat *privateChat, historyReady bool) {
 	}
 	if !c.Now().After(in.at) {
 		// The viewport settles a frame later: look again then.
-		c.After(time.Millisecond, func() { a.preparePrivateMessagesIn(chat, historyReady) })
+		c.After(time.Millisecond, func() { a.preparePrivateMessagesIn(chat) })
 		return
 	}
 	last = min(last, len(chat.historyRows)-1)
@@ -173,6 +187,7 @@ func (a *app) preparePrivateMessagesIn(chat *privateChat, historyReady bool) {
 	}
 	if !chat.history.AtEnd() {
 		in.pending = false
+		a.historyShownSignal().Set(true)
 		return
 	}
 	var keys []privateMessageIdentity
@@ -188,6 +203,7 @@ func (a *app) preparePrivateMessagesIn(chat *privateChat, historyReady bool) {
 		at = afterContacts
 	}
 	in.start(keys, at)
+	a.historyShownSignal().Set(true)
 }
 
 func (a *app) privateEntranceStyle(e ui.Element, shown, rise float32) {

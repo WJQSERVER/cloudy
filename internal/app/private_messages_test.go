@@ -19,16 +19,29 @@ type privateSendCall struct {
 	id   int64
 	text string
 }
-type fakePrivateMessages struct{ sent chan privateSendCall }
+type fakePrivateMessages struct {
+	sent chan privateSendCall
+	// hold, if set, keeps a Send in flight until a value is sent or it is
+	// closed, so a test can look at the state before its answer lands.
+	hold chan struct{}
+	// holdHistory does the same for History.
+	holdHistory chan struct{}
+}
 
 func (f *fakePrivateMessages) Conversations(context.Context, int) (netease.PrivateConversationPage, error) {
 	return netease.PrivateConversationPage{}, nil
 }
 func (f *fakePrivateMessages) History(context.Context, int64, int64) (netease.PrivateHistoryPage, error) {
+	if f.holdHistory != nil {
+		<-f.holdHistory
+	}
 	return netease.PrivateHistoryPage{}, nil
 }
 func (f *fakePrivateMessages) Send(_ context.Context, id int64, text string) error {
 	f.sent <- privateSendCall{id, text}
+	if f.hold != nil {
+		<-f.hold
+	}
 	return nil
 }
 
@@ -146,12 +159,18 @@ func TestPrivateMessagesComposerKeys(t *testing.T) {
 	tt := ui.NewTester(a.view, 1180, 780)
 	tt.SetPreferences(ui.Preferences{ReduceMotion: true})
 	tt.Frame()
+	// The pane was opened before the window: its content admits itself as
+	// the pane shows, one row step after the contacts.
+	tt.Advance(time.Second)
 	if err := tt.Click("私信内容"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
 	tt.Type("测试")
 	tt.Key(0, ui.KeySpace)
+	// A space is text the platform sends after its key, which must leave
+	// playback alone.
+	tt.Type(" ")
 	tt.Frame()
 	chat := a.dm.chats[90002]
 	if chat.draft != "测试 " || !a.pl.Playing() {
@@ -176,6 +195,8 @@ func TestPrivateMessagesComposerKeys(t *testing.T) {
 	if chat.sending || chat.draft != "测试 草稿\n" {
 		t.Fatalf("Shift+Enter did not insert newline: %q", chat.draft)
 	}
+	// Held in flight, so Enter during the send is seen before its answer.
+	f.hold = make(chan struct{})
 	tt.Key(0, ui.KeyEnter)
 	tt.Frame()
 	select {
@@ -200,6 +221,8 @@ func TestPrivateMessagesComposerKeys(t *testing.T) {
 	if chat.draft != "继续输入" || !chat.outgoing[0].failed {
 		t.Fatal("failure lost new input or the local failed message")
 	}
+	close(f.hold)
+	f.hold = nil
 	if err := tt.Click("发送"); err != nil {
 		t.Fatal(err)
 	}
@@ -249,6 +272,9 @@ func TestPrivateMessagesSwitchAndSend(t *testing.T) {
 	tt.Type("另一份草稿")
 	tt.Frame()
 	click("会话：演示联系人甲")
+	// Held, so the failure answered below is the one that lands.
+	f.hold = make(chan struct{})
+	defer close(f.hold)
 	click("发送")
 	a.sendPrivateMessage(time.Now())
 	select {

@@ -20,6 +20,10 @@ func TestPrivateOutgoingReconciliation(t *testing.T) {
 	for _, scenario := range []string{"id", "fallback", "duplicate-id", "duplicate-fallback", "incoming", "ambiguous", "initial", "pre-ack", "send-error", "history-error", "older", "manual-refresh", "leave", "leave-return", "stale-gen", "stale-account", "stale-epoch"} {
 		t.Run(scenario, func(t *testing.T) {
 			a, backend := privateTestApp(t)
+			// A window, so the backend's replies wait for a frame instead of
+			// running on their goroutines between the steps below.
+			tt := ui.NewTester(a.view, 1180, 780)
+			tt.SetPreferences(ui.Preferences{ReduceMotion: true})
 			a.openPrivateMessages(nil)
 			a.selectPrivateChat(a.dm.contacts[0].User)
 			chat := a.dm.chats[90002]
@@ -274,6 +278,8 @@ func TestPrivateHistoryAndFirstPaintStability(t *testing.T) {
 			}
 			beforeRequestAnchor, _ := tt.Find("合成历史 10")
 			beforeRequestEnd := chat.history.AtEnd()
+			// The answer is given by hand below: hold the fake's own.
+			backend.hold = make(chan struct{})
 			a.sendPrivateMessage(time.Now())
 			select {
 			case <-backend.sent:
@@ -286,6 +292,7 @@ func TestPrivateHistoryAndFirstPaintStability(t *testing.T) {
 			historyBox := bounds["私信消息列表"]
 			localImage := privateViewPixels(tt, historyBox)
 			a.privateSendAnswered(a.accountGen, a.dm.epoch, 90002, chat.outgoing[0].key, nil)
+			close(backend.hold)
 			if !chat.loaded || !chat.refreshingSent || len(chat.messages) != 40 {
 				t.Fatal("Send acknowledgement discarded cached history")
 			}

@@ -56,14 +56,30 @@ func (a *app) privateMediaCover(media netease.PrivateMessageMedia) {
 		cover.Tooltip("此分享缺少可播放的资源编号")
 		return
 	}
-	hovered := ui.NewSignal(false)
-	cover.OnHover(func(in bool) { hovered.Set(in) })
+	d := &a.dm
+	if d.coverHover == nil {
+		d.coverHover = ui.NewSignal(privateMediaKey{})
+	}
+	hover := d.coverHover
+	key := privateMediaKey{media.Kind, media.ID}
+	cover.OnHover(func(in bool) {
+		if in {
+			hover.Set(key)
+		} else if hover.Peek() == key {
+			hover.Set(privateMediaKey{})
+		}
+	})
 	label := "播放" + media.Label()
 	cover.Children(func() {
-		ui.Show(hovered.Get, func() {
-			a.coverPlayControl(true, 30, label).
-				Style(s.Position(s.Absolute), s.Top(13), s.Left(13)).Tooltip(label).
-				OnClick(func() { a.playPrivateMedia(media) })
-		})
+		a.coverPlayControl(true, 30, label).
+			Style(s.Position(s.Absolute), s.Top(13), s.Left(13), s.ZIndex(1),
+				// Shown as its cover is hovered, or as the keys reach it.
+				s.Opacity(func() float64 {
+					if hover.Get() == key {
+						return 1
+					}
+					return 0
+				}), s.FocusVisible(s.Opacity(1))).Tooltip(label).
+			OnClick(func() { a.playPrivateMedia(media) })
 	})
 }
