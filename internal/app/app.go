@@ -473,6 +473,18 @@ func (a *app) postQuiet(shown func() bool) func(func()) {
 // initSignals makes the dialog and panel signals a fresh app lacks: a view
 // follows them, and a nil one cannot be followed.
 func (a *app) initSignals() {
+	// The ones a test sets before any view has asked for them.
+	if a.dm.stickers.emoji == nil {
+		a.dm.stickers.emoji = ui.NewSignal(false)
+		a.dm.stickers.smallEmoji = ui.NewSignal(false)
+		a.dm.stickers.classic = ui.NewSignal(false)
+	}
+	if a.keys.setup.recording == nil {
+		a.keys.setup.recording = ui.NewSignal("")
+	}
+	if a.keys.setup.err == nil {
+		a.keys.setup.err = ui.NewSignal("")
+	}
 	if a.landed == nil {
 		a.landed = ui.NewSignal(false)
 	}
