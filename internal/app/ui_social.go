@@ -76,7 +76,11 @@ func (a *app) loadDrawerComments() {
 	s := &a.more.social
 	thread := a.drawerThread()
 	if s.cs.thread != thread || s.gen != a.accountGen {
+		// The revision signal is kept: the drawer subscribed to it
+		// when it was made, and a fresh state would strand it.
+		rev := s.cs.rev
 		s.cs, s.gen = commentState{gen: s.cs.gen + 1, thread: thread}, a.accountGen
+		s.cs.rev = rev
 		a.loadComments(&s.cs)
 	}
 }

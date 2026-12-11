@@ -38,7 +38,15 @@ func (a *app) confirmDownload(chosen []netease.Track, album string) {
 		return
 	}
 	a.loadDownloads(false)
-	d := downloadConfirm{open: ui.NewSignal(true), chosen: len(chosen), album: album}
+	// The dialog's open signal is kept: the view subscribed to it
+	// when it was made, and a fresh one would never be seen to open.
+	open := a.dl.confirm.open
+	if open == nil {
+		open = ui.NewSignal(true)
+	} else {
+		open.Set(true)
+	}
+	d := downloadConfirm{open: open, chosen: len(chosen), album: album}
 	for _, tr := range chosen {
 		switch {
 		case tr.LocalPath != "" || a.downloaded(tr.ID):

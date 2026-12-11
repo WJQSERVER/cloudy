@@ -158,7 +158,15 @@ func (a *app) signedIn(prof *netease.Profile) {
 
 func (a *app) openLogin() {
 	a.closePrivateMessages()
-	a.login = loginState{open: ui.NewSignal(true), gen: a.login.gen + 1}
+	// The dialog subscribed to this signal when it was made: keep
+	// it, and open it, rather than replacing it with a fresh one.
+	open := a.login.open
+	if open == nil {
+		open = ui.NewSignal(true)
+	} else {
+		open.Set(true)
+	}
+	a.login = loginState{open: open, gen: a.login.gen + 1}
 	gen := a.login.gen
 	go func() {
 		key, err := netease.QRKey()

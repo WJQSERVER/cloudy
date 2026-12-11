@@ -362,11 +362,11 @@ func (a *app) playlistHeader(pl *netease.Playlist) {
 					a.wordPill(iconShuffle, "随机播放", !tight).OnClick(func() {
 						a.playList(pl.Tracks, true)
 					})
-					a.savePill(a.isSaved(pl), pl.SubscribedCount, fit).OnClick(func() {
-						if a.savable(pl) {
+					if a.savable(pl) {
+						a.savePill(a.isSaved(pl), pl.SubscribedCount, fit).OnClick(func() {
 							a.toggleSaved(*pl)
-						}
-					})
+						})
+					}
 					switch {
 					case pl.SpecialType != 5:
 					case a.pl.Radio() == heartRadio:

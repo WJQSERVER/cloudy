@@ -24,7 +24,14 @@ type cloudDelete struct {
 // confirmCloudDelete asks before the files of tracks, those of them in the
 // drive, are deleted from it.
 func (a *app) confirmCloudDelete(tracks []netease.Track) {
-	d := cloudDelete{open: ui.NewSignal(true)}
+	// As in confirmDownload: the dialog's signal is kept.
+	open := a.cloud.deletion.open
+	if open == nil {
+		open = ui.NewSignal(true)
+	} else {
+		open.Set(true)
+	}
+	d := cloudDelete{open: open}
 	for _, tr := range tracks {
 		if id, size := a.cloud.drive.File(tr); id != 0 {
 			d.tracks = append(d.tracks, tr)
