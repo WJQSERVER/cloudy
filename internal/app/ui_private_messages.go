@@ -37,7 +37,9 @@ func (a *app) privateMessagesPanel() {
 			if an := a.growKeep("private-messages").kAnim; an != nil {
 				was := p.contents
 				ui.Watch(an.Get, func(v, _ float32) {
-					if !d.open.Get() && v <= 0 {
+					// At growGone, not 0: the dialog's own watch lets
+					// the layer go there, taking this watch with it.
+					if !d.open.Get() && v <= growGone {
 						// The shared dialog keeps its content while it
 						// closes; once it is gone, so is what it held.
 						a.privatePresentationGone()

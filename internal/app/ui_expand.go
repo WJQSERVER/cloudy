@@ -480,6 +480,11 @@ func (a *app) dialogProgressAt(key string, dim float32, open bool, openSig *ui.S
 	if kAnim != nil {
 		ui.Watch(kAnim.Get, func(k, _ float32) {
 			if !open && k <= growGone {
+				// The pane's own watch on this value goes with the
+				// panel this lets go: what it held is let go here.
+				if key == "private-messages" {
+					a.privatePresentationGone()
+				}
 				shown.Set(false)
 			}
 		})
