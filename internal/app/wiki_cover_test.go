@@ -58,18 +58,24 @@ func similarRowsStayWhole(t *testing.T, scale float32) {
 		songs = append(songs, netease.WikiSong{ID: int64(i + 1), Name: fmt.Sprintf("相似 %d", i+1), Artist: "人"})
 	}
 	pane := float32(300)
+	// The pane's width is a signal, as a window's size is: the view
+	// runs once, so a plain variable swept between frames would
+	// never reach the layout.
+	paneSig := ui.NewSignal(pane)
 	tt := ui.NewTester(func() {
 		c := ui.Current()
 		a.pal = paletteFor(c.Theme())
-		ui.Box().Style(style.Width(pane), style.Height(900)).Children(func() {
+		ui.Box().Style(style.Width(func() float32 { return paneSig.Get() }), style.Height(900)).Children(func() {
 			ui.ScrollView().Key("wiki").Style(style.Grow(1), style.Padding(4, 8, 48, 0)).Children(func() {
 				ui.Column().Style(style.Gap(2)).Children(func() {
-					_, cardW := wikiGrid(pane)
-					ui.Row().Key("similar").Style(style.Wrap(true), style.Gap(10), style.Padding(0, 12)).Children(func() {
-						for _, s := range songs {
-							// TODO(mygo 1.0): wikiSong no longer takes a context: give the key to the element it makes with .Key
-							a.wikiSong(s, false, cardW)
-						}
+					ui.DynamicOn(paneSig.Get, func(w float32) {
+						_, cardW := wikiGrid(w)
+						ui.Row().Key("similar").Style(style.Wrap(true), style.Gap(10), style.Padding(0, 12)).Children(func() {
+							for _, s := range songs {
+								// TODO(mygo 1.0): wikiSong no longer takes a context: give the key to the element it makes with .Key
+								a.wikiSong(s, false, cardW)
+							}
+						})
 					})
 				})
 			})
@@ -78,6 +84,7 @@ func similarRowsStayWhole(t *testing.T, scale float32) {
 	tt.SetScale(scale)
 	bad := 0
 	for pane = 300; pane < 1300; pane += 3.71 {
+		paneSig.Set(pane)
 		tt.Frame()
 		cols, _ := wikiGrid(pane)
 		ys := map[float32]bool{}

@@ -390,15 +390,30 @@ func (a *app) volumeButton(color style.Color, size float32) {
 		// opens under the pointer.
 		a.toggleMute()
 	})
-	b.OnHover(func(in bool) {
-		if !in {
+	// Opened by the pointer, it closes a moment after the pointer left
+	// the speaker and the popover both.
+	closeSoon := func() {
+		if !h.byHover {
 			return
 		}
-		h.at = c.Now()
-		if !open.Peek() {
-			open.Set(true)
-			h.byHover = true
+		left := c.Now().Sub(h.at)
+		c.After(volumeLinger-left, func() {
+			if h.byHover && c.Now().Sub(h.at) >= volumeLinger {
+				open.Set(false)
+				h.byHover = false
+			}
+		})
+	}
+	b.OnHover(func(in bool) {
+		if in {
+			h.at = c.Now()
+			if !open.Peek() {
+				open.Set(true)
+				h.byHover = true
+			}
+			return
 		}
+		closeSoon()
 	})
 	b.OnScroll(func(ev ui.ScrollEvent) bool { return a.scrollVolume(ev.DY) })
 	pop := popoverColors(a.pal.dark)
@@ -409,6 +424,8 @@ func (a *app) volumeButton(color style.Color, size float32) {
 			panel.OnHover(func(in bool) {
 				if in {
 					h.at = c.Now()
+				} else {
+					closeSoon()
 				}
 			})
 			// A press outside the speaker mutes it, and keeps nothing open.
@@ -426,19 +443,6 @@ func (a *app) volumeButton(color style.Color, size float32) {
 			})
 		})
 	})
-	// Opened by the pointer, it closes a moment after the pointer left the
-	// speaker and the popover both.
-	if h.byHover {
-		if left := c.Now().Sub(h.at); left < volumeLinger {
-			c.After(volumeLinger-left, func() {
-				if time.Since(h.at) < volumeLinger {
-					return
-				}
-				open.Set(false)
-				h.byHover = false
-			})
-		}
-	}
 }
 
 // hoverOpen is how a popover the pointer opens stays open: whether the

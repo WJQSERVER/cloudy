@@ -320,6 +320,7 @@ func TestUpdateSourceChoices(t *testing.T) {
 		t.Error("no update source in the settings")
 	}
 	a.settings.UpdateSource = updateMirrors[0]
+	a.changed() // as choosing it in the settings does
 	tt.Frame()
 	if !tt.HasText("镜像源 1") {
 		t.Error("the chosen mirror is not shown")
