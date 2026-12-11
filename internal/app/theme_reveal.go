@@ -99,6 +99,9 @@ func (r *themeReveal) PaintEffect(p *ui.Painter, box ui.Rect, content *ui.Bitmap
 		r.old.Draw(p, func(cp *ui.Painter) {
 			cp.ImageRegion(content, ui.Rect{}, ui.Rect{W: float32(cw), H: float32(ch)}, ui.ImageOptions{})
 		})
+		// Drawn once here, under the content: a canvas's pixels are
+		// only there to be sampled by the reveal's shader once drawn.
+		p.ImageRegion(r.old.Bitmap(), ui.Rect{}, at, ui.ImageOptions{})
 		p.ImageRegion(content, ui.Rect{}, at, ui.ImageOptions{})
 		r.a.post(func() {
 			r.applied = time.Now()
@@ -147,6 +150,7 @@ func (r *themeReveal) PaintEffect(p *ui.Painter, box ui.Rect, content *ui.Bitmap
 		return
 	}
 	p.AnimationFrame()
+	p.RepaintAfter(16 * time.Millisecond)
 	// The old window and the new in one pass, pixel by pixel: the new
 	// within the round, alone, so that where it is see-through (the
 	// window's material, glass) shows what the window will show, not the

@@ -202,10 +202,10 @@ func TestPrivateOutgoingMultipleAndClose(t *testing.T) {
 	send := func(text string) *privateOutgoing {
 		chat.draft = text
 		a.sendPrivateMessage(time.UnixMilli(1000 + int64(chat.nextOutgoing)))
-		tt.Frame()
-		// The row sent, taken before its answer: a post may run at once
-		// here, with no window, and clear it.
+		// The row sent, taken before any frame: the answer may land
+		// on the frame below and clear it.
 		out := chat.activeOutgoing
+		tt.Frame()
 		select {
 		case <-backend.sent:
 		case <-time.After(3 * time.Second):
