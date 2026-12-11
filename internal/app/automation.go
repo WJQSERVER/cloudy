@@ -354,7 +354,7 @@ func (a *app) automationAction(req automationRequest) error {
 		a.settingsView.open.Set(false)
 		a.nowPlaying.Set(true)
 		if req.Action == "open_queue" {
-			a.npPane = paneQueue
+			a.setNpPane(paneQueue)
 		}
 	case "open_song_recognition":
 		if !recognition.Available {

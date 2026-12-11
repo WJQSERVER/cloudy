@@ -12,7 +12,7 @@ import (
 func TestStageStyleMenu(t *testing.T) {
 	a, tt, _ := playingApp()
 	a.nowPlaying.Set(true)
-	a.npPane = paneStage
+	a.setNpPane(paneStage)
 	a.pl.Seek(2 * time.Second)
 	tt.Frame()
 	tt.Advance(time.Second)
@@ -32,12 +32,29 @@ func TestStageStyleMenu(t *testing.T) {
 	}
 }
 
+// Clicking the 律动 tab shows the stage at once, without waiting for a
+// new song: the choice bumps the count the layer follows.
+func TestStageTabClickShowsStage(t *testing.T) {
+	a, tt, _ := playingApp()
+	a.nowPlaying.Set(true)
+	tt.Frame()
+	tt.Advance(time.Second)
+	tt.Frame()
+	if err := tt.Click("律动"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if _, ok := tt.Find("律动效果"); !ok {
+		t.Fatalf("stage style button not built after clicking the stage tab (pane %d, texts %q)", a.npPane, tt.Texts())
+	}
+}
+
 // 火花 in the stage's menu turns the sparks on, and again off, whatever
 // the style.
 func TestStageSparksMenu(t *testing.T) {
 	a, tt, _ := playingApp()
 	a.nowPlaying.Set(true)
-	a.npPane = paneStage
+	a.setNpPane(paneStage)
 	a.settings.StageStyle = "tilt"
 	tt.Frame()
 	tt.Advance(time.Second)

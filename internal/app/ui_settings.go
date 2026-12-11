@@ -169,6 +169,10 @@ func (a *app) globalGlassDialog() {
 				// TODO(mygo 1.0): settingButton no longer takes a context: give the key to the element it makes with .Key
 				settingButton(ink, "取消", nil, false, false).OnClick(func() {
 					sv.confirmGlass.Set(false)
+					// The switch that asked is made again from the setting,
+					// which the cancel left off: its own state still shows
+					// the asking click, and the next click would not ask.
+					a.changed()
 				})
 				// TODO(mygo 1.0): this handler changes a.settings.GlobalGlass, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				// TODO(mygo 1.0): primaryButton no longer takes a context: give the key to the element it makes with .Key

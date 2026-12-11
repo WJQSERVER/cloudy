@@ -281,7 +281,7 @@ func (a *app) contextMenu(el ui.Element, onDark bool, groups func() [][]menuActi
 		// than open another (1.3.12, the user's ask): the press closed it as a
 		// press outside, just now, or it is still open, its overlay built later.
 		if a.menu.open || ui.Current().Now().Sub(a.menu.closedAt) < 300*time.Millisecond {
-			a.closeMenu()
+			a.dismissMenu()
 			return
 		}
 		r := el.Bounds()
@@ -308,13 +308,23 @@ var menuQuery = ui.NewSignal("")
 
 // closeMenu puts the menu away.
 func (a *app) closeMenu() {
-	a.menu.open, a.menu.closedAt = false, ui.Current().Now()
+	a.menu.open = false
 	menuOpen.Set(false)
 	// Kept a moment, to fold back into what opened it.
 	if a.menuClosing != nil && a.motion != motionOff {
 		a.menuClosing.Set(true)
 		ui.Current().After(300*time.Millisecond, func() { a.menuClosing.Set(false) })
 	}
+}
+
+// dismissMenu puts the menu away as a press outside it, Escape or its
+// source moving away did: stamped, so the press that dismissed it does
+// not open a menu again at once (menuBelow, contextMenu). A menu put
+// away by choosing from it is not stamped, and may be asked for again
+// straight away.
+func (a *app) dismissMenu() {
+	a.menu.closedAt = ui.Current().Now()
+	a.closeMenu()
 }
 
 // menuShow is what the menu open is made of: rebuilt as any of it changes,
@@ -367,7 +377,7 @@ func (a *app) menuOverlay() {
 							if m.srcAt.H == 0 {
 								m.srcAt = b
 							} else if abs32(b.Y-m.srcAt.Y) > 2 || abs32(b.X-m.srcAt.X) > 2 {
-								a.closeMenu()
+								a.dismissMenu()
 								return false
 							}
 						}
@@ -450,8 +460,20 @@ func (a *app) menuOverlay() {
 						}
 					})
 				})
-				shape.OnPressOutside(func() { a.closeMenu() })
-				shape.OverlayShortcut(0, ui.KeyEscape, func() { a.closeMenu() })
+				// Only a menu still open is dismissed by a press outside
+				// it: during its closing fade the shape is still there,
+				// and stamping that press would refuse the click on the
+				// button asking for it again just after.
+				shape.OnPressOutside(func() {
+					if a.menu.open {
+						a.dismissMenu()
+					}
+				})
+				shape.OverlayShortcut(0, ui.KeyEscape, func() {
+					if a.menu.open {
+						a.dismissMenu()
+					}
+				})
 			})
 		})
 	})

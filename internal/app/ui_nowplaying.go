@@ -84,12 +84,25 @@ func (a *app) npProgress(root ui.Element, open bool) float32 {
 // bar's shape opens up to the window, showing the view through it, the view
 // staying put where it is at full size, so that nothing in it stretches.
 func (a *app) nowPlayingLayer(open, settled bool) {
-	// The song changes what it shows: made again as another plays.
-	ui.DynamicOn(a.trackRev.Get, func(int) { a.nowPlayingLayerNow(open, settled) })
+	// The song, and the pane chosen in it, change what it shows: made
+	// again as either does.
+	ui.DynamicOn(a.trackRev.Get, func(int) {
+		ui.DynamicOn(a.npPaneRevision().Get, func(int) { a.nowPlayingLayerNow(open, settled) })
+	})
 }
 
 // nowPlayingLayerNow shows Now Playing, as the song is now.
 func (a *app) nowPlayingLayerNow(open, settled bool) {
+	c := ui.Current()
+	// As the window's size is, the layer lays out differently, its tall
+	// layout included: made again as it resizes either way.
+	ui.DynamicOn(func() ui.Size { return c.Size().Get() }, func(ui.Size) {
+		a.nowPlayingLayerLayout(open, settled)
+	})
+}
+
+// nowPlayingLayerLayout shows Now Playing, at the window's size.
+func (a *app) nowPlayingLayerLayout(open, settled bool) {
 	c := ui.Current()
 	sz := c.Size().Get()
 	w, h := sz.Width, sz.Height
@@ -881,10 +894,26 @@ func (a *app) paneTabs(row ui.Element) {
 	})
 }
 
+// npPaneRevision is the count of pane choices, which the layer follows.
+func (a *app) npPaneRevision() *ui.Signal[int] {
+	if a.npPaneRev == nil {
+		a.npPaneRev = ui.NewSignal(0)
+	}
+	return a.npPaneRev
+}
+
+// setNpPane chooses Now Playing's pane and has the layer made again for
+// it: the pane is a plain field the builders read, so the count is what
+// tells them it changed.
+func (a *app) setNpPane(i int) {
+	a.npPane = i
+	a.npPaneRevision().Set(a.npPaneRevision().Get() + 1)
+}
+
 // choosePane shows pane i in Now Playing, remembering lyrics or the stage,
 // whichever was chosen, for the next song.
 func (a *app) choosePane(i int) {
-	a.npPane = i
+	a.setNpPane(i)
 	if (i == paneLyrics || i == paneStage) && a.settings.LyricsStage != (i == paneStage) {
 		a.settings.LyricsStage = i == paneStage
 		a.settings.save()
@@ -1387,8 +1416,10 @@ func (a *app) timedLines(scroll ui.Element, lines []lyrics.Line, pos time.Durati
 		// Wait for layout to take the new padding or type size: it runs again
 		// as the layout changes.
 		// Bring the line sung to the center of the arc, or a third of the way down.
-		// Not while the listener looks through the lines.
-		if cur == a.lyricAt || a.holding() {
+		// Not while the listener looks through the lines. The line sung
+		// unchanged but the layout about it changed (the window resized)
+		// still retargets below, to the offset the new layout needs.
+		if a.holding() || cur == a.lyricAt && focus == a.lyricGlide.focus {
 			return
 		}
 		if !active.Valid() {
@@ -1475,6 +1506,7 @@ type lyricGlide struct {
 	lag     *ui.Signal[float32] // how far the lines are held back, as frames move it
 	// following is whether a frame loop moves the lag, kept of the app so
 	// that the view made again starts no second one.
+	followGen int
 	following bool
 	focusAt   *ui.Signal[float32] // where the line sung sits, from the layout
 	focus     lyricFocus
@@ -1569,12 +1601,23 @@ func (g *lyricGlide) follow() {
 		g.lag = ui.NewSignal(float32(0))
 	}
 	g.lag.Set(float32(g.atNow()))
-	if g.following {
-		return
-	}
+	// Registered with the part that called, every time: the part made
+	// again may run its step while the loop it replaces is still
+	// counted following, and skipping here would leave no loop at all
+	// once that part goes. A second loop under another part is
+	// harmless: both move the same lag, and each goes with its part.
 	g.following = true
+	g.followGen++
+	gen := g.followGen
 	// The loop goes with the part made again: let it start anew after.
-	ui.OnCleanup(func() { g.following = false })
+	// A part made again disposes what it replaced after the new part's
+	// step has started its loop, so an older cleanup must not clear
+	// the newer loop's flag.
+	ui.OnCleanup(func() {
+		if g.followGen == gen {
+			g.following = false
+		}
+	})
 	ui.OnFrame(func(f ui.Frame) bool {
 		lag, v := g.at(f.Now)
 		g.lag.Set(float32(lag))
@@ -1613,14 +1656,18 @@ func (g *lyricGlide) step(s *ui.ScrollState) float32 {
 	c := ui.Current()
 	y := s.Y()
 	if g.pending {
-		g.set, g.pending = g.target, false
+		g.pending = false
 		s.ScrollTo(s.X(), g.target)
-		y = g.target
+		// Where it landed, which the room then may have refused: the
+		// target, clamped. Taken as the target, the next step would
+		// read the shortfall as the listener taking over.
+		y = s.Y()
+		g.set = y
 	}
 	reflowed, asked := g.reflowed, g.asked
 	g.reflowed, g.asked = false, false
 	lag, v := g.at(c.Now())
-	if y != g.set && (reflowed || asked || y <= 0.5 && g.target > 0.5) {
+	if y != g.set && (reflowed || asked || y == g.target || y <= 0.5 && g.target > 0.5) {
 		// Laid out anew, not yet where it was asked to go, or at the start
 		// while it goes further: not the listener scrolling.
 		g.set = y

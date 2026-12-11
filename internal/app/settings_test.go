@@ -21,7 +21,7 @@ func TestGlobalGlassRequiresConfirmation(t *testing.T) {
 	a.settings = defaultSettings()
 	a.settings.path = filepath.Join(t.TempDir(), "settings.json")
 	a.settingsView.open.Set(true)
-	a.settingsView.tab = settingsAppearance
+	settingsTab.Set(settingsAppearance)
 	a.settingsView.materialOpen = true
 	tt := ui.NewTester(a.view, 1000, 700)
 	tt.SetPreferences(ui.Preferences{ReduceMotion: true})

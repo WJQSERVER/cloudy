@@ -425,23 +425,31 @@ func (a *app) dialogProgressAt(key string, dim float32, open bool, openSig *ui.S
 	// to: read once, it would stop at its first frame.
 	k := a.growK(key, open, growOpen)
 	kAnim := a.growKeep(key).kAnim
+	// Kept across the builds that animate it: made anew, a closing dialog
+	// would come back live. Whether it was open is noted even when this
+	// build makes nothing (closed and settled): skipped, wasOpen would
+	// still say open at the next opening, shown would never be set
+	// again, and the dialog would stay gone.
+	g := a.growKeep(key)
+	wasOpen := g.wasOpen
+	g.wasOpen = open
 	if k <= 0 && !open || fly && k <= growGone && !open {
 		return false
 	}
 	a.dialogsUp++
-	// Kept across the builds that animate it: made anew, a closing dialog
-	// would come back live.
-	g := a.growKeep(key)
 	if g.shownSig == nil {
 		g.shownSig = ui.NewSignal(true)
 	}
-	if open && !g.wasOpen {
+	if open && !wasOpen {
 		g.shownSig.Set(true)
 	}
-	g.wasOpen = open
 	shown := g.shownSig
-	ui.Watch(shown.Get, func(v, _ bool) {
-		if !v && open {
+	// Only a true-to-false change is the framework dismissing the
+	// dialog: registering the watch computes it once with what shown
+	// was, and the Set(true) above has not landed yet inside this
+	// build, which would read as a dismissal of a dialog just opened.
+	ui.Watch(shown.Get, func(v, was bool) {
+		if !v && was && open {
 			openSig.Set(false)
 			a.redraw()
 		}
@@ -540,8 +548,16 @@ func (a *app) paneProgress(key string, open bool, again ...bool) float32 {
 
 func (a *app) stylePaneProgress(panel ui.Element, k float32, an *ui.Animated) {
 	if an != nil {
-		// Follows the value as it moves.
-		panel.Style(ui.LiveOpacity(func() float32 { return an.Get() }))
+		// Follows the value as it moves. All but grown it is opaque: at
+		// 0.99 a group's opacity lets what is behind the panel bleed a
+		// percent through, where the panel alone should show.
+		panel.Style(ui.LiveOpacity(func() float32 {
+			v := an.Get()
+			if v >= 0.99 {
+				return 1
+			}
+			return v
+		}))
 		if a.motion == motionFull {
 			panel.Style(style.Scale(func() float32 { return lerp(0.92, 1, an.Get()) }))
 		}

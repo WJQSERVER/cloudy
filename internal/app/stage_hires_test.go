@@ -16,7 +16,7 @@ func TestStageHiResTogglePersists(t *testing.T) {
 	stage := newTestApp()
 	stage.settings = loadSettingsFrom(filepath.Join(t.TempDir(), "settings.json"))
 	stage.settingsView.open.Set(true)
-	stage.settingsView.tab = settingsLyrics
+	settingsTab.Set(settingsLyrics)
 	tester := ui.NewTester(stage.view, 1000, 800)
 	tester.SetPreferences(ui.Preferences{ReduceMotion: true})
 	tester.Frame()

@@ -160,6 +160,6 @@ func (a *app) npCommentsOut() bool { return a.npComments && a.npCommentsHere() }
 func (a *app) openNpComments() {
 	a.npComments = true
 	if !a.npCommentsHere() {
-		a.npPane = paneLyrics
+		a.setNpPane(paneLyrics)
 	}
 }

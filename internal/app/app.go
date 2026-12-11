@@ -190,6 +190,7 @@ type app struct {
 	flightRev   *ui.Signal[int]             // counts cover flights, which their view follows
 	landed      *ui.Signal[bool]            // a flying cover has found where it lands, which hides it there
 	trackRev    *ui.Signal[int]             // counts a new song, which what shows it follows
+	npPaneRev   *ui.Signal[int]             // counts Now Playing pane choices, which its layer follows
 	trackID     int64                       // the song the last count was of
 	trackLayout trackRowLayout
 	trackRow    []int // the row of trackList each song shown is at

@@ -16,9 +16,10 @@ import (
 const sidePlaylistGap = 4
 
 type mineSidebar struct {
-	expanded   *bool // nil follows the sidebar setting
-	revealMore bool  // keep the footer in view when it moves up on collapse
-	drag       int64 // playlist ID, 0 when idle
+	rev        *ui.Signal[int] // counts the section's own changes, which its rows follow
+	expanded   *bool           // nil follows the sidebar setting
+	revealMore bool            // keep the footer in view when it moves up on collapse
+	drag       int64           // playlist ID, 0 when idle
 	released   bool
 	// moved is how far the pointer moved the dragged one down since it
 	// took hold of it, scroll0 where the sidebar was scrolled then; to is
@@ -33,6 +34,21 @@ type mineSidebar struct {
 	dragging *ui.Signal[bool]
 	pointer  ui.Point
 	places   map[int64]*sideRowPlace
+}
+
+// revSignal is the section's revision, made as first asked for.
+func (d *mineSidebar) revSignal() *ui.Signal[int] {
+	if d.rev == nil {
+		d.rev = ui.NewSignal(0)
+	}
+	return d.rev
+}
+
+// bump has the section made again, for a change its builders read as
+// plain fields (expanded while toggling, the drag while moving).
+func (d *mineSidebar) bump() {
+	rev := d.revSignal()
+	rev.Set(rev.Get() + 1)
 }
 
 // sideRowPlace is where a row of the listener's playlists was laid out
@@ -272,6 +288,7 @@ func (a *app) minePlaylistFooter(total int, expanded bool) {
 			a.mineSidebar.expanded = new(!expanded)
 			a.mineSidebar.revealMore = expanded
 			a.mineSidebar.drag = 0
+			a.mineSidebar.bump()
 		})
 		ui.Box().Key("divider").Style(s.Position(s.Absolute), s.Left(s.Percent(50)), s.Top(8), s.Bottom(8), s.Width(1), s.Background(a.pal.hairline)).PassThrough(true)
 	})
@@ -327,6 +344,7 @@ func (a *app) minePlaylistGrip(pl *netease.Playlist, button ui.Element) {
 				a.redraw()
 			}
 			d.moved = 0
+			d.bump()
 		},
 	})
 	// Where the pointer is, for the edge it scrolls at while dragging.
@@ -346,6 +364,7 @@ func (a *app) minePlaylistGrip(pl *netease.Playlist, button ui.Element) {
 			}
 		}
 		d.drag, d.moved = pl.ID, p.Y
+		d.bump()
 	})
 	grip.Draw(func(p *ui.Painter, r ui.Rect) {
 		for x := range 2 {
