@@ -255,7 +255,14 @@ func TestPrivateClosureSendACKAndLag(t *testing.T) {
 			chat := a.dm.chats[user.UserID]
 			stale := chat.gen
 			chat.draft = "fixture send"
+			// Its answer is the test's to give: the fake keeps the send in
+			// flight until then.
+			backend.hold = make(chan struct{})
+			defer close(backend.hold)
 			a.sendPrivateMessage(time.Now())
+			// Taken before its answer: a post may run at once here, with
+			// no window, and clear it.
+			sent := chat.activeOutgoing
 			a.selectPrivateChat(other)
 			receivePrivateRequest(t, backend.historyCalls)
 			synctest.Wait()
@@ -264,7 +271,7 @@ func TestPrivateClosureSendACKAndLag(t *testing.T) {
 			a.dm.loading = false
 			a.win = &mygo.Window{}
 			in.syncAt = time.Now().Add(time.Minute)
-			a.privateSendAnswered(a.accountGen, a.dm.epoch, user.UserID, chat.activeOutgoing.key, nil)
+			a.privateSendAnswered(a.accountGen, a.dm.epoch, user.UserID, sent.key, nil)
 			a.privateHistoryAnswered(a.accountGen, a.dm.epoch, user.UserID, stale, 0,
 				netease.PrivateHistoryPage{Items: []netease.PrivateMessage{{ID: 42, From: user}}}, nil)
 
@@ -305,8 +312,8 @@ func TestPrivateClosureSendACKAndLag(t *testing.T) {
 		// cross-device self message, the local bubble remains intact and unconfirmed without fast retries.
 		chat.draft = "文本A"
 		a.sendPrivateMessage(time.UnixMilli(2000))
+		outA := chat.activeOutgoing // before its answer, which may land at once
 		receivePrivateRequest(t, backend.sendCh)
-		outA := chat.activeOutgoing
 		a.privateSendAnswered(a.accountGen, a.dm.epoch, user.UserID, outA.key, nil)
 		receivePrivateRequest(t, backend.historyCalls)
 
@@ -340,15 +347,15 @@ func TestPrivateClosureSendACKAndLag(t *testing.T) {
 		// H with only 1 server row leaves both unconfirmed (no greedy confirmation) while visual pairing shows 2 bubbles.
 		chat.draft = "相同内容"
 		a.sendPrivateMessage(time.UnixMilli(3000))
+		same1 := chat.activeOutgoing // before its answer, which may land at once
 		receivePrivateRequest(t, backend.sendCh)
-		same1 := chat.activeOutgoing
 		a.privateSendAnswered(a.accountGen, a.dm.epoch, user.UserID, same1.key, nil)
 		receivePrivateRequest(t, backend.historyCalls)
 
 		chat.draft = "相同内容"
 		a.sendPrivateMessage(time.UnixMilli(3001))
+		same2 := chat.activeOutgoing // before its answer, which may land at once
 		receivePrivateRequest(t, backend.sendCh)
-		same2 := chat.activeOutgoing
 		a.privateSendAnswered(a.accountGen, a.dm.epoch, user.UserID, same2.key, nil)
 		receivePrivateRequest(t, backend.historyCalls)
 
@@ -407,8 +414,8 @@ func TestPrivateClosureSendACKAndLag(t *testing.T) {
 		// Send S2@300 -> ACK triggers post-send History refresh, which lags and returns only Authoritative [msgA@100].
 		chat.draft = "第二条自发S2"
 		a.sendPrivateMessage(time.UnixMilli(300))
+		outS2 := chat.activeOutgoing // before its answer, which may land at once
 		receivePrivateRequest(t, backend.sendCh)
-		outS2 := chat.activeOutgoing
 		a.privateSendAnswered(a.accountGen, a.dm.epoch, user.UserID, outS2.key, nil)
 		receivePrivateRequest(t, backend.historyCalls)
 
