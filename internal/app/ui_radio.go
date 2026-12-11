@@ -419,6 +419,9 @@ type fmCoverItem struct {
 type fmCoverStack struct {
 	current fmCoverItem
 	leaving []fmCoverItem
+	// advanced is the cover that has just come forward from next: it
+	// starts where the next cover stood, and glides to its place.
+	advanced fmCoverKey
 }
 
 const fmCoverExit = 340 * time.Millisecond
@@ -455,6 +458,9 @@ func (a *app) fmCovers(tr *netease.Track) {
 				state.leaving = append(state.leaving, old)
 			}
 			state.current = fmCoverItem{key: key, track: *tr}
+			// Coming forward from behind: it starts where it stood
+			// as the next cover, below.
+			state.advanced = key
 		}
 		// A quick reversal can put a departing cover back into the queue.
 		kept := state.leaving[:0]
@@ -476,7 +482,7 @@ func (a *app) fmCovers(tr *netease.Track) {
 		}
 		clear(state.leaving[len(kept):])
 		state.leaving = kept
-		draw := func(item fmCoverItem, pose style.Transform, animation ui.Animation, label string, leaving bool) {
+		draw := func(item fmCoverItem, pose style.Transform, animation ui.Animation, label string, leaving bool) ui.Element {
 			// Fixed geometry keeps the cover on the compositor throughout the move.
 			cover := ui.Box().Key(item.key).Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Width(size), style.Height(size), style.Radius(14), style.Background(white.Alpha(0.12)), style.Shadow(style.BoxShadow{X: 0, Y: 20, Blur: 44, Spread: -10, Color: style.RGBA(0, 0, 0, 0.55)}),
 				style.Pose(pose), ui.Animate(&ui.Transition{Pose: true, Opacity: true, Animation: animation})).Label(label)
@@ -485,6 +491,7 @@ func (a *app) fmCovers(tr *netease.Track) {
 				cover.Style(style.Opacity(func() float32 { return gone.Get() }))
 			}
 			cover.Children(func() { a.coverFill(item.track.Album.PicURL, 600, 14) })
+			return cover
 		}
 		if next >= 0 && next != current {
 			draw(fmCoverItem{key: fmCoverKey{queue[next].ID, next}, track: queue[next]},
@@ -494,7 +501,18 @@ func (a *app) fmCovers(tr *netease.Track) {
 		if !a.pl.Playing() {
 			pose.Scale = 0.94
 		}
-		draw(state.current, pose, fmCoverMove, "当前封面："+tr.Name, false)
+		if state.advanced == state.current.key {
+			// Made again (not carried over as the same element), so
+			// it starts at the next cover's pose and is moved to
+			// its place a frame later, which the transition moves.
+			state.advanced = fmCoverKey{}
+			el := draw(state.current, style.Transform{X: 34, Scale: float32(size-32) / size, Rotate: 4}, fmCoverMove, "当前封面："+tr.Name, false)
+			// A frame later, after it first shows where it stood:
+			// changed before that, it would simply appear there.
+			c.After(17*time.Millisecond, func() { el.Style(style.Pose(pose)) })
+		} else {
+			draw(state.current, pose, fmCoverMove, "当前封面："+tr.Name, false)
+		}
 		for i := len(state.leaving) - 1; i >= 0; i-- {
 			draw(state.leaving[i], style.Transform{X: -42, Y: 3, Scale: 0.96, Rotate: -2}, fmCoverLeave, "", true)
 		}

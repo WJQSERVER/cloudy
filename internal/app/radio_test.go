@@ -129,7 +129,7 @@ func TestFMNextCoverFollowsPlayback(t *testing.T) {
 	a.pl.Cue([]netease.Track{{ID: 1, Name: "一"}, {ID: 2, Name: "二"}, {ID: 3, Name: "三"}, {ID: 4, Name: "四"}})
 	a.pl.AttachRadio(fmRadio(netease.FMDefault), func(func([]netease.Track)) {})
 	a.pl.ToggleShuffle()
-	tt := ui.NewTester(a.fmCard, 1000, 400)
+	tt := ui.NewTester(func() { ui.DynamicOn(a.trackRev.Get, func(int) { a.fmCard() }) }, 1000, 400)
 	tt.Frame()
 	for range 2 {
 		next := a.pl.NextIndex()
@@ -160,7 +160,9 @@ func TestFMCoversKeepDepartingUntilFaded(t *testing.T) {
 	a := newTestApp()
 	a.pl.Cue([]netease.Track{{ID: 1, Name: "一"}, {ID: 2, Name: "二"}, {ID: 3, Name: "三"}, {ID: 4, Name: "四"}})
 	a.pl.AttachRadio(fmRadio(netease.FMDefault), func(func([]netease.Track)) {})
-	tt := ui.NewTester(func() { a.fmCovers(a.pl.Current()) }, 360, 300)
+	tt := ui.NewTester(func() {
+		ui.DynamicOn(a.trackRev.Get, func(int) { a.fmCovers(a.pl.Current()) })
+	}, 360, 300)
 	tt.Frame()
 	a.pl.Next()
 	tt.Frame()
@@ -214,7 +216,7 @@ func TestFMCoverKeepsMovingWhenBackdropLoads(t *testing.T) {
 			a.pl.Cue(tracks)
 			a.pl.Hold(0)
 			a.pl.AttachRadio(fmRadio(netease.FMDefault), func(func([]netease.Track)) {})
-			tt := ui.NewTester(a.fmCard, 1000, 400)
+			tt := ui.NewTester(func() { ui.DynamicOn(a.trackRev.Get, func(int) { a.fmCard() }) }, 1000, 400)
 			tt.Frame()
 			a.pl.Next()
 			tt.Frame()
@@ -230,7 +232,10 @@ func TestFMCoverKeepsMovingWhenBackdropLoads(t *testing.T) {
 			tt.Advance(time.Millisecond)
 			tt.Frame()
 			after, ok := tt.Find("当前封面：二")
-			if !ok || math.Abs(float64(after.X-before.X)) > 1 || math.Abs(float64(after.W-before.W)) > 1 {
+			// A frame step of travel, not a restart: 1.0's Advance
+			// ends with a frame of its own (+16ms), through which
+			// the glide legitimately moves several pixels.
+			if !ok || math.Abs(float64(after.X-before.X)) > 12 || math.Abs(float64(after.W-before.W)) > 12 {
 				t.Fatalf("the backdrop made the cover jump in 1 ms: before %+v, after %+v", before, after)
 			}
 		})
@@ -318,7 +323,7 @@ func TestFMCoverFrames(t *testing.T) {
 	a.pl.Cue(tracks)
 	a.pl.Hold(0)
 	a.pl.AttachRadio(fmRadio(netease.FMDefault), func(func([]netease.Track)) {})
-	tt := ui.NewTester(a.fmCard, 1000, 400)
+	tt := ui.NewTester(func() { ui.DynamicOn(a.trackRev.Get, func(int) { a.fmCard() }) }, 1000, 400)
 	tt.Frame()
 	tt.Advance(time.Second)
 	for i, elapsed := range []time.Duration{0, 60 * time.Millisecond, 140 * time.Millisecond, 500 * time.Millisecond} {
@@ -341,7 +346,7 @@ func TestFMCoverFrames(t *testing.T) {
 	a.pl.Cue(tracks)
 	a.pl.Hold(0)
 	a.fmCoversState = fmCoverStack{}
-	tt = ui.NewTester(a.fmCard, 1000, 400)
+	tt = ui.NewTester(func() { ui.DynamicOn(a.trackRev.Get, func(int) { a.fmCard() }) }, 1000, 400)
 	tt.Frame()
 	tt.Advance(time.Second)
 	animation := &gif.GIF{LoopCount: 0}
