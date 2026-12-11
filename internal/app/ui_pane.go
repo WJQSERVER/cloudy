@@ -389,7 +389,9 @@ func (a *app) menuOverlay() {
 						if !menuOpen.Get() {
 							return false
 						}
-						if b := m.src.Bounds(); b.H > 0 {
+						// Layout, not shown bounds: a row still coming in
+						// (its entrance shift) must not read as moved.
+						if b := m.src.LayoutBounds(); b.H > 0 {
 							if m.srcAt.H == 0 {
 								m.srcAt = b
 							} else if abs32(b.Y-m.srcAt.Y) > 2 || abs32(b.X-m.srcAt.X) > 2 {
