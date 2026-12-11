@@ -300,7 +300,7 @@ func TestChannelFrames(t *testing.T) {
 		})
 		save("channel-settings", false, func(a *app) {
 			a.openSettingsAt(settingsAbout)
-			a.settingsView.query = "更新"
+			settingsQuery.Set("更新")
 		})
 	}
 }

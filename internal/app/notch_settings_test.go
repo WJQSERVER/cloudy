@@ -16,7 +16,7 @@ import (
 func TestNotchSettingsTurnItOff(t *testing.T) {
 	a := newTestApp()
 	a.settings = defaultSettings()
-	a.settingsView.tab = settingsSystem
+	settingsTab.Set(settingsSystem)
 	settingsTab.Set(settingsSystem)
 	tt := ui.NewTester(a.settingsBody, 640, 3000)
 	tt.Frame()
@@ -59,7 +59,7 @@ func TestNotchSettingsTurnItOff(t *testing.T) {
 	}
 
 	// Listeners call it the Dynamic Island: a search by that name finds it.
-	a.settingsView.query = "灵动岛"
+	settingsQuery.Set("灵动岛")
 	settingsQuery.Set("灵动岛")
 	tt.Frame()
 	if !tt.HasText("显示刘海播放器") {
@@ -82,7 +82,7 @@ func TestNotchSettingsFrames(t *testing.T) {
 			a.settings.Notch = on
 			a.notch = &notch{a: a}
 			a.settingsView.open.Set(true)
-			a.settingsView.tab = settingsSystem
+			settingsTab.Set(settingsSystem)
 			view := func() {
 				c := ui.Current()
 				a.pal = paletteFor(c.Theme())
@@ -107,7 +107,7 @@ func TestNotchSettingsFrames(t *testing.T) {
 			png.Encode(f, tt.Image())
 			f.Close()
 			if on && !dark {
-				a.settingsView.query = "灵动岛"
+				settingsQuery.Set("灵动岛")
 				for range 20 {
 					tt.Frame()
 				}

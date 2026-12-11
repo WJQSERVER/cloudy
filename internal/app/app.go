@@ -170,34 +170,36 @@ type app struct {
 	homeGen           int       // counts loads of the home page, to drop what an old one gives
 	homeAt            time.Time // when what the home page shows was asked for
 
-	playlists   map[int64]*netease.Playlist
-	loadingPl   map[int64]bool
-	plErr       map[int64]string
-	artists     map[int64]*artistData
-	artistTab   *ui.Signal[int] // the tab of an artist page
-	albums      map[int64]*albumData
-	users       map[int64]*userData
-	podcasts    map[int64]*podcastData
-	podcastTab  *podcastTab // the podcasts tab's lists
-	trackList   *ui.ListElement[int, any]
-	heldArt     map[any]*artwork            // the last cover shown for each row key, kept alive
-	heldArtURL  map[any]string              // the source that held image came from
-	shownOnce   map[any]bool                // avatars already marked used on first showing
-	modeUI      *ui.Signal[player.PlayMode] // the play mode, which the button shows
-	modeBtn     ui.Element                  // the play mode's button
-	settingsRev *ui.Signal[int]             // counts settings changes, which their page follows
-	listRev     *ui.Signal[int]             // counts changes of the song rows, which the list follows
-	queueRev    *ui.Signal[int]             // counts changes of the queue, which its rows follow
-	listMade    *ui.Signal[int]             // counts the song list made, which what floats over it follows
-	flightRev   *ui.Signal[int]             // counts cover flights, which their view follows
-	landed      *ui.Signal[bool]            // a flying cover has found where it lands, which hides it there
-	trackRev    *ui.Signal[int]             // counts a new song, which what shows it follows
-	npPaneRev   *ui.Signal[int]             // counts Now Playing pane choices, which its layer follows
-	trackID     int64                       // the song the last count was of
-	trackLayout trackRowLayout
-	trackRow    []int // the row of trackList each song shown is at
-	groupRow    []int // the row of trackList each album's title is at, sorted by album
-	batch       batchSelection
+	playlists     map[int64]*netease.Playlist
+	loadingPl     map[int64]bool
+	plErr         map[int64]string
+	artists       map[int64]*artistData
+	artistTab     *ui.Signal[int] // the tab of an artist page
+	albums        map[int64]*albumData
+	users         map[int64]*userData
+	podcasts      map[int64]*podcastData
+	podcastTab    *podcastTab // the podcasts tab's lists
+	trackList     *ui.ListElement[int, any]
+	heldArt       map[any]*artwork // the last cover shown for each row key, kept alive
+	heldArtURL    map[any]string   // the source that held image came from
+	baseAccent    s.Color          // the accent before the cover's is taken into the theme
+	baseAccentSet bool
+	shownOnce     map[any]bool                // avatars already marked used on first showing
+	modeUI        *ui.Signal[player.PlayMode] // the play mode, which the button shows
+	modeBtn       ui.Element                  // the play mode's button
+	settingsRev   *ui.Signal[int]             // counts settings changes, which their page follows
+	listRev       *ui.Signal[int]             // counts changes of the song rows, which the list follows
+	queueRev      *ui.Signal[int]             // counts changes of the queue, which its rows follow
+	listMade      *ui.Signal[int]             // counts the song list made, which what floats over it follows
+	flightRev     *ui.Signal[int]             // counts cover flights, which their view follows
+	landed        *ui.Signal[bool]            // a flying cover has found where it lands, which hides it there
+	trackRev      *ui.Signal[int]             // counts a new song, which what shows it follows
+	npPaneRev     *ui.Signal[int]             // counts Now Playing pane choices, which its layer follows
+	trackID       int64                       // the song the last count was of
+	trackLayout   trackRowLayout
+	trackRow      []int // the row of trackList each song shown is at
+	groupRow      []int // the row of trackList each album's title is at, sorted by album
+	batch         batchSelection
 	// Where the page and the sidebar are scrolled, kept while Now Playing
 	// covers them, unbuilt.
 	pageScroll *ui.ScrollState

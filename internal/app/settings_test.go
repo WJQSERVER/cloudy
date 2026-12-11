@@ -144,7 +144,7 @@ func TestSettingsCategoryFrames(t *testing.T) {
 			a.settings = defaultSettings()
 			a.settingsView.open.Set(true)
 			a.updates = true
-			a.settingsView.tab = category
+			settingsTab.Set(category)
 			a.profile = &netease.Profile{UserID: 1, Nickname: "试听者"}
 			tt := ui.NewTester(a.view, float32(size.w), float32(size.h))
 			tt.SetDark(true)
@@ -283,7 +283,8 @@ func TestSettingsSearchFrames(t *testing.T) {
 		a.settings = defaultSettings()
 		a.settingsView.open.Set(true)
 		a.updates = true
-		a.settingsView.tab, a.settingsView.query = shot.tab, shot.query
+		settingsTab.Set(shot.tab)
+		settingsQuery.Set(shot.query)
 		tt := ui.NewTester(a.view, 1180, 780)
 		tt.SetDark(shot.dark)
 		tt.SetPreferences(ui.Preferences{ReduceMotion: true})
@@ -310,7 +311,7 @@ func TestScrobbleNotOpen(t *testing.T) {
 	a.settings.Scrobble = true
 	a.profile = &netease.Profile{UserID: 1, Nickname: "试听者"}
 	a.settingsView.open.Set(true)
-	a.settingsView.tab = settingsAccount
+	settingsTab.Set(settingsAccount)
 	tt := ui.NewTester(a.view, 1000, 700)
 	tt.SetPreferences(ui.Preferences{ReduceMotion: true})
 	tt.Frame()

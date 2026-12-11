@@ -460,6 +460,15 @@ func (a *app) dialogProgressAt(key string, dim float32, open bool, openSig *ui.S
 			a.redraw()
 		}
 	})
+	// Gone at the end of its exit: the layer is let go, taking the
+	// panel with it (a build alone would keep it, made once).
+	if kAnim != nil {
+		ui.Watch(kAnim.Get, func(k, _ float32) {
+			if !open && k <= growGone {
+				shown.Set(false)
+			}
+		})
+	}
 	ui.DialogBase(shown, func(backdrop, panel ui.Element) {
 		backdrop.Style(style.Background(func() style.Color {
 			kk := k

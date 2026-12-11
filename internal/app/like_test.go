@@ -446,7 +446,7 @@ func TestSegmentedFrames(t *testing.T) {
 		a := newTestApp()
 		a.settings = defaultSettings()
 		a.settings.Appearance = "light"
-		a.settingsView.tab = settingsAppearance
+		settingsTab.Set(settingsAppearance)
 		tt := ui.NewTester(a.settingsBody, 560, 640)
 		tt.SetScale(2)
 		tt.SetDark(dark)

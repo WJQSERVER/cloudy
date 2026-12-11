@@ -25,7 +25,16 @@ func TestSettingsKeepCoverAccentAsTheyClose(t *testing.T) {
 		a.pl.Cue([]netease.Track{{ID: 1, Name: "曲", Duration: 180000, Album: netease.Album{PicURL: url}}})
 		a.pl.SetLyrics(nil)
 		var accent s.Color
-		tt := ui.NewTester(func() { a.view(); accent = s.Palette.Accent }, 1200, 800)
+		armed := false
+		tt := ui.NewTester(func() {
+			a.view()
+			// The theme is read from an effect: the view is made
+			// once, and the accent moves after it.
+			if !armed {
+				armed = true
+				ui.Effect(func() { accent = ui.Current().Theme().Accent })
+			}
+		}, 1200, 800)
 		settle(tt)
 		closed := accent
 		a.settingsView.open.Set(true)

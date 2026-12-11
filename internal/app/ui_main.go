@@ -60,6 +60,11 @@ func (a *app) viewNow() {
 		a.pal.accent = accent
 	}
 	p := a.pal
+	// The accent before any cover colour is taken into the theme:
+	// later builds read the theme back, colours included.
+	if !a.baseAccentSet {
+		a.baseAccent, a.baseAccentSet = p.accent, true
+	}
 	t.Accent, t.AccentText = p.accent, p.onAccent
 	if accent, ok := a.coverAccent(); ok && (a.settingsView.open.Get() || a.settingsView.drawn) {
 		// The settings' switches take the color of what plays, a little
@@ -79,15 +84,21 @@ func (a *app) viewNow() {
 		open := a.settingsView.open.Get()
 		_ = a.trackRev.Get()
 		_ = a.art.at().Get()
+		// While the pane shows or is still going out, its switches
+		// keep the cover's color (its growth is the showing).
+		showing := open
+		if sig := a.growKeep("settings").shownSig; sig != nil && sig.Get() {
+			showing = true
+		}
 		accent, ok := a.coverAccent()
 		t := ui.Untrack(func() ui.Theme { return *c.Theme() })
 		switch {
 		case ok && a.settings.AccentCover:
 			t.Accent = accent
-		case ok && (open || a.settingsView.drawn):
+		case ok && showing:
 			t.Accent = accent.Mix(s.RGB(128, 128, 128), 0.22)
 		default:
-			t.Accent = a.pal.accent
+			t.Accent = a.baseAccent
 		}
 		c.SetTheme(&t)
 	})

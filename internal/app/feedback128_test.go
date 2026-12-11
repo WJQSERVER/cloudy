@@ -148,7 +148,7 @@ func TestHotCommentsSettings(t *testing.T) {
 	a := newTestApp()
 	a.settings = defaultSettings()
 	a.settingsView.open.Set(true)
-	a.settingsView.tab = settingsLyrics
+	settingsTab.Set(settingsLyrics)
 	settingsTab.Set(settingsLyrics)
 	tt := ui.NewTester(a.view, 1100, 760)
 	tt.SetPreferences(ui.Preferences{ReduceMotion: true})

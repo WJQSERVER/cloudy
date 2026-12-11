@@ -324,7 +324,7 @@ func TestSettingsRowOpensAsAWhole(t *testing.T) {
 	a.settings = defaultSettings()
 	tt := ui.NewTester(a.view, 1200, 800)
 	a.openSettings()
-	a.settingsView.query = "台历"
+	settingsQuery.Set("台历")
 	settingsQuery.Set("台历")
 	tt.Frame()
 	tt.Advance(time.Second)
