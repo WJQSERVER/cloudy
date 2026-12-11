@@ -95,7 +95,7 @@ func TestNoCheckOnceInstalled(t *testing.T) {
 	defer fakeUpdateCheck(asked)()
 	a := newTestApp()
 	a.settings = defaultSettings()
-	a.update = updateState{ready: true, up: &mygo.Update{Version: "9.9.9"}}
+	a.update = updateState{open: ui.NewSignal(false), ready: true, up: &mygo.Update{Version: "9.9.9"}}
 	for _, auto := range []bool{true, false} {
 		a.update.open.Set(false)
 		a.startCheck(auto)
@@ -144,7 +144,7 @@ func TestCheckedUpdates(t *testing.T) {
 	}
 	defer func() { installUpdate = real }()
 	a.settings.UpdateInstall = true
-	a.update = updateState{auto: true}
+	a.update = updateState{open: ui.NewSignal(false), auto: true}
 	a.checkedUpdates(&mygo.Update{Version: "9.9.9"}, nil)
 	select {
 	case <-installed:
