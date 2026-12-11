@@ -479,7 +479,7 @@ func (a *app) trackRowsGrouped(tracks []netease.Track, groups []albumGroup, cove
 		own = nil
 	}
 	d := &a.songDrag
-	sz := c.Size().Peek()
+	sz := c.Size().Get()
 	_, h := sz.Width, sz.Height
 	a.followSongDrag(own, h-listBottom)
 	moveRows := likedRows || own != nil

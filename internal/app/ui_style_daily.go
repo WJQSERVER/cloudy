@@ -150,7 +150,7 @@ func (a *app) styleCard(back bool) {
 	s := &a.style
 	songs := s.songs.Songs
 	cover := styleCover(songs)
-	sz := c.Size().Peek()
+	sz := c.Size().Get()
 	w, _ := sz.Width, sz.Height
 	inner := w - a.sideWidth(w) - 2*pagePad
 	still := c.Preferences().ReduceMotion

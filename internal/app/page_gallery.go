@@ -287,8 +287,14 @@ const (
 // 不使用, then the pictures kept, each as the window would look over it,
 // the one chosen ringed, then 添加图片.
 func (a *app) pageGalleryPane(from ui.Rect) {
-	// Made again as a picture comes or goes, or the undo is offered.
-	ui.DynamicOn(a.pageGallery.at().Get, func(int) { a.pageGalleryPaneNow(from) })
+	c := ui.Current()
+	// Made again as a picture comes or goes, or the undo is offered, and
+	// as wide as the window is, which its columns and place follow.
+	ui.DynamicOn(a.pageGallery.at().Get, func(int) {
+		ui.DynamicOn(func() ui.Size { return c.Size().Get() }, func(ui.Size) {
+			a.pageGalleryPaneNow(from)
+		})
+	})
 }
 
 // pageGalleryPaneNow is the gallery, as it is now.

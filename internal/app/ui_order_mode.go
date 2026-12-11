@@ -73,7 +73,7 @@ func songGrip(p palette, held bool) {
 
 // orderBar is the row over the player bar in the order mode: what to do, or
 // how many are chosen, and 完成.
-func (a *app) orderBar(pl *netease.Playlist, foreground float32) {
+func (a *app) orderBar(pl *netease.Playlist, foreground func() float32) {
 	pal := a.pal
 	n := a.batchCount(pl)
 	// TODO(mygo 1.0): floatBar no longer takes a context: give the key to the element it makes with .Key

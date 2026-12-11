@@ -319,7 +319,7 @@ func (a *app) weekPage() {
 // weekInner is how wide the page's content is.
 func (a *app) weekInner() float32 {
 	c := ui.Current()
-	sz := c.Size().Peek()
+	sz := c.Size().Get()
 	w, _ := sz.Width, sz.Height
 	return w - a.sideWidth(w) - 2*pagePad
 }

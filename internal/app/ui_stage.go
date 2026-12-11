@@ -95,7 +95,7 @@ func spaceWords(shapes []wordShape, widths []float32, gap float32) {
 func (a *app) stage(tr *netease.Track, accent style.Color) {
 	c := ui.Current()
 	lines, loaded := a.shownLyrics()
-	sz := c.Size().Peek()
+	sz := c.Size().Get()
 	w, h := sz.Width, sz.Height
 	f := min(64, max(36, w*0.045))
 	box := ui.Box().Key("stage").Style(style.Grow(1))

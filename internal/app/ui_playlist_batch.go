@@ -424,7 +424,7 @@ func (a *app) batchCheck(selected bool) {
 
 // batchBar is the row over the player bar while a playlist is being chosen:
 // how many are chosen, Select All, the three actions, and Cancel.
-func (a *app) batchBar(foreground float32) {
+func (a *app) batchBar(foreground func() float32) {
 	if !a.batch.on {
 		return
 	}
@@ -455,7 +455,7 @@ func (a *app) batchBar(foreground float32) {
 // songsBar is the row over the player bar while songs of tracks are being
 // chosen: how many are chosen, Select All, what to do with them, and
 // Cancel. Those of the liked songs are unliked, the others liked.
-func (a *app) songsBar(tracks []netease.Track, liked bool, foreground float32) {
+func (a *app) songsBar(tracks []netease.Track, liked bool, foreground func() float32) {
 	pal := a.pal
 	chosenN := len(a.chosenOf(tracks))
 	all := len(tracks) > 0 && chosenN == len(tracks)
@@ -571,7 +571,7 @@ func (a *app) floatBar() ui.Element {
 
 // downloadBatchBar is the row over the player bar while downloaded songs
 // are chosen for deletion.
-func (a *app) downloadBatchBar(foreground float32) {
+func (a *app) downloadBatchBar(foreground func() float32) {
 	pal := a.pal
 	count := a.downloadBatchCount()
 	// TODO(mygo 1.0): floatBar no longer takes a context: give the key to the element it makes with .Key

@@ -294,10 +294,9 @@ func (a *app) pageRoomNow(w float32) float32 {
 // changes as the drawer starts, not somewhere on its way.
 func (a *app) pageWidth() float32 {
 	c := ui.Current()
-	// Read once, as the page is made: what is made from it does not
-	// follow the window's size.
-	sz := c.Size().Peek()
-	w, _ := sz.Width, sz.Height
+	// Followed, not read once: what is made from it is remade as the
+	// window's width changes (the DynamicOn in viewNow).
+	w := c.Size().Get().Width
 	w -= a.sideWidth(w)
 	return w - pageRoom(w, b2f(a.pageCommentsOut()))
 }
@@ -311,8 +310,8 @@ func (a *app) stackFits() bool {
 	if to < playlistStack {
 		return false
 	}
-	sz := c.Size().Peek()
-	w, _ := sz.Width, sz.Height
+	// Followed, as pageWidth's is: the room is the window's now.
+	w := c.Size().Get().Width
 	w -= a.sideWidth(w)
 	kept := s.stackOf == a.route.Get() && s.stackFrame+1 >= a.mk.frame
 	if !kept && w-a.pageRoomNow(w) < to-60 {
@@ -334,18 +333,18 @@ func (a *app) pageDrawerStep(main ui.Element) {
 
 // pageDrawer is the drawer of the page's comments, over the page and under
 // the player's bar.
-func (a *app) pageDrawer(foreground float32) {
+func (a *app) pageDrawer(foreground func() float32) {
 	c := ui.Current()
 	s := &a.more.social
-	if s.k <= 0.001 || foreground == 0 {
+	if s.k <= 0.001 || foreground() == 0 {
 		return
 	}
 	out := a.pageCommentsOut()
-	// Read once, as the drawer is made.
-	sz := c.Size().Peek()
-	w, _ := sz.Width, sz.Height
+	// The window's width, followed: the drawer is as wide as the page
+	// has room for, now.
+	w := c.Size().Get().Width
 	a.drawComments(commentDrawerLook{
-		key: "page-comments", k: s.k, opacity: foreground, out: out,
+		key: "page-comments", k: s.k, opacity: foreground(), out: out,
 		w: pageDrawerWidth(w - a.sideWidth(w)), top: topBar() + 4, bottom: playerBarHeight + 12 + s.lift,
 		still: a.motion == motionLite,
 		cs:    &s.cs, count: s.cs.total, roll: &s.head, close: func() { s.out = false },

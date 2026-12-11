@@ -111,7 +111,6 @@ func (a *app) viewNow() {
 		// Give the two layers of text separate halves of the transition.
 		return 1 - easeRange(at(), 0, npTextStart)
 	}
-	foreground := foregroundNow()
 	root.Children(func() {
 		page := ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Stretch), s.Opacity(backgroundNow))
 		page.Children(func() {
@@ -122,64 +121,101 @@ func (a *app) viewNow() {
 				// trackList), so it shows again as it was.
 				return
 			}
-			sideGlass, mainGlass := a.settings.sidebarGlass(), a.settings.mainGlass()
-			sharedGlass := sideGlass && mainGlass
-			// The listener's own picture takes the place of the cover's
-			// colors behind both (#222).
-			image := a.pageImageOn()
-			switch {
-			case image:
-				a.imagePageBackdrop(page)
-			case mainGlass || sideGlass:
-				a.glassPageBackdrop(page)
-			}
-			sz := c.Size().Peek()
-			winW, _ := sz.Width, sz.Height
-			side := ui.Column().Style(s.Width(a.sideWidth(winW)))
-			switch {
-			case image:
-				// A heavier veil than the page's, which tells it apart.
-				side.Style(s.Background(p.bg.Alpha(0.34)))
-			case sideGlass:
-				if !sharedGlass {
-					side.Style(s.Background(p.bg.Alpha(0.16)))
-				}
-			case a.settings.PowerSaver || !c.Vibrancy().Peek() || mainGlass:
-				a.sideColor = a.sidebarColor()
-				side.Style(s.Background(a.sideColor), ui.Animate(&ui.Transition{Colors: true, Animation: ui.Animation{Duration: 700 * time.Millisecond}}))
-			case a.chosenAccent() != "":
-				// The window's material shows through the sidebar, which has
-				// no color of its own: lay the color over it, thin enough
-				// that the material still shows, so the color covers the
-				// sidebar too.
-				a.sideColor = a.sidebarColor()
-				side.Style(s.Background(a.sideColor.Alpha(0.55)), ui.Animate(&ui.Transition{Colors: true, Animation: ui.Animation{Duration: 700 * time.Millisecond}}))
-			}
-			side.Children(func() {
-				a.sidebar(foregroundNow)
-				a.sidebarResizer(winW)
-			})
+			// The sidebar's width follows the window: narrowed in a narrow
+			// one, to leave the page its room (sideWidth).
+			side := ui.Column().Style(s.Width(func() float32 {
+				return a.sideWidth(c.Size().Get().Width)
+			}))
 			// Keyed, so that a popover of the sidebar opening or closing
 			// keeps what the page and its bars hold, their edges' fades.
 			main := ui.Box().Key("main").Style(s.Grow(1))
-			switch {
-			case image:
-			case mainGlass && !sharedGlass:
-				main.Style(s.Background(p.bg.Alpha(0.16)))
-			case !mainGlass:
-				main.Style(s.Background(p.bg))
-			}
+			// The backdrop and the panes' backgrounds are the glass
+			// settings': made again as the branch they take flips, not
+			// at every change (the picture's fade lives in its branch).
+			ui.DynamicOn(func() int {
+				a.settingsRevision().Get()
+				bits := 0
+				if a.pageImageOn() {
+					bits |= 1
+				}
+				if a.settings.sidebarGlass() {
+					bits |= 2
+				}
+				if a.settings.mainGlass() {
+					bits |= 4
+				}
+				if a.settings.PowerSaver {
+					bits |= 8
+				}
+				if a.chosenAccent() != "" {
+					bits |= 16
+				}
+				if !c.Vibrancy().Get() {
+					bits |= 32
+				}
+				return bits
+			}, func(int) {
+				sideGlass, mainGlass := a.settings.sidebarGlass(), a.settings.mainGlass()
+				sharedGlass := sideGlass && mainGlass
+				// The listener's own picture takes the place of the cover's
+				// colors behind both (#222).
+				image := a.pageImageOn()
+				switch {
+				case image:
+					a.imagePageBackdrop(page)
+				case mainGlass || sideGlass:
+					a.glassPageBackdrop(page)
+				}
+				side.Style(s.Background(s.Transparent))
+				switch {
+				case image:
+					// A heavier veil than the page's, which tells it apart.
+					side.Style(s.Background(p.bg.Alpha(0.34)))
+				case sideGlass:
+					if !sharedGlass {
+						side.Style(s.Background(p.bg.Alpha(0.16)))
+					}
+				case a.settings.PowerSaver || !c.Vibrancy().Peek() || mainGlass:
+					a.sideColor = a.sidebarColor()
+					side.Style(s.Background(a.sideColor), ui.Animate(&ui.Transition{Colors: true, Animation: ui.Animation{Duration: 700 * time.Millisecond}}))
+				case a.chosenAccent() != "":
+					// The window's material shows through the sidebar, which has
+					// no color of its own: lay the color over it, thin enough
+					// that the material still shows, so the color covers the
+					// sidebar too.
+					a.sideColor = a.sidebarColor()
+					side.Style(s.Background(a.sideColor.Alpha(0.55)), ui.Animate(&ui.Transition{Colors: true, Animation: ui.Animation{Duration: 700 * time.Millisecond}}))
+				}
+				main.Style(s.Background(s.Transparent))
+				switch {
+				case image:
+				case mainGlass && !sharedGlass:
+					main.Style(s.Background(p.bg.Alpha(0.16)))
+				case !mainGlass:
+					main.Style(s.Background(p.bg))
+				}
+			})
+			side.Children(func() {
+				a.sidebar(foregroundNow)
+				a.sidebarResizer()
+			})
 			a.pageDrawerStep(main)
 			main.Children(func() {
 				// A new page is made as the route changes, as it was each
 				// frame before 1.0; the bars under it stay as they are.
-				ui.DynamicOn(a.route.Get, func(route) { a.content(foregroundNow) })
+				// And as the window's size changes: what a page makes of
+				// its size, pageWidth and all, is read as it is made.
+				ui.DynamicOn(a.route.Get, func(route) {
+					ui.DynamicOn(func() ui.Size { return c.Size().Get() }, func(ui.Size) {
+						a.content(foregroundNow)
+					})
+				})
 				// The bars float over the page, which scrolls under them:
 				// positioned, they paint over it.
-				a.pageTop(foreground)
-				a.pageDrawer(foreground)
-				a.playerBar(foreground)
-				a.batchBar(foreground)
+				a.pageTop(foregroundNow)
+				a.pageDrawer(foregroundNow)
+				a.playerBar(foregroundNow)
+				a.batchBar(foregroundNow)
 			})
 		})
 		a.coverFlightView()
@@ -807,25 +843,38 @@ func (a *app) topShade(el ui.Element) *ui.Animated {
 // fading away from it, as the soft one does, with no line across the window:
 // it drags the window, and holds the back button once there is a page to go
 // back to.
-func (a *app) pageTop(foreground float32) {
+func (a *app) pageTop(foreground func() float32) {
 	c := ui.Current()
 	top, _ := a.insets()
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-	if a.settings.mainGlass() && !a.settings.TopVeil {
-		// The fade lays the page's plain color over what scrolls under the
-		// top, which over the cover's colors shows as a pale band: none,
-		// unless the listener asked for the veil (TopVeil, PR #40).
-		ui.Box().Key("top-drag").Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Height(top)).DragWindow()
-	} else if a.settings.mainGlass() || a.settings.barFloats() {
-		edge := ui.Box().Key("top-edge").Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Height(top+24)).PassThrough(true)
-		edge.Material(glass.ScrollEdge{Background: a.pal.bg})
-		edge.Style(ui.LiveOpacity(a.topShade(edge)))
-		ui.Box().Key("top-drag").Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Height(top)).DragWindow()
-	} else {
-		edge := ui.Box().Key("top-edge").Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Height(top)).DragWindow().
-			Material(glass.ScrollEdge{Hard: true, Background: a.pal.bg})
-		edge.Style(ui.LiveOpacity(a.topShade(edge)))
-	}
+	// Which edge the top has is the glass settings': made again as the
+	// branch it takes flips, not at every change.
+	ui.DynamicOn(func() int {
+		a.settingsRevision().Get()
+		switch {
+		case a.settings.mainGlass() && !a.settings.TopVeil:
+			return 1
+		case a.settings.mainGlass() || a.settings.barFloats():
+			return 2
+		default:
+			return 3
+		}
+	}, func(int) {
+		if a.settings.mainGlass() && !a.settings.TopVeil {
+			// The fade lays the page's plain color over what scrolls under the
+			// top, which over the cover's colors shows as a pale band: none,
+			// unless the listener asked for the veil (TopVeil, PR #40).
+			ui.Box().Key("top-drag").Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Height(top)).DragWindow()
+		} else if a.settings.mainGlass() || a.settings.barFloats() {
+			edge := ui.Box().Key("top-edge").Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Height(top+24)).PassThrough(true)
+			edge.Material(glass.ScrollEdge{Background: a.pal.bg})
+			edge.Style(ui.LiveOpacity(a.topShade(edge)))
+			ui.Box().Key("top-drag").Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Height(top)).DragWindow()
+		} else {
+			edge := ui.Box().Key("top-edge").Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Height(top)).DragWindow().
+				Material(glass.ScrollEdge{Hard: true, Background: a.pal.bg})
+			edge.Style(ui.LiveOpacity(a.topShade(edge)))
+		}
+	})
 	// The settings, left of the window's own buttons, where apps keep them;
 	// the mini window beside them, at any width (PR #11, kept in 1.3.2).
 	ui.Row().Key("top-settings").Style(s.Position(s.Absolute), s.Top(0), s.Right(c.TitleBar().Peek().Right+10), s.Height(topBar()), s.Gap(4), s.Align(s.Center), s.Opacity(foreground)).Children(func() {
@@ -881,9 +930,11 @@ func (a *app) content(foreground func() float32) {
 	// Far away, unless its start is built, as it isn't scrolled out of view.
 	a.headGone = 1 << 20
 	// Keyed by its route, the page before leaves as this one comes.
-	sz := c.Size().Peek()
-	w, _ := sz.Width, sz.Height
-	page := ui.Box().Key(a.route.Get()).Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(a.pageRoomNow(w-a.sideWidth(w))), s.Bottom(0), s.Opacity(foreground))
+	// The room the drawer takes from the page's right follows the window.
+	page := ui.Box().Key(a.route.Get()).Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(func() float32 {
+		w := c.Size().Get().Width
+		return a.pageRoomNow(w - a.sideWidth(w))
+	}), s.Bottom(0), s.Opacity(foreground))
 	a.pageMotion(page)
 	if url := a.pageArt(); url != "" && !a.settings.mainGlass() {
 		a.pageAura(page, url)

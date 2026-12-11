@@ -202,13 +202,10 @@ func (a *app) effectsDialog() {
 		ink := a.inkOn(false)
 		e := &a.settings.Effects
 		c := ui.Current()
-		sz := c.Size().Peek()
-		w, h := sz.Width, sz.Height
-		pw := min(760, w-80)
 		v.held = false
 		a.effectsFollowAuto()
 		backdrop.Style(style.Background(style.RGBA(0, 0, 0, 0.35)))
-		panel.Style(style.Width(pw), style.MaxHeight(h-56), style.TextColor(ink.text),
+		panel.Style(style.Width(func() float32 { return min(760, c.Size().Get().Width-80) }), style.MaxHeight(func() float32 { return c.Size().Get().Height - 56 }), style.TextColor(ink.text),
 			style.Enter(style.Opacity(0), style.Scale(0.97)), style.Exit(style.Opacity(0)),
 			ui.Animate(&ui.Transition{Opacity: true, Pose: true, Animation: motionPane}))
 		a.dialogPane(panel, 26, false)

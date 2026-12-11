@@ -659,14 +659,14 @@ const (
 // playerBar runs along the foot of the content: what plays, its controls
 // and its progress, and the volume. With LiquidGlass, it floats over the
 // page as a capsule of glass, which what scrolls under it bends through.
-func (a *app) playerBar(foreground float32) {
+func (a *app) playerBar(foreground func() float32) {
 	c := ui.Current()
 	// The song playing changes what the bar shows: made again with it.
 	ui.DynamicOn(a.trackRev.Get, func(int) { a.playerBarNow(c, foreground) })
 }
 
 // playerBarNow shows the player bar, as the song is now.
-func (a *app) playerBarNow(c *ui.Context, foreground float32) {
+func (a *app) playerBarNow(c *ui.Context, foreground func() float32) {
 	// As wide as the window is, the bar lays out differently: made again
 	// as it resizes.
 	ui.DynamicOn(func() float32 { return c.Size().Get().Width }, func(float32) {
@@ -675,7 +675,7 @@ func (a *app) playerBarNow(c *ui.Context, foreground float32) {
 }
 
 // playerBarLayout shows the player bar, at the window's width.
-func (a *app) playerBarLayout(c *ui.Context, foreground float32) {
+func (a *app) playerBarLayout(c *ui.Context, foreground func() float32) {
 	p := a.pal
 	pl := a.pl
 	tr := pl.Current()

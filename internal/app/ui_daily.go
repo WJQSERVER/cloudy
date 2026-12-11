@@ -49,7 +49,7 @@ func (a *app) dailyCard(now time.Time, back bool) {
 	if len(songs) == 0 {
 		return
 	}
-	sz := c.Size().Peek()
+	sz := c.Size().Get()
 	w, _ := sz.Width, sz.Height
 	inner := w - a.sideWidth(w) - 2*pagePad
 	still := c.Preferences().ReduceMotion

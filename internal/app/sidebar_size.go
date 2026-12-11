@@ -30,7 +30,8 @@ func (a *app) sideWidth(w float32) float32 {
 
 // sidebarResizer is the sidebar's right edge, which the pointer drags to
 // widen or narrow it; a double click makes it as it was.
-func (a *app) sidebarResizer(w float32) {
+func (a *app) sidebarResizer() {
+	c := ui.Current()
 	// Inside the sidebar: over its edge, the page, drawn after it, would
 	// take the press.
 	edge := ui.Box().Key("sidebar-edge").Style(style.Position(style.Absolute), style.Right(0), style.Top(0), style.Bottom(0), style.Width(6), style.Cursor(style.CursorResizeEW), style.Hover(style.Background(a.pal.accent.Alpha(0.5)))).Label("调整侧边栏宽度")
@@ -49,7 +50,8 @@ func (a *app) sidebarResizer(w float32) {
 		Axis:     style.Horizontal,
 		Dragging: dragging,
 		OnDragEnd: func(ui.Point) {
-			a.settings.SidebarWidth = int(a.sideWidth(w) + drag.Peek().X)
+			// The window as it is now, not as it was when the edge was made.
+			a.settings.SidebarWidth = int(a.sideWidth(c.Size().Peek().Width) + drag.Peek().X)
 			a.settings.save()
 			drag.Set(ui.Point{})
 		},
