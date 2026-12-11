@@ -41,6 +41,21 @@ func (a *app) motionLevel() int {
 	return motionFull
 }
 
+// motionNow is motionLevel from the window's kept context, for
+// bindings layout evaluates without a current one.
+func (a *app) motionNow() int {
+	if a.mainC == nil {
+		return a.motion
+	}
+	switch {
+	case a.mainC.Preferences().ReduceMotion || a.settings.Motion == "off":
+		return motionOff
+	case a.settings.Motion == "lite":
+		return motionLite
+	}
+	return motionFull
+}
+
 // A flightSpot is where what stays through Now Playing opening is, and how it
 // looks there: in the bar it grows out of, and in the view it grows into.
 type flightSpot struct {

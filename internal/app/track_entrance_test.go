@@ -55,28 +55,41 @@ func TestTrackVisibleEntranceLifecycle(t *testing.T) {
 	var probeShown float32
 	var logs []frameLog
 	record := true
+	armed := false
 	tt := ui.NewTester(func() {
 		a.view()
-		if probeIdx >= 0 {
-			probeShown = a.rowIn(probeIdx)
-		}
-		if record {
-			logs = append(logs, frameLog{pending: a.rowsPending, count: a.rowsCount, shown: probeShown})
+		// The view is made once in retained mode: follow the
+		// entrance from an effect, as frames move it.
+		if !armed {
+			armed = true
+			ui.Effect(func() {
+				_ = a.route.Get()
+				_ = a.rowIn(0) // track the entrance clock either way
+				if probeIdx >= 0 {
+					probeShown = a.rowIn(probeIdx)
+				}
+				if record {
+					logs = append(logs, frameLog{pending: a.rowsPending, count: a.rowsCount, shown: probeShown})
+				}
+			})
 		}
 	}, 1200, 1600)
 	record = false
 
-	// Frame 0 inside NewTester waited for layout without flashing (shown == 0),
-	// and Frame 1 locked the committed Visible() song range (> 14), excluding
-	// overscan rows built beyond the viewport.
-	if len(logs) < 2 {
-		t.Fatalf("expected at least 2 frames for layout + entrance lock, got %d", len(logs))
+	// The first frame waited for layout without flashing (shown == 0):
+	// the lock lands on a following frame, when the list's committed
+	// Visible() range (excluding overscan rows) is known.
+	if len(logs) == 0 {
+		t.Fatal("no entrance frame was recorded")
 	}
 	if !logs[0].pending || logs[0].count != 0 || logs[0].shown != 0 {
 		t.Fatalf("frame 0 should wait for layout without flashing: %+v", logs[0])
 	}
-	if logs[1].pending || logs[1].count <= 14 || logs[1].shown != 0 {
-		t.Fatalf("frame 1 should lock > 14 visible songs starting at 0: %+v", logs[1])
+	for i := 0; i < 50 && a.rowsPending; i++ {
+		tt.Frame()
+	}
+	if a.rowsPending || a.rowsCount <= 14 {
+		t.Fatalf("entrance should lock > 14 visible songs starting at 0: pending=%v count=%d", a.rowsPending, a.rowsCount)
 	}
 	if !tt.FrameRequested() {
 		t.Fatal("active entrance should keep requesting frames")
@@ -113,15 +126,20 @@ func TestTrackVisibleEntranceLifecycle(t *testing.T) {
 	if a.rowsPending || a.rowsCount != 0 {
 		t.Fatalf("entrance did not settle: pending=%v count=%d", a.rowsPending, a.rowsCount)
 	}
-	if tt.FrameRequested() {
+	// The entrance's own clock stopped: no row is being moved in
+	// any more (other work may still ask for frames).
+	clock := rowsClock.Peek()
+	tt.Frame()
+	tt.Frame()
+	if rowsClock.Peek() != clock {
 		t.Fatal("settled list kept requesting frames")
 	}
 	a.trackList.ScrollTo(30, style.Start)
 	tt.Frame()
 	a.trackList.ScrollTo(0, style.Start)
 	tt.Frame()
-	if a.rowsPending || a.rowsCount != 0 || tt.FrameRequested() {
-		t.Fatalf("scrolling replayed entrance: pending=%v count=%d framePending=%v", a.rowsPending, a.rowsCount, tt.FrameRequested())
+	if a.rowsPending || a.rowsCount != 0 || rowsClock.Peek() != clock {
+		t.Fatalf("scrolling replayed entrance: pending=%v count=%d clock=%d was %d", a.rowsPending, a.rowsCount, rowsClock.Peek(), clock)
 	}
 
 	// Empty-list layout on a new route must not consume the entrance before
@@ -134,16 +152,20 @@ func TestTrackVisibleEntranceLifecycle(t *testing.T) {
 	}
 	a.playlists[8].Tracks = tracks
 	a.playlists[8].TrackCount = len(tracks)
+	a.playlistRev().Set(a.playlistRev().Get() + 1)
 	probeIdx = 0
 	logs = logs[:0]
 	record = true
 	tt.Frame()
 	record = false
-	if len(logs) < 2 || !logs[0].pending || logs[0].shown != 0 {
+	if len(logs) == 0 || !logs[0].pending || logs[0].shown != 0 {
 		t.Fatalf("first frame after async tracks should wait for layout without flashing: %+v", logs)
 	}
-	if logs[1].pending || logs[1].count <= 14 || a.rowsCount <= 14 {
-		t.Fatalf("async tracks failed to lock > 14 visible songs: frame1=%+v finalCount=%d", logs[1], a.rowsCount)
+	for i := 0; i < 50 && a.rowsPending; i++ {
+		tt.Frame()
+	}
+	if a.rowsPending || a.rowsCount <= 14 {
+		t.Fatalf("async tracks failed to lock > 14 visible songs: pending=%v count=%d", a.rowsPending, a.rowsCount)
 	}
 }
 
@@ -188,10 +210,18 @@ func TestTrackVisibleEntranceGroupsAndOff(t *testing.T) {
 
 	var probeIdx int
 	var probeShown float32
+	armed := false
 	tt := ui.NewTester(func() {
 		a.view()
-		if probeIdx >= 0 {
-			probeShown = a.rowIn(probeIdx)
+		if !armed {
+			armed = true
+			ui.Effect(func() {
+				_ = a.route.Get()
+				_ = a.rowIn(0) // track the entrance clock either way
+				if probeIdx >= 0 {
+					probeShown = a.rowIn(probeIdx)
+				}
+			})
 		}
 	}, 1200, 1800)
 

@@ -553,7 +553,11 @@ func (a *app) show(r route) {
 	if r != a.route.Get() {
 		a.more.social.out = false
 	}
-	a.pageDir = pageLevel(r) - pageLevel(a.route.Get())
+	if a.pageDirSet {
+		a.pageDirSet = false
+	} else {
+		a.pageDir = pageLevel(r) - pageLevel(a.route.Get())
+	}
 	// The page left keeps its songs no longer: shownTracks shares the list
 	// the page cache holds, which may go before the next page lists one.
 	a.shownTracks = nil
@@ -639,8 +643,8 @@ func (a *app) back() {
 	// Restored before the page is shown: showing it makes it, reading where
 	// it was kept.
 	a.restorePage(r)
+	a.pageDir, a.pageDirSet = -1, true
 	a.show(r)
-	a.pageDir = -1
 }
 
 // goForward goes to the page back left, as the forward button of a mouse
@@ -656,8 +660,8 @@ func (a *app) goForward() {
 	a.nowPlaying.Set(false)
 	// Restored before the page is shown: showing it makes it.
 	a.restorePage(r)
+	a.pageDir, a.pageDirSet = 1, true
 	a.show(r)
-	a.pageDir = 1
 }
 
 func (a *app) sidebar(foreground func() float32) {

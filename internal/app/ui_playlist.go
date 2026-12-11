@@ -787,12 +787,26 @@ func (a *app) rowsEntrance(items []int) {
 	ui.OnFrame(func(f ui.Frame) bool {
 		if a.rowsPending && a.trackList != nil {
 			if first, last := a.trackList.Visible(); last >= first {
-				a.rowsStart, a.rowsCount = visibleTrackRange(items, first, last)
-				a.rowsPending = false
+				// A range with no song in it yet (the header
+				// alone laid out) is not the lock: the rows
+				// below it are about to lay out.
+				if start, count := visibleTrackRange(items, first, last); count > 0 {
+					a.rowsStart, a.rowsCount = start, count
+					a.rowsPending = false
+				}
 			}
 		}
 		if a.rowsPending && f.Now.Sub(a.rowsWaited) > rowsWaitMost {
 			a.rowsPending, a.rowsStart, a.rowsCount = false, 0, 0
+		}
+		if !a.rowsPending && a.rowsCount > 0 {
+			// The last row has come in (rowIn's own end): stop
+			// asking frames this frame, not the next.
+			intervals := time.Duration(a.rowsCount - 1)
+			step := min(rowStep, rowSpread/max(1, intervals))
+			if f.Now.Sub(a.rowsAt) >= rowTime+intervals*step {
+				a.rowsCount = 0
+			}
 		}
 		rowsClock.Set(rowsClock.Peek() + 1)
 		return a.rowsPending || a.rowsCount > 0
@@ -854,8 +868,10 @@ func (a *app) listOpened(items []int, grid bool) {
 	if last < first {
 		return
 	}
-	a.rowsPending = false
-	a.rowsStart, a.rowsCount = visibleTrackRange(items, first, last)
+	if start, count := visibleTrackRange(items, first, last); count > 0 {
+		a.rowsPending = false
+		a.rowsStart, a.rowsCount = start, count
+	}
 }
 
 // visibleTrackRange maps trackList's visible row range [first, last] to the
@@ -886,8 +902,13 @@ func visibleTrackRange(items []int, first, last int) (start, count int) {
 // it follows the frames of the entrance.
 func (a *app) rowIn(i int) float32 {
 	rowsClock.Get()
-	c := ui.Current()
-	if a.motionLevel() != motionFull {
+	// Read in bindings, which layout evaluates without a current
+	// context: the window's own context is the one viewNow kept.
+	if a.mainC == nil {
+		return 1
+	}
+	c := a.mainC
+	if a.motionNow() != motionFull {
 		return 1
 	}
 	if a.rowsPending {

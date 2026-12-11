@@ -679,26 +679,33 @@ func (a *app) trackRowsGrouped(tracks []netease.Track, groups []albumGroup, cove
 		if playing && !batch {
 			a.rowGlow(row)
 		}
-		shown := a.rowIn(i)
-		if shown < 1 {
-			shift += 10 * (1 - shown)
-		}
-		row.Style(style.Translate(0, shift))
+		// The entrance is followed as it moves (rows are made
+		// once): the rise and the fade read rowIn as a binding.
+		baseShift := shift
+		dim := float32(1)
 		if !tr.Playable() {
-			shown *= 0.42
+			dim = 0.42
 		}
-		if own != nil {
-			if d.goesAlong(tr.ID) {
-				shown *= 0.35
+		row.Style(style.Y(func() float32 {
+			s := baseShift
+			if shown := a.rowIn(i); shown < 1 {
+				s += 10 * (1 - shown)
 			}
-		}
-		if d.on && own != nil && tr.ID == d.id {
-			// Its card shows it.
-			shown = 0
-		}
-		if shown < 1 {
-			row.Style(ui.LiveOpacity(shown))
-		}
+			return s
+		}))
+		row.Style(ui.LiveOpacity(func() float32 {
+			shown := a.rowIn(i) * dim
+			if own != nil {
+				if d.goesAlong(tr.ID) {
+					shown *= 0.35
+				}
+			}
+			if d.on && own != nil && tr.ID == d.id {
+				// Its card shows it.
+				shown = 0
+			}
+			return shown
+		}))
 		a.pressPose(row, 0.99)
 		row.Children(func() { cells(row, tr, i+d.part(i), hover) })
 		row.OnClick(func() {

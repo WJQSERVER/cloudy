@@ -332,6 +332,7 @@ type app struct {
 	dialogFlyK            float32
 	playFlies             func(ui.Element)   // what hides the play button being built as it flies
 	pageDir               int                // the way the page last changed: 1 in, -1 back, 0 across
+	pageDirSet            bool               // pageDir was preset by back/forward for this show
 	roam                  *roamer            // what deals the songs of styles
 	deskWin, miniWin      *mygo.Window       // the windows that float, once opened
 	splashed              bool               // the record has come in, as the app started
