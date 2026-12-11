@@ -256,8 +256,10 @@ func (a *app) frozenSize() (ui.Size, bool) {
 
 // openMenu opens a menu at x, y, rising from up where there is no room below.
 func (a *app) openMenu(x, y, up float32, onDark bool, groups [][]menuAction, head func(ink paneInk)) {
-	sz := ui.Current().Size().Get()
-	a.menuFrozen = &sz
+	if a.mainC != nil {
+		sz := a.mainC.Size().Get()
+		a.menuFrozen = &sz
+	}
 	// Grown out of a little box at the press, unless its button is known.
 	a.menu = paneMenu{open: true, x: x, y: y, up: up, onDark: onDark, groups: groups, head: head,
 		from: ui.Rect{X: x - 10, Y: y - 10, W: 20, H: 20}, fromR: 10}

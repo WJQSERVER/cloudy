@@ -128,6 +128,8 @@ func TestFMNextCoverFollowsPlayback(t *testing.T) {
 	a.settings = defaultSettings()
 	a.pl.Cue([]netease.Track{{ID: 1, Name: "一"}, {ID: 2, Name: "二"}, {ID: 3, Name: "三"}, {ID: 4, Name: "四"}})
 	a.pl.AttachRadio(fmRadio(netease.FMDefault), func(func([]netease.Track)) {})
+	// As the window does: the player's changes count a new song.
+	a.pl.Changed = a.redraw
 	a.pl.ToggleShuffle()
 	tt := ui.NewTester(func() { ui.DynamicOn(a.trackRev.Get, func(int) { a.fmCard() }) }, 1000, 400)
 	tt.Frame()
@@ -143,6 +145,7 @@ func TestFMNextCoverFollowsPlayback(t *testing.T) {
 		if err := tt.Click("下一首"); err != nil {
 			t.Fatal(err)
 		}
+		a.redraw()
 		tt.Frame()
 		if got := a.pl.Current(); got.ID != want.ID {
 			t.Fatalf("played %s after showing %s", got.Name, want.Name)
@@ -160,19 +163,24 @@ func TestFMCoversKeepDepartingUntilFaded(t *testing.T) {
 	a := newTestApp()
 	a.pl.Cue([]netease.Track{{ID: 1, Name: "一"}, {ID: 2, Name: "二"}, {ID: 3, Name: "三"}, {ID: 4, Name: "四"}})
 	a.pl.AttachRadio(fmRadio(netease.FMDefault), func(func([]netease.Track)) {})
+	// As the window does: the player's changes count a new song.
+	a.pl.Changed = a.redraw
 	tt := ui.NewTester(func() {
 		ui.DynamicOn(a.trackRev.Get, func(int) { a.fmCovers(a.pl.Current()) })
 	}, 360, 300)
 	tt.Frame()
 	a.pl.Next()
+	a.redraw()
 	tt.Frame()
 	tt.Advance(60 * time.Millisecond)
 	a.pl.Next()
+	a.redraw()
 	tt.Frame()
 	if len(a.fmCoversState.leaving) != 2 {
 		t.Fatal("a quick skip dropped a cover before it faded")
 	}
 	a.pl.Prev()
+	a.redraw()
 	tt.Frame()
 	for _, item := range a.fmCoversState.leaving {
 		if item.track.ID == 2 || item.track.ID == 3 {
@@ -216,9 +224,12 @@ func TestFMCoverKeepsMovingWhenBackdropLoads(t *testing.T) {
 			a.pl.Cue(tracks)
 			a.pl.Hold(0)
 			a.pl.AttachRadio(fmRadio(netease.FMDefault), func(func([]netease.Track)) {})
+			// As the window does: the player's changes count a new song.
+			a.pl.Changed = a.redraw
 			tt := ui.NewTester(func() { ui.DynamicOn(a.trackRev.Get, func(int) { a.fmCard() }) }, 1000, 400)
 			tt.Frame()
 			a.pl.Next()
+			a.redraw()
 			tt.Frame()
 			tt.Advance(tc.arrives)
 			tt.Frame()
@@ -323,12 +334,15 @@ func TestFMCoverFrames(t *testing.T) {
 	a.pl.Cue(tracks)
 	a.pl.Hold(0)
 	a.pl.AttachRadio(fmRadio(netease.FMDefault), func(func([]netease.Track)) {})
+	// As the window does: the player's changes count a new song.
+	a.pl.Changed = a.redraw
 	tt := ui.NewTester(func() { ui.DynamicOn(a.trackRev.Get, func(int) { a.fmCard() }) }, 1000, 400)
 	tt.Frame()
 	tt.Advance(time.Second)
 	for i, elapsed := range []time.Duration{0, 60 * time.Millisecond, 140 * time.Millisecond, 500 * time.Millisecond} {
 		if i == 1 {
 			a.pl.Next()
+			a.redraw()
 			tt.Frame()
 		}
 		tt.Advance(elapsed)
@@ -353,6 +367,7 @@ func TestFMCoverFrames(t *testing.T) {
 	for frame := range 40 {
 		if frame == 6 {
 			a.pl.Next()
+			a.redraw()
 			tt.Frame()
 		}
 		tt.Advance(40 * time.Millisecond)

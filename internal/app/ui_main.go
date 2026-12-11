@@ -103,7 +103,12 @@ func (a *app) viewNow() {
 		c.SetTheme(&t)
 	})
 	a.zoom()
-	a.revealFrame()
+	// The reveal is armed from its own revision: its start and end
+	// land long after this build, on frames it does not rerun for.
+	ui.Effect(func() {
+		_ = a.revealRevSig().Get()
+		a.revealFrame()
+	})
 
 	a.shortcuts()
 	a.syncThumbs()

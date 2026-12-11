@@ -45,8 +45,18 @@ func (a *app) revealTheme(from ui.Rect, apply func()) {
 		return
 	}
 	a.reveal = &themeReveal{a: a, origin: ui.Point{X: from.X + from.W/2, Y: from.Y + from.H/2}, apply: apply, lite: a.motion == motionLite, dark: a.pal.dark}
+	a.revealMoved()
 	a.redraw()
 }
+
+func (a *app) revealRevSig() *ui.Signal[int] {
+	if a.revealRev == nil {
+		a.revealRev = ui.NewSignal(0)
+	}
+	return a.revealRev
+}
+
+func (a *app) revealMoved() { a.revealRevSig().Set(a.revealRevSig().Get() + 1) }
 
 // revealFrame keeps the reveal going as the view builds: its start once
 // the theme changed, and its end. It sets the root's effect.
