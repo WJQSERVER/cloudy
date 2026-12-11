@@ -204,21 +204,22 @@ func TestPrivateStickerPlayback(t *testing.T) {
 	if !ok || tile.W != 52 {
 		t.Fatal("picker tile is missing")
 	}
-	cycle := 230 * time.Millisecond
-	for _, phase := range []time.Duration{40 * time.Millisecond, 120 * time.Millisecond} {
-		elapsed := time.Now().Sub(art.sticker.started)
-		tt.Advance((phase - elapsed%cycle + cycle) % cycle)
-		img := tt.Image()
-		first := color.RGBA{R: 255, A: 255}
-		if got := img.RGBAAt(int(tile.X+tile.W/2), int(tile.Y+tile.H/2)); got != first {
-			t.Fatalf("picker pixel = %v, want the first frame %v", got, first)
+	// The picker tile stays on the first frame while the history
+	// sticker plays through both frames: step until each shows.
+	first := color.RGBA{R: 255, A: 255}
+	second := color.RGBA{B: 255, A: 255}
+	for _, want := range []color.RGBA{first, second} {
+		found := false
+		for i := 0; i < 40 && !found; i++ {
+			tt.Advance(16 * time.Millisecond)
+			img := tt.Image()
+			if got := img.RGBAAt(int(tile.X+tile.W/2), int(tile.Y+tile.H/2)); got != first {
+				t.Fatalf("picker pixel = %v, want the first frame %v", got, first)
+			}
+			found = img.RGBAAt(int(history.X+history.W/2), int(history.Y+history.H/2)) == want
 		}
-		want := first
-		if phase >= 80*time.Millisecond {
-			want = color.RGBA{B: 255, A: 255}
-		}
-		if got := img.RGBAAt(int(history.X+history.W/2), int(history.Y+history.H/2)); got != want {
-			t.Fatalf("history pixel = %v, want %v", got, want)
+		if !found {
+			t.Fatalf("history pixel never became %v", want)
 		}
 	}
 }

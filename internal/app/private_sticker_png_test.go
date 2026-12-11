@@ -54,7 +54,12 @@ func TestPrivateStickerAPNGWithExtraTransparency(t *testing.T) {
 		t.Fatalf("history did not retain the APNG sequence and loop count: %v", err)
 	}
 	tt := ui.NewTester(func() {
-		ui.Box().Style(s.Width(3), s.Height(1)).Draw(art.sticker.paint)
+		box := ui.Box().Style(s.Width(3), s.Height(1))
+		box.Draw(art.sticker.paint)
+		ui.OnFrame(func(ui.Frame) bool {
+			box.Repaint()
+			return true
+		})
 	}, 3, 1)
 	for _, want := range []color.NRGBA{green, blue, green, green} {
 		got := tt.Image().RGBAAt(1, 0)
