@@ -361,13 +361,15 @@ var playerTick = ui.NewSignal(uint64(0))
 // tickTimes ticks as the next second of the track begins, for the times
 // shown: the labels follow playerTick.
 func (a *app) tickTimes() {
-	if !a.pl.Playing() || !a.pl.Ready() {
+	if !a.pl.Ready() {
 		return
 	}
 	c := ui.Current()
 	pos := a.pl.Position()
 	c.After(time.Second-pos%time.Second+10*time.Millisecond, func() {
 		playerTick.Set(playerTick.Peek() + 1)
+		// Beats on while ready, playing or paused: a seek while
+		// paused is picked up at the next second.
 		a.tickTimes()
 	})
 }

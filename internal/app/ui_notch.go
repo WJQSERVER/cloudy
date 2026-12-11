@@ -491,10 +491,16 @@ func (n *notch) expanded(tr *netease.Track, open *ui.Animated, left func() float
 			n.levels(tr, 26, 22, 5)
 		})
 		ui.Row().Style(style.Gap(10), style.Align(style.Center)).Children(func() {
-			ui.Text(clock(pl.Position())).Style(style.FontSize(10.5), style.FontFeatures("tnum"), style.TextColor(white.Alpha(0.5)), style.Width(30))
+			ui.Text(func() string {
+				playerTick.Get()
+				return clock(pl.Position())
+			}).Style(style.FontSize(10.5), style.FontFeatures("tnum"), style.TextColor(white.Alpha(0.5)), style.Width(30))
 			// TODO(mygo 1.0): scrubber no longer takes a context: give the key to the element it makes with .Key
 			a.scrubber(&n.scrub, white.Alpha(0.18), white.Alpha(0.9), 14, style.Color{}).Style(style.Grow(1))
-			ui.Text("-"+clock(pl.Duration()-pl.Position())).Style(style.FontSize(10.5), style.FontFeatures("tnum"), style.TextColor(white.Alpha(0.5)), style.Width(34), style.TextAlign(style.End))
+			ui.Text(func() string {
+				playerTick.Get()
+				return "-" + clock(pl.Duration()-pl.Position())
+			}).Style(style.FontSize(10.5), style.FontFeatures("tnum"), style.TextColor(white.Alpha(0.5)), style.Width(34), style.TextAlign(style.End))
 		})
 		ui.Box().Style(style.Margin(-6, 0, 0, 0)).Children(func() {
 			a.transport(white, white.Alpha(0.4), white, 20)

@@ -199,6 +199,7 @@ type app struct {
 	flightRev     *ui.Signal[int]             // counts cover flights, which their view follows
 	landed        *ui.Signal[bool]            // a flying cover has found where it lands, which hides it there
 	trackRev      *ui.Signal[int]             // counts a new song, which what shows it follows
+	playRev       *ui.Signal[int]             // counts play/pause syncs, which what follows playing reads
 	npPaneRev     *ui.Signal[int]             // counts Now Playing pane choices, which its layer follows
 	trackID       int64                       // the song the last count was of
 	trackLayout   trackRowLayout
@@ -434,6 +435,11 @@ type app struct {
 // window, as in tests, it drops fn.
 // trackChanged counts a new song, which what shows it follows.
 func (a *app) trackChanged() {
+	// Every sync counts for what follows playing (the wall's sway):
+	// bindings reading it re-read the player's state as it is now.
+	if a.playRev != nil {
+		a.playRev.Set(a.playRev.Get() + 1)
+	}
 	var id int64
 	if tr := a.pl.Current(); tr != nil {
 		id = tr.ID
@@ -442,6 +448,13 @@ func (a *app) trackChanged() {
 		a.trackID = id
 		a.trackRev.Set(a.trackRev.Get() + 1)
 	}
+}
+
+func (a *app) playRevSig() *ui.Signal[int] {
+	if a.playRev == nil {
+		a.playRev = ui.NewSignal(0)
+	}
+	return a.playRev
 }
 
 func (a *app) post(fn func()) {
@@ -717,6 +730,9 @@ func Run() error {
 			a.syncThumbs()
 			a.syncPresence()
 			a.togetherNoteLocal()
+			// The times shown follow the player's changes (a seek
+			// while paused included), not only its seconds.
+			playerTick.Set(playerTick.Peek() + 1)
 			// 暂停后的桌面歌词已停止定时刷新，恢复播放时需唤醒其他窗口。
 			a.redraw()
 		}

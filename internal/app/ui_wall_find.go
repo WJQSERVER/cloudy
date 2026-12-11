@@ -33,7 +33,17 @@ type wallFind struct {
 	asked string
 	first *netease.Track
 	n     int
+	rev   *ui.Signal[int] // counts changes, which the field and the wall follow
 }
+
+func (f *wallFind) revSig() *ui.Signal[int] {
+	if f.rev == nil {
+		f.rev = ui.NewSignal(0)
+	}
+	return f.rev
+}
+
+func (f *wallFind) moved() { f.revSig().Set(f.revSig().Get() + 1) }
 
 const (
 	wallFindWidth = 248
@@ -69,6 +79,7 @@ func (f *wallFind) search(queue []netease.Track) {
 			f.hit[i] = true
 		}
 	}
+	f.moved()
 }
 
 // current is the song of the queue the wall is at, or -1.
@@ -83,6 +94,7 @@ func (f *wallFind) current() int {
 func (f *wallFind) step(by int) {
 	if n := len(f.found); n > 0 {
 		f.at = (f.at + by + n) % n
+		f.moved()
 	}
 }
 
@@ -90,9 +102,10 @@ func (f *wallFind) step(by int) {
 func (a *app) openWallFind() {
 	f := &a.wallState.find
 	if !f.open {
-		*f = wallFind{box: f.box}
+		*f = wallFind{box: f.box, rev: f.revSig()}
 	}
 	f.open, f.used, f.focus, f.shown = true, true, true, -1
+	f.moved()
 	a.redraw()
 }
 
@@ -101,6 +114,7 @@ func (a *app) openWallFind() {
 func (a *app) closeWallFind() {
 	f := &a.wallState.find
 	f.open, f.focus, f.shown = false, false, -1
+	f.moved()
 	a.redraw()
 }
 
@@ -152,63 +166,68 @@ func (a *app) wallFindField() {
 			icon.OnClick(func() {
 				a.openWallFind()
 			})
-			if !f.open && openK.Peek() < 0.01 {
-				return
-			}
-			rest := ui.Row().Key("rest").Style(s.Grow(1), s.MinWidth(0), s.Gap(6), s.Align(s.Center),
-				s.Opacity(func() float32 { return easeRange(clamp01(openK.Get()), 0.3, 1) }))
-			if !f.open {
-				rest.PassThrough(true)
-			}
-			rest.OnShortcut(0, ui.KeyDown, func() { f.step(1) })
-			rest.OnShortcut(0, ui.KeyUp, func() { f.step(-1) })
-			rest.Children(func() {
-				input := ui.Row().Key("input").Style(s.Grow(1), s.MinWidth(0), s.Align(s.Center))
-				query := ui.NewSignal(f.query)
-				ui.Watch(query.Get, func(q string, _ string) {
-					f.query = q
-					f.search(a.pl.Queue())
-				})
-				var in *ui.TextInputElement
-				input.Children(func() {
-					ui.Show(func() bool { return !f.open }, func() {
-						// Going, it has no field, which would keep the keyboard.
-						ui.Text(f.query).Style(s.FontSize(13), s.SingleLine(true))
-					}, func() {
-						in = ui.TextInputBase(query)
-						in.Key("wall-query").Ref(&f.box).Style(s.Grow(1), s.MinWidth(0), s.FontSize(13), s.TextColor(white)).Label("搜索这里的歌")
-						ui.Show(func() bool { return query.Get() == "" && !in.Composing() }, func() {
-							// Not a placeholder of its own, which takes the
-							// theme's ink, dark over a dark view in a light theme.
-							ui.Text("搜索歌名、歌手、专辑").Style(s.Position(s.Absolute), s.Left(0), s.FontSize(13), s.TextColor(white.Alpha(0.42)), s.SingleLine(true)).PassThrough(true)
+			// Open follows its revision: made once, this field would
+			// never appear (or leave) as the search opens and closes.
+			ui.Show(func() bool {
+				_ = f.revSig().Get()
+				return f.open || openK.Peek() >= 0.01
+			}, func() {
+				rest := ui.Row().Key("rest").Style(s.Grow(1), s.MinWidth(0), s.Gap(6), s.Align(s.Center),
+					s.Opacity(func() float32 { return easeRange(clamp01(openK.Get()), 0.3, 1) }))
+				if !f.open {
+					rest.PassThrough(true)
+				}
+				rest.OnShortcut(0, ui.KeyDown, func() { f.step(1) })
+				rest.OnShortcut(0, ui.KeyUp, func() { f.step(-1) })
+				rest.Children(func() {
+					input := ui.Row().Key("input").Style(s.Grow(1), s.MinWidth(0), s.Align(s.Center))
+					query := ui.NewSignal(f.query)
+					ui.Watch(query.Get, func(q string, _ string) {
+						f.query = q
+						f.search(a.pl.Queue())
+					})
+					var in *ui.TextInputElement
+					input.Children(func() {
+						ui.Show(func() bool { _ = f.revSig().Get(); return !f.open }, func() {
+							// Going, it has no field, which would keep the keyboard.
+							ui.Text(f.query).Style(s.FontSize(13), s.SingleLine(true))
+						}, func() {
+							in = ui.TextInputBase(query)
+							in.Key("wall-query").Ref(&f.box).Style(s.Grow(1), s.MinWidth(0), s.FontSize(13), s.TextColor(white)).Label("搜索这里的歌")
+							ui.Show(func() bool { return query.Get() == "" && !in.Composing() }, func() {
+								// Not a placeholder of its own, which takes the
+								// theme's ink, dark over a dark view in a light theme.
+								ui.Text("搜索歌名、歌手、专辑").Style(s.Position(s.Absolute), s.Left(0), s.FontSize(13), s.TextColor(white.Alpha(0.42)), s.SingleLine(true)).PassThrough(true)
+							})
 						})
 					})
-				})
-				if f.focus && in != nil {
-					in.AutoFocus()
-					f.focus = false
-				}
-				if in != nil {
-					in.OnSubmit(func() {
+					if f.focus && in != nil {
+						in.AutoFocus()
+						f.focus = false
+					}
+					if in != nil {
+						in.OnSubmit(func() {
+							if f.open {
+								a.playWallFound()
+							}
+						})
+					}
+					ui.Show(func() bool { return strings.TrimSpace(query.Get()) != "" }, func() {
+						ui.Text(func() string {
+							_ = f.revSig().Get()
+							if n := len(f.found); n > 0 {
+								return fmt.Sprintf("%d / %d", f.at+1, n)
+							}
+							return "没有找到"
+						}).Style(s.FontSize(11.5), s.FontFeatures("tnum"), s.TextColor(white.Alpha(0.5)), s.SingleLine(true), s.NoShrink(true)).
+							Tooltip("↑ ↓ 换一首，回车播放")
+					})
+					closeButton := iconButton(iconX, 11, white.Alpha(0.6), "关闭搜索").Style(s.Width(20), s.Height(20), s.NoShrink(true))
+					closeButton.OnClick(func() {
 						if f.open {
-							a.playWallFound()
+							a.closeWallFind()
 						}
 					})
-				}
-				ui.Show(func() bool { return strings.TrimSpace(query.Get()) != "" }, func() {
-					ui.Text(func() string {
-						if n := len(f.found); n > 0 {
-							return fmt.Sprintf("%d / %d", f.at+1, n)
-						}
-						return "没有找到"
-					}).Style(s.FontSize(11.5), s.FontFeatures("tnum"), s.TextColor(white.Alpha(0.5)), s.SingleLine(true), s.NoShrink(true)).
-						Tooltip("↑ ↓ 换一首，回车播放")
-				})
-				closeButton := iconButton(iconX, 11, white.Alpha(0.6), "关闭搜索").Style(s.Width(20), s.Height(20), s.NoShrink(true))
-				closeButton.OnClick(func() {
-					if f.open {
-						a.closeWallFind()
-					}
 				})
 			})
 		})

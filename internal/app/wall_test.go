@@ -29,6 +29,9 @@ func wallApp(t *testing.T, n, at int) (*app, *ui.Tester) {
 		a.pl.Jump(at)
 	}
 	a.pl.SetLyrics(nil)
+	// As the window does: the player's changes count a new song and
+	// a play sync, which the wall follows.
+	a.pl.Changed = a.redraw
 	a.nowPlaying.Set(true)
 	a.npPane = paneWall
 	tt := ui.NewTester(a.view, 1200, 800)
@@ -144,6 +147,7 @@ func TestWallShowsTheSongPlaying(t *testing.T) {
 		t.Fatal("the wall opened away from the song playing")
 	}
 	a.pl.Jump(20)
+	a.redraw() // as the player's post would, on the main thread
 	tt.Frame()
 	tt.Advance(2 * time.Second)
 	tt.Frame()

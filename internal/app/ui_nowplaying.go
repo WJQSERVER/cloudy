@@ -746,7 +746,10 @@ func (a *app) npControlsLive(tr *netease.Track, accent style.Color, calm func() 
 	// while the next song loads, and the column would move with it.
 	a.npFoldLive("np-times", calm, func() {
 		ui.Row().Style(style.Height(16), style.Align(style.Center)).Children(func() {
-			ui.Text(clock(pl.Position())).Style(style.FontSize(11), style.FontFeatures("tnum"), style.TextColor(white.Alpha(0.5)))
+			ui.Text(func() string {
+				playerTick.Get()
+				return clock(pl.Position())
+			}).Style(style.FontSize(11), style.FontFeatures("tnum"), style.TextColor(white.Alpha(0.5)))
 			ui.Spacer()
 			if tr.ProgramID != 0 {
 				// An episode's speed, where a song shows its quality.
@@ -1026,7 +1029,10 @@ func (a *app) stageBar(tr *netease.Track, art *artwork, accent style.Color, calm
 			})
 			a.transport(white, white.Alpha(0.45), white, 22)
 			ui.Row().Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.Justify(style.End)).Children(func() {
-				ui.Text(clock(pl.Position())+" / "+clock(pl.Duration())).Style(style.FontSize(11.5), style.FontFeatures("tnum"), style.TextColor(white.Alpha(0.5)))
+				ui.Text(func() string {
+					playerTick.Get()
+					return clock(pl.Position()) + " / " + clock(pl.Duration())
+				}).Style(style.FontSize(11.5), style.FontFeatures("tnum"), style.TextColor(white.Alpha(0.5)))
 			})
 		})
 	})

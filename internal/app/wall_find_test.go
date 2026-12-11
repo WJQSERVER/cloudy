@@ -128,7 +128,9 @@ func TestWallFindKeys(t *testing.T) {
 		t.Fatal("Ctrl+F did not open the search")
 	}
 	tt.Type("歌")
-	tt.Key(0, ui.KeySpace)
+	// A space typed into the field (as the platform delivers the
+	// space key's text), not a bare key press with no text.
+	tt.Type(" ")
 	tt.Frame()
 	if a.wallState.find.query != "歌 " || !a.pl.Playing() {
 		t.Errorf("typed %q, playing %v", a.wallState.find.query, a.pl.Playing())
@@ -140,12 +142,12 @@ func TestWallFindKeys(t *testing.T) {
 	}
 	tt.Key(ui.Cmd, ui.KeyF)
 	tt.Frame()
-	a.npPane = paneLyrics
+	a.setNpPane(paneLyrics)
 	tt.Frame()
 	if a.wallState.find.open {
 		t.Error("the search outlived the wall")
 	}
-	a.npPane = paneWall
+	a.setNpPane(paneWall)
 	tt.Frame()
 	tt.Key(0, ui.KeyEscape)
 	tt.Frame()
