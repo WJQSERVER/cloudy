@@ -40,10 +40,21 @@ func (a *app) privateAvatar(user netease.MessageUser, size float32, empty s.Colo
 		return privateAvatarKey2{shows(), a.art.at().Get()}
 	}, func(privateAvatarKey2) {
 		ui.Show(shows, func() {
-			// The chat header shares the 38px contact row's artwork.
-			art := a.art.get(netease.Sized(user.AvatarURL, max(114, int(size*3))), false)
-			bmp := bitmap(art)
+			// The chat header shares the 38px contact row's artwork. What is
+			// there is taken without touching the cache's order: shown again
+			// and again, it would keep itself from ever being evicted.
+			url := netease.Sized(user.AvatarURL, max(114, int(size*3)))
 			held := a.heldArt[key]
+			var art *artwork
+			switch {
+			case a.art.peek(url) != nil:
+				art = a.art.peek(url)
+			case held != nil:
+				art = held
+			default:
+				art = a.art.get(url, false)
+			}
+			bmp := bitmap(art)
 			if bmp != nil {
 				held = art
 			} else {

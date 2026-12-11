@@ -518,7 +518,14 @@ func (cs *commentState) setLiked(id int64, like bool) {
 
 // avatar shows a listener's picture, round, over empty while it loads.
 func (a *app) avatar(url string, size float32, empty style.Color) {
-	bmp := bitmap(a.art.get(netease.Sized(url, int(size*3)), false))
+	// Taken without touching the cache's order when it is there: shown
+	// again and again, it would keep itself from ever being evicted.
+	key := netease.Sized(url, int(size*3))
+	art := a.art.peek(key)
+	if art == nil {
+		art = a.art.get(key, false)
+	}
+	bmp := bitmap(art)
 	box := ui.Box().Style(style.Width(size), style.Height(size), style.Radius(size/2), style.NoShrink(true))
 	if !artIn(bmp) {
 		box.Style(style.Background(empty))
