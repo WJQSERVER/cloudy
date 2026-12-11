@@ -22,6 +22,33 @@ type stickerAnimation struct {
 	plays   int // zero loops indefinitely
 }
 
+// nextBoundary is how long until the frame showing at now ends, and
+// whether the animation is still showing (not run out).
+func (a *stickerAnimation) nextBoundary(now time.Time) (time.Duration, bool) {
+	if a.finished(now) || len(a.frames) == 0 {
+		return 0, false
+	}
+	if a.started.IsZero() {
+		return 16 * time.Millisecond, true
+	}
+	last := a.frames[len(a.frames)-1]
+	phase := now.Sub(a.started) % last.end
+	for _, frame := range a.frames {
+		if phase < frame.end {
+			return frame.end - phase, true
+		}
+	}
+	return 16 * time.Millisecond, true
+}
+
+// finished reports whether a counted animation has played out.
+func (a *stickerAnimation) finished(now time.Time) bool {
+	if a.plays <= 0 || a.started.IsZero() || len(a.frames) == 0 {
+		return false
+	}
+	return now.Sub(a.started)/a.frames[len(a.frames)-1].end >= time.Duration(a.plays)
+}
+
 func (a *stickerAnimation) paint(p *ui.Painter, r ui.Rect) {
 	if a.started.IsZero() {
 		a.started = p.Now()
@@ -36,7 +63,6 @@ func (a *stickerAnimation) paint(p *ui.Painter, r ui.Rect) {
 	for _, frame := range a.frames {
 		if phase < frame.end {
 			p.Image(frame.bitmap, r, ui.Contain)
-			p.RepaintAfter(frame.end - phase)
 			return
 		}
 	}

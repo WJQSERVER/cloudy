@@ -233,6 +233,9 @@ func (a *app) privateStickerTile(chat *privateChat, sticker netease.PrivateStick
 }
 
 func (a *app) privateStickerTabs(ink paneInk) {
+	// The tab signals the rows below read: made here, as the picker
+	// itself is not the only caller (its tests call this directly).
+	a.dm.stickers.tabs()
 	// TODO(mygo 1.0): .Background(ink.line) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Box().Key("sticker-tabs-divider").Style(s.Height(1), s.NoShrink(true), s.AlignSelf(s.Stretch), s.Margin(0, -privateStickerPanelPadding, 0, -privateStickerPanelPadding), s.Background(ink.line))
 	p := &a.dm.stickers
@@ -412,16 +415,26 @@ func (a *app) privateStickerGet(src string, animate bool) *artwork {
 
 // Return the same official image URL the picker is showing.
 func (a *app) privateStickerImage(sticker netease.PrivateSticker, size float32, animate bool) string {
-	art, src := a.privateStickerArtwork(sticker, animate)
-	bmp := bitmap(art)
+	src := sticker.URL
+	// Made again as artwork arrives: the placeholder built while
+	// loading is replaced by the picture (or its animation) then.
+	ui.DynamicOn(a.art.at().Get, func(int) {
+		art, s2 := a.privateStickerArtwork(sticker, animate)
+		src = s2
+		bmp := bitmap(art)
+		a.privateStickerImageNow(sticker, size, animate, art, bmp)
+	})
+	return src
+}
+
+func (a *app) privateStickerImageNow(sticker netease.PrivateSticker, size float32, animate bool, art *artwork, bmp *ui.Bitmap) {
 	label := "表情"
 	if sticker.Name != "" {
 		label += "：" + sticker.Name
 	}
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if !animate && bmp != nil {
 		ui.Image(bmp).Fit(ui.Contain).Key("sticker-image").Style(s.Width(size), s.Height(size)).Label(label)
-		return src
+		return
 	}
 	box := ui.Box().Key("sticker-image").Style(s.Width(size), s.Height(size), s.Align(s.Center), s.Justify(s.Center)).Role(ui.RoleImage).Label(label)
 	if bmp == nil {
@@ -430,9 +443,8 @@ func (a *app) privateStickerImage(sticker netease.PrivateSticker, size float32, 
 			box.Role(ui.RoleGroup).Label("图片加载失败").Children(func() {
 				ui.Text("加载失败").Style(s.FontSize(10), s.TextColor(a.pal.muted))
 			})
-			return ""
 		}
-		return src
+		return
 	}
 	box.Style(s.Radius(8))
 	// What comes in fades from nothing, as the artwork lands.
@@ -444,15 +456,40 @@ func (a *app) privateStickerImage(sticker netease.PrivateSticker, size float32, 
 	}
 	box.Children(func() {
 		if animate && art.sticker != nil && a.motion != motionOff {
-			fade(ui.Box().Style(s.Width(size), s.Height(size))).Draw(func(p *ui.Painter, r ui.Rect) {
+			img := ui.Box().Style(s.Width(size), s.Height(size))
+			img.Draw(func(p *ui.Painter, r ui.Rect) {
 				// Keep the cache entry alive for as long as its frames are drawn.
 				art.sticker.paint(p, r)
 			})
+			// Repainted as each frame of the animation ends: a
+			// timer chain, so no frame is asked for in between
+			// (a counted animation's chain ends with it). While
+			// it fades in, frames are asked for outright, as the
+			// fade is itself a motion to draw.
+			c := ui.Current()
+			var schedule func()
+			schedule = func() {
+				if d, ok := art.sticker.nextBoundary(c.Now()); ok {
+					c.After(d, func() {
+						img.Repaint()
+						schedule()
+					})
+				}
+			}
+			schedule()
+			var fadeStart time.Time
+			ui.OnFrame(func(f ui.Frame) bool {
+				if fadeStart.IsZero() {
+					fadeStart = f.Now
+				}
+				img.Repaint()
+				return f.Now.Sub(fadeStart) < artFade.Duration && !art.sticker.finished(f.Now)
+			})
+			fade(img)
 		} else {
 			fade(ui.Image(bmp).Fit(ui.Contain).Style(s.Width(size), s.Height(size)))
 		}
 	})
-	return src
 }
 
 // Use the server history row for a sent sticker, so it only enters once.

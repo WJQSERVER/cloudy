@@ -44,21 +44,41 @@ func TestPrivateStickerDecoding(t *testing.T) {
 			t.Fatal("ordinary artwork did not retain first-frame decoding")
 		}
 		a := art.sticker
-		tt := ui.NewTester(func() { ui.Box().Style(s.Width(16), s.Height(16)).Draw(a.paint) }, 20, 20)
+		tt := ui.NewTester(func() {
+			box := ui.Box().Style(s.Width(16), s.Height(16))
+			box.Draw(a.paint)
+			ui.OnFrame(func(ui.Frame) bool {
+				box.Repaint()
+				return true
+			})
+		}, 20, 20)
 		check := func(want color.RGBA) {
 			t.Helper()
 			if got := tt.Image().RGBAAt(8, 8); got != want {
 				t.Fatalf("frame pixel = %v, want %v", got, want)
 			}
 		}
+		// By frames, not Advance: its end frame overshoots the
+		// named time, and the checks sit near the frame boundaries
+		// (80ms, then 150ms more). Each Frame is one 16ms step from
+		// the first paint: red to 64, blue at 112 and 192, red
+		// again at 256.
 		check(red)
-		tt.Advance(70 * time.Millisecond)
+		for range 4 {
+			tt.Frame()
+		}
 		check(red)
-		tt.Advance(25 * time.Millisecond)
+		for range 3 {
+			tt.Frame()
+		}
 		check(blue)
-		tt.Advance(120 * time.Millisecond)
+		for range 5 {
+			tt.Frame()
+		}
 		check(blue)
-		tt.Advance(30 * time.Millisecond)
+		for range 4 {
+			tt.Frame()
+		}
 		check(red)
 	}
 	static, err := decodeStickerArt(staticPNG.Bytes())

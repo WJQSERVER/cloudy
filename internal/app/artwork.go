@@ -146,6 +146,15 @@ func (c *artCache) peek(url string) *artwork {
 	return c.gone[url].Value()
 }
 
+// lookup is peek without marking the artwork used: for looking at
+// what there is without keeping it from eviction by the looking.
+func (c *artCache) lookup(url string) *artwork {
+	if a, ok := c.art[url]; ok {
+		return a
+	}
+	return c.gone[url].Value()
+}
+
 // get returns the cover at url, or nil while it loads.
 func (c *artCache) get(url string, backdrop bool) *artwork {
 	return c.getArtwork(url, backdrop, false, false)

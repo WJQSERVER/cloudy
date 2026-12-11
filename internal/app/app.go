@@ -181,6 +181,7 @@ type app struct {
 	podcastTab  *podcastTab // the podcasts tab's lists
 	trackList   *ui.ListElement[int, any]
 	heldArt     map[any]*artwork            // the last cover shown for each row key, kept alive
+	heldArtURL  map[any]string              // the source that held image came from
 	modeUI      *ui.Signal[player.PlayMode] // the play mode, which the button shows
 	modeBtn     ui.Element                  // the play mode's button
 	settingsRev *ui.Signal[int]             // counts settings changes, which their page follows
