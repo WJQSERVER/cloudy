@@ -94,7 +94,7 @@ func (a *app) privateAvatar(user netease.MessageUser, size float32, empty s.Colo
 			if !artIn(bmp) {
 				box.Style(s.Background(empty))
 			}
-			box.Children(func() { artImage(bmp, size/2) })
+			box.Children(func() { artImageFade(bmp, size/2, a.artFadeFirst(key, bmp) && a.motionLevel() != motionOff) })
 		})
 	})
 }

@@ -16,6 +16,7 @@ var albumDetail = netease.AlbumDetail
 
 // albumData is what the app has of an album.
 type albumData struct {
+	rev     *ui.Signal[int] // counts the page's data changes, which its view follows
 	album   *netease.AlbumProfile
 	loading bool
 	err     string
@@ -25,6 +26,15 @@ type albumData struct {
 	counting  bool
 	countsRev int
 }
+
+func (d *albumData) at() *ui.Signal[int] {
+	if d.rev == nil {
+		d.rev = ui.NewSignal(0)
+	}
+	return d.rev
+}
+
+func (d *albumData) moved() { d.at().Set(d.at().Get() + 1) }
 
 func (a *app) loadAlbum(id int64) {
 	d := a.albums[id]
@@ -40,6 +50,7 @@ func (a *app) loadAlbum(id int64) {
 		al, err := albumDetail(id)
 		a.post(func() {
 			d.loading = false
+			defer d.moved()
 			if err != nil {
 				d.err = "专辑加载失败"
 				return
@@ -57,6 +68,11 @@ func (a *app) albumPage() {
 		d = &albumData{}
 		a.albums[id] = d
 	}
+	// Made again as its data changes, as it was each frame before 1.0.
+	ui.DynamicOn(d.at().Get, func(int) { a.albumPageNow(id, d) })
+}
+
+func (a *app) albumPageNow(id int64, d *albumData) {
 	if d.album == nil {
 		if !d.loading {
 			a.centered(d.err, func() { a.loadAlbum(id) })

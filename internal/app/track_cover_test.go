@@ -172,14 +172,19 @@ func TestTrackCoverKeepsImageOnlyForSameIdentity(t *testing.T) {
 			tt := ui.NewTester(func() {
 				c := ui.Current()
 				a.pal = paletteFor(c.Theme())
-				ui.Row().Children(func() {
-					a.trackCover(&tr, 96, 38, 8)
+				ui.DynamicOn(a.trackRev.Get, func(int) {
+					ui.Row().Children(func() {
+						a.trackCover(&tr, 96, 38, 8)
+					})
 				})
 			}, 100, 100)
 			if got := tt.Image().RGBAAt(19, 19); got != green {
 				t.Fatalf("initial cover pixel = %v, want %v", got, green)
 			}
 			tc.mutate(a, &tr)
+			// A track change is counted where the app counts it:
+			// the cover is made again for the new identity.
+			a.trackRev.Set(a.trackRev.Get() + 1)
 			tt.Frame()
 			if got := tt.Image().RGBAAt(19, 19); got == green {
 				t.Fatalf("%s unexpectedly inherited previous song cover", tc.name)
@@ -234,6 +239,7 @@ func TestCoverStackUsesCachedThumbnailWhileFullSizeLoads(t *testing.T) {
 	// not a grey placeholder, while 240px loads asynchronously.
 	a.open(route{page: pagePlaylist, id: 1})
 	tt.Frame()
+	tt.Advance(artFade.Duration)
 	stackRect, ok := tt.Find("页面中的封面")
 	if !ok {
 		t.Fatal("header cover stack did not mount")

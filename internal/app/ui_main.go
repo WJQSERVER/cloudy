@@ -1149,6 +1149,7 @@ func (a *app) askPlaylist(id int64) {
 		return
 	}
 	a.loadingPl[id] = true
+	a.playlistRev().Set(a.playlistRev().Get() + 1)
 	delete(a.plErr, id)
 	gen := a.accountGen
 	revision, order := a.likeRevision, a.orderRevision
@@ -1194,6 +1195,15 @@ func firstPlayable(tracks []netease.Track) int {
 }
 
 // playlistAnswered applies a reply only to the login that requested it.
+// playlistRev counts playlist loads and answers, which the playlist
+// page follows (its data is the plain map the page reads).
+func (a *app) playlistRev() *ui.Signal[int] {
+	if a.plRev == nil {
+		a.plRev = ui.NewSignal(0)
+	}
+	return a.plRev
+}
+
 func (a *app) playlistAnswered(gen int, id int64, pl *netease.Playlist, err error) {
 	if gen != a.accountGen {
 		return
@@ -1204,9 +1214,11 @@ func (a *app) playlistAnswered(gen int, id int64, pl *netease.Playlist, err erro
 			a.playlistPlay = nil
 		}
 		a.plErr[id] = "歌单加载失败"
+		a.playlistRev().Set(a.playlistRev().Get() + 1)
 		return
 	}
 	a.playlists[id] = pl
+	a.playlistRev().Set(a.playlistRev().Get() + 1)
 	if a.playlistAt == nil {
 		a.playlistAt = map[int64]time.Time{}
 	}

@@ -173,6 +173,7 @@ type app struct {
 
 	playlists     map[int64]*netease.Playlist
 	loadingPl     map[int64]bool
+	plRev         *ui.Signal[int] // counts playlist loads and answers, which the playlist page follows
 	plErr         map[int64]string
 	artists       map[int64]*artistData
 	artistTab     *ui.Signal[int] // the tab of an artist page
@@ -186,6 +187,7 @@ type app struct {
 	baseAccent    s.Color          // the accent before the cover's is taken into the theme
 	baseAccentSet bool
 	shownOnce     map[any]bool                // avatars already marked used on first showing
+	artFadeOnce   map[any]bool                // covers already faded in, by their key
 	modeUI        *ui.Signal[player.PlayMode] // the play mode, which the button shows
 	modeBtn       ui.Element                  // the play mode's button
 	settingsRev   *ui.Signal[int]             // counts settings changes, which their page follows

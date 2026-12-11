@@ -618,7 +618,7 @@ func (a *app) coverStackItems(items []stackCover) {
 		return
 	}
 	stack := ui.Box().Key("stack").Style(mygostyle.Width(204), mygostyle.Height(164), mygostyle.NoShrink(true), mygostyle.AlignSelf(mygostyle.Center)).Label("页面中的封面")
-	if a.motion != motionOff {
+	if a.motionLevel() != motionOff {
 		// TODO(mygo 1.0): transitions are the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…), in 1.0
 		// TODO(mygo 1.0): an element's transition is the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…) in 1.0: as the old one, name Position, Size, Colors and Shadow where it named nothing, and give it Animation: ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.EaseOut} where it had no Duration (see docs/ui/migration.md#animation)
 		// TODO(mygo 1.0): motion is gone: an element enters and exits with the attributes s.Enter(…) and s.Exit(…), animated by ui.Animate(…) (see docs/ui/migration.md#animation)
@@ -745,7 +745,7 @@ func (a *app) playlistTop() {
 	ui.Show(func() bool { return k.Get() > 0 }, func() {
 		// On a pane of its own: the songs scroll under it.
 		a.pane(bar, 20, false).Style(mygostyle.Opacity(func() float32 { return k.Get() }))
-		if a.motion == motionFull {
+		if a.motionLevel() == motionFull {
 			bar.Style(mygostyle.Y(func() float32 { return 6 * (1 - k.Get()) }))
 		}
 		bar.Children(func() {
@@ -821,7 +821,7 @@ func (a *app) listOpened(items []int, grid bool) {
 		}
 		a.rowsRoute = a.route.Get()
 		a.rowsPending, a.rowsStart, a.rowsCount = false, 0, 0
-		if grid || a.pageDir < 0 || a.motion != motionFull {
+		if grid || a.pageDir < 0 || a.motionLevel() != motionFull {
 			a.rowsAt = time.Time{}
 			return
 		}
@@ -843,7 +843,7 @@ func (a *app) listOpened(items []int, grid bool) {
 	if !a.rowsPending || a.rowsWaitedOut() {
 		return
 	}
-	if grid || len(items) == 0 || a.motion != motionFull {
+	if grid || len(items) == 0 || a.motionLevel() != motionFull {
 		a.rowsPending, a.rowsStart, a.rowsCount = false, 0, 0
 		return
 	}
@@ -887,7 +887,7 @@ func visibleTrackRange(items []int, first, last int) (start, count int) {
 func (a *app) rowIn(i int) float32 {
 	rowsClock.Get()
 	c := ui.Current()
-	if a.motion != motionFull {
+	if a.motionLevel() != motionFull {
 		return 1
 	}
 	if a.rowsPending {

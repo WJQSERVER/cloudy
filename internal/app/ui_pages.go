@@ -214,11 +214,15 @@ func (a *app) coverFillBox(key any, url string, px, fallbackPx int, radius float
 	if key != nil {
 		box.Key(key)
 	}
-	bmp := a.coverBitmap(key, url, px, fallbackPx)
-	if !artIn(bmp) {
-		box.Style(style.Background(a.pal.hover))
-	}
-	box.Children(func() { artImage(bmp, radius) })
+	ui.DynamicOn(a.art.at().Get, func(int) {
+		bmp := a.coverBitmap(key, url, px, fallbackPx)
+		if !artIn(bmp) {
+			box.Style(style.Background(a.pal.hover))
+		} else {
+			box.Style(style.Background(style.Transparent))
+		}
+		box.Children(func() { artImageFade(bmp, radius, a.artFadeFirst(key, bmp) && a.motionLevel() != motionOff) })
+	})
 }
 
 // coverPlayButton plays a playlist or a podcast from its card, without
@@ -291,6 +295,11 @@ func (a *app) chartCard(pl *netease.Playlist) {
 
 func (a *app) playlistPage() {
 	id := a.route.Get().id
+	// Made again as its data changes, as it was each frame before 1.0.
+	ui.DynamicOn(a.playlistRev().Get, func(int) { a.playlistPageNow(id) })
+}
+
+func (a *app) playlistPageNow(id int64) {
 	pl := a.playlists[id]
 	if pl == nil {
 		if !a.loadingPl[id] {

@@ -246,16 +246,22 @@ func (a *app) coverBox(key any, url string, px int, size, radius float32) ui.Ele
 	if key != nil {
 		box.Key(key)
 	}
-	bmp := a.coverBitmap(key, url, px, 0)
-	in := artIn(bmp)
-	if !in {
-		box.Style(style.Background(p.hover))
-	}
-	box.Children(func() {
+	// Made again as pictures arrive: the placeholder built while
+	// loading is replaced by the picture then.
+	ui.DynamicOn(a.art.at().Get, func(int) {
+		bmp := a.coverBitmap(key, url, px, 0)
+		in := artIn(bmp)
 		if !in {
-			ui.Icon(iconNote).Style(style.Width(size*0.3), style.Height(size*0.3), style.TextColor(p.faint))
+			box.Style(style.Background(p.hover))
+		} else {
+			box.Style(style.Background(style.Transparent))
 		}
-		artImage(bmp, radius)
+		box.Children(func() {
+			if !in {
+				ui.Icon(iconNote).Style(style.Width(size*0.3), style.Height(size*0.3), style.TextColor(p.faint))
+			}
+			artImageFade(bmp, radius, a.artFadeFirst(key, bmp) && a.motionLevel() != motionOff)
+		})
 	})
 	return box
 }
@@ -284,15 +290,44 @@ func artIn(bmp *ui.Bitmap) bool { return bmp != nil }
 
 // artImage fills its parent with bmp, its corners rounded by radius, fading
 // in over its placeholder as it is made.
-func artImage(bmp *ui.Bitmap, radius float32) {
+func artImage(bmp *ui.Bitmap, radius float32) { artImageFade(bmp, radius, true) }
+
+// artFadeFirst reports whether bmp's first showing for key fades in,
+// marking it shown: a cover replaced by a later picture swaps at
+// once, as it did when the element outlived its pictures.
+func (a *app) artFadeFirst(key any, bmp *ui.Bitmap) bool {
+	if bmp == nil {
+		return false
+	}
+	if key == nil {
+		key = bmp
+	}
+	if a.artFadeOnce == nil {
+		a.artFadeOnce = map[any]bool{}
+	}
+	if a.artFadeOnce[key] {
+		return false
+	}
+	a.artFadeOnce[key] = true
+	return true
+}
+
+// artImageFade is artImage with the fade-in only on a first showing:
+// a picture replaced by a later one swaps at once, as it did when
+// the element outlived its pictures.
+func artImageFade(bmp *ui.Bitmap, radius float32, fade bool) {
 	if bmp == nil {
 		return
 	}
-	ui.Image(bmp).Fit(ui.Cover).Style(
+	img := ui.Image(bmp).Fit(ui.Cover).Style(
 		style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0), style.Radius(radius),
-		style.Enter(style.Opacity(0)),
-		ui.Animate(&ui.Transition{Opacity: true, Animation: artFade}),
 	)
+	if fade {
+		img.Style(
+			style.Enter(style.Opacity(0)),
+			ui.Animate(&ui.Transition{Opacity: true, Animation: artFade}),
+		)
+	}
 }
 
 // clock formats a duration as minutes and seconds.

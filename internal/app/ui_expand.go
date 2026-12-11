@@ -353,14 +353,14 @@ func pageLevel(r route) int {
 // way it went, a little, and across with a small rise, which is all a change
 // made many times over should take.
 func (a *app) pageMotion(page ui.Element) {
-	if a.motion == motionOff {
+	if a.motionLevel() == motionOff {
 		return
 	}
 	// With no exit: two pages showing through each other read as neither.
 	// TODO(mygo 1.0): motion is gone: an element enters and exits with the attributes s.Enter(…) and s.Exit(…), animated by ui.Animate(…) (see docs/ui/migration.md#animation)
 	in := &motion{}
 	// Under a cover flying to it, the page stays where the cover lands.
-	if a.motion == motionFull && a.flight.url == "" {
+	if a.motionLevel() == motionFull && a.flight.url == "" {
 		switch {
 		case a.pageDir > 0:
 			in.X = 34
