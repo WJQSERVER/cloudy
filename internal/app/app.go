@@ -239,6 +239,7 @@ type app struct {
 	npSettled   *ui.Signal[bool]        // Now Playing's opening or closing transition is over
 	paneAnims   map[string]*ui.Animated // how far each pane has come, by key
 	menuClosing *ui.Signal[bool]        // the menu is going, still drawn
+	menuFrozen  *ui.Size                // the window size menu-open content is frozen at
 	calmAnim    *ui.Animated            // how far Now Playing has calmed, as it animates
 	npFull      bool                    // Now Playing taking the whole screen
 	fullHintAt  time.Time               // when the bubble telling of F11 first showed in this run

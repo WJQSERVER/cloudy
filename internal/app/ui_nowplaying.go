@@ -96,7 +96,12 @@ func (a *app) nowPlayingLayerNow(open, settled bool) {
 	c := ui.Current()
 	// As the window's size is, the layer lays out differently, its tall
 	// layout included: made again as it resizes either way.
-	ui.DynamicOn(func() ui.Size { return c.Size().Get() }, func(ui.Size) {
+	ui.DynamicOn(func() ui.Size {
+		if frozen, ok := a.frozenSize(); ok {
+			return frozen
+		}
+		return c.Size().Get()
+	}, func(ui.Size) {
 		a.nowPlayingLayerLayout(open, settled)
 	})
 }

@@ -669,7 +669,12 @@ func (a *app) playerBar(foreground func() float32) {
 func (a *app) playerBarNow(c *ui.Context, foreground func() float32) {
 	// As wide as the window is, the bar lays out differently: made again
 	// as it resizes.
-	ui.DynamicOn(func() float32 { return c.Size().Get().Width }, func(float32) {
+	ui.DynamicOn(func() float32 {
+		if frozen, ok := a.frozenSize(); ok {
+			return frozen.Width
+		}
+		return c.Size().Get().Width
+	}, func(float32) {
 		a.playerBarLayout(c, foreground)
 	})
 }

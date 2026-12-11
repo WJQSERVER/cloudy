@@ -242,8 +242,22 @@ func (m *paneMenu) room(winH float32) float32 {
 	return max(min(room, menuTallest), 3*menuRowHeight)
 }
 
+// frozenSize is the window size content is frozen at while a menu
+// is open, so the element it anchored to is not made again under
+// it on a resize (its handle would go stale and the menu would
+// stay where it opened); layouts still move it, and the menu
+// follows. Read in a DynamicOn key, it tracks the menu's own signal.
+func (a *app) frozenSize() (ui.Size, bool) {
+	if menuOpen.Get() && a.menuFrozen != nil {
+		return *a.menuFrozen, true
+	}
+	return ui.Size{}, false
+}
+
 // openMenu opens a menu at x, y, rising from up where there is no room below.
 func (a *app) openMenu(x, y, up float32, onDark bool, groups [][]menuAction, head func(ink paneInk)) {
+	sz := ui.Current().Size().Get()
+	a.menuFrozen = &sz
 	// Grown out of a little box at the press, unless its button is known.
 	a.menu = paneMenu{open: true, x: x, y: y, up: up, onDark: onDark, groups: groups, head: head,
 		from: ui.Rect{X: x - 10, Y: y - 10, W: 20, H: 20}, fromR: 10}
@@ -395,6 +409,24 @@ func (a *app) menuOverlay() {
 					m.x, m.y, m.up = r.X, r.Y+r.H+8, r.Y-8
 					// It grows out of its button, and back into it.
 					m.from, m.fromR = r, min(r.H/2, 14)
+					// Its place is read here, before the layout
+					// that moves it (a resize): follow it on
+					// frames and be made again where it went.
+					anchor := m.anchor
+					ui.OnFrame(func(ui.Frame) bool {
+						if !menuOpen.Get() || !anchor.Valid() {
+							return false
+						}
+						r := anchor.LayoutBounds()
+						if r.W <= 0 {
+							return true
+						}
+						if abs32(r.X-m.from.X) > 2 || abs32(r.Y-m.from.Y) > 2 {
+							menuRev.Set(menuRev.Get() + 1)
+							return false
+						}
+						return true
+					})
 				}
 				x, y := min(max(m.x, 8), w-menuWidth-8), m.y
 				tall := m.height(h)

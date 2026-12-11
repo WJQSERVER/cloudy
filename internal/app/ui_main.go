@@ -237,7 +237,12 @@ func (a *app) viewNow() {
 				// And as the window's size changes: what a page makes of
 				// its size, pageWidth and all, is read as it is made.
 				ui.DynamicOn(a.route.Get, func(route) {
-					ui.DynamicOn(func() ui.Size { return c.Size().Get() }, func(ui.Size) {
+					ui.DynamicOn(func() ui.Size {
+						if frozen, ok := a.frozenSize(); ok {
+							return frozen
+						}
+						return c.Size().Get()
+					}, func(ui.Size) {
 						a.content(foregroundNow)
 					})
 				})
