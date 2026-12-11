@@ -14,6 +14,11 @@ func TestPrivateVirtualHistory(t *testing.T) {
 	a, _ := privateTestApp(t)
 	a.settings.Motion = "off"
 	a.openPrivateMessages(nil)
+	backend, _ := a.dm.client.(*fakePrivateMessages)
+	// The fixture's own reply is held: it must not merge an empty page
+	// under the messages added below.
+	backend.holdHistory = make(chan struct{})
+	defer close(backend.holdHistory)
 	a.selectPrivateChat(a.dm.contacts[0].User)
 	chat := a.dm.chats[90002]
 	chat.more = true
