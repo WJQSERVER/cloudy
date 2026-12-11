@@ -15,6 +15,7 @@ import (
 // startOrder enters the order mode of pl, its songs in view.
 func (a *app) startOrder(pl *netease.Playlist) {
 	a.batch = batchSelection{on: true, order: true, playlist: pl.ID, selected: map[int64]bool{}}
+	a.batchMoved()
 	// In the playlist's own order, all of it.
 	v := &a.plView
 	v.sort.Set(0)

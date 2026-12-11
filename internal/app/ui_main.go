@@ -237,12 +237,13 @@ func (a *app) viewNow() {
 				// And as the window's size changes: what a page makes of
 				// its size, pageWidth and all, is read as it is made.
 				ui.DynamicOn(a.route.Get, func(route) {
-					ui.DynamicOn(func() ui.Size {
+					ui.DynamicOn(func() contentKey {
+						sz := c.Size().Get()
 						if frozen, ok := a.frozenSize(); ok {
-							return frozen
+							sz = frozen
 						}
-						return c.Size().Get()
-					}, func(ui.Size) {
+						return contentKey{size: sz, batch: a.batchRevSig().Get(), radio: a.radioRevSig().Get()}
+					}, func(contentKey) {
 						a.content(foregroundNow)
 					})
 				})
@@ -251,7 +252,7 @@ func (a *app) viewNow() {
 				a.pageTop(foregroundNow)
 				ui.DynamicOn(a.more.social.cs.at().Get, func(int) { a.pageDrawer(foregroundNow) })
 				a.playerBar(foregroundNow)
-				a.batchBar(foregroundNow)
+				ui.DynamicOn(a.batchRevSig().Get, func(int) { a.batchBar(foregroundNow) })
 			})
 		})
 		a.coverFlightView()
@@ -545,6 +546,7 @@ func (a *app) show(r route) {
 		}
 		if !keep {
 			a.batch = batchSelection{}
+			a.batchMoved()
 		}
 	}
 	// Another page does not show the comments, nor this one gone back to.
@@ -948,6 +950,15 @@ func (a *app) pageTop(foreground func() float32) {
 			})
 		}
 	})
+}
+
+// contentKey is what a page is made again for: the window's size
+// (or the size frozen under a menu), a batch selection change, or
+// a radio mode change.
+type contentKey struct {
+	size  ui.Size
+	batch int
+	radio int
 }
 
 func (a *app) content(foreground func() float32) {

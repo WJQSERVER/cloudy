@@ -133,6 +133,7 @@ func (a *app) deleteDownloadItems(items []download.Item) {
 		a.toast.Set(fmt.Sprintf("已从本地删除 %d 首", n))
 	}
 	a.batch = batchSelection{}
+	a.batchMoved()
 	d.open.Set(false)
 	a.redraw()
 }

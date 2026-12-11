@@ -234,15 +234,28 @@ type batchSelection struct {
 	anchor int64
 }
 
+// batchRevSig counts batch selection changes, which the bars and
+// the rows follow.
+func (a *app) batchRevSig() *ui.Signal[int] {
+	if a.batchRev == nil {
+		a.batchRev = ui.NewSignal(0)
+	}
+	return a.batchRev
+}
+
+func (a *app) batchMoved() { a.batchRevSig().Set(a.batchRevSig().Get() + 1) }
+
 // startBatch enters selection in the playlist itself: no dialog, just the
 // songs, a check box each, and the actions that wait until songs are chosen.
 func (a *app) startBatch(pl *netease.Playlist) {
 	a.batch = batchSelection{on: true, playlist: pl.ID, selected: map[int64]bool{}}
+	a.batchMoved()
 	a.redraw()
 }
 
 func (a *app) startDownloadBatch() {
 	a.batch = batchSelection{on: true, downloads: true, selected: map[int64]bool{}}
+	a.batchMoved()
 	a.redraw()
 }
 
@@ -251,6 +264,7 @@ func (a *app) cancelBatch() {
 		return
 	}
 	a.batch = batchSelection{}
+	a.batchMoved()
 	a.redraw()
 }
 
@@ -280,6 +294,7 @@ func (a *app) rowsBatchActive() bool {
 // played lately.
 func (a *app) startSongsBatch() {
 	a.batch = batchSelection{on: true, songs: true, at: a.route.Get(), selected: map[int64]bool{}}
+	a.batchMoved()
 	a.redraw()
 }
 
@@ -321,6 +336,7 @@ func (a *app) toggleBatch(id int64) {
 		a.batch.selected[id] = true
 	}
 	a.batch.anchor = id
+	a.batchMoved()
 	a.redraw()
 }
 
@@ -353,6 +369,7 @@ func (a *app) clickBatch(tracks []netease.Track, at int, mods ui.Modifiers) {
 			delete(a.batch.selected, tracks[i].ID)
 		}
 	}
+	a.batchMoved()
 	a.redraw()
 }
 
@@ -393,6 +410,7 @@ func (a *app) downloadBatchSelectAll() {
 			a.batch.selected[it.Track.ID] = true
 		}
 	}
+	a.batchMoved()
 	a.redraw()
 }
 
@@ -481,6 +499,7 @@ func (a *app) songsBar(tracks []netease.Track, liked bool, foreground func() flo
 					a.batch.selected[tr.ID] = true
 				}
 			}
+			a.batchMoved()
 		})
 		ui.Spacer()
 		// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key

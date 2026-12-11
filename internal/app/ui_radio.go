@@ -125,6 +125,16 @@ func (a *app) playFM() {
 	a.startRadio(name, "私人 FM 暂时无法播放，请稍后再试")
 }
 
+// radioRevSig counts radio mode changes, which the FM page follows.
+func (a *app) radioRevSig() *ui.Signal[int] {
+	if a.radioRev == nil {
+		a.radioRev = ui.NewSignal(0)
+	}
+	return a.radioRev
+}
+
+func (a *app) radioMoved() { a.radioRevSig().Set(a.radioRevSig().Get() + 1) }
+
 // startRadio plays the radio name, or says it can't, as failed.
 func (a *app) startRadio(name, failed string) {
 	req := a.requestRadio(name)
@@ -145,6 +155,7 @@ func (a *app) startRadio(name, failed string) {
 func (a *app) requestRadio(name string) playRequest {
 	req := a.requestPlay()
 	a.radioStarting = name
+	a.radioMoved()
 	return req
 }
 
@@ -160,12 +171,14 @@ func (a *app) acceptRadio(req playRequest) bool {
 		return false
 	}
 	a.radioStarting = ""
+	a.radioMoved()
 	return a.acceptPlay(req)
 }
 
 // chooseFMMode leaves style roaming, including a pending first response.
 func (a *app) chooseFMMode(mode int) {
 	a.fmMode = mode
+	a.radioMoved()
 	if a.radioStarting == fmRadio(fmModes[mode].mode) {
 		return
 	}
@@ -185,6 +198,7 @@ func (a *app) exitRadio() {
 		return
 	}
 	a.pl.EndRadio()
+	a.radioMoved()
 	label := radioLabel(name)
 	switch {
 	case isRoam(name):

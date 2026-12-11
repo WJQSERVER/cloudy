@@ -174,6 +174,8 @@ type app struct {
 	playlists     map[int64]*netease.Playlist
 	loadingPl     map[int64]bool
 	plRev         *ui.Signal[int] // counts playlist loads and answers, which the playlist page follows
+	batchRev      *ui.Signal[int] // counts batch selection changes, which the bars and rows follow
+	radioRev      *ui.Signal[int] // counts radio mode changes, which the FM page follows
 	plErr         map[int64]string
 	artists       map[int64]*artistData
 	artistTab     *ui.Signal[int] // the tab of an artist page

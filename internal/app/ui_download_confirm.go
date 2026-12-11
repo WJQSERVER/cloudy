@@ -70,6 +70,7 @@ func (a *app) downloadConfirmed() {
 	d.open.Set(false)
 	if d.album == "" {
 		a.batch = batchSelection{}
+		a.batchMoved()
 	}
 	a.downloadAll(d.fresh)
 }

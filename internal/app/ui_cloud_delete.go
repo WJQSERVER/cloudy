@@ -80,6 +80,7 @@ func (a *app) cloudDeleteConfirmed() {
 				drive.Remove(done)
 			}
 			a.batch = batchSelection{}
+			a.batchMoved()
 			switch n := len(done); {
 			case n == 0:
 				a.toast.Set("云盘没有删除这些歌曲，请稍后再试")
