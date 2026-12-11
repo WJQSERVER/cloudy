@@ -48,21 +48,32 @@ func TestLyricPerspectiveSeeksAfterReflow(t *testing.T) {
 			t.Fatalf("clicking %q sought to %v, want %v", text, pos, want)
 		}
 	}
+	remake := func() {
+		// The view is kept: what it reads is made again, as a setting or
+		// the window changes, and the lyrics are laid out anew.
+		a.trackRev.Set(a.trackRev.Get() + 1)
+		a.redraw()
+		tt.Frame()
+	}
 	checkFocus("第一句歌词", 760)
 	seek("最后一句歌词", 10*time.Second)
 	tt.Resize(1300, 860)
+	remake()
 	checkFocus("最后一句歌词", 860)
 	seek("第二句歌词", 5*time.Second)
 	a.settings.LyricScale = 1.5
 	a.settings.LyricTrans = false
+	remake()
 	seek("最后一句歌词", 10*time.Second)
 	a.settings.LyricTilt = 0
+	remake()
 	settle()
 	last, ok := tt.Find("最后一句歌词")
 	if !ok || last.Y+last.H/2 >= 860*0.53-20 {
 		t.Fatalf("zero tilt did not return the active line to the flat list: %+v", last)
 	}
 	a.settings.LyricTilt = 0.8
+	remake()
 	checkFocus("最后一句歌词", 860)
 }
 

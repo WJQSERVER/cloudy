@@ -69,6 +69,11 @@ func easeRange(k, from, to float32) float32 {
 const (
 	flightEnd   = 0.005
 	flightTouch = 0.001
+	// coverEnd is where the cover's own flight begins and ends: within it the
+	// two covers are so near that it holds at one, for no edge to show as
+	// the other takes over. Wider than the rest: the first frame of a
+	// transition already moves the animation a few percent.
+	coverEnd = 0.05
 )
 
 // npFlying reports whether what stays is on its way, drawn by flights.
@@ -124,19 +129,19 @@ func (a *app) flights(tr *netease.Track, k float32) {
 	s := a.npCoverScale
 	land := to.cover
 	land = ui.Rect{X: land.X + land.W*(1-s)/2, Y: land.Y + land.H*(1-s)/2, W: land.W * s, H: land.H * s}
-	cover := lerpRect(from.cover, land, k)
 	// At either end it is exactly the cover it takes over from or hands
 	// back to, for no edge of one to show beside the other.
-	switch {
-	case k > 1-flightEnd:
+	ck := easeRange(k, coverEnd, 1-coverEnd)
+	cover := lerpRect(from.cover, land, ck)
+	if ck >= 1 {
 		cover = land
-	case k < flightEnd:
+	} else if ck <= 0 {
 		cover = from.cover
 	}
-	radius := lerp(from.radius, to.radius, k)
-	if k > 1-flightEnd {
+	radius := lerp(from.radius, to.radius, ck)
+	if ck >= 1 {
 		radius = to.radius
-	} else if k < flightEnd {
+	} else if ck <= 0 {
 		radius = from.radius
 	}
 	bmp := bitmap(a.art.get(netease.Sized(tr.Album.PicURL, 600), true))
@@ -148,7 +153,7 @@ func (a *app) flights(tr *netease.Track, k float32) {
 		// Unwinding the short way, from however the record stood.
 		box.Style(style.Rotate(float32(math.Remainder(float64(a.spin.at(c.Now())), 360)) * (1 - k)))
 	}
-	if tx, ty := to.tilt.X*k, to.tilt.Y*k; math.Abs(float64(tx))+math.Abs(float64(ty)) > 0.05 {
+	if tx, ty := to.tilt.X*ck, to.tilt.Y*ck; math.Abs(float64(tx))+math.Abs(float64(ty)) > 0.05 {
 		box.Style(style.RotateX(tx), style.RotateY(ty), style.Perspective(900))
 	}
 	if bmp == nil {
@@ -156,7 +161,7 @@ func (a *app) flights(tr *netease.Track, k float32) {
 	}
 	box.Children(func() {
 		artImage(bmp, radius)
-		if glare := to.shine * k; glare > 0.01 && to.cover.W > 0 && to.cover.H > 0 {
+		if glare := to.shine * ck; glare > 0.01 && to.cover.W > 0 && to.cover.H > 0 {
 			drawCoverGlare(
 				func() float32 { return to.glare.X * cover.W / to.cover.W },
 				func() float32 { return to.glare.Y * cover.H / to.cover.H },
@@ -215,7 +220,13 @@ func (a *app) npFlightShadow(k float32) {
 	start := from.cover
 	start = ui.Rect{X: start.X + start.W*(1-1/s)/2, Y: start.Y + start.H*(1-1/s)/2, W: start.W / s, H: start.H / s}
 	r := lerpRect(start, to.cover, k)
-	shadow := ui.Box().Key("fly-cover-shadow").Style(style.Position(style.Absolute), style.Left(r.X), style.Top(r.Y), style.Width(r.W), style.Height(r.H), style.Radius(lerp(from.radius/s, 14, k)), style.Opacity(b2f(a.npFlying())), style.Shadow(style.BoxShadow{X: 0, Y: 30, Blur: 60, Spread: -12, Color: style.RGBA(0, 0, 0, 0.55)})).PassThrough(true)
+	opacity := b2f(a.npFlying())
+	if !a.npOpen {
+		// Closing, the cover at rest keeps its shadow until this one has
+		// come to match it.
+		opacity *= 1 - easeRange(k, coverEnd, 0.99)
+	}
+	shadow := ui.Box().Key("fly-cover-shadow").Style(style.Position(style.Absolute), style.Left(r.X), style.Top(r.Y), style.Width(r.W), style.Height(r.H), style.Radius(lerp(from.radius/s, 14, k)), style.Opacity(opacity), style.Shadow(style.BoxShadow{X: 0, Y: 30, Blur: 60, Spread: -12, Color: style.RGBA(0, 0, 0, 0.55)})).PassThrough(true)
 
 	pose := style.Transform{Scale: s}
 	if a.spins() {
@@ -414,9 +425,6 @@ func (a *app) dialogProgressAt(key string, dim float32, open bool, openSig *ui.S
 	// to: read once, it would stop at its first frame.
 	k := a.growK(key, open, growOpen)
 	kAnim := a.growKeep(key).kAnim
-	if kAnim != nil {
-		ui.Watch(kAnim.Get, func(v, _ float32) { println("KVAL", key, v) })
-	}
 	if k <= 0 && !open || fly && k <= growGone && !open {
 		return false
 	}

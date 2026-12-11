@@ -323,9 +323,10 @@ func (a *app) npCover(tr *netease.Track, art *artwork, size float32) {
 			a.npCoverScale *= 1.02
 		}
 		box := ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Radius(14))
-		if !a.npFlying() {
+		if !a.npFlying() || !a.npOpen && a.npK >= coverEnd {
 			// During a flight one independent shadow follows both images.
-			// At rest retain the original shadow, including its pose.
+			// At rest retain the original shadow, including its pose, and as
+			// the flight begins closing, until its own has come to match.
 			box.Style(s.Shadow(s.BoxShadow{X: 0, Y: 30, Blur: 60, Spread: -12, Color: s.RGBA(0, 0, 0, 0.55)}))
 		}
 		box.Style(

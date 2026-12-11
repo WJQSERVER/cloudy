@@ -1069,10 +1069,20 @@ func (a *app) lyricsPane(tr *netease.Track, h float32) lyricToolSet {
 		a.lyricTrack, a.lyricAt = tr.ID, -2
 		a.lyricScroll, a.lyricGlide = ui.NewScrollState(), lyricGlide{}
 	}
+	// Made again: the lines are put back to the line sung, as the layout
+	// may have moved them.
+	a.lyricAt = -2
 	beforeY := a.lyricScroll.Y()
 	lag := a.lyricGlide.step(a.lyricScroll)
 
 	scroll := ui.ScrollView().Key("lyrics").Style(style.Grow(1), style.Padding(0, 8, h*0.5, 0)).TrackScroll(a.lyricScroll)
+	// Made again on its way, the scroll starts anew: put back where the glide
+	// goes, and take it as the layout's, not a scroll of the listener's.
+	if !a.holding() && a.lyricGlide.target > a.lyricScroll.Y()+0.5 {
+		a.lyricGlide.reflowed = true
+		a.lyricScroll.ScrollTo(a.lyricScroll.X(), a.lyricGlide.target)
+		a.lyricGlide.follow()
+	}
 	scroll.OnHover(func(in bool) { a.lyricGlide.hovered = in })
 	a.lyricFace(scroll)
 	// The lines dissolve at the pane's edges rather than being cut there:
@@ -1197,17 +1207,18 @@ func lineEdge(b, view ui.Rect, scrolled, lag float32) float32 {
 // lit has still to go (lyricGlide). foot, if set, follows the lines.
 func (a *app) timedLines(scroll ui.Element, lines []lyrics.Line, pos time.Duration, cur int, lag float32, st linesStyle, foot func()) {
 	pl := a.pl
-	var active ui.Element
+	var active, col ui.Element
 	view := scroll.LayoutBounds()
 	scroll.Children(func() {
-		ui.Column().Style(style.Gap(6), style.Y(func() float32 { return -a.lyricGlide.lagNow() })).Children(func() {
+		col = ui.Column().Style(style.Gap(6), style.Y(func() float32 { return -a.lyricGlide.lagNow() }))
+		col.Children(func() {
 			for i, l := range lines {
 				l = a.npLine(l)
 				align := style.Start
 				if st.center {
 					align = style.Center
 				}
-				line := ui.ButtonBase().Key(i).Style(style.Direction(style.Vertical), style.Align(align), style.Padding(10, 12), style.Radius(14), style.Gap(6)).FocusRing(false).Label(l.Text)
+				line := ui.ButtonBase().Key(i).Style(style.Direction(style.Vertical), style.Align(align), style.Padding(10, 12), style.Radius(14), style.Gap(6)).FocusRing(false).Label(l.Text).KeepFocus()
 				on := i == cur
 				line.Style(style.Hover(style.Background(white.Alpha(0.06))))
 				hovered := false
@@ -1375,14 +1386,6 @@ func (a *app) timedLines(scroll ui.Element, lines []lyrics.Line, pos time.Durati
 		focus := lyricFocus{fy, box.W, box.H, st.size, st.tilt, a.lyricFamily(), a.settings.LyricTrans, a.settings.LyricRoman}
 		// Wait for layout to take the new padding or type size: it runs again
 		// as the layout changes.
-		if focus != a.lyricGlide.focus {
-			a.lyricGlide.focus = focus
-			// The new layout may move the offset to keep it in range: not the
-			// listener scrolling.
-			a.lyricGlide.reflowed = true
-			a.lyricAt = -2
-			return
-		}
 		// Bring the line sung to the center of the arc, or a third of the way down.
 		// Not while the listener looks through the lines.
 		if cur == a.lyricAt || a.holding() {
@@ -1392,26 +1395,50 @@ func (a *app) timedLines(scroll ui.Element, lines []lyrics.Line, pos time.Durati
 			a.lyricAt = cur
 			return
 		}
-		lb := active.Bounds()
-		if lb.H <= 0 || box.H <= 0 {
+		lb, cb := active.Bounds(), col.Bounds()
+		if lb.H <= 0 || cb.H <= 0 || box.H <= 0 {
 			return // not laid out yet: the effect runs again as it is
 		}
-		// Where the line is, in the window: the scroll already moves it, so
-		// its offset is not added again.
-		target := lb.Y - box.Y - box.H*0.3
-		if fy > 0 {
-			target = lb.Y + lb.H/2 - box.Y - fy
+		// The line's middle from the top of the lines' column, which moves
+		// with the offset and the lag: what has to scroll, the padding above
+		// and where the line should sit taken out, is the same wherever they
+		// are.
+		rel := lb.Y + lb.H/2 - cb.Y
+		padTop, want := float32(0), box.H*0.3
+		if st.tilt > 0 {
+			padTop = fy
 		}
-		if max := a.lyricScroll.MaxY(); max <= 0 && target > 0 {
+		if fy > 0 {
+			want = fy
+		}
+		maxY := a.lyricScroll.MaxY()
+		if maxY <= 0 && padTop+rel-want > 0 {
 			// Not scrolled as far as it can be: the effect runs again then.
 			return
 		}
-		a.lyricAt = cur
-		println("SEEK", target, a.lyricScroll.Y(), a.lyricScroll.MaxY(), fy, lb.Y, box.Y)
-		a.lyricGlide.to(a.lyricScroll, min(max(0, target), a.lyricScroll.MaxY()), st.bounce)
-		if a.npK < 0.5 {
-			// Opening: they are there, rather than scrolling as the view grows.
-			a.lyricGlide.on = false
+		target := min(max(0, padTop+rel-want), maxY)
+		focusChanged := focus != a.lyricGlide.focus
+		if focusChanged {
+			a.lyricGlide.focus = focus
+			// The new layout may move the offset to keep it in range: not the
+			// listener scrolling.
+			a.lyricGlide.reflowed = true
+		}
+		if cur != a.lyricAt && !a.holding() {
+			a.lyricAt = cur
+			a.lyricGlide.to(a.lyricScroll, target, st.bounce)
+			if a.npK < 0.5 {
+				// Opening: they are there, rather than scrolling as the view grows.
+				a.lyricGlide.on = false
+			}
+			return
+		}
+		if focusChanged {
+			// Laid out again by a pixel, the target moves by one: not a new
+			// seek, which would start the glide over before it settles.
+			if abs32(target-a.lyricGlide.target) >= 0.5 || !a.lyricGlide.on && abs32(target-a.lyricScroll.Y()) >= 0.5 {
+				a.lyricGlide.to(a.lyricScroll, target, st.bounce)
+			}
 		}
 	})
 }
@@ -1451,6 +1478,11 @@ type lyricGlide struct {
 	following bool
 	focusAt   *ui.Signal[float32] // where the line sung sits, from the layout
 	focus     lyricFocus
+	// scroll is the container the target is in, asked again until it
+	// gets there.
+	scroll *ui.ScrollState
+	// asked is a target just set, which the scroll may not show yet.
+	asked bool
 	// The layout changed last frame: an offset moved with it is no
 	// scroll of the listener.
 	reflowed bool
@@ -1512,7 +1544,7 @@ func (g *lyricGlide) to(s *ui.ScrollState, target, bounce float32) {
 	now := c.Now()
 	lag, v := g.at(now)
 	shown := float64(s.Y()) + lag
-	g.target, g.pending = target, true
+	g.target, g.pending, g.scroll, g.asked = target, true, s, true
 	// Applied now: the step that would is a body's, run once.
 	s.ScrollTo(s.X(), target)
 	g.on = !c.Preferences().ReduceMotion
@@ -1546,6 +1578,11 @@ func (g *lyricGlide) follow() {
 	ui.OnFrame(func(f ui.Frame) bool {
 		lag, v := g.at(f.Now)
 		g.lag.Set(float32(lag))
+		// The scroll asked for before the layout could take it: asked again
+		// as the room grows.
+		if s := g.scroll; s != nil && abs32(s.Y()-g.target) >= 0.5 && s.MaxY() >= g.target {
+			s.ScrollTo(s.X(), g.target)
+		}
 		if !g.on || math.Abs(lag) < 0.5 && math.Abs(v) < 20 {
 			g.on, g.following = false, false
 			g.lag.Set(0)
@@ -1580,10 +1617,12 @@ func (g *lyricGlide) step(s *ui.ScrollState) float32 {
 		s.ScrollTo(s.X(), g.target)
 		y = g.target
 	}
-	reflowed := g.reflowed
-	g.reflowed = false
+	reflowed, asked := g.reflowed, g.asked
+	g.reflowed, g.asked = false, false
 	lag, v := g.at(c.Now())
-	if y != g.set && reflowed {
+	if y != g.set && (reflowed || asked || y <= 0.5 && g.target > 0.5) {
+		// Laid out anew, not yet where it was asked to go, or at the start
+		// while it goes further: not the listener scrolling.
 		g.set = y
 	} else if y != g.set {
 		// The listener took over: the offset takes what showed.
