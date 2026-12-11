@@ -383,13 +383,19 @@ func (a *app) pageMotion(page ui.Element) {
 // opened it, the content shows once the glass has come some way.
 func (a *app) scalingBody(fn func()) {
 	body := ui.Column().Key("scaling-body").Style(style.Grow(1), style.MinHeight(0), style.Align(style.Stretch))
-	if a.dialogScaling {
+	if kAnim := a.dialogKAnim; kAnim != nil {
+		// Cached only while the panel grows (in or out): at rest
+		// its text is painted as text, not sampled from the layer
+		// the growth kept.
 		body.Cache()
-	}
-	if a.dialogFlying {
-		if f := smoothstep(0.15, 0.6, a.dialogFlyK); f < 1 {
-			body.Style(ui.LiveOpacity(f))
+		ui.Watch(kAnim.Get, func(k, _ float32) {
+			body.Cache(k < 0.999)
+		})
+		if a.dialogFlying {
+			body.Style(ui.LiveOpacity(func() float32 { return smoothstep(0.15, 0.6, kAnim.Get()) }))
 		}
+	} else if a.dialogScaling {
+		body.Cache()
 	}
 	body.Children(fn)
 }
@@ -466,7 +472,10 @@ func (a *app) dialogProgressAt(key string, dim float32, open bool, openSig *ui.S
 		// opacity, scale and the backdrop's shade.
 		a.dialogScaling = k < 1 && a.motion == motionFull || fly && (k < 0.999 || k > 1.001)
 		a.dialogFlying, a.dialogFlyK = fly, k
+		prevKAnim := a.dialogKAnim
+		a.dialogKAnim = kAnim
 		fn(panel, clamp01(k), !shown.Peek())
+		a.dialogKAnim = prevKAnim
 		a.dialogScaling, a.dialogFlying = false, false
 		if fly {
 			if panel.LayoutBounds().W > 0 {

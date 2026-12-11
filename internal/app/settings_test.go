@@ -213,7 +213,7 @@ func TestSettingsSearch(t *testing.T) {
 	tt.Frame()
 	search := func(q string) {
 		t.Helper()
-		a.settingsView.query = q
+		settingsQuery.Set(q)
 		tt.Frame()
 		tt.Frame()
 	}

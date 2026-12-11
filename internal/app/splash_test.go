@@ -67,14 +67,9 @@ func TestSplashTakesItsTime(t *testing.T) {
 	a.splashed, a.motion = false, motionFull
 	tt := ui.NewTester(a.view, 1200, 780)
 	tt.Frame()
-	run := func(ms int) {
-		for ; ms > 0; ms -= 16 {
-			tt.Advance(16 * time.Millisecond)
-			if tt.FrameRequested() {
-				tt.Frame()
-			}
-		}
-	}
+	// Advance ends with a frame of its own (+16ms in the 1.0
+	// Tester): advance straight to the instants checked.
+	run := func(ms int) { tt.Advance(time.Duration(ms) * time.Millisecond) }
 	run(2300)
 	if a.splashed {
 		t.Fatal("went before 2.5 s")

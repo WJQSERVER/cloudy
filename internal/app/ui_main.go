@@ -71,6 +71,26 @@ func (a *app) viewNow() {
 	t.Selection = p.accent.Alpha(0.3)
 	t.Font = a.fontFamily()
 	c.SetTheme(&t)
+	// The settings' switches take the cover's color while the pane
+	// shows, exit included: the theme above is made at build, and
+	// opening or closing the pane (or the cover changing) is not a
+	// build, so the accent is reapplied as those change.
+	ui.Effect(func() {
+		open := a.settingsView.open.Get()
+		_ = a.trackRev.Get()
+		_ = a.art.at().Get()
+		accent, ok := a.coverAccent()
+		t := ui.Untrack(func() ui.Theme { return *c.Theme() })
+		switch {
+		case ok && a.settings.AccentCover:
+			t.Accent = accent
+		case ok && (open || a.settingsView.drawn):
+			t.Accent = accent.Mix(s.RGB(128, 128, 128), 0.22)
+		default:
+			t.Accent = a.pal.accent
+		}
+		c.SetTheme(&t)
+	})
 	a.zoom()
 	a.revealFrame()
 
