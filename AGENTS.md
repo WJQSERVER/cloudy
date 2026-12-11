@@ -29,7 +29,7 @@ MyGo is our fork, github.com/WJQSERVER/mygo, pinned by the `replace` in `go.mod`
 The owner drives changes with an agent. Most changes go straight to main; larger or risky work (an upstream merge, a framework move, a big feature) goes on a branch, is checked (`go vet ./internal/...`, the tests of what changed, `scripts/testshard` for internal/app), and lands through a pull request.
 
 - Framework changes are made on `WJQSERVER/mygo`, tagged `v<upstream tag>-u<n>`, pushed, and pinned in `go.mod` first: the app builds from the tag, not a local path.
-- App releases: bump `version` in `mygo.json`, add the version's section at the top of `CHANGELOG.md`, push main, then tag `v<version>` — the release workflows build and publish (RELEASING.md).
+- App releases, numbered `<upstream version>b<n>` (a beta of our fork: `1.4.7b1`, after 1.4.6u4 the last with the `u` of our own count): bump `version` in `mygo.json`, add the version's section at the top of `CHANGELOG.md`, push main, then tag `v<version>` — the release workflows build and publish (RELEASING.md).
 - Upstream app (`nya-owo/cloudy`) merges are semantic: take what the fork keeps, and leave out what it does not — the thanks wall, supporters, sponsorship, the feedback card and the author links are removed by design; don't reintroduce them from upstream commits, and don't keep their data in the repository.
 - Merging upstream framework (`egoist/mygo`) is a deliberate version move, tested as a whole; single fixes can be cherry-picked onto the fork's branch between moves.
 
