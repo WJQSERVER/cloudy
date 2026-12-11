@@ -318,6 +318,9 @@ func (a *app) privateChatContent(chat *privateChat) {
 	})
 	// The chat's list is made once for it, its rows following; the rest of
 	// the pane may be made again around it.
+	if a.dm.chatKey == nil {
+		a.dm.chatKey = ui.NewSignal(int64(0))
+	}
 	ui.DynamicOn(a.dm.chatKey.Get, func(int64) {
 		chat.prepareHistoryRows()
 
