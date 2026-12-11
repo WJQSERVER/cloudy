@@ -233,11 +233,11 @@ func partitaFit(l *lyrics.Line, rows []partitaRow, f float32, room ui.Rect) floa
 	var down, downFixed float32
 	for _, r := range rows {
 		down += line + f*max(0, r.scale*1.4-1)
-		downFixed += 6 + 10
+		downFixed += 14 + 10
 	}
 	// The guide under the last row, the line's swell as it goes, the words'
 	// own lift and turn, and air.
-	downFixed += 6 + 56
+	downFixed += 6 + 84
 	k := float32(1)
 	if need := down + downFixed; need > room.H && down > 0 {
 		k = min(k, (room.H-downFixed)/down)
