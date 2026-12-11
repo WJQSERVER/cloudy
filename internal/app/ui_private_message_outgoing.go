@@ -69,7 +69,7 @@ func (out *privateOutgoing) failureVisual(mode int) func() privateFailureVisual 
 }
 
 func (a *app) privateOutgoingRow(out *privateOutgoing, history *ui.ListElement[privateHistoryEntry, privateHistoryKey]) {
-	v := out.failureVisual(a.motion)
+	v := out.failureVisual(a.motionLevel())
 	row := ui.Row().Key("local-outgoing").Style(s.Align(s.Start))
 	if out.entrance.done {
 		a.privateEntranceStyle(row, a.dm.messagesIn.progress(privateMessageIdentity{local: out.key}, a.motion), 8)

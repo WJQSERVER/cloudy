@@ -317,17 +317,21 @@ func (a *app) privateStickerTabs(ink paneInk) {
 		small := tabButton("local-small-emoji", privateSmallEmojiTitle, privateSmallEmojiTitle)
 		tabContent(small, p.smallEmoji.Get(), func() {
 			marker := privateSmallEmojiMarkers[0]
-			var bmp *ui.Bitmap
-			if p.openSignal().Get() {
-				bmp = a.privateSmallEmojiBitmap(marker)
-			} else {
-				bmp = bitmap(a.art.peek(privateSmallEmojiURLs[marker]))
-			}
-			if bmp != nil {
-				ui.Image(bmp).Fit(ui.Contain).Style(s.Width(26), s.Height(26))
-			} else {
-				ui.Text("多").Style(s.FontSize(16), s.FontWeight(600), s.SingleLine(true))
-			}
+			// Made again as pictures arrive: opening asks for the
+			// cover, and its arrival is what the tab then shows.
+			ui.DynamicOn(func() *ui.Bitmap {
+				_ = a.art.at().Get()
+				if p.openSignal().Get() {
+					return a.privateSmallEmojiBitmap(marker)
+				}
+				return bitmap(a.art.peek(privateSmallEmojiURLs[marker]))
+			}, func(bmp *ui.Bitmap) {
+				if bmp != nil {
+					ui.Image(bmp).Fit(ui.Contain).Style(s.Width(26), s.Height(26))
+				} else {
+					ui.Text("多").Style(s.FontSize(16), s.FontWeight(600), s.SingleLine(true))
+				}
+			})
 		})
 		if p.openSignal().Get() {
 			small.OnClick(func() { e, sm, cl := p.tabs(); e.Set(false); sm.Set(true); cl.Set(false) })
@@ -336,12 +340,16 @@ func (a *app) privateStickerTabs(ink paneInk) {
 		tabContent(classic, p.classic.Get(), func() {
 			marker := privateClassicEmojiMarkers[0]
 			// Only a picture already loaded: the tab alone never asks for one.
-			bmp := bitmap(a.art.peek(privateSmallEmojiURLs[marker]))
-			if bmp != nil {
-				ui.Image(bmp).Fit(ui.Contain).Style(s.Width(21), s.Height(21))
-			} else {
-				ui.Text("经典").Style(s.FontSize(11), s.FontWeight(600), s.SingleLine(true))
-			}
+			ui.DynamicOn(func() *ui.Bitmap {
+				_ = a.art.at().Get()
+				return bitmap(a.art.peek(privateSmallEmojiURLs[marker]))
+			}, func(bmp *ui.Bitmap) {
+				if bmp != nil {
+					ui.Image(bmp).Fit(ui.Contain).Style(s.Width(21), s.Height(21))
+				} else {
+					ui.Text("经典").Style(s.FontSize(11), s.FontWeight(600), s.SingleLine(true))
+				}
+			})
 		})
 		if p.openSignal().Get() {
 			classic.OnClick(func() { e, sm, cl := p.tabs(); e.Set(false); sm.Set(false); cl.Set(true) })

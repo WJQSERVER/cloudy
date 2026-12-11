@@ -26,6 +26,8 @@ type fakePrivateMessages struct {
 	hold chan struct{}
 	// holdHistory does the same for History.
 	holdHistory chan struct{}
+	// holdRead does the same for Read.
+	holdRead chan struct{}
 }
 
 func (f *fakePrivateMessages) Conversations(context.Context, int) (netease.PrivateConversationPage, error) {
@@ -45,7 +47,12 @@ func (f *fakePrivateMessages) Send(_ context.Context, id int64, text string) err
 	return nil
 }
 
-func (f *fakePrivateMessages) Read(context.Context, int64) error { return nil }
+func (f *fakePrivateMessages) Read(context.Context, int64) error {
+	if f.holdRead != nil {
+		<-f.holdRead
+	}
+	return nil
+}
 
 func (f *fakePrivateMessages) StickerGroups(context.Context) ([]netease.PrivateStickerGroup, error) {
 	return nil, nil

@@ -2,6 +2,7 @@ package app
 
 import (
 	"fmt"
+	"slices"
 
 	"strings"
 	"time"
@@ -104,7 +105,6 @@ func (a *app) privateMessagesPanel() {
 }
 
 func (a *app) privateContacts(width float32) {
-	sz := ui.Current().Size().Get()
 	d := &a.dm
 	ink := a.inkOn(false)
 	ui.Column().Key("dm-contacts").Style(s.Width(width), s.NoShrink(true), s.Padding(2, 4, 16, 22), s.Gap(8)).Children(func() {
@@ -112,16 +112,19 @@ func (a *app) privateContacts(width float32) {
 			ui.Icon(iconSearch).Style(s.Width(15), s.Height(15), s.TextColor(ink.muted))
 			queryIn := ui.NewSignal(d.query)
 			in := ui.TextInputBase(queryIn).Placeholder("搜索会话").Style(s.Grow(1), s.MinWidth(0), s.FontSize(13)).Key("dm-query").Label("搜索会话").Ref(&d.searchBox)
-			in.OnChange(func() { d.query = queryIn.Get() })
+			in.OnChange(func() {
+				d.query = queryIn.Get()
+				// The list below is made from the query as the
+				// panel is made: the panel rebuilt is what filters.
+				d.moved()
+			})
 		})
-		ui.ScrollView().Key("dm-contact-list").TrackScroll(d.listScroll).Style(s.Grow(1), s.MinHeight(0), s.Padding(0, 10, 0, 0), s.Gap(4)).Children(func() {
+		lst := ui.ScrollView().Key("dm-contact-list").Label("dm-contact-list")
+		lst.TrackScroll(d.listScroll).Style(s.Grow(1), s.MinHeight(0), s.Padding(0, 10, 0, 0), s.Gap(4)).Children(func() {
 			query := strings.ToLower(strings.TrimSpace(d.query))
-			viewport := ui.Rect{X: 0, Y: d.listScroll.Y(), W: width, H: sz.Height}
 			// Elements stay local to this build, never in persistent app state.
 			var entering []ui.Element
 			var contactKeys []privateMessageIdentity
-			var keys []privateMessageIdentity
-			laidOut := viewport.H > 0
 			shown := 0
 			// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			for _, contact := range d.contacts {
@@ -138,7 +141,6 @@ func (a *app) privateContacts(width float32) {
 				key := privateMessageIdentity{id: contact.User.UserID}
 				entering = append(entering, row)
 				contactKeys = append(contactKeys, key)
-				keys = append(keys, key)
 				row.Children(func() {
 					if selected {
 						pill := ui.Box().Key("dm-contact-pill").Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0), s.Radius(14), s.Background(ink.hover), s.BorderWidth(0.5), s.BorderColor(ink.line)).PassThrough(true)
@@ -146,7 +148,16 @@ func (a *app) privateContacts(width float32) {
 							pill.Style(ui.Animate(&ui.Transition{Animation: motionPane, Match: dmContactPillMatch{}}))
 						}
 					}
-					a.privateAvatar(contact.User, 38, ink.hover, func() bool { return true })
+					a.privateAvatar(contact.User, 38, ink.hover, func() bool {
+						// Reading the scroll place ties the avatar's
+						// remake to scrolling: it follows the row into
+						// and out of the list's viewport. The bounds
+						// are the last layout's, so a row not yet laid
+						// out, or outside the list, does not show.
+						_ = d.listScroll.Y()
+						rb, lb := row.Bounds(), lst.Bounds()
+						return rb.H > 0 && lb.H > 0 && rb.Y < lb.Y+lb.H && rb.Y+rb.H > lb.Y
+					})
 					ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinWidth(0), s.Gap(4)).Children(func() {
 						ui.Text(name).Style(s.FontSize(13), s.FontWeight(600), s.SingleLine(true))
 						ui.Text(contact.Summary).Style(s.FontSize(11.5), s.TextColor(ink.muted), s.SingleLine(true))
@@ -162,11 +173,28 @@ func (a *app) privateContacts(width float32) {
 					a.selectPrivateChat(contact.User)
 				})
 			}
-			if shown > 0 && !laidOut {
-				// Measure new rows before looking up their avatars.
-				ui.OnFrame(func(ui.Frame) bool { return false })
-			}
-			a.preparePrivateContactsIn(query, keys, laidOut)
+			// The entrance batch is the rows the viewport shows, which
+			// only the layout after this build knows: follow frames
+			// from this build (a loop made in an effect would die
+			// with it) until the batch is taken, then stop.
+			var prevKeys []privateMessageIdentity
+			ui.OnFrame(func(f ui.Frame) bool {
+				if d.contactsIn.clock != nil {
+					d.contactsIn.clock.Set(f.Now)
+				}
+				if d.contactsIn.pending {
+					keys, laidOut := a.privateVisibleContactKeys(lst, entering, contactKeys)
+					// The first laid-out frame may still precede the
+					// scroll restore (a reopened panel): take the batch
+					// only once the visible set stands for two frames.
+					if laidOut && !slices.Equal(keys, prevKeys) {
+						prevKeys = keys
+						laidOut = false
+					}
+					a.preparePrivateContactsIn(query, keys, laidOut)
+				}
+				return d.contactsIn.pending || !d.contactsIn.finishedAt(f.Now, a.motion)
+			})
 			for i, row := range entering {
 				shown := d.contactsIn.progress(contactKeys[i], a.motion)
 				if d.contactsIn.pending && a.motion != motionOff {
@@ -322,7 +350,16 @@ func (a *app) privateChatContent(chat *privateChat) {
 		a.dm.chatKey = ui.NewSignal(int64(0))
 	}
 	ui.DynamicOn(a.dm.chatKey.Get, func(int64) {
+		// While the entrance is still pending, the tail jump this
+		// build owes (a switch or reopen just asked for it) must
+		// survive the rows being prepared: that looks at the list
+		// made for the previous showing, which shows a reading
+		// place, not this jump being cancelled.
+		owedBottom := chat.bottom && a.dm.messagesIn.pending
 		chat.prepareHistoryRows()
+		if owedBottom {
+			chat.bottom = true
+		}
 
 		a.preparePrivateMessagesIn(chat)
 		// The history list, a row for each entry as it comes into view.
@@ -360,7 +397,21 @@ func (a *app) privateChatContent(chat *privateChat) {
 					if sticker := msg.Content().Sticker; sticker != nil {
 						a.privateStickerImage(*sticker, 112, true)
 					} else {
-						a.privateMessageBubble(msg, own)
+						// A media card's later metadata arrives
+						// after the row is made: the bubble is
+						// made again when what it shows changes,
+						// the panel revision telling the key
+						// when to look again.
+						ui.DynamicOn(func() privateMediaBubbleKey {
+							_ = a.dm.at().Get()
+							if media := msg.Content().Media; media != nil {
+								resolved := a.privateMedia(*media)
+								return privateMediaBubbleKey{resolved.Kind, resolved.ID, resolved.Title, resolved.Subtitle, resolved.CoverURL}
+							}
+							return privateMediaBubbleKey{}
+						}, func(privateMediaBubbleKey) {
+							a.privateMessageBubble(msg, own)
+						})
 					}
 					if !own {
 						ui.Box().Style(s.Grow(1))
@@ -372,7 +423,9 @@ func (a *app) privateChatContent(chat *privateChat) {
 		list.Label("私信消息列表")
 		// The panel is made again as its data changes, this list with it:
 		// where it shows is kept in the chat's scroll state, as the track
-		// list's is, rather than lost to the top on every arrival.
+		// list's is, rather than lost to the top on every arrival. The
+		// state restores by the anchor row's key, so rows prepended
+		// above it do not move the reading place.
 		if chat.historyScroll == nil {
 			chat.historyScroll = ui.NewScrollState()
 		}
@@ -382,6 +435,8 @@ func (a *app) privateChatContent(chat *privateChat) {
 		// It is a value of ListElement, sharing the element and its state.
 		chat.history = *list
 		chat.historyMade = true
+		// (The anchor restoration itself is below, once the list is
+		// bound.)
 		if chat.bottom {
 			// Follow the end while it shows: the list may be made again
 			// before it gets there, so it jumps on every frame until it is.
@@ -417,6 +472,19 @@ func (a *app) privateChatContent(chat *privateChat) {
 				}
 				return 0
 			}))
+			// The batch is taken from the committed viewport, which
+			// this build has not laid out yet: follow frames from
+			// this build until the entrance begins, then stop. A
+			// loop made in an effect would die with that effect.
+			ui.OnFrame(func(f ui.Frame) bool {
+				if a.dm.messagesIn.clock != nil {
+					a.dm.messagesIn.clock.Set(f.Now)
+				}
+				if a.dm.messagesIn.pending {
+					a.preparePrivateMessagesIn(chat)
+				}
+				return a.dm.messagesIn.pending || !a.dm.messagesIn.finishedAt(f.Now, a.motion)
+			})
 		}
 	})
 	if !historyReady && chat.loaded && a.privateReading(chat.user.UserID) {
@@ -427,6 +495,15 @@ func (a *app) privateChatContent(chat *privateChat) {
 		a.markPrivateRead(chat)
 	}
 }
+
+// privateMediaBubbleKey is what a bubble shows of its media: the card
+// is made again when any of it changes.
+type privateMediaBubbleKey struct {
+	kind                   string
+	id                     int64
+	title, subtitle, cover string
+}
+
 func privateMessageTime(ms int64) string { return time.UnixMilli(ms).Format("01-02 15:04") }
 
 func privateDisplayName(nickname string) string {

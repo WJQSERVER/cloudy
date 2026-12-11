@@ -40,6 +40,10 @@ func (a *app) privateMedia(media netease.PrivateMessageMedia) netease.PrivateMes
 		a.post(func() {
 			if a.accountGen == account && a.dm.media == cache {
 				fn()
+				// The retained row was made with the metadata it
+				// had: its arrival announces itself, as a history
+				// answer does, so the row is made again with it.
+				a.dm.moved()
 			}
 		})
 	})

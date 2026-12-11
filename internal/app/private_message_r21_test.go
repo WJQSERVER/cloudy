@@ -102,15 +102,25 @@ func TestPrivateLocalReopenCascade(t *testing.T) {
 	var out *privateOutgoing
 	tt := ui.NewTester(func() {
 		a.view()
-		if out != nil {
-			oldProgress = a.dm.messagesIn.progress(privateMessageID(chat.messages[0]), a.motion)
-			localProgress = a.dm.messagesIn.progress(privateMessageIdentity{local: out.key}, a.motion)
-		}
+		// The view is made once in retained mode: follow the batch
+		// from a frame loop, or the readings stay at their build.
+		ui.OnFrame(func(ui.Frame) bool {
+			if out != nil {
+				oldProgress = a.dm.messagesIn.progress(privateMessageID(chat.messages[0]), a.motion)
+				localProgress = a.dm.messagesIn.progress(privateMessageIdentity{local: out.key}, a.motion)
+			}
+			return true
+		})
 	}, 1180, 780)
 	tt.Frame()
 	privateShowContents(tt)
 	tt.Advance(time.Second)
-	chat.draft = "new"
+	// Typed, as a listener would: the send button follows the
+	// composer's signal, not the draft field set directly.
+	if err := tt.Click("私信内容"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Type("new")
 	if err := tt.Click("发送"); err != nil {
 		t.Fatal(err)
 	}
@@ -176,6 +186,10 @@ func TestPrivateScrolledContactReopen(t *testing.T) {
 	viewport, _ = tt.Find("dm-contact-list")
 	tt.Frame()
 	privateShowContents(tt)
+	// The list is built only once the contents show (the panel's
+	// growth): capture its viewport then, not the empty rect of
+	// before.
+	viewport, _ = tt.Find("dm-contact-list")
 	tt.Advance(time.Second)
 	first, _ := tt.Find("会话：contact00")
 	tt.Scroll(ui.Point{X: first.X + 20, Y: first.Y + 20}, 0, 1100)
@@ -214,7 +228,10 @@ func TestPrivateScrolledContactReopen(t *testing.T) {
 	if a.dm.contactsIn.at != at {
 		t.Fatal("active scrolling restarted entrance")
 	}
-	a.dm.query = "contact"
+	if err := tt.Click("搜索会话"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Type("contact")
 	tt.Frame()
 	if a.dm.contactsIn.at != at || len(a.dm.contactsIn.order) != 0 {
 		t.Fatal("search restarted the entrance")

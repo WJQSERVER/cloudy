@@ -206,8 +206,9 @@ func (a *app) openPrivateMessages(user *netease.MessageUser) {
 		}
 		d.ctx, d.cancel = context.WithCancel(context.Background())
 		d.loaded = false
+		wasContents := d.presentation.contents
 		d.moved()
-		if !d.presentation.contents {
+		if !wasContents {
 			d.contactsIn = privateRowEntrance{pending: true}
 		}
 		d.messagesIn = privateRowEntrance{pending: true}
@@ -378,8 +379,8 @@ func (a *app) privateHistoryAnswered(account, epoch int, id int64, gen int, befo
 	now := time.Now()
 	defer a.schedulePrivateInbox(now)
 	afterSend := chat.refreshingSent && before == 0
-	chat.refreshingSent = false
 	if err != nil {
+		chat.refreshingSent = false
 		a.recordPrivateBackoff(err, now)
 		chat.err = err.Error()
 		chat.historyRows = nil
@@ -402,6 +403,13 @@ func (a *app) privateHistoryAnswered(account, epoch int, id int64, gen int, befo
 		if in := a.dm.inbox; in != nil && in.pending != nil && in.pending.id == id {
 			after = in.pending.after
 		}
+		if page.Authoritative {
+			// The first authoritative answer decides the post-send lag
+			// check. A non-authoritative one (an empty page while the
+			// server catches up) carries no prune risk and must not
+			// spend the protection a later authoritative page needs.
+			chat.refreshingSent = false
+		}
 		if afterSend && page.Authoritative && privateMessagesTailTime(page.Items) < privateMessagesTailTime(chat.messages) {
 			page.Authoritative = false
 			page.Exhausted = false
@@ -421,7 +429,11 @@ func (a *app) privateHistoryAnswered(account, epoch int, id int64, gen int, befo
 // All history sources share the existing server collection and native list.
 // A nonnegative after enables bounded local unread fallback beyond serverUnreadAt.
 func (a *app) updatePrivateHistory(id, before int64, page netease.PrivateHistoryPage, incremental bool, after int64) bool {
-	return a.applyPrivateHistory(id, before, page, incremental, after, false)
+	changed := a.applyPrivateHistory(id, before, page, incremental, after, false)
+	if changed {
+		a.dm.moved() // the panel follows the history, as after an answer
+	}
+	return changed
 }
 
 func (a *app) applyPrivateHistory(id, before int64, page netease.PrivateHistoryPage, incremental bool, after int64, fromAuto bool) bool {
@@ -444,7 +456,11 @@ func (a *app) applyPrivateHistory(id, before int64, page netease.PrivateHistoryP
 	if before == 0 && page.Authoritative {
 		pageTail := privateMessagesTailTime(page.Items)
 		lagging := (fromAuto && (pageTail < chat.contactAt || (chat.gapUntil > 0 && pageTail < oldTail.Time))) ||
-			(!fromAuto && chat.contactAt > oldTail.Time && pageTail < chat.contactAt)
+			(!fromAuto && chat.contactAt > oldTail.Time && pageTail < chat.contactAt) ||
+			// A snapshot already covers past both tails: the history
+			// endpoint is behind it, so this page must not prune the
+			// cached rows ahead of it.
+			(pageTail < oldTail.Time && oldTail.Time < chat.serverUnreadAt)
 		if lagging {
 			page.Authoritative = false
 			page.Exhausted = false
@@ -690,12 +706,30 @@ func (a *app) privateSendAnswered(account, epoch int, id int64, key uint64, err 
 		return
 	}
 	chat := a.dm.chats[id]
-	if chat == nil || chat.activeOutgoing == nil || chat.activeOutgoing.key != key {
+	if chat == nil {
 		return
 	}
-	chat.setSending(false)
-	out := chat.activeOutgoing
-	chat.activeOutgoing = nil
+	// By key from the chat's outgoing: the first answer may already
+	// have cleared the active send (its history refresh runs), and a
+	// later answer for the same send still belongs to its row.
+	var out *privateOutgoing
+	for _, o := range chat.outgoing {
+		if o.key == key {
+			out = o
+			break
+		}
+	}
+	if out == nil {
+		return
+	}
+	active := chat.activeOutgoing == out
+	if err == nil && !active {
+		return
+	}
+	if active {
+		chat.setSending(false)
+		chat.activeOutgoing = nil
+	}
 	defer a.dm.moved()
 	if err != nil {
 		out.fail(err)

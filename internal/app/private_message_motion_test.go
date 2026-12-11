@@ -123,7 +123,7 @@ func checkPrivateVisibleEntrance(t *testing.T, a *app, chat *privateChat) int {
 		t.Fatal("the committed tail did not start its entrance")
 	}
 	count := 0
-	for _, entry := range chat.historyRows[first : last+1] {
+	for _, entry := range chat.historyRows[first:last] {
 		if entry.key.kind != privateHistoryMessage {
 			continue
 		}

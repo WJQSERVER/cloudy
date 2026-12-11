@@ -67,7 +67,9 @@ func TestPrivatePanelTransitionLayout(t *testing.T) {
 	if !ok {
 		t.Fatal("scrolling back lost the media row")
 	}
-	nextBefore, _ := tt.Find(chat.messages[1].Content().Text)
+	// The row below the card: the ID-less messages sort ahead of it at
+	// the same time, so messages[1] rides above it and stays put.
+	nextBefore, _ := tt.Find(chat.messages[3].Content().Text)
 	mediaTopBefore, _ := tt.Find("分享专辑：首条卡片")
 	for _, msg := range chat.messages[1:3] {
 		if _, ok := tt.Find(msg.Content().Text); !ok {
@@ -75,10 +77,11 @@ func TestPrivatePanelTransitionLayout(t *testing.T) {
 		}
 	}
 	a.dm.media.items[privateMediaKey{"album", 88}].media.Subtitle = strings.Repeat("新到达的艺术家信息 ", 12)
+	a.dm.moved() // the arrival announces itself, as resolve's post does in 1.0
 	tt.Frame()
 	tt.Advance(32 * time.Millisecond)
 	cardAfter, _ := tt.Find("首条分享附言")
-	nextAfter, _ := tt.Find(chat.messages[1].Content().Text)
+	nextAfter, _ := tt.Find(chat.messages[3].Content().Text)
 	mediaTopAfter, _ := tt.Find("分享专辑：首条卡片")
 	// Added subtitle height moves the caption, while the anchored card's top remains fixed.
 	if mediaTopAfter.Y != mediaTopBefore.Y || nextAfter.Y <= nextBefore.Y || cardAfter.Y <= cardBefore.Y {
@@ -102,7 +105,10 @@ func TestPrivatePanelTransitionLayout(t *testing.T) {
 	case <-time.After(3 * time.Second):
 		t.Fatal("restored card lost play action")
 	}
-	a.privatePlayAnswered(a.dm.play, nil, errors.New("synthetic offline"))
+	// Its own answer may already have landed on the click's frame.
+	if req := a.dm.play; req != nil {
+		a.privatePlayAnswered(req, nil, errors.New("synthetic offline"))
+	}
 	privateReadMessage(tt, chat, 10)
 	tt.Advance(32 * time.Millisecond)
 	b := a.dm.chats[90003]

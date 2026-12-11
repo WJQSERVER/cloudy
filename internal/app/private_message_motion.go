@@ -81,10 +81,19 @@ type privateRowEntrance struct {
 	at      time.Time
 	query   string
 	order   map[privateMessageIdentity]int
+	// clock is the batch's time as frames move it: progress reads it
+	// (in bindings, it re-reads as frames come) instead of each
+	// caller's now, which a part made once would never see move.
+	clock *ui.Signal[time.Time]
 }
 
 func (in *privateRowEntrance) start(keys []privateMessageIdentity, at time.Time) {
 	in.pending, in.at = false, at
+	if in.clock == nil {
+		in.clock = ui.NewSignal(at)
+	} else {
+		in.clock.Set(at)
+	}
 	in.order = make(map[privateMessageIdentity]int, len(keys))
 	for i, key := range keys {
 		in.order[key] = i
@@ -102,9 +111,13 @@ func (in *privateRowEntrance) progress(key privateMessageIdentity, mode int) flo
 	if len(in.order) == 0 {
 		return 1
 	}
+	now := c.Now()
+	if in.clock != nil {
+		now = in.clock.Get()
+	}
 	intervals := time.Duration(len(in.order) - 1)
 	step := min(rowStep, 360*time.Millisecond/max(1, intervals))
-	if mode == motionOff || c.Now().Sub(in.at) >= rowTime+intervals*step {
+	if mode == motionOff || now.Sub(in.at) >= rowTime+intervals*step {
 		in.order = nil
 		return 1
 	}
@@ -112,8 +125,18 @@ func (in *privateRowEntrance) progress(key privateMessageIdentity, mode int) flo
 	if !ok {
 		return 1
 	}
-	elapsed := c.Now().Sub(in.at) - time.Duration(i)*step
+	elapsed := now.Sub(in.at) - time.Duration(i)*step
 	return privateRowProgress(elapsed, rowTime)
+}
+
+// finishedAt reports whether the batch has played out by now.
+func (in *privateRowEntrance) finishedAt(now time.Time, mode int) bool {
+	if len(in.order) == 0 || mode == motionOff {
+		return true
+	}
+	intervals := time.Duration(len(in.order) - 1)
+	step := min(rowStep, 360*time.Millisecond/max(1, intervals))
+	return now.Sub(in.at) >= rowTime+intervals*step
 }
 
 func (a *app) preparePrivateContactsIn(query string, keys []privateMessageIdentity, laidOut bool) {
@@ -137,6 +160,27 @@ func (a *app) preparePrivateContactsIn(query string, keys []privateMessageIdenti
 	}
 	in.query = query
 	in.start(keys, c.Now())
+}
+
+// privateVisibleContactKeys is the contacts the list's viewport shows
+// in its last layout, in screen order, and whether every shown row has
+// been laid out to be judged at all.
+func (a *app) privateVisibleContactKeys(list ui.Element, rows []ui.Element, keys []privateMessageIdentity) ([]privateMessageIdentity, bool) {
+	lb := list.Bounds()
+	if lb.H <= 0 {
+		return nil, false
+	}
+	var visible []privateMessageIdentity
+	for i, row := range rows {
+		b := row.Bounds()
+		if b.H <= 0 {
+			return nil, false
+		}
+		if b.Y < lb.Y+lb.H && b.Y+b.H > lb.Y {
+			visible = append(visible, keys[i])
+		}
+	}
+	return visible, true
 }
 
 // historyShownSignal is whether the chat's rows may paint: hidden while
@@ -167,9 +211,10 @@ func (a *app) preparePrivateMessagesIn(chat *privateChat) {
 		// rather than being consumed by an empty reply.
 		return
 	}
-	// Visible is the committed viewport. Let the explicit tail jump and
-	// any new row data lay out before taking the one-time entrance batch.
-	first, last := 0, -1
+	// Visible is the committed viewport, first..last not included. Let the
+	// explicit tail jump and any new row data lay out before taking the
+	// one-time entrance batch.
+	first, last := 0, 0
 	if chat.historyMade {
 		first, last = chat.history.Visible()
 	}
@@ -181,8 +226,8 @@ func (a *app) preparePrivateMessagesIn(chat *privateChat) {
 		c.After(time.Millisecond, func() { a.preparePrivateMessagesIn(chat) })
 		return
 	}
-	last = min(last, len(chat.historyRows)-1)
-	if last < first {
+	last = min(last, len(chat.historyRows))
+	if last <= first {
 		return
 	}
 	if !chat.history.AtEnd() {
@@ -190,8 +235,15 @@ func (a *app) preparePrivateMessagesIn(chat *privateChat) {
 		a.historyShownSignal().Set(true)
 		return
 	}
+	if a.dm.contactsIn.pending {
+		// The contacts lead the bubbles in: until their batch is
+		// taken (still pending, not yet laid out) this one waits
+		// for a later frame, rather than starting ahead of them on
+		// a stale viewport.
+		return
+	}
 	var keys []privateMessageIdentity
-	for _, entry := range chat.historyRows[first : last+1] {
+	for _, entry := range chat.historyRows[first:last] {
 		if entry.key.kind == privateHistoryMessage {
 			keys = append(keys, entry.key.message)
 		} else if entry.outgoing != nil && entry.outgoing.entrance.done {

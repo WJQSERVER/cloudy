@@ -36,8 +36,24 @@ func (chat *privateChat) prepareHistoryRows() {
 	if chat.rowsSig == nil {
 		chat.rowsSig = ui.NewSignalFunc[[]privateHistoryEntry](nil, nil)
 	}
+	// Where the list showed its end as it last laid out. A reader away
+	// from the end keeps that place however the rows change; a reader at
+	// it keeps following it, which the list being made again (the panel
+	// rebuilt around it) only does when bottom asks for the tail.
+	wasAtEnd := chat.history.Valid() && chat.history.AtEnd()
 	if chat.historyRows != nil && chat.historyCount == len(chat.messages) {
+		if chat.historyMade && !wasAtEnd {
+			// Scrolled away since: no tail jump is owed any more. A list
+			// made but not yet laid out shows no rows and reports no end
+			// yet, which is not scrolled away.
+			if first, last := chat.history.Visible(); last > first {
+				chat.bottom = false
+			}
+		}
 		return
+	}
+	if wasAtEnd {
+		chat.bottom = true
 	}
 	chat.historyCount = len(chat.messages)
 	rows := make([]privateHistoryEntry, 0, len(chat.messages)+4)
@@ -99,8 +115,10 @@ func (chat *privateChat) prepareHistoryRows() {
 	chat.historyRows = rows
 	// The list follows them, rather than being made again.
 	chat.rowsSig.Set(rows)
-	if chat.history.Valid() {
-		// Its list, if the view has made it yet.
+	if chat.history.Valid() && (wasAtEnd || chat.bottom) {
+		// Its list, if the view has made it yet: follow the end only for a
+		// reader who was at it (or is owed the tail on opening), never
+		// yank one who scrolled away to it.
 		chat.history.FollowEnd()
 	}
 }

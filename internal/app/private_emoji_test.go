@@ -167,6 +167,10 @@ func TestPrivateSmallEmojiTabLoadsCoverOnOpen(t *testing.T) {
 	if len(a.art.busy) != 1 || !a.art.busy[server.URL] {
 		t.Fatal("opening the picker did not request just the cold tab cover")
 	}
+	// Find matches what an element shows as well as its label in 1.0,
+	// and the title shows the selected group's name: point it at
+	// Emoji first so the 自定义表情 tab's own box is the one found.
+	click("Emoji 分类")
 	var previousTab ui.Rect
 	for i, label := range []string{"Emoji 分类", "自定义表情", "多多西西", "多多西西大表情", "一起听"} {
 		tab, ok := tt.Find(label)

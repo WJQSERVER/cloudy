@@ -13,18 +13,29 @@ import (
 type privateReadBackend struct {
 	*fakePrivateMessages
 	reads chan int64
+	hold  chan struct{}
 }
 
 func (b *privateReadBackend) Read(_ context.Context, id int64) error {
 	b.reads <- id
+	if b.hold != nil {
+		<-b.hold // held until the test ends: its manual answers land first
+	}
 	return nil
 }
 
 // Only a loaded visible tail acknowledges its peer once; newer arrivals, failed requests and stale panel replies cannot claim another read.
 func TestPrivateReadConversation(t *testing.T) {
 	a, fake := privateTestApp(t)
-	backend := &privateReadBackend{fakePrivateMessages: fake, reads: make(chan int64, 8)}
+	backend := &privateReadBackend{fakePrivateMessages: fake, reads: make(chan int64, 8), hold: make(chan struct{})}
+	defer close(backend.hold)
 	a.dm.client = backend
+	// The fake holds its History answer until load() gives it below: the
+	// tester runs posted answers before a frame builds, so an instant
+	// answer would land before the first frame and read the cached tail
+	// while this test simulates that load still in flight.
+	fake.holdHistory = make(chan struct{})
+	defer close(fake.holdHistory)
 	a.settings.Motion = "off"
 	chat := a.dm.chats[90002]
 	for i := range 60 {

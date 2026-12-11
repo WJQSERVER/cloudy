@@ -167,6 +167,10 @@ func TestPrivateServerUnreadBoundaries(t *testing.T) {
 		a.dm.contacts, a.dm.chats = nil, nil
 		backend := &privateInboxBackend{fakePrivateMessages: fake, requested: make(chan privateInboxRequest, 2)}
 		a.dm.client = backend
+		// Held: the ACK's answer lands when released below, as the
+		// manual answer is the delivery the asserts look at.
+		fake.holdRead = make(chan struct{})
+		defer close(fake.holdRead)
 		a.openPrivateMessages(&first.User)
 		t.Cleanup(a.closePrivateMessages)
 

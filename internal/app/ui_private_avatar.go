@@ -20,36 +20,49 @@ func (a *app) privateAvatar(user netease.MessageUser, size float32, empty s.Colo
 	if a.heldArt == nil {
 		a.heldArt = map[any]*artwork{}
 	}
-	// Shown as it comes into view, as it scrolls: followed, not read once.
-	shows := func() bool {
-		on := visible() && user.AvatarURL != ""
-		if !on {
-			// Gone from view, its image need not be kept.
-			delete(a.heldArt, key)
+	url := netease.Sized(user.AvatarURL, max(114, int(size*3)))
+	// Shown as it comes into view, as it scrolls. The loop, started
+	// here in the builder every time the row is made, follows the
+	// row's bounds (none on the first layout) until it shows and its
+	// picture is here, then stops asking for frames; a row remade
+	// starts it again. A held image for this contact shows at once
+	// while a replacement loads.
+	shown := ui.NewSignal(user.AvatarURL != "" && (a.heldArt[key] != nil || visible()))
+	ui.OnFrame(func(ui.Frame) bool {
+		if user.AvatarURL == "" {
+			return false
 		}
-		return on
-	}
+		if on := visible(); on != shown.Peek() {
+			shown.Set(on)
+		}
+		if !shown.Peek() {
+			return true
+		}
+		return a.art.peek(url) == nil
+	})
 	box.Style(s.Background(func() s.Color {
-		if shows() {
+		if shown.Get() {
 			return s.Transparent
 		}
 		return empty
 	}))
 	// Made again as pictures arrive.
 	ui.DynamicOn(func() privateAvatarKey2 {
-		return privateAvatarKey2{shows(), a.art.at().Get()}
+		return privateAvatarKey2{shown.Get(), a.art.at().Get()}
 	}, func(privateAvatarKey2) {
-		ui.Show(shows, func() {
+		ui.Show(shown, func() {
 			// The chat header shares the 38px contact row's artwork. What is
 			// there is taken without touching the cache's order: shown again
 			// and again, it would keep itself from ever being evicted.
-			url := netease.Sized(user.AvatarURL, max(114, int(size*3)))
 			held := a.heldArt[key]
 			var art *artwork
 			switch {
 			case a.art.peek(url) != nil:
 				art = a.art.peek(url)
 			case held != nil:
+				// The held image shows while its replacement
+				// loads, so the load still has to start.
+				a.art.get(url, false)
 				art = held
 			default:
 				art = a.art.get(url, false)

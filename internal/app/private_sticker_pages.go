@@ -55,6 +55,13 @@ func (a *app) privateStickerGroupsAnswered(account, epoch int, groups []netease.
 		p.groupsErr = err.Error()
 		return
 	}
+	if len(groups) == 0 && len(p.groups) != 0 {
+		// A late empty reply must not erase the groups already
+		// shown: it carries nothing the picker could show instead,
+		// and the shown page is not this reply's to replace.
+		p.groupsLoaded = true
+		return
+	}
 	p.groups, p.groupsLoaded = groups, true
 	if p.openSignal().Get() && p.group == "" && len(groups) != 0 {
 		a.selectPrivateStickerGroup(p.firstGroup())
@@ -121,7 +128,7 @@ func (p *privateStickerPicker) firstGroup() string {
 func (a *app) selectPrivateStickerGroup(id string) {
 	p := &a.dm.stickers
 	p.group, p.err = id, ""
-	p.scroll.ScrollTo(0, 0)
+	p.scrollState().ScrollTo(0, 0)
 	p.loading = p.pageRequests[id].pending
 	if page, ok := p.pages[id]; ok {
 		p.page, p.pageGroup = page, id
@@ -204,7 +211,7 @@ func (a *app) privateStickerPageAnswered(account, epoch int, group, cursor strin
 	}
 	p.page, p.pageGroup = page, group
 	if cursor == "" {
-		p.scroll.ScrollTo(0, 0)
+		p.scrollState().ScrollTo(0, 0)
 	}
 }
 

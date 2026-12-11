@@ -500,7 +500,13 @@ func (a *app) applyPrivateContactsSnapshot(offset int, items []netease.PrivateCo
 			if chat.loading {
 				needsFetch = wasPrimed && item.Time > prevContactAt
 			} else if chat.loaded {
-				needsFetch = item.Time > chatTail
+				// An authoritative unread ahead of the cached tail always
+				// asks for History, however often a lagging fetch must be
+				// retried. Without it, only a snapshot advancing past the
+				// baseline does: an unchanged snapshot with no known
+				// unread queues nothing, however far the tail lags it.
+				needsFetch = item.Time > chatTail &&
+					(item.UnreadKnown || (wasPrimed && item.Time > prevContactAt))
 			} else {
 				needsFetch = wasPrimed && item.Time > prevContactAt
 			}

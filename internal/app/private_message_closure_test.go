@@ -128,8 +128,10 @@ func TestPrivateContactEntranceFirstScreen(t *testing.T) {
 			a.openPrivateMessages(nil)
 			t.Cleanup(a.closePrivateMessages)
 			tt.Frame()
-			viewport, _ = tt.Find("dm-contact-list")
 			privateShowContents(tt)
+			// The list is made as the contents are admitted, and
+			// Find matches labels in 1.0: its box exists only now.
+			viewport, _ = tt.Find("dm-contact-list")
 			count := checkPrivateContactEntrance(t, tt, a, &viewport)
 			if height == 1440 && count <= 14 || height == 780 && count >= 14 {
 				t.Fatalf("unexpected viewport batch of %d contacts at height %d", count, height)

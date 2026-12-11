@@ -85,7 +85,7 @@ func privateMediaTracks(kind string, id int64) ([]netease.Track, error) {
 }
 
 func (a *app) privatePlayAnswered(req *privatePlayRequest, tracks []netease.Track, err error) {
-	if a.dm.play != req {
+	if req == nil || a.dm.play != req {
 		return
 	}
 	a.dm.play = nil

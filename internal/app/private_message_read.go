@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"github.com/egoist/mygo/ui"
 	"time"
 )
 
@@ -90,10 +91,16 @@ func (a *app) markPrivateRead(chat *privateChat) {
 	}
 	if chat.arriving[message] != nil {
 		first, last := chat.history.Visible()
-		for i := max(0, first); i <= last && i < len(chat.historyRows); i++ {
+		for i := max(0, first); i < last && i < len(chat.historyRows); i++ {
 			row := chat.historyRows[i]
 			if row.key.kind == privateHistoryMessage && row.key.message == message {
-				return // Wait for the visible incoming row to finish entering.
+				// Wait for the visible incoming row to finish
+				// entering: ask again once it has, the reading
+				// tail not being re-read by any build or watch
+				// transition in the meantime (the guards above
+				// keep a second ask from starting a second ACK).
+				ui.Current().After(time.Millisecond, func() { a.markPrivateRead(chat) })
+				return
 			}
 		}
 	}

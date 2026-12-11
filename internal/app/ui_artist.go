@@ -307,6 +307,7 @@ func (a *app) toggleFollow(id int64) {
 	ar := d.profile
 	follow := !ar.Followed
 	ar.Followed, d.following = follow, true
+	d.moved() // the button follows the optimistic change at once
 	go func() {
 		err := followArtist(id, follow)
 		a.post(func() {
