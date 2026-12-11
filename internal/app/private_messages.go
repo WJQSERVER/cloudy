@@ -208,7 +208,11 @@ func (a *app) openPrivateMessages(user *netease.MessageUser) {
 		d.loaded = false
 		wasContents := d.presentation.contents
 		d.moved()
-		if !wasContents {
+		// Arm the contacts entrance unless this showing already
+		// took its batch: contents admitted by a closing race
+		// (the growth crossing its mark as the pane went) must
+		// not strand the batch untaken.
+		if !wasContents || d.contactsIn.at.IsZero() {
 			d.contactsIn = privateRowEntrance{pending: true}
 		}
 		d.messagesIn = privateRowEntrance{pending: true}

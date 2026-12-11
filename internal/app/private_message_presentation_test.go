@@ -111,6 +111,7 @@ func TestPrivateStagedPresentation(t *testing.T) {
 		t.Fatal("content vanished before the shared pane exit finished")
 	}
 	tt.Advance(motionPane.Duration)
+	tt.Frame()
 	if _, ok := tt.Find("私信内容"); ok || a.dm.presentation.contents {
 		t.Fatal("the closed pane retained its content")
 	}
