@@ -316,95 +316,99 @@ func (a *app) privateChatContent(chat *privateChat) {
 			a.loadPrivateHistory(false)
 		})
 	})
-	chat.prepareHistoryRows()
-	entries := chat.historyRows // an inline retry/older action may invalidate the next build
-	a.preparePrivateMessagesIn(chat)
-	// The history list, a row for each entry as it comes into view.
-	list := ui.List(entries, func(e privateHistoryEntry) privateHistoryKey { return e.key }, func(entry privateHistoryEntry, item ui.ListRow) {
-		switch entry.key.kind {
-		case privateHistoryOlder:
-			textLink("加载更早消息", ink.muted).Disabled(chat.loading).OnClick(func() {
-				a.loadPrivateHistory(true)
-			})
-		case privateHistoryTime:
-			ui.Text(privateMessageTime(entry.time)).Style(s.FontSize(11), s.TextColor(ink.faint), s.TextAlign(s.Center))
-		case privateHistoryError:
-			ui.Column().Style(s.Gap(8)).Children(func() {
-				ui.Text(chat.err).Style(s.FontSize(12), s.TextColor(ink.muted))
-				textLink("重试消息", ink.text).Disabled(chat.loading).OnClick(func() {
-					a.loadPrivateHistory(false)
+	// The chat's list is made once for it, its rows following; the rest of
+	// the pane may be made again around it.
+	ui.DynamicOn(a.dm.chatKey.Get, func(int64) {
+		chat.prepareHistoryRows()
+
+		a.preparePrivateMessagesIn(chat)
+		// The history list, a row for each entry as it comes into view.
+		list := ui.List(chat.rowsSig, func(e privateHistoryEntry) privateHistoryKey { return e.key }, func(entry privateHistoryEntry, item ui.ListRow) {
+			switch entry.key.kind {
+			case privateHistoryOlder:
+				textLink("加载更早消息", ink.muted).Disabled(chat.loading).OnClick(func() {
+					a.loadPrivateHistory(true)
 				})
-			})
-		case privateHistoryEmpty:
-			ui.Text("暂无消息").Style(s.FontSize(13), s.TextColor(ink.muted))
-		case privateHistoryEnd:
-			ui.Box().Style(s.Height(1))
-		case privateHistoryOutgoing:
-			a.privateOutgoingRow(entry.outgoing, &chat.history)
-		case privateHistoryMessage:
-			msg := chat.messages[entry.message].WithContentCache()
-			chat.messages[entry.message] = msg
-			own := msg.From.UserID == a.profile.UserID
-			row := ui.Row().Key(entry.key.message).Style(s.Align(s.Start))
-			a.privateMessageMotion(row, chat, msg)
-			row.Children(func() {
-				if own {
-					ui.Box().Style(s.Grow(1))
-				}
-				if sticker := msg.Content().Sticker; sticker != nil {
-					a.privateStickerImage(*sticker, 112, true)
-				} else {
-					a.privateMessageBubble(msg, own)
-				}
-				if !own {
-					ui.Box().Style(s.Grow(1))
-				}
-			})
-		}
-	})
-	list.Key(fmt.Sprintf("dm-history-%d", chat.user.UserID))
-	list.Label("私信消息列表")
-	list.Style(s.Grow(1), s.MinHeight(0), s.Gap(12), s.Padding(4, 0))
-	// The chat keeps the list shown, which the rest of it scrolls and reads.
-	// It is a value of ListElement, sharing the element and its state.
-	chat.history = *list
-	chat.historyMade = true
-	if chat.bottom {
-		// Follow the end while it shows: the list may be made again
-		// before it gets there, so it jumps on every frame until it is.
-		list.FollowEnd()
-		chat.history.ScrollToEnd()
-	}
-	// Reading follows the scroll: reaching the end ends the jump and
-	// sends the read acknowledgement, in a frame the view does not run
-	// again.
-	ui.Watch(chat.history.AtEnd, func(atEnd, _ bool) {
-		if !atEnd {
-			return
-		}
-		chat.bottom = false
-		if !chat.loaded || !a.privateReading(chat.user.UserID) {
-			return
-		}
-		if (chat.unread > 0 || chat.hasNewTail) && a.privateChatReadReady(chat) {
-			chat.clearPrivateUnread()
-		}
-		a.markPrivateRead(chat)
-	})
-	if a.motion == motionFull {
-		chat.history.FollowAnimation(privateHistoryFollow)
-	}
-	if a.dm.messagesIn.pending && (len(chat.messages) > 0 || len(chat.outgoing) > 0) {
-		// Measure the tail without flashing the previous viewport; the
-		// rows paint as the entrance begins.
-		shown := a.historyShownSignal()
-		list.Style(ui.LiveOpacity(func() float32 {
-			if shown.Get() {
-				return 1
+			case privateHistoryTime:
+				ui.Text(privateMessageTime(entry.time)).Style(s.FontSize(11), s.TextColor(ink.faint), s.TextAlign(s.Center))
+			case privateHistoryError:
+				ui.Column().Style(s.Gap(8)).Children(func() {
+					ui.Text(chat.err).Style(s.FontSize(12), s.TextColor(ink.muted))
+					textLink("重试消息", ink.text).Disabled(chat.loading).OnClick(func() {
+						a.loadPrivateHistory(false)
+					})
+				})
+			case privateHistoryEmpty:
+				ui.Text("暂无消息").Style(s.FontSize(13), s.TextColor(ink.muted))
+			case privateHistoryEnd:
+				ui.Box().Style(s.Height(1))
+			case privateHistoryOutgoing:
+				a.privateOutgoingRow(entry.outgoing, &chat.history)
+			case privateHistoryMessage:
+				msg := chat.messages[entry.message].WithContentCache()
+				chat.messages[entry.message] = msg
+				own := msg.From.UserID == a.profile.UserID
+				row := ui.Row().Key(entry.key.message).Style(s.Align(s.Start))
+				a.privateMessageMotion(row, chat, msg)
+				row.Children(func() {
+					if own {
+						ui.Box().Style(s.Grow(1))
+					}
+					if sticker := msg.Content().Sticker; sticker != nil {
+						a.privateStickerImage(*sticker, 112, true)
+					} else {
+						a.privateMessageBubble(msg, own)
+					}
+					if !own {
+						ui.Box().Style(s.Grow(1))
+					}
+				})
 			}
-			return 0
-		}))
-	}
+		})
+		list.Key(fmt.Sprintf("dm-history-%d", chat.user.UserID))
+		list.Label("私信消息列表")
+		list.Style(s.Grow(1), s.MinHeight(0), s.Gap(12), s.Padding(4, 0))
+		// The chat keeps the list shown, which the rest of it scrolls and reads.
+		// It is a value of ListElement, sharing the element and its state.
+		chat.history = *list
+		chat.historyMade = true
+		if chat.bottom {
+			// Follow the end while it shows: the list may be made again
+			// before it gets there, so it jumps on every frame until it is.
+			list.FollowEnd()
+			chat.history.ScrollToEnd()
+		}
+		// Reading follows the scroll: reaching the end ends the jump and
+		// sends the read acknowledgement, in a frame the view does not run
+		// again.
+		ui.Watch(chat.history.AtEnd, func(atEnd, _ bool) {
+			if !atEnd {
+				return
+			}
+			chat.bottom = false
+			if !chat.loaded || !a.privateReading(chat.user.UserID) {
+				return
+			}
+			if (chat.unread > 0 || chat.hasNewTail) && a.privateChatReadReady(chat) {
+				chat.clearPrivateUnread()
+			}
+			a.markPrivateRead(chat)
+		})
+		if a.motion == motionFull {
+			chat.history.FollowAnimation(privateHistoryFollow)
+		}
+		if a.dm.messagesIn.pending && (len(chat.messages) > 0 || len(chat.outgoing) > 0) {
+			// Measure the tail without flashing the previous viewport; the
+			// rows paint as the entrance begins.
+			shown := a.historyShownSignal()
+			list.Style(ui.LiveOpacity(func() float32 {
+				if shown.Get() {
+					return 1
+				}
+				return 0
+			}))
+		}
+	})
 	if !historyReady && chat.loaded && a.privateReading(chat.user.UserID) {
 		// Check after the new list has committed its tail, including when
 		// reduced motion and zero local unread would otherwise leave it idle.

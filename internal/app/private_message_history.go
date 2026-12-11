@@ -1,6 +1,7 @@
 package app
 
 import (
+	"github.com/egoist/mygo/ui"
 	"strings"
 	"time"
 
@@ -32,6 +33,9 @@ const (
 
 // Rows are data only. The framework measures and builds only visible UI rows.
 func (chat *privateChat) prepareHistoryRows() {
+	if chat.rowsSig == nil {
+		chat.rowsSig = ui.NewSignalFunc[[]privateHistoryEntry](nil, nil)
+	}
 	if chat.historyRows != nil && chat.historyCount == len(chat.messages) {
 		return
 	}
@@ -93,6 +97,8 @@ func (chat *privateChat) prepareHistoryRows() {
 	}
 	add(privateHistoryEnd, 0, privateMessageIdentity{})
 	chat.historyRows = rows
+	// The list follows them, rather than being made again.
+	chat.rowsSig.Set(rows)
 	if chat.history.Valid() {
 		// Its list, if the view has made it yet.
 		chat.history.FollowEnd()

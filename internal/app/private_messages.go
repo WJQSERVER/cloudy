@@ -37,6 +37,7 @@ type privateChat struct {
 	history                        ui.ListElement[privateHistoryEntry, privateHistoryKey]
 	historyMade                    bool // the view has made the list, which reads where it shows
 	historyRows                    []privateHistoryEntry
+	rowsSig                        *ui.Signal[[]privateHistoryEntry] // the same, which the list follows
 	historyCount                   int
 	bottom                         bool
 	outgoing                       []*privateOutgoing
@@ -63,7 +64,8 @@ func (c *privateChat) setSending(sending bool) {
 
 // privateMessagesState is memory-only and is discarded at every account change.
 type privateMessagesState struct {
-	pageData               // the revision its panel follows
+	pageData                                 // the revision its panel follows
+	chatKey                *ui.Signal[int64] // the chat chosen, whose list is made once
 	open                   *ui.Signal[bool]
 	loaded, loading, more  bool
 	epoch                  int
@@ -260,6 +262,9 @@ func (a *app) selectPrivateChat(user netease.MessageUser) {
 		a.historyShownSignal().Set(false)
 	}
 	d.selected = user.UserID
+	if d.chatKey != nil {
+		d.chatKey.Set(user.UserID)
+	}
 	// What shows the chat is made again for the one chosen.
 	d.moved()
 	if (changed || !chat.loaded || chat.refreshSent) && !chat.loading {

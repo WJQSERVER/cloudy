@@ -492,6 +492,7 @@ func (a *app) initSignals() {
 	}
 	if a.deck.editing == nil {
 		a.deck.editing = ui.NewSignal(false)
+		a.dm.chatKey = ui.NewSignal(int64(0))
 	}
 	for _, p := range []**ui.Signal[bool]{
 		&a.settingsView.open, &a.settingsView.confirmGlass, &a.settingsView.fontPick.open,
