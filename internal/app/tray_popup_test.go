@@ -56,9 +56,11 @@ func trayPopupFixture(t *testing.T) (*app, *ui.Tester, *[]*testTrayPopup) {
 	tt := ui.NewTester(func() {
 		c := ui.Current()
 		a.pal = paletteFor(c.Theme())
-		if a.trayPopup != nil {
-			a.trayPopupView()
-		}
+		ui.DynamicOn(a.trayPopupRev().Get, func(int) {
+			if a.trayPopup != nil {
+				a.trayPopupView()
+			}
+		})
 	}, trayPopupWidth, trayPopupHeight)
 	return a, tt, &all
 }

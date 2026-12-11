@@ -170,6 +170,7 @@ func (a *app) toggleTrayPopup() {
 		}
 	}
 	w.Show()
+	a.trayPopupRev().Set(a.trayPopupRev().Get() + 1)
 	if crop != nil {
 		if img := crop(hwnd); img != nil {
 			a.trayBackdrop = ui.NewBitmap(img)
@@ -189,6 +190,15 @@ func (a *app) toggleTrayPopup() {
 	})
 }
 
+// trayPopupRev counts the tray popup opening and closing, which
+// views showing it follow.
+func (a *app) trayPopupRev() *ui.Signal[int] {
+	if a.trayRev == nil {
+		a.trayRev = ui.NewSignal(0)
+	}
+	return a.trayRev
+}
+
 func (a *app) closeTrayPopup() { a.finishTrayPopup(nil) }
 
 // Hide before dispatch; destroy after the frame that may have clicked the row.
@@ -199,6 +209,7 @@ func (a *app) finishTrayPopup(action func()) {
 		return
 	}
 	a.trayPopup, a.trayBackdrop = nil, nil
+	a.trayPopupRev().Set(a.trayPopupRev().Get() + 1)
 	if a.trayPopupDone != nil {
 		close(a.trayPopupDone)
 		a.trayPopupDone = nil
@@ -351,55 +362,60 @@ func (a *app) trayNowPlaying() {
 	tr := a.pl.Current()
 	stay := func(fn func()) {
 		fn()
+		// What the row shows (playing or paused, liked, the song
+		// itself) is made from the state the action changed.
+		a.trayPopupRev().Set(a.trayPopupRev().Get() + 1)
 		a.redraw()
 	}
 	ui.Column().Key("tray-now").Style(style.Padding(4, 8, 2, 8), style.Gap(4)).Children(func() {
-		ui.Row().Key("tray-song").Style(style.Height(40), style.Gap(10), style.Align(style.Center)).Children(func() {
-			name, artists := "未在播放", ""
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if tr != nil {
-				name, artists = tr.Name, tr.ArtistNames()
-				a.cover(tr.Album.PicURL, 96, 32, 8).Style(style.NoShrink(true))
-			} else {
-				ui.Box().Style(style.Width(32), style.Height(32), style.Radius(8), style.NoShrink(true), style.Align(style.Center), style.Justify(style.Center), style.Background(p.hover), style.TextColor(p.faint)).Children(func() {
-					ui.Icon(iconNote).Style(style.Width(15), style.Height(15))
+		ui.DynamicOn(a.trayPopupRev().Get, func(int) {
+			ui.Row().Key("tray-song").Style(style.Height(40), style.Gap(10), style.Align(style.Center)).Children(func() {
+				name, artists := "未在播放", ""
+				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+				if tr != nil {
+					name, artists = tr.Name, tr.ArtistNames()
+					a.cover(tr.Album.PicURL, 96, 32, 8).Style(style.NoShrink(true))
+				} else {
+					ui.Box().Style(style.Width(32), style.Height(32), style.Radius(8), style.NoShrink(true), style.Align(style.Center), style.Justify(style.Center), style.Background(p.hover), style.TextColor(p.faint)).Children(func() {
+						ui.Icon(iconNote).Style(style.Width(15), style.Height(15))
+					})
+				}
+				ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(1)).Children(func() {
+					ui.Text(name).Style(style.FontSize(13), style.FontWeight(600), style.SingleLine(true))
+					if artists != "" {
+						ui.Text(artists).Style(style.FontSize(11.5), style.TextColor(p.muted), style.SingleLine(true))
+					}
 				})
-			}
-			ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(1)).Children(func() {
-				ui.Text(name).Style(style.FontSize(13), style.FontWeight(600), style.SingleLine(true))
-				if artists != "" {
-					ui.Text(artists).Style(style.FontSize(11.5), style.TextColor(p.muted), style.SingleLine(true))
+				if tr != nil && !heartless(tr) {
+					liked := a.isLiked(tr)
+					icon, label, ink := iconHeart, "喜欢", p.muted
+					if liked {
+						icon, label, ink = iconHeartFill, "取消喜欢", style.Hex("#ff3b43")
+					}
+					heart := a.trayButton("tray-like", icon, label, 16, ink, 32)
+					heart.OnClick(func() {
+						stay(a.likeCurrent)
+					})
 				}
 			})
-			if tr != nil && !heartless(tr) {
-				liked := a.isLiked(tr)
-				icon, label, ink := iconHeart, "喜欢", p.muted
-				if liked {
-					icon, label, ink = iconHeartFill, "取消喜欢", style.Hex("#ff3b43")
-				}
-				heart := a.trayButton("tray-like", icon, label, 16, ink, 32)
-				heart.OnClick(func() {
-					stay(a.likeCurrent)
+			ui.Row().Key("tray-transport").Style(style.Height(44), style.Gap(10), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
+				none := tr == nil
+				a.trayButton("tray-prev", iconPrev, "上一首", 16, p.text, 36).Disabled(none).OnClick(func() {
+					stay(a.pl.Prev)
 				})
-			}
-		})
-		ui.Row().Key("tray-transport").Style(style.Height(44), style.Gap(10), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
-			none := tr == nil
-			a.trayButton("tray-prev", iconPrev, "上一首", 16, p.text, 36).Disabled(none).OnClick(func() {
-				stay(a.pl.Prev)
-			})
-			play := roundButton(18, p.text, "播放/暂停").Style(style.Width(40), style.Height(40), style.Background(p.hover), style.Hover(style.Background(p.press)), style.FocusVisible(style.Background(p.press)), ui.Animate(&ui.Transition{Colors: true, Animation: motionHover})).Role(ui.RoleMenuItem).Disabled(none)
-			play.Children(func() { playPause(play, a.pl.Playing(), 18) })
-			label := "播放"
-			if a.pl.Playing() {
-				label = "暂停"
-			}
-			play.Label(label)
-			play.OnClick(func() {
-				stay(a.pl.TogglePlay)
-			})
-			a.trayButton("tray-next", iconNext, "下一首", 16, p.text, 36).Disabled(none).OnClick(func() {
-				stay(a.pl.Next)
+				play := roundButton(18, p.text, "播放/暂停").Style(style.Width(40), style.Height(40), style.Background(p.hover), style.Hover(style.Background(p.press)), style.FocusVisible(style.Background(p.press)), ui.Animate(&ui.Transition{Colors: true, Animation: motionHover})).Role(ui.RoleMenuItem).Disabled(none)
+				play.Children(func() { playPause(play, a.pl.Playing(), 18) })
+				label := "播放"
+				if a.pl.Playing() {
+					label = "暂停"
+				}
+				play.Label(label)
+				play.OnClick(func() {
+					stay(a.pl.TogglePlay)
+				})
+				a.trayButton("tray-next", iconNext, "下一首", 16, p.text, 36).Disabled(none).OnClick(func() {
+					stay(a.pl.Next)
+				})
 			})
 		})
 	})

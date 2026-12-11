@@ -78,6 +78,7 @@ type app struct {
 	trayPopupOrigin ui.Point
 	trayBackdrop    *ui.Bitmap
 	trayPopupDone   chan struct{}
+	trayRev         *ui.Signal[int] // counts tray popup changes, which its view follows
 	trayPopupClosed time.Time
 
 	// thumbsAt is what the taskbar thumbnail shows (thumbbar.go),
