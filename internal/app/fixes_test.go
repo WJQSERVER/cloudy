@@ -139,7 +139,15 @@ func TestRoamStyleLanguageToggle(t *testing.T) {
 func TestRoamReturnToOrdinaryFM(t *testing.T) {
 	oldFM := personalFM
 	calls := make(chan string, 1)
-	personalFM = func(mode string) ([]netease.Track, error) { calls <- mode; return nil, errors.New("test feed") }
+	// Held in flight until released below: a feed that answered at
+	// once could have its failure posted (and the starting radio
+	// forgotten) inside the click's own frame, before the asserts.
+	release := make(chan bool, 2)
+	personalFM = func(mode string) ([]netease.Track, error) {
+		calls <- mode
+		<-release
+		return nil, errors.New("test feed")
+	}
 	defer func() { personalFM = oldFM }()
 	a := newTestApp()
 	a.settings = defaultSettings()
@@ -167,6 +175,7 @@ func TestRoamReturnToOrdinaryFM(t *testing.T) {
 	}
 	tt.Frame()
 	saveFixFrame(t, tt, "fm-ordinary.png")
+	release <- true
 	tt.Key(0, ui.KeyLeft)
 	tt.Frame()
 	if mode := wait(t, calls, "keyboard FM mode"); mode != netease.FMFamiliar {

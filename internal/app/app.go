@@ -367,6 +367,7 @@ type app struct {
 	rowsAt                time.Time          // when it started to
 	rowsPending           bool               // waiting for trackList's first layout
 	rowsLoop              bool               // the entrance's frame loop is registered
+	segFocus              map[string]int     // segmented controls: the segment that last held focus, by control
 	rowsWaited            time.Time          // since when
 	rowsStart, rowsCount  int                // the first song and count in the entrance batch
 	sideColor             s.Color            // what the sidebar shows, as it eases

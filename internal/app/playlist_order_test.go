@@ -185,6 +185,10 @@ func TestDragGivenUp(t *testing.T) {
 	tt.MoveTo(ui.Point{X: f.X, Y: f.Y + 10})
 	tt.ReleaseButton(ui.Point{X: f.X, Y: f.Y + 10}, 0)
 	tt.Frame()
+	// Let the card it let go finish settling: while it does, the row
+	// is still lifted in its layer and a press on it does not reach
+	// the row (a re-grab that fast is not what is checked here).
+	tt.Advance(400 * time.Millisecond)
 	tt.PressButton(ui.Point{X: f.X, Y: f.Y + 8}, 0, 1)
 	tt.MoveTo(ui.Point{X: f.X, Y: f.Y + 30})
 	tt.MoveTo(ui.Point{X: f.X, Y: f.Y + 130})

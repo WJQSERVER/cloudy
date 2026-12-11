@@ -590,6 +590,19 @@ func (a *app) segmentedAt(name string, sel *ui.Signal[int], segs []segment, acti
 	})
 	ui.Watch(at.Get, func(_, _ float32) { group.Repaint() })
 	ui.Watch(lift.Get, func(_, _ float32) { group.Repaint() })
+	// The segment that last held focus, by control: a page made again
+	// (as choosing here makes it) takes the focus with the old
+	// elements, and the arrows then stop working until the next click.
+	segKey := name
+	for _, seg := range segs {
+		segKey += "\x00" + seg.label
+	}
+	memory := func() (int, bool) {
+		i, ok := a.segFocus[segKey]
+		return i, ok && i >= 0 && i < n
+	}
+	segEls := make([]ui.Element, n)
+	segHovers := make([]*ui.Signal[bool], n)
 	group.Children(func() {
 		for i, seg := range segs {
 			i, seg := i, seg
@@ -605,6 +618,15 @@ func (a *app) segmentedAt(name string, sel *ui.Signal[int], segs []segment, acti
 				el.Tooltip(seg.tip)
 			}
 			hover := ui.NewSignal(false)
+			segEls[i], segHovers[i] = el, hover
+			ui.Watch(el.Focused, func(on, _ bool) {
+				if on {
+					if a.segFocus == nil {
+						a.segFocus = map[string]int{}
+					}
+					a.segFocus[segKey] = i
+				}
+			})
 			el.OnHover(func(in bool) { hover.Set(in) })
 			on := func() bool { return hasSelection() && i == sel.Get() }
 			// One handler: the press records where the capsule goes from,
@@ -612,6 +634,10 @@ func (a *app) segmentedAt(name string, sel *ui.Signal[int], segs []segment, acti
 			el.OnPress(func(down bool) {
 				if down {
 					a.mk.segAt = el.Bounds()
+					if a.segFocus == nil {
+						a.segFocus = map[string]int{}
+					}
+					a.segFocus[segKey] = i
 				}
 				if on() {
 					held.Set(down)
@@ -641,6 +667,22 @@ func (a *app) segmentedAt(name string, sel *ui.Signal[int], segs []segment, acti
 						return 400
 					}),
 				)
+			})
+		}
+		// Made again under the pointer that chose from it (above):
+		// give the focus back to that segment on the next frame,
+		// once hover is known. Pointer elsewhere: not stolen.
+		if idx, ok := memory(); ok {
+			// Hover is only known once the new segments have laid
+			// out under the pointer: a few frames, not one.
+			left := 30
+			ui.OnFrame(func(ui.Frame) bool {
+				if segHovers[idx].Peek() {
+					segEls[idx].Focus()
+					return false
+				}
+				left--
+				return left > 0
 			})
 		}
 		if !liquid {
