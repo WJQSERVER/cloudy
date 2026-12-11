@@ -648,7 +648,8 @@ func (a *app) sidebar(foreground func() float32) {
 		// their hover.
 		nav := ui.Box().Key("nav-box").Style(s.Grow(1), s.MinHeight(0), s.Margin(0, -14, 0, -6))
 		nav.Children(func() {
-			nav := ui.ScrollView().Key("nav").TrackScroll(a.navScroll).Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(0, 14, 0, 6), s.Gap(4))
+			nav := ui.ScrollView().Key("nav").Label("导航").TrackScroll(a.navScroll)
+			a.mineSidebar.navList = nav.Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(0, 14, 0, 6), s.Gap(4))
 			top := easeRange(a.navScroll.Y(), 0, 16)
 			bottom := easeRange(a.navScroll.MaxY()-a.navScroll.Y(), 0, 16)
 			if top > 0 || bottom > 0 {

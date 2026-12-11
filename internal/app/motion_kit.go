@@ -163,8 +163,10 @@ func (a *app) growSource(key string, open bool) (ui.Rect, float32, bool) {
 // not, for its first frame to start from where it was.
 func (a *app) growK(key string, open bool, opening ui.Animation) float32 {
 	g := a.growKeep(key)
-	if open && !g.shown {
-		// Opened again: it grows from nothing, not from where it was left.
+	if open && !g.shown && (g.kAnim == nil || g.kAnim.Settled()) {
+		// Opened again after coming to rest: it grows from nothing, not
+		// from where it was left. Opened again mid-close, it reverses
+		// from where it had reached.
 		g.kLast = 0
 	}
 	if open && (!g.shown || g.kseen+1 < a.mk.frame) {

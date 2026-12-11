@@ -59,6 +59,7 @@ func TestSidebarPlaylistDragKeepsOrder(t *testing.T) {
 	if err := tt.Click("向下展开 12 个"); err != nil {
 		t.Fatal(err)
 	}
+	tt.Advance(500 * time.Millisecond)
 	from, found := tt.Find("拖动排序 歌单 10")
 	liked, pinned := tt.Find("我喜欢的音乐")
 	if !found || !pinned {
@@ -103,7 +104,8 @@ func TestSidebarPlaylistDragScrolls(t *testing.T) {
 	var viewport ui.Rect
 	tt := ui.NewTester(func() { a.view() }, 1100, 760)
 	tt.Frame()
-	viewport, _ = tt.Find("nav")
+	tt.Advance(500 * time.Millisecond)
+	viewport, _ = tt.Find("导航")
 	handle, ok := tt.Find("拖动排序 歌单 2")
 	if !ok || handle.Y+handle.H > viewport.Y+viewport.H {
 		t.Fatalf("first movable playlist is outside %v: %v", viewport, handle)
@@ -201,6 +203,7 @@ func TestSidebarPlaylistCollapse(t *testing.T) {
 
 			tt.Key(0, ui.KeyEnter)
 			tt.Frame()
+			tt.Advance(500 * time.Millisecond)
 			if err := tt.Click(tc.row); err != nil {
 				t.Fatalf("the restored playlist cannot be opened: %v", err)
 			}

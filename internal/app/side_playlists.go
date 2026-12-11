@@ -34,6 +34,21 @@ type mineSidebar struct {
 	dragging *ui.Signal[bool]
 	pointer  ui.Point
 	places   map[int64]*sideRowPlace
+	// The press under way, kept here rather than in a grip's closure
+	// or a Draggable's state: the rows are made again as the drag
+	// moves them (rev), and a grip made again mid-drag must carry
+	// the press on, which element-bound drag state cannot.
+	pressed bool
+	dragID  int64
+	// The edge-scroll tick's context, as last built: started at a
+	// press (a loop registered at build would stop at once, no drag
+	// being under way yet), ticking while the drag lasts.
+	tickRows  ui.Element
+	navList   ui.Element // the sidebar's scroll view, for its viewport bounds
+	tickLists []netease.Playlist
+	tickFirst int
+	tickShown int
+	tickOn    bool
 }
 
 // revSignal is the section's revision, made as first asked for.
@@ -67,7 +82,7 @@ type sideRowPlace struct {
 // it, gliding there; after the order changed, from where it showed to its
 // new place. One in the hand (follow) is where the pointer has it. What it
 // returns is followed by the row's style.
-func (a *app) sideRowShift(id int64, top, part float32, order uint64, follow bool) *ui.Animated {
+func (a *app) sideRowShift(id int64, top, part float32, order uint64, follow bool, live ...func() float32) *ui.Animated {
 	d := &a.mineSidebar
 	if d.places == nil {
 		d.places = map[int64]*sideRowPlace{}
@@ -91,6 +106,20 @@ func (a *app) sideRowShift(id int64, top, part float32, order uint64, follow boo
 		place.shift.Animate(part, anim)
 	}
 	place.top, place.order = top, order
+	if !follow && len(live) > 0 && live[0] != nil {
+		// The part while a drag is under way: followed from the
+		// drag's own signals, so rows make room as it moves
+		// without being made again (which would lose the grip's
+		// press mid-drag).
+		ui.Effect(func() {
+			target := live[0]()
+			move := anim
+			if a.mineSidebar.drag != 0 {
+				move = motionLand
+			}
+			place.shift.Animate(target, move)
+		})
+	}
 	return place.shift
 }
 
@@ -171,6 +200,7 @@ func (a *app) minePlaylistRows(rows ui.Element, lists []netease.Playlist) {
 	order := sideOrderPrint(lists[:shown])
 	for i := range shown {
 		sortable := a.profile != nil && shown-first > 1 && lists[i].SpecialType != 5 && !a.settings.SidebarRecent
+		live := func() float32 { return a.mineDragPart(lists, i, first, shown, step) }
 		if i == from {
 			// Its room, where it lifted off.
 			ui.Box().Key("lifted-room").Style(s.Height(a.side().row))
@@ -184,7 +214,7 @@ func (a *app) minePlaylistRows(rows ui.Element, lists []netease.Playlist) {
 		case d.to <= i && i < from:
 			part = step
 		}
-		a.minePlaylistRow(&lists[i], sortable, float32(i)*step, part, order, false)
+		a.minePlaylistRow(&lists[i], sortable, float32(i)*step, part, order, false, live)
 	}
 	if from >= 0 {
 		// Last, to show over those it passes.
@@ -194,6 +224,77 @@ func (a *app) minePlaylistRows(rows ui.Element, lists []netease.Playlist) {
 		a.minePlaylistFooter(len(lists), expanded)
 	}
 	a.finishMinePlaylistDrag(rows, lists, first, shown)
+	d.tickRows, d.tickLists, d.tickFirst, d.tickShown = rows, lists, first, shown
+}
+
+// mineDragPart is how far row i is moved off its place while playlist
+// d.drag is being dragged: a step toward the room it leaves, or, for
+// the dragged row itself, how far the pointer has it from its place.
+func (a *app) mineDragPart(lists []netease.Playlist, i, first, shown int, step float32) float32 {
+	d := &a.mineSidebar
+	if d.off != nil {
+		_ = d.off.Get()
+	}
+	if d.drag == 0 {
+		return 0
+	}
+	from := slices.IndexFunc(lists[:shown], func(pl netease.Playlist) bool { return pl.ID == d.drag })
+	if from < first {
+		return 0
+	}
+	if i == from {
+		return a.mineDragAt(from, first, shown, step)
+	}
+	to := d.to
+	switch {
+	case from < i && i <= to:
+		return -step
+	case to <= i && i < from:
+		return step
+	}
+	return 0
+}
+
+// dragEdgeScroll keeps the sidebar scrolling while a drag holds
+// against its edge, and notes where the dragged row would go.
+func (a *app) dragEdgeScroll(rows ui.Element, lists []netease.Playlist, first, shown int) {
+	c := ui.Current()
+	d := &a.mineSidebar
+	if d.drag == 0 {
+		return
+	}
+	from := slices.IndexFunc(lists[:shown], func(pl netease.Playlist) bool { return pl.ID == d.drag })
+	if a.profile == nil || from < first || shown-first < 2 {
+		return
+	}
+	sz := c.Size().Get()
+	sideW := a.sideWidth(sz.Width)
+	step := a.side().row + sidePlaylistGap
+	a.mineDragAt(from, first, shown, step)
+	pointer := d.pointer
+	const edge = 32
+	if sz.Height <= 2*edge || pointer.X < 0 || pointer.X >= sideW {
+		return
+	}
+	// Against the list's own edges, not the window's: the list ends
+	// above the window's foot (the player bar's room below it).
+	top, bottom := float32(0), sz.Height
+	if d.navList.Valid() {
+		lb := d.navList.Bounds()
+		top, bottom = lb.Y, lb.Y+lb.H
+	}
+	yScroll := a.navScroll.Y()
+	lo := min(yScroll, max(0, yScroll+top-edge))
+	hi := max(yScroll, min(a.navScroll.MaxY(), yScroll+top+float32(shown)*step-(bottom-top)+edge))
+	switch {
+	case pointer.Y < top+edge:
+		a.navScroll.ScrollTo(0, max(lo, yScroll-min(16, (top+edge-pointer.Y)/2)))
+	case pointer.Y > bottom-edge:
+		a.navScroll.ScrollTo(0, min(hi, yScroll+min(16, (pointer.Y-(bottom-edge))/2)))
+	}
+	if a.navScroll.Y() != yScroll {
+		c.After(16*time.Millisecond, func() { a.redraw() })
+	}
 }
 
 // mineDragAt notes where the playlist dragged, listed at from, would go
@@ -212,12 +313,12 @@ func (a *app) mineDragAt(from, first, shown int, step float32) float32 {
 // minePlaylistRow is a row of the listener's own playlists in the sidebar,
 // laid out at top, moved part off it; lifted, out of the list's flow and
 // in the pointer's hand, on a pane over the rows it passes.
-func (a *app) minePlaylistRow(pl *netease.Playlist, sortable bool, top, part float32, order uint64, lifted bool) {
+func (a *app) minePlaylistRow(pl *netease.Playlist, sortable bool, top, part float32, order uint64, lifted bool, live ...func() float32) {
 	row := ui.Box().Key(pl.ID).Style(s.Height(a.side().row))
 	if lifted {
 		row.Style(s.Position(s.Absolute), s.Left(0), s.Right(0), s.Top(top))
 	}
-	shift := a.sideRowShift(pl.ID, top, part, order, lifted)
+	shift := a.sideRowShift(pl.ID, top, part, order, lifted, live...)
 	place := a.mineSidebar.places[pl.ID]
 	place.lift.Set(b2f(lifted))
 	row.Style(s.Y(func() float32 { return shift.Get() }))
@@ -316,45 +417,84 @@ func (a *app) minePlaylistGrip(pl *netease.Playlist, button ui.Element) {
 		}),
 		s.Hover(s.Opacity(1)), s.GroupHover(s.Opacity(1)),
 	).Label("拖动排序 " + pl.Name)
+	var finishDrag func()
+	// Framework drags the grip: its press state lives in the element,
+	// so the grip must not be made again mid-drag (rows follow the
+	// drag by their live parts instead, see sideRowShift).
 	grip.Draggable(d.off, ui.DraggableOptions{
-		Axis:     s.Vertical,
-		Dragging: d.dragging,
-		OnDragEnd: func(ui.Point) {
-			id := d.drag
-			d.off.Set(ui.Point{})
-			if id == 0 {
-				return
-			}
-			d.drag = 0
-			if place := d.places[id]; place != nil {
-				place.lift.Set(0)
-			}
-			lists := a.orderedMine(a.mine)
-			if d.shown > 0 && d.shown < len(lists) {
-				lists = lists[:d.shown]
-			}
-			i := slices.IndexFunc(lists, func(pl netease.Playlist) bool { return pl.ID == id })
-			if i < 0 {
-				return
-			}
-			step := a.side().row + sidePlaylistGap
-			to := min(max(i+int(math.Round(float64(d.moved/step))), 0), len(lists)-1)
-			if to != i {
-				a.keepMinePlaylistOrder(lists, i, to)
-				a.redraw()
-			}
-			d.moved = 0
-			d.bump()
-		},
+		Axis:      s.Vertical,
+		Dragging:  d.dragging,
+		OnDragEnd: func(ui.Point) { finishDrag() },
 	})
-	// Where the pointer is, for the edge it scrolls at while dragging.
+	finishDrag = func() {
+		id := d.drag
+		d.pressed, d.dragID = false, 0
+		d.dragging.Set(false)
+		d.off.Set(ui.Point{})
+		if id == 0 {
+			return
+		}
+		d.drag = 0
+		if place := d.places[id]; place != nil {
+			place.lift.Set(0)
+		}
+		lists := a.orderedMine(a.mine)
+		if d.shown > 0 && d.shown < len(lists) {
+			lists = lists[:d.shown]
+		}
+		i := slices.IndexFunc(lists, func(pl netease.Playlist) bool { return pl.ID == id })
+		if i < 0 {
+			return
+		}
+		step := a.side().row + sidePlaylistGap
+		first := 0
+		for first < len(lists) && lists[first].SpecialType == 5 {
+			first++
+		}
+		// Where it would go, as the drag's own maths has it (the
+		// list scrolling under the pointer included), not the raw
+		// pointer travel alone.
+		a.mineDragAt(i, first, len(lists), step)
+		to := min(max(d.to, first), len(lists)-1)
+		if to != i {
+			a.keepMinePlaylistOrder(lists, i, to)
+			a.redraw()
+		}
+		d.moved = 0
+		d.bump()
+	}
+	// The press on the grip, kept in the sidebar state: which row is
+	// being dragged (the offset watch takes only its), and where the
+	// pointer is, for the edge it scrolls at while dragging. The
+	// drag itself (offset, release) is the framework's, above.
 	grip.OnPointer(func(ev ui.PointerEvent) {
-		if ev.Kind == ui.PointerPress || ev.Kind == ui.PointerMove {
+		switch ev.Kind {
+		case ui.PointerPress:
+			if ev.Button == 0 {
+				d.pressed, d.dragID = true, pl.ID
+				d.pointer = ev.Window
+				if !d.tickOn {
+					d.tickOn = true
+					a.startDragTick()
+				}
+			}
+		case ui.PointerMove, ui.PointerRelease:
 			d.pointer = ev.Window
 		}
 	})
+	// The first fire is registration's, with the offset as it stands:
+	// acting on it would rebuild the grip, register again, and wake
+	// each other for good.
+	firstOff := true
 	ui.Watch(d.off.Get, func(p ui.Point, _ ui.Point) {
+		if firstOff {
+			firstOff = false
+			return
+		}
 		if p.Y == 0 {
+			return
+		}
+		if d.dragID != pl.ID {
 			return
 		}
 		if d.drag != pl.ID {
@@ -364,7 +504,6 @@ func (a *app) minePlaylistGrip(pl *netease.Playlist, button ui.Element) {
 			}
 		}
 		d.drag, d.moved = pl.ID, p.Y
-		d.bump()
 	})
 	grip.Draw(func(p *ui.Painter, r ui.Rect) {
 		for x := range 2 {
@@ -422,6 +561,21 @@ func (a *app) finishMinePlaylistDrag(rows ui.Element, lists []netease.Playlist, 
 	if a.navScroll.Y() != yScroll {
 		c.After(16*time.Millisecond, func() { a.redraw() })
 	}
+}
+
+// startDragTick ticks while a drag is under way: where it would go
+// and the sidebar's edge scrolling, which no build runs to do (the
+// rows follow the drag by their live parts).
+func (a *app) startDragTick() {
+	d := &a.mineSidebar
+	ui.OnFrame(func(ui.Frame) bool {
+		if !d.pressed && d.drag == 0 {
+			d.tickOn = false
+			return false
+		}
+		a.dragEdgeScroll(d.tickRows, d.tickLists, d.tickFirst, d.tickShown)
+		return true
+	})
 }
 
 func (a *app) keepMinePlaylistOrder(lists []netease.Playlist, from, to int) {
