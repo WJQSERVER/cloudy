@@ -453,15 +453,28 @@ func (a *app) pressedLift(card ui.Element, lift style.Transform) style.Transform
 // it. The panel's padding and gaps go to the body fill fills.
 func (a *app) growInside(panel ui.Element, key string, k float32, open bool, from ui.Rect, fromR, radius, width, height float32, fill func(body ui.Element)) {
 	g := a.growKeep(key)
-	full := panel.LayoutBounds()
-	switch {
-	case full.W > 0 && open:
+	if full := panel.LayoutBounds(); full.W > 0 && open {
 		g.full = full
-	case full.W <= 0 && !open:
-		// Going, built anew where it was (growGhost).
-		full = g.full
 	}
-	growing := a.motion == motionFull && (k < 0.999 || k > 1.001) && from.W > 0 && from.H > 0
+	// The growth is one animated value (growK, made by the caller just
+	// before): the glass's place and size follow it in bindings, as
+	// growPane's do, for a view made once to move. Read once at the
+	// build, k would leave the glass at its first frame for the whole
+	// opening (invisible at k=0) and at its last for the whole closing
+	// (full-sized at k=1, built anew as a ghost).
+	an := g.kAnim
+	kNow := func() float32 {
+		if an != nil {
+			v := an.Get()
+			g.kLast = v
+			return v
+		}
+		return k
+	}
+	kk := kNow()
+	// Going, it grows however far it has got: a ghost is built at its
+	// first frame, still open-sized, and goes from there.
+	growing := a.motion == motionFull && from.W > 0 && from.H > 0 && (!open || kk < 0.999 || kk > 1.001 || an != nil && !an.Settled())
 	// Going, its elements are others than the panel's, which the
 	// framework would take for these moved.
 	part := key
@@ -469,67 +482,68 @@ func (a *app) growInside(panel ui.Element, key string, k float32, open bool, fro
 		part += "-going"
 	}
 	shape := ui.Column().Key(part + "-glass").Style(style.Align(style.Stretch))
-	var dx, dy float32
-	if growing && full.W > 0 {
-		fullH := height
-		if fullH <= 0 {
-			fullH = max(g.h, from.H)
+	fullH := height
+	if fullH <= 0 {
+		fullH = max(g.h, from.H)
+	}
+	// Where the panel is, as laid out: read in the bindings, which the
+	// panel's size reading re-asks as its box arrives. Before it has
+	// one, where it was open (growGhost) stands in.
+	sz := panel.Size()
+	at := func() (dx, dy, w, h float32) {
+		_ = sz.Get()
+		f := panel.LayoutBounds()
+		if f.W > 0 && open {
+			g.full = f
 		}
+		if f.W <= 0 {
+			f = g.full
+		}
+		kv := kNow()
+		t := 1 - kv
+		return (from.X - f.X) * t, (from.Y - f.Y) * t, lerp(from.W, width, kv), lerp(from.H, fullH, kv)
+	}
+	if growing {
 		// The panel keeps its height as the glass grows in it: smaller,
 		// it would fit under what opened it and show there, then go over
 		// it as it grew too tall to.
 		panel.Style(style.Height(fullH))
-		t := 1 - k
-		dx, dy = (from.X-full.X)*t, (from.Y-full.Y)*t
 		// Placed, not moved by a transform: a clip under a transform is
 		// drawn on the CPU, which draws no glass, the pane going white.
-		// TODO(mygo 1.0): .Clip is an attribute now: put s.Overflow(s.Clip) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Top is an attribute now: put s.Top(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Left is an attribute now: put s.Left(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Absolute is an attribute now: put s.Position(s.Absolute) in the element's Style, given a signal or a function of the state
-		shape.Style(style.Position(style.Absolute), style.Left(dx), style.Top(dy), style.Width(lerp(from.W, width, k)), style.Height(lerp(from.H, fullH, k)), style.Overflow(style.Clip))
-		a.paneGrowing(shape, lerp(fromR, radius, clamp01(k)), false, min(width, fullH))
-		if f := smoothstep(0, 0.18, k); f < 1 {
-			// TODO(mygo 1.0): .Opacity is an attribute now: put style.Opacity(…) in the element's Style, given a signal or a function of the state
-			shape.Style(ui.LiveOpacity(f))
-		}
+		shape.Style(style.Position(style.Absolute),
+			style.Left(func() float32 { dx, _, _, _ := at(); return dx }),
+			style.Top(func() float32 { _, dy, _, _ := at(); return dy }),
+			style.Width(func() float32 { _, _, w, _ := at(); return w }),
+			style.Height(func() float32 { _, _, _, h := at(); return h }),
+			style.Overflow(style.Clip))
+		a.paneGrowing(shape, lerp(fromR, radius, clamp01(kk)), false, min(width, fullH))
+		shape.Style(ui.LiveOpacity(func() float32 { return smoothstep(0, 0.18, kNow()) }))
 	} else {
-		// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
 		shape.Style(style.Width(width))
 		if height > 0 {
-			// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
 			shape.Style(style.Height(height))
 		}
 		a.pane(shape, radius, false)
-		if growing || a.motion == motionLite && k < 1 {
-			// No box yet to grow into, or lite: it only fades.
-			// TODO(mygo 1.0): .Opacity is an attribute now: put style.Opacity(…) in the element's Style, given a signal or a function of the state
-			shape.Style(ui.LiveOpacity(clamp01(k) * b2f(full.W > 0 || !growing)))
+		if a.motion == motionLite {
+			// Lite: it only fades. Before its box, nothing shows.
+			shape.Style(ui.LiveOpacity(func() float32 {
+				_ = sz.Get()
+				return clamp01(kNow()) * b2f(panel.LayoutBounds().W > 0 || !open)
+			}))
 		}
 	}
 	shape.Children(func() {
 		body := ui.Column().Key(part + "-body").Style(style.Width(width))
 		if height > 0 {
-			// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
 			body.Style(style.Height(height))
 		}
 		if growing {
-			if full.W > 0 {
-				// TODO(mygo 1.0): .Top is an attribute now: put s.Top(…) in the element's Style, given a signal or a function of the state
-				// TODO(mygo 1.0): .Left is an attribute now: put s.Left(…) in the element's Style, given a signal or a function of the state
-				// TODO(mygo 1.0): .Absolute is an attribute now: put s.Position(s.Absolute) in the element's Style, given a signal or a function of the state
-				body.Style(style.Position(style.Absolute)).Style(style.Left(-dx)).Style(style.Top(-dy))
-			}
-			shown := accountShown(k, open)
-			if shown < 1 {
-				// TODO(mygo 1.0): .Opacity is an attribute now: put style.Opacity(…) in the element's Style, given a signal or a function of the state
-				body.Style(ui.LiveOpacity(shown))
-			}
-			if blur := (1 - shown) * 6; blur > 0.05 {
-				body.Blur(blur)
-			}
+			body.Style(style.Position(style.Absolute),
+				style.Left(func() float32 { dx, _, _, _ := at(); return -dx }),
+				style.Top(func() float32 { _, dy, _, _ := at(); return -dy }))
+			shown := func() float32 { return accountShown(kNow(), open) }
+			body.Style(ui.LiveOpacity(shown))
+			body.Blur(func() float64 { return float64((1 - shown()) * 6) })
 		}
 		fill(body)
 		if b := body.LayoutBounds(); b.H > 0 {

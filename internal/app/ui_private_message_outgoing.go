@@ -74,7 +74,7 @@ func (a *app) privateOutgoingRow(out *privateOutgoing, history *ui.ListElement[p
 	if out.entrance.done {
 		a.privateEntranceStyle(row, a.dm.messagesIn.progress(privateMessageIdentity{local: out.key}, a.motion), 8)
 	} else {
-		a.privateBubbleMotion(row, &out.entrance, history)
+		a.privateBubbleMotion(row, &out.entrance, history, nil)
 	}
 	row.Children(func() {
 		ui.Box().Style(s.Grow(1))

@@ -133,7 +133,8 @@ func TestPrivateStickerPickerClosesWithMotion(t *testing.T) {
 	a.openPrivateMessages(&a.dm.contacts[0].User)
 	a.dm.stickers.groups = []netease.PrivateStickerGroup{{ID: "1", Name: "自定义表情"}}
 	a.dm.stickers.group = "1"
-	a.dm.stickers.emoji.Set(true)
+	e, _, _ := a.dm.stickers.tabs()
+	e.Set(true)
 	tt := ui.NewTester(a.view, 1180, 780)
 	privateShowContents(tt)
 	tt.Advance(time.Second)

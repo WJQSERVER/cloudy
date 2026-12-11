@@ -370,6 +370,13 @@ func (a *app) privateChatContent(chat *privateChat) {
 		})
 		list.Key(fmt.Sprintf("dm-history-%d", chat.user.UserID))
 		list.Label("私信消息列表")
+		// The panel is made again as its data changes, this list with it:
+		// where it shows is kept in the chat's scroll state, as the track
+		// list's is, rather than lost to the top on every arrival.
+		if chat.historyScroll == nil {
+			chat.historyScroll = ui.NewScrollState()
+		}
+		list.TrackScroll(chat.historyScroll)
 		list.Style(s.Grow(1), s.MinHeight(0), s.Gap(12), s.Padding(4, 0))
 		// The chat keeps the list shown, which the rest of it scrolls and reads.
 		// It is a value of ListElement, sharing the element and its state.
@@ -400,7 +407,7 @@ func (a *app) privateChatContent(chat *privateChat) {
 		if a.motion == motionFull {
 			chat.history.FollowAnimation(privateHistoryFollow)
 		}
-		if a.dm.messagesIn.pending && (len(chat.messages) > 0 || len(chat.outgoing) > 0) {
+		if a.dm.messagesIn.pending {
 			// Measure the tail without flashing the previous viewport; the
 			// rows paint as the entrance begins.
 			shown := a.historyShownSignal()

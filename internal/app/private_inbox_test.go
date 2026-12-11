@@ -827,7 +827,10 @@ func TestPrivateOutgoingFirstVisible(t *testing.T) {
 		out := chat.activeOutgoing
 		tt.Frame()
 		tt.Advance(40 * time.Millisecond)
-		if out.entrance.at.Before(time.Now().Add(-80*time.Millisecond)) || out.entrance.done || !tt.FrameRequested() {
+		// The Tester's clock is its own (from unix 1e6): the entrance
+		// starting at first paint shows as a set, unfinished at, with
+		// frames still asked for, not as one measured against the wall.
+		if out.entrance.at.IsZero() || out.entrance.done || !tt.FrameRequested() {
 			t.Fatal("delayed first paint consumed the local entrance")
 		}
 		tt.Advance(privateBubbleDuration)

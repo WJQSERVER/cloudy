@@ -220,10 +220,7 @@ func (a *app) privateEntranceStyle(e ui.Element, shown, rise float32) {
 func (a *app) privateMessageMotion(e ui.Element, chat *privateChat, msg netease.PrivateMessage) {
 	key := privateMessageID(msg)
 	if in := chat.arriving[key]; in != nil {
-		a.privateBubbleMotion(e, in, &chat.history)
-		if in.done {
-			delete(chat.arriving, key)
-		}
+		a.privateBubbleMotion(e, in, &chat.history, func() { delete(chat.arriving, key) })
 		return
 	}
 	a.privateEntranceStyle(e, a.dm.messagesIn.progress(key, a.motion), 8)
