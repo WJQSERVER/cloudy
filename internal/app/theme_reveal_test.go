@@ -15,8 +15,12 @@ import (
 func TestThemeRevealGrowsFromTheControl(t *testing.T) {
 	a := newTestApp()
 	a.settings = defaultSettings()
-	tt := ui.NewTester(a.view, 1100, 760)
-	tt.SetDark(true)
+	// The Tester paints no window material: with glass on, the panes
+	// are see-through white in its image whatever the theme. Opaque
+	// panes carry the luma this checks.
+	a.settings.SidebarGlass, a.settings.MainGlass = false, false
+	a.settings.LiquidGlass, a.settings.GlassPanels = false, false
+	tt := ui.NewTesterWith(a.view, 1100, 760, ui.TesterOptions{Dark: true})
 	tt.Frame()
 	luma := func(x, y int) float64 {
 		img := tt.Image()
@@ -27,7 +31,16 @@ func TestThemeRevealGrowsFromTheControl(t *testing.T) {
 	near, far := [2]int{60, 600}, [2]int{1060, 120}
 	darkNear, darkFar := luma(near[0], near[1]), luma(far[0], far[1])
 
-	r := &themeReveal{a: a, origin: ui.Point{X: 40, Y: 640}, dark: true, apply: func() { tt.SetDark(false) }}
+	// The view sets its own theme (for the accent), after which the
+	// Tester's SetDark no longer follows system: apply as the app's
+	// own apply does, by setting the window's theme light.
+	r := &themeReveal{a: a, origin: ui.Point{X: 40, Y: 640}, dark: true, apply: func() {
+		if a.mainC != nil {
+			t := *a.mainC.Theme()
+			t.Dark = false
+			a.mainC.SetTheme(&t)
+		}
+	}}
 	a.reveal = r
 	a.revealMoved()
 	tt.Frame() // keeps the window as it was

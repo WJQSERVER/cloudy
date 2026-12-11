@@ -23,9 +23,14 @@ func (a *app) view() {
 	if a.calmAnim == nil {
 		a.calmAnim = ui.NewAnimated(0, ui.Animation{Duration: time.Second})
 	}
-	// Now Playing opening or closing changes the whole window: made again
-	// as it does.
-	ui.DynamicOn(a.nowPlaying.Get, func(bool) { a.viewNow() })
+	// Now Playing opening or closing, and the theme turning light or
+	// dark, change the whole window: made again as they do (the palette
+	// is read into a.pal as the window is made, so a theme that only
+	// repainted bindings would leave it in the old theme's colors).
+	type viewKey struct{ np, dark bool }
+	ui.DynamicOn(func() viewKey {
+		return viewKey{a.nowPlaying.Get(), ui.Current().Theme().Dark}
+	}, func(viewKey) { a.viewNow() })
 }
 
 // viewNow makes the window, as Now Playing is now.
@@ -107,6 +112,10 @@ func (a *app) viewNow() {
 	// land long after this build, on frames it does not rerun for.
 	ui.Effect(func() {
 		_ = a.revealRevSig().Get()
+		// The reveal starts when the theme actually changes, which
+		// lands in the post after this arming: follow the theme so
+		// that change reruns this check.
+		_ = ui.Current().Theme()
 		a.revealFrame()
 	})
 

@@ -5,7 +5,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/shader"
 )
@@ -70,6 +69,7 @@ func (a *app) revealFrame() {
 	switch {
 	case r.done:
 		a.reveal, r.old = nil, nil
+		c.Root().Effect(nil)
 		return
 	case !r.applied.IsZero() && r.start.IsZero():
 		if c.Theme().Dark != r.dark {
@@ -78,6 +78,7 @@ func (a *app) revealFrame() {
 			// The theme stayed as it was, though the source said otherwise:
 			// nothing to reveal.
 			a.reveal, r.old = nil, nil
+			c.Root().Effect(nil)
 			return
 		}
 	}
@@ -104,16 +105,24 @@ func (r *themeReveal) PaintEffect(p *ui.Painter, box ui.Rect, content *ui.Bitmap
 			r.apply()
 			// The theme changes as its source is set: one that stayed as it
 			// was (深色 and 跟随系统 on a dark desktop) reveals nothing, and
-			// the window as it was must not hold the window still.
-			if mygo.Theme.IsDark() == r.dark && r.a.reveal == r {
+			// the window as it was must not hold the window still. Read
+			// off the window's own context: the module theme's getter
+			// round-trips to the main loop, which a posted frame is on.
+			if r.a.mainC != nil && r.a.mainC.Theme().Dark == r.dark && r.a.reveal == r {
 				r.a.reveal, r.old = nil, nil
+				r.a.mainC.Root().Effect(nil)
 			}
 		})
 		return
 	case r.start.IsZero():
-		// Waiting for the theme to change: as it was.
-		p.ImageRegion(r.old.Bitmap(), ui.Rect{}, at, ui.ImageOptions{})
-		return
+		// Waiting for the theme to change: as it was. The paint
+		// itself sees the change when it lands (the post that ran
+		// apply), so the round starts on this frame.
+		if p.Theme().Dark == r.dark {
+			p.ImageRegion(r.old.Bitmap(), ui.Rect{}, at, ui.ImageOptions{})
+			return
+		}
+		r.start = now
 	}
 	span := revealGrow
 	if r.lite {
@@ -124,7 +133,16 @@ func (r *themeReveal) PaintEffect(p *ui.Painter, box ui.Rect, content *ui.Bitmap
 		p.ImageRegion(content, ui.Rect{}, at, ui.ImageOptions{})
 		if !r.done {
 			r.done = true
-			r.a.post(func() {})
+			// Clear from the post: nothing reruns revealFrame
+			// once the round is covered.
+			r.a.post(func() {
+				if r.a.reveal == r {
+					r.a.reveal, r.old = nil, nil
+					if r.a.mainC != nil {
+						r.a.mainC.Root().Effect(nil)
+					}
+				}
+			})
 		}
 		return
 	}
