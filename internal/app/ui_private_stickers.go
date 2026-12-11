@@ -20,6 +20,7 @@ const (
 // its own tabs.
 type pickerKey struct {
 	open, emoji, small, classic bool
+	rev                         int
 }
 
 // tabs are the picker's three own tabs, made as first asked for.
@@ -54,7 +55,18 @@ type privateStickerPicker struct {
 	scroll                      *ui.ScrollState
 	emoji, smallEmoji, classic  *ui.Signal[bool] // the tab shown, made as first asked for
 	emojiCaret                  *int
+	rev                         *ui.Signal[int] // counts the picker's data changes, which its grid follows
 }
+
+// revSig is the picker's revision, made as first asked for.
+func (p *privateStickerPicker) revSig() *ui.Signal[int] {
+	if p.rev == nil {
+		p.rev = ui.NewSignal(0)
+	}
+	return p.rev
+}
+
+func (p *privateStickerPicker) bump() { p.revSig().Set(p.revSig().Get() + 1) }
 
 // scrollState is where the picker's grid is scrolled, made the first time
 // it is needed.
@@ -114,7 +126,7 @@ func (a *app) privateStickerButton(chat *privateChat, ink paneInk) {
 	// Made again as it opens, and as its tabs change.
 	ui.DynamicOn(func() pickerKey {
 		e, sm, cl := p.tabs()
-		return pickerKey{open.Get(), e.Get(), sm.Get(), cl.Get()}
+		return pickerKey{open.Get(), e.Get(), sm.Get(), cl.Get(), p.revSig().Get()}
 	}, func(pk pickerKey) {
 		open := pk.open
 		const key = "dm-sticker-picker"
@@ -173,8 +185,16 @@ func (a *app) privateStickerButton(chat *privateChat, ink paneInk) {
 								a.loadPrivateStickerPage()
 							}
 						})
-						if at := p.scrollState(); live && at.Y() > 0 && at.MaxY()-at.Y() <= 20 {
-							a.loadPrivateStickerPage()
+						if live {
+							// Near the end, ask for the next page: the
+							// scroll's place is followed, as a frame
+							// build would have read it before.
+							ui.Effect(func() {
+								at := p.scrollState()
+								if at.Y() > 0 && at.MaxY()-at.Y() <= 20 {
+									a.loadPrivateStickerPage()
+								}
+							})
 						}
 					case len(p.page.Items) == 0:
 						// TODO(mygo 1.0): .TextColor(ink.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
@@ -428,6 +448,7 @@ func (a *app) privateStickerImage(sticker netease.PrivateSticker, size float32, 
 }
 
 func (a *app) privateStickerImageNow(sticker netease.PrivateSticker, size float32, animate bool, art *artwork, bmp *ui.Bitmap) {
+	println("DEBUGIMG2 animate=", animate, "bmpNil=", bmp == nil)
 	label := "表情"
 	if sticker.Name != "" {
 		label += "：" + sticker.Name
@@ -447,9 +468,10 @@ func (a *app) privateStickerImageNow(sticker netease.PrivateSticker, size float3
 		return
 	}
 	box.Style(s.Radius(8))
-	// What comes in fades from nothing, as the artwork lands.
+	// What comes in fades from nothing, as the artwork lands: once
+	// per sticker, not at every rebuild that shows it again.
 	fade := func(el ui.Element) ui.Element {
-		if a.motion == motionOff {
+		if a.motionLevel() == motionOff || !a.artFadeFirst(sticker.URL, bmp) {
 			return el
 		}
 		return el.Style(s.Enter(s.Opacity(0)), ui.Animate(&ui.Transition{Opacity: true, Animation: artFade}))

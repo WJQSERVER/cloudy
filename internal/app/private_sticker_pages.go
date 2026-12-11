@@ -10,6 +10,10 @@ type privateStickerPageRequest struct {
 	pending bool
 	failed  bool
 	pages   int
+	// applied remembers the cursors already applied, so a second
+	// delivery of one (a reply racing a direct one, arriving out
+	// of order) is not counted again.
+	applied map[string]bool
 }
 
 func (p *privateStickerPicker) afterClose() privateStickerPicker {
@@ -38,6 +42,7 @@ func (a *app) loadPrivateStickerGroups() {
 		return
 	}
 	p.groupsLoading, p.groupsErr = true, ""
+	p.bump()
 	account, epoch, ctx, client := a.accountGen, d.epoch, d.ctx, d.client
 	go func() {
 		groups, err := client.StickerGroups(ctx)
@@ -51,6 +56,7 @@ func (a *app) privateStickerGroupsAnswered(account, epoch int, groups []netease.
 	}
 	p := &a.dm.stickers
 	p.groupsLoading = false
+	defer p.bump()
 	if err != nil {
 		p.groupsErr = err.Error()
 		return
@@ -71,6 +77,7 @@ func (a *app) privateStickerGroupsAnswered(account, epoch int, groups []netease.
 
 func (a *app) preloadNextPrivateStickerPage() {
 	p := &a.dm.stickers
+	println("DEBUGPRE preload loaded=", p.groupsLoaded, "group=", p.group, "warm=", p.stickerWarmGroup(), "reqs=", len(p.pageRequests))
 	if !p.groupsLoaded {
 		return
 	}
@@ -130,6 +137,7 @@ func (a *app) selectPrivateStickerGroup(id string) {
 	p.group, p.err = id, ""
 	p.scrollState().ScrollTo(0, 0)
 	p.loading = p.pageRequests[id].pending
+	defer p.bump()
 	if page, ok := p.pages[id]; ok {
 		p.page, p.pageGroup = page, id
 		a.preloadNextPrivateStickerPage()
@@ -165,6 +173,7 @@ func (a *app) requestPrivateStickerPage(group, cursor string) {
 	p.pageRequests[group] = request
 	if p.group == group {
 		p.loading, p.err = true, ""
+		p.bump()
 	}
 	account, epoch, ctx, client := a.accountGen, d.epoch, d.ctx, d.client
 	go func() {
@@ -179,7 +188,16 @@ func (a *app) privateStickerPageAnswered(account, epoch int, group, cursor strin
 	}
 	p := &a.dm.stickers
 	request := p.pageRequests[group]
+	if err == nil && request.applied[cursor] {
+		return
+	}
 	request.pending, request.failed = false, err != nil
+	if err == nil {
+		if request.applied == nil {
+			request.applied = map[string]bool{}
+		}
+		request.applied[cursor] = true
+	}
 	if err == nil {
 		request.pages++
 		warm := 0
@@ -197,6 +215,7 @@ func (a *app) privateStickerPageAnswered(account, epoch int, group, cursor strin
 		p.cachePage(group, page)
 	}
 	p.pageRequests[group] = request
+	defer p.bump()
 	defer a.preloadNextPrivateStickerPage()
 	if p.group != group {
 		return

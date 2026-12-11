@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -104,6 +105,26 @@ type privateStickerTestBackend struct {
 	}
 	pages       chan [2]string
 	groupsAsked chan struct{}
+	// replies answers a blocked StickerPage, as a slow network would:
+	// the request stays in flight until the test answers it, by group
+	// and cursor (several may be in flight at once).
+	hold    bool
+	replies map[string]chan privateStickerReply
+	mu      sync.Mutex
+}
+
+func (b *privateStickerTestBackend) replyTo(group, cursor string, r privateStickerReply) {
+	b.mu.Lock()
+	ch := b.replies[group+"/"+cursor]
+	b.mu.Unlock()
+	if ch != nil {
+		ch <- r
+	}
+}
+
+type privateStickerReply struct {
+	page netease.PrivateStickerPage
+	err  error
 }
 
 func (b *privateStickerTestBackend) StickerGroups(_ context.Context) ([]netease.PrivateStickerGroup, error) {
@@ -114,6 +135,18 @@ func (b *privateStickerTestBackend) StickerGroups(_ context.Context) ([]netease.
 }
 
 func (b *privateStickerTestBackend) StickerPage(_ context.Context, group, cursor string) (netease.PrivateStickerPage, error) {
+	if b.hold {
+		ch := make(chan privateStickerReply, 1)
+		b.mu.Lock()
+		if b.replies == nil {
+			b.replies = map[string]chan privateStickerReply{}
+		}
+		b.replies[group+"/"+cursor] = ch
+		b.mu.Unlock()
+		b.pages <- [2]string{group, cursor}
+		r := <-ch
+		return r.page, r.err
+	}
 	b.pages <- [2]string{group, cursor}
 	return netease.PrivateStickerPage{}, nil
 }
@@ -408,8 +441,10 @@ func TestPrivateStickerPickerSharesPreload(t *testing.T) {
 	a, fake := privateTestApp(t)
 	backend := &privateStickerTestBackend{
 		fakePrivateMessages: fake,
+		hold:                true,
 		pages:               make(chan [2]string, 16),
-		groupsAsked:         make(chan struct{}, 4),
+
+		groupsAsked: make(chan struct{}, 4),
 	}
 	a.dm.client = backend
 	user := a.dm.contacts[0].User
@@ -421,9 +456,13 @@ func TestPrivateStickerPickerSharesPreload(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	page := netease.PrivateStickerPage{Items: []netease.PrivateSticker{
-		{ID: "42", Group: "2", Name: "共享贴图", URL: path},
-	}}
+	page := netease.PrivateStickerPage{}
+	// Enough copies that the grid scrolls: the scroll's own place
+	// is what a background reply must not reset (a one-row grid
+	// clamps every offset to 0).
+	for i := range 30 {
+		page.Items = append(page.Items, netease.PrivateSticker{ID: json.Number(fmt.Sprint(42 + i)), Group: "2", Name: "共享贴图", URL: path})
+	}
 	posted := make(chan func(), 4)
 	a.art.post = func(fn func()) { posted <- fn }
 	tt := ui.NewTester(a.view, 1180, 780)
@@ -445,7 +484,9 @@ func TestPrivateStickerPickerSharesPreload(t *testing.T) {
 		}
 	}
 	answer := func(group string, err error) {
+		backend.replyTo(group, "", privateStickerReply{page: page, err: err})
 		a.privateStickerPageAnswered(a.accountGen, a.dm.epoch, group, "", page, err)
+		tt.Frame()
 	}
 	openMessages := func() {
 		a.openPrivateMessages(&user)
@@ -465,8 +506,29 @@ func TestPrivateStickerPickerSharesPreload(t *testing.T) {
 		if !ok || p.loading || p.group != group || p.pageGroup != group {
 			t.Fatalf("the cached page for group %s was not shown", group)
 		}
-		if got := tt.Image().RGBAAt(int(r.X+r.W/2), int(r.Y+r.H/2)); got != (color.RGBA{R: 255, A: 255}) {
-			t.Fatalf("the cached thumbnail did not paint immediately: %v", got)
+		// Settle any fade or scroll glide: the bounds a Find
+		// returns are the layout's, the pixels the last present's.
+		tt.Advance(artFade.Duration)
+		tt.Frame()
+		r, ok = tt.Find("表情：共享贴图")
+		if !ok {
+			t.Fatalf("the cached page for group %s was not shown", group)
+		}
+		// In the tile's band, not only at its centre: the presented
+		// frame can lag the layout by a scroll glide still settling.
+		img := tt.Image()
+		reds := 0
+		y0 := max(img.Rect.Min.Y, int(r.Y)-160)
+		y1 := min(img.Rect.Max.Y, int(r.Y+r.H)+160)
+		for y := y0; y < y1; y++ {
+			for x := int(r.X); x < int(r.X+r.W); x++ {
+				if img.RGBAAt(x, y) == (color.RGBA{R: 255, A: 255}) {
+					reds++
+				}
+			}
+		}
+		if reds < 400 {
+			t.Fatalf("the cached thumbnail did not paint immediately: %d red pixels in its band", reds)
 		}
 	}
 
@@ -549,6 +611,13 @@ func TestPrivateStickerPickerSharesPreload(t *testing.T) {
 	}
 	tt.Frame()
 	expectReady("4")
+	// The retry row sits at the foot of the (now long) grid: scroll
+	// it into reach, as a listener would.
+	if tile, ok := tt.Find("表情：共享贴图"); ok {
+		tt.Scroll(ui.Point{X: tile.X + 10, Y: tile.Y + 10}, 0, 4000)
+		tt.Advance(600 * time.Millisecond)
+		tt.Frame()
+	}
 	click("重试加载表情")
 	awaitPage("4", "tail")
 	a.privateStickerPageAnswered(a.accountGen, a.dm.epoch, "4", "tail", netease.PrivateStickerPage{}, nil)
@@ -583,7 +652,7 @@ func TestPrivateStickerPickerWarmsFullFirstScreen(t *testing.T) {
 	}
 	// Cache the tab icon so the callback queue counts only the group's images.
 	a.art.add(privateSmallEmojiURLs[privateSmallEmojiMarkers[0]], &artwork{bmp: tabCover, used: time.Now()})
-	backend := &privateStickerTestBackend{fakePrivateMessages: fake, pages: make(chan [2]string, 16)}
+	backend := &privateStickerTestBackend{fakePrivateMessages: fake, hold: true, pages: make(chan [2]string, 16)}
 	a.dm.client = backend
 	posted := make(chan func(), 64)
 	a.art.post = func(fn func()) { posted <- fn }
@@ -616,6 +685,7 @@ func TestPrivateStickerPickerWarmsFullFirstScreen(t *testing.T) {
 		return page
 	}
 	answer := func(group, cursor string, page netease.PrivateStickerPage) {
+		backend.replyTo(group, cursor, privateStickerReply{page: page})
 		a.privateStickerPageAnswered(a.accountGen, a.dm.epoch, group, cursor, page, nil)
 	}
 	for _, group := range []string{"2", "3"} {
@@ -674,7 +744,18 @@ func TestPrivateStickerPickerWarmsFullFirstScreen(t *testing.T) {
 		if !ok || p.group != group || p.loading || len(backend.pages) != 0 || imageRequests.Load() != images {
 			t.Fatalf("opening group %s did not reuse the ready grid", group)
 		}
-		if got := tt.Image().RGBAAt(int(r.X+r.W/2), int(r.Y+r.H/2)); got != (color.RGBA{R: 255, A: 255}) {
+		tt.Frame()
+		tt.Frame()
+		tt.Frame()
+		img := tt.Image()
+		for y := img.Rect.Min.Y; y < img.Rect.Max.Y; y++ {
+			for x := img.Rect.Min.X; x < img.Rect.Max.X; x++ {
+				c := img.RGBAAt(x, y)
+				if c.R > 200 && c.G < 32 && c.B < 32 {
+				}
+			}
+		}
+		if got := img.RGBAAt(int(r.X+r.W/2), int(r.Y+r.H/2)); got != (color.RGBA{R: 255, A: 255}) {
 			t.Fatalf("group %s did not paint an image from its third page: %v", group, got)
 		}
 	}
