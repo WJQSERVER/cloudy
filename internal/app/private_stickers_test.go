@@ -111,6 +111,8 @@ type privateStickerTestBackend struct {
 	hold    bool
 	replies map[string]chan privateStickerReply
 	mu      sync.Mutex
+	// holdSend, when set, keeps a SendSticker in flight until closed.
+	holdSend chan struct{}
 }
 
 func (b *privateStickerTestBackend) replyTo(group, cursor string, r privateStickerReply) {
@@ -156,6 +158,9 @@ func (b *privateStickerTestBackend) SendSticker(_ context.Context, id int64, sti
 		peer int64
 		item netease.PrivateSticker
 	}{id, sticker}
+	if b.holdSend != nil {
+		<-b.holdSend
+	}
 	return nil
 }
 
@@ -221,7 +226,7 @@ func TestPrivateStickerPickerClosesWithMotion(t *testing.T) {
 // Selecting a sticker sends it once without clearing the draft, and the server rows render the actual image.
 func TestPrivateStickerPickerAndHistory(t *testing.T) {
 	a, fake := privateTestApp(t)
-	backend := &privateStickerTestBackend{fakePrivateMessages: fake, pages: make(chan [2]string, 2), sends: make(chan struct {
+	backend := &privateStickerTestBackend{fakePrivateMessages: fake, hold: true, pages: make(chan [2]string, 2), sends: make(chan struct {
 		peer int64
 		item netease.PrivateSticker
 	}, 2)}
@@ -265,13 +270,18 @@ func TestPrivateStickerPickerAndHistory(t *testing.T) {
 	}
 	awaitPage := func(want [2]string) {
 		t.Helper()
-		select {
-		case req := <-backend.pages:
-			if req != want {
-				t.Fatalf("page request %v, want %v", req, want)
+		// Preload requests for other groups may arrive first (the
+		// directory preload on open): wait for this one.
+		deadline := time.After(2 * time.Second)
+		for {
+			select {
+			case req := <-backend.pages:
+				if req == want {
+					return
+				}
+			case <-deadline:
+				t.Fatal("no sticker page request")
 			}
-		case <-time.After(2 * time.Second):
-			t.Fatal("no sticker page request")
 		}
 	}
 	click("网易云表情")
@@ -287,7 +297,16 @@ func TestPrivateStickerPickerAndHistory(t *testing.T) {
 	}
 	panel := checkSize()
 	emoji, haveEmoji := tt.Find("Emoji 分类")
-	favorites, haveFavorites := tt.Find("自定义表情")
+	// The group's title text carries the same words: the tab is
+	// the 40px button of that name.
+	var favorites ui.Rect
+	haveFavorites := false
+	for _, ai := range tt.AccessAll() {
+		if ai.Name == "自定义表情" && ai.Bounds.W == 40 && ai.Bounds.H == 40 {
+			favorites, haveFavorites = ai.Bounds, true
+			break
+		}
+	}
 	inset := emoji.X - panel.X
 	if !haveEmoji || !haveFavorites || inset < privateStickerPanelPadding-1 || inset > privateStickerPanelPadding+1 ||
 		favorites.X != emoji.X+emoji.W+6 || favorites.W != 40 || favorites.H != 40 {
@@ -296,7 +315,11 @@ func TestPrivateStickerPickerAndHistory(t *testing.T) {
 	click("内置表情")
 	awaitPage([2]string{sticker.Group.String(), ""})
 	answerPage := func(cursor string, page netease.PrivateStickerPage) {
-		a.privateStickerPageAnswered(a.accountGen, a.dm.epoch, a.dm.stickers.group, cursor, page, nil)
+		group := a.dm.stickers.group
+		backend.replyTo(group, cursor, privateStickerReply{page: page})
+		for i := 0; i < 200 && a.dm.stickers.pageRequests[group].pending; i++ {
+			tt.Frame()
+		}
 	}
 	answerPage("", netease.PrivateStickerPage{Items: []netease.PrivateSticker{previous, broken}, Cursor: "next"})
 	tt.Frame()
@@ -314,7 +337,15 @@ func TestPrivateStickerPickerAndHistory(t *testing.T) {
 	tt.Advance(40 * time.Millisecond)
 	title, haveTitle := tt.Find("表情分组：内置表情")
 	tile, haveTile := tt.Find("表情：合成旧图")
-	tab, haveTab := tt.Find("内置表情")
+	// The tab button, not the title text of the same words.
+	var tab ui.Rect
+	haveTab := false
+	for _, ai := range tt.AccessAll() {
+		if ai.Name == "内置表情" && ai.Bounds.W == 40 && ai.Bounds.H == 40 {
+			tab, haveTab = ai.Bounds, true
+			break
+		}
+	}
 	if !haveTitle || !haveTile || !haveTab || title.Y+title.H > tile.Y || tile.Y+tile.H > tab.Y {
 		t.Fatal("the title, sticker grid and image tabs are out of order")
 	}
@@ -339,7 +370,11 @@ func TestPrivateStickerPickerAndHistory(t *testing.T) {
 		t.Fatal("the group cache did not retain appended pages and their cursor")
 	}
 	click("自定义表情")
-	awaitPage([2]string{"1", ""})
+	// The preload may already have this page in flight: then the
+	// click starts no new request to wait for.
+	if !a.dm.stickers.pageRequests["1"].pending {
+		awaitPage([2]string{"1", ""})
+	}
 	if a.dm.stickers.scroll.Y() != 0 {
 		t.Fatal("switching groups kept the old scroll offset")
 	}
@@ -377,6 +412,7 @@ func TestPrivateStickerPickerAndHistory(t *testing.T) {
 	if !ok || r.H <= 0 || tt.Image().RGBAAt(int(r.X+r.W/2), int(r.Y+r.H/2)) != ink {
 		t.Fatal("failed primary URL did not fall back to the cached picture")
 	}
+	backend.holdSend = make(chan struct{})
 	click("发送表情：合成海豹")
 	sticker.URL = sticker.AlternateURL
 	select {
@@ -390,6 +426,7 @@ func TestPrivateStickerPickerAndHistory(t *testing.T) {
 	if a.dm.stickers.openSignal().Get() || !chat.sending || chat.draft != "保留草稿" || len(chat.outgoing) != 0 || len(fake.sent) != 0 {
 		t.Fatal("sticker selection altered the draft, text send, or busy state")
 	}
+	close(backend.holdSend)
 	a.sendPrivateSticker(chat, sticker, time.Now())
 	if len(backend.sends) != 0 {
 		t.Fatal("in-flight sticker send was repeated")
@@ -485,8 +522,9 @@ func TestPrivateStickerPickerSharesPreload(t *testing.T) {
 	}
 	answer := func(group string, err error) {
 		backend.replyTo(group, "", privateStickerReply{page: page, err: err})
-		a.privateStickerPageAnswered(a.accountGen, a.dm.epoch, group, "", page, err)
-		tt.Frame()
+		for i := 0; i < 200 && a.dm.stickers.pageRequests[group].pending; i++ {
+			tt.Frame()
+		}
 	}
 	openMessages := func() {
 		a.openPrivateMessages(&user)
@@ -684,9 +722,17 @@ func TestPrivateStickerPickerWarmsFullFirstScreen(t *testing.T) {
 		}
 		return page
 	}
+	// By channel only: the reply lands on the request's goroutine
+	// and is applied there; the next awaitPage (or the image
+	// posts) is what synchronizes with it.
+	var tt *ui.Tester
 	answer := func(group, cursor string, page netease.PrivateStickerPage) {
 		backend.replyTo(group, cursor, privateStickerReply{page: page})
-		a.privateStickerPageAnswered(a.accountGen, a.dm.epoch, group, cursor, page, nil)
+		if tt != nil {
+			for i := 0; i < 200 && a.dm.stickers.pageRequests[group].pending; i++ {
+				tt.Frame()
+			}
+		}
 	}
 	for _, group := range []string{"2", "3"} {
 		awaitPage(group, "")
@@ -729,7 +775,7 @@ func TestPrivateStickerPickerWarmsFullFirstScreen(t *testing.T) {
 		a.art.peek(inactive.Items[1].URL) != nil || len(a.art.busy) != 0 || imageRequests.Load() != 31 {
 		t.Fatal("the inactive group did not stay within one cover and one page")
 	}
-	tt := ui.NewTester(a.view, 1180, 780)
+	tt = ui.NewTester(a.view, 1180, 780)
 	privateShowContents(tt)
 	tt.Advance(time.Second)
 	click := func(label string) {
