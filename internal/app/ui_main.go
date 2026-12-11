@@ -27,9 +27,12 @@ func (a *app) view() {
 	// dark, change the whole window: made again as they do (the palette
 	// is read into a.pal as the window is made, so a theme that only
 	// repainted bindings would leave it in the old theme's colors).
+	// Kept for the key below: a key recomputes on the signal's own
+	// flush, which may run with no window context current.
+	a.mainC = ui.Current()
 	type viewKey struct{ np, dark bool }
 	ui.DynamicOn(func() viewKey {
-		return viewKey{a.nowPlaying.Get(), ui.Current().Theme().Dark}
+		return viewKey{a.nowPlaying.Get(), a.mainC != nil && a.mainC.Theme().Dark}
 	}, func(viewKey) { a.viewNow() })
 }
 

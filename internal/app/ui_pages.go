@@ -801,10 +801,20 @@ func (a *app) trackRowsGrouped(tracks []netease.Track, groups []albumGroup, cove
 	a.trackList.TrackScroll(a.listScroll)
 	// Come back to, the list shows where it was left, once its rows are
 	// there again (nav_keep.go), after the state it tracks is bound, which
-	// starts at the top.
+	// starts at the top. Applied on frames, not only here: this page is
+	// made again as its load answers, and a list made again before the
+	// first layouts would take the restore with it.
 	if r := a.keepRow; r > 0 && r < rows {
 		a.trackList.ScrollTo(r, style.Start)
-		a.keepRow = 0
+		list := a.trackList
+		ui.OnFrame(func(ui.Frame) bool {
+			if !list.Valid() {
+				return true
+			}
+			list.ScrollTo(r, style.Start)
+			a.keepRow = 0
+			return false
+		})
 	}
 	size := a.trackList.Size()
 	ui.Effect(func() {

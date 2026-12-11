@@ -29,6 +29,11 @@ func TestCoveredPageKeepsItsPlace(t *testing.T) {
 	for _, r := range []route{{page: pagePlaylist, id: 42}, {page: pageCharts}} {
 		a.open(r)
 		tt.Frame()
+		// Let the load answer land first: in a Tester the wheel's
+		// frame also flushes that post, and a list made again in it
+		// starts where the state was last presented (the top), as a
+		// real window's presented frame, between the two, keeps it.
+		tt.Advance(300 * time.Millisecond)
 		tt.Wheel(ui.Point{X: 700, Y: 400}, 0, 2400, false, 0)
 		tt.Advance(time.Second)
 		tt.Frame()

@@ -784,6 +784,14 @@ var rowsClock = ui.NewSignal(0)
 // list to lay them out, then lets rowIn move them in, and stops as they
 // have all come.
 func (a *app) rowsEntrance(items []int) {
+	// One loop at a time: a page made again disposes the last one's
+	// owner (and loop), so re-registering as it is made is what keeps
+	// the lock from being stranded pending.
+	if a.rowsLoop {
+		return
+	}
+	a.rowsLoop = true
+	ui.OnCleanup(func() { a.rowsLoop = false })
 	ui.OnFrame(func(f ui.Frame) bool {
 		if a.rowsPending && a.trackList != nil {
 			if first, last := a.trackList.Visible(); last >= first {
@@ -809,7 +817,11 @@ func (a *app) rowsEntrance(items []int) {
 			}
 		}
 		rowsClock.Set(rowsClock.Peek() + 1)
-		return a.rowsPending || a.rowsCount > 0
+		keep := a.rowsPending || a.rowsCount > 0
+		if !keep {
+			a.rowsLoop = false
+		}
+		return keep
 	})
 }
 
@@ -861,6 +873,9 @@ func (a *app) listOpened(items []int, grid bool) {
 		a.rowsPending, a.rowsStart, a.rowsCount = false, 0, 0
 		return
 	}
+	// The loop that releases this lock may have gone with the page
+	// made again: register it anew (a live one is kept).
+	a.rowsEntrance(items)
 	first, last := 0, -1
 	if a.trackList != nil {
 		first, last = a.trackList.Visible()
@@ -912,7 +927,13 @@ func (a *app) rowIn(i int) float32 {
 		return 1
 	}
 	if a.rowsPending {
-		return 0
+		// The lock loop may have gone with a page made again:
+		// the wait is still bounded here, as rowsWaitedOut bounds it.
+		if c.Now().Sub(a.rowsWaited) > rowsWaitMost {
+			a.rowsPending, a.rowsStart, a.rowsCount = false, 0, 0
+		} else {
+			return 0
+		}
 	}
 	if a.rowsCount <= 0 || i < a.rowsStart || i >= a.rowsStart+a.rowsCount {
 		return 1
