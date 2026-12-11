@@ -9,15 +9,21 @@ import (
 type privateAvatarKey struct {
 	account int
 	userID  int64
+	size    float32
 }
 
 func (a *app) privateAvatar(user netease.MessageUser, size float32, empty s.Color, visible func() bool) {
-	key := privateAvatarKey{account: a.accountGen, userID: user.UserID}
+	key := privateAvatarKey{account: a.accountGen, userID: user.UserID, size: size}
 	box := ui.Box().Key(key).Style(s.Width(size), s.Height(size), s.Radius(size/2), s.NoShrink(true))
-	// This element's last displayed image, kept alive through cache
-	// eviction and while a replacement loads (ui.Local before 1.0):
-	// a builder variable the rebuilds below close over.
-	var held *artwork
+	// The last image shown at this size for this contact, kept alive
+	// through cache eviction and while a replacement loads: keyed
+	// by size, as the chat header (36) and the contact row (38)
+	// are different elements showing different sizes of the avatar.
+	if a.heldArt == nil {
+		a.heldArt = map[any]*artwork{}
+		a.heldArtURL = map[any]string{}
+		a.shownOnce = map[any]bool{}
+	}
 	url := netease.Sized(user.AvatarURL, max(114, int(size*3)))
 	// Shown as it comes into view, as it scrolls. The loop, started
 	// here in the builder every time the row is made, follows the
@@ -25,13 +31,25 @@ func (a *app) privateAvatar(user netease.MessageUser, size float32, empty s.Colo
 	// picture is here, then stops asking for frames; a row remade
 	// starts it again. A held image for this contact shows at once
 	// while a replacement loads.
-	shown := ui.NewSignal(user.AvatarURL != "" && (held != nil || a.art.lookup(url) != nil || visible()))
+	shown := ui.NewSignal(user.AvatarURL != "" && (a.heldArt[key] != nil || a.art.lookup(url) != nil || visible()))
 	ui.OnFrame(func(ui.Frame) bool {
 		if user.AvatarURL == "" {
 			return false
 		}
+		if box.Bounds().H <= 0 {
+			// Not laid out yet: nothing is known about showing.
+			return true
+		}
 		if on := visible(); on != shown.Peek() {
 			shown.Set(on)
+		}
+		if shown.Peek() && visible() && !a.shownOnce[key] {
+			// First showing: it counts as used now (once, so later
+			// rebuilds do not keep refreshing it).
+			if art := a.art.lookup(url); art != nil {
+				art.used = a.art.now()
+				a.shownOnce[key] = true
+			}
 		}
 		if !shown.Peek() {
 			return true
@@ -55,6 +73,7 @@ func (a *app) privateAvatar(user netease.MessageUser, size float32, empty s.Colo
 			// a copy the cache let go of but this element still
 			// holds shows from the held image, and only a picture
 			// not there at all is asked for.
+			held := a.heldArt[key]
 			art := a.art.lookup(url)
 			if art == nil {
 				art = a.art.get(url, false)
@@ -62,8 +81,15 @@ func (a *app) privateAvatar(user netease.MessageUser, size float32, empty s.Colo
 			bmp := bitmap(art)
 			if bmp != nil {
 				held = art
+				a.heldArtURL[key] = url
 			} else {
 				bmp = bitmap(held)
+			}
+			if held == nil {
+				delete(a.heldArt, key)
+				delete(a.heldArtURL, key)
+			} else {
+				a.heldArt[key] = held
 			}
 			if !artIn(bmp) {
 				box.Style(s.Background(empty))

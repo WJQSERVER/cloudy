@@ -282,17 +282,17 @@ func (a *app) trayPopupView() {
 				enter.Jump(0)
 				enter.Set(1)
 			}
-			sheet.Style(style.Dynamic(func() style.Attr {
-				k := clamp01(enter.Get())
-				if k >= 1 {
-					return style.Attr{}
-				}
-				if level == motionFull {
+			sheet.Style(ui.LiveOpacity(func() float32 { return clamp01(enter.Get()) }))
+			if level == motionFull {
+				sheet.Style(style.Dynamic(func() style.Attr {
+					k := clamp01(enter.Get())
+					if k >= 1 {
+						return style.Attr{}
+					}
 					sc := lerp(0.86, 1, k)
-					return style.Of(ui.LiveOpacity(k), style.Origin(a.trayPopupOrigin.X, a.trayPopupOrigin.Y), style.Scale(sc))
-				}
-				return ui.LiveOpacity(k)
-			}))
+					return style.Of(style.Origin(a.trayPopupOrigin.X, a.trayPopupOrigin.Y), style.Scale(sc))
+				}))
+			}
 		} else {
 			a.trayPopupEnter = false
 		}

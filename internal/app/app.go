@@ -182,6 +182,7 @@ type app struct {
 	trackList   *ui.ListElement[int, any]
 	heldArt     map[any]*artwork            // the last cover shown for each row key, kept alive
 	heldArtURL  map[any]string              // the source that held image came from
+	shownOnce   map[any]bool                // avatars already marked used on first showing
 	modeUI      *ui.Signal[player.PlayMode] // the play mode, which the button shows
 	modeBtn     ui.Element                  // the play mode's button
 	settingsRev *ui.Signal[int]             // counts settings changes, which their page follows

@@ -199,7 +199,7 @@ func (a *app) viewNow() {
 				a.sidebar(foregroundNow)
 				a.sidebarResizer()
 			})
-			a.pageDrawerStep(main)
+			a.pageDrawerStep()
 			main.Children(func() {
 				// A new page is made as the route changes, as it was each
 				// frame before 1.0; the bars under it stay as they are.
@@ -213,7 +213,7 @@ func (a *app) viewNow() {
 				// The bars float over the page, which scrolls under them:
 				// positioned, they paint over it.
 				a.pageTop(foregroundNow)
-				a.pageDrawer(foregroundNow)
+				ui.DynamicOn(a.more.social.cs.at().Get, func(int) { a.pageDrawer(foregroundNow) })
 				a.playerBar(foregroundNow)
 				a.batchBar(foregroundNow)
 			})

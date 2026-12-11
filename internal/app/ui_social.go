@@ -112,9 +112,11 @@ func (a *app) togglePageComments() {
 	s := &a.more.social
 	if a.ownCommentsOut() {
 		s.out = false
+		s.cs.moved()
 		return
 	}
 	s.out, s.at, s.songOn = true, a.route.Get(), false
+	s.cs.moved()
 	a.loadDrawerComments()
 }
 
@@ -322,7 +324,7 @@ func (a *app) stackFits() bool {
 }
 
 // pageDrawerStep moves the drawer, on main, the box of the page.
-func (a *app) pageDrawerStep(main ui.Element) {
+func (a *app) pageDrawerStep() {
 	s := &a.more.social
 	// The drawer's place is its target: it comes and goes with the
 	// attributes of its element (s.Enter, s.Exit), which ui.Animate moves.
@@ -336,6 +338,7 @@ func (a *app) pageDrawerStep(main ui.Element) {
 func (a *app) pageDrawer(foreground func() float32) {
 	c := ui.Current()
 	s := &a.more.social
+	a.pageDrawerStep()
 	if s.k <= 0.001 || foreground() == 0 {
 		return
 	}
