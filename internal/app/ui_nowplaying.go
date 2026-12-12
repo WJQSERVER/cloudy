@@ -1101,9 +1101,17 @@ func (a *app) lyricsPane(tr *netease.Track, h float32) lyricToolSet {
 	shift := a.lyricShift(tr.ID)
 	pos := pl.Position() + shift
 	cur := lyrics.Index(lines, pos)
-	// Redraw as the next line begins.
+	// Advance as the next line begins: the tick is what the lines
+	// are made again from, a redraw alone repainting them in place.
+	if a.lyricTick == nil {
+		a.lyricTick = ui.NewSignal(0)
+	}
 	if pl.Playing() && cur+1 < len(lines) {
-		c.After(lines[cur+1].At-pos+20*time.Millisecond, a.redraw)
+		delay := lines[cur+1].At - pos + 20*time.Millisecond
+		c.After(delay, func() {
+			a.lyricTick.Set(a.lyricTick.Peek() + 1)
+			a.tickNextLine(lines, shift)
+		})
 	}
 	if a.lyricTrack != tr.ID {
 		a.lyricTrack, a.lyricAt = tr.ID, -2
@@ -1198,8 +1206,40 @@ func (a *app) lyricsPane(tr *netease.Track, h float32) lyricToolSet {
 	defer a.quietCard(dim, h*0.18)
 	st.quiet = quiet
 	st.focus = focusY
-	a.timedLines(scroll, lines, pos, cur, lag, st, nil)
+	// Made again as the tick advances (each line change while
+	// playing): the line sung, its glow and the scroll target are
+	// read fresh then, where a redraw alone repainted them in place
+	// and the scroll stopped at the first line sung.
+	ui.DynamicOn(func() int {
+		n := a.lyricTick.Get()
+		curNow := lyrics.Index(lines, a.lyricPos())
+		if curNow != cur {
+			cur = curNow
+		}
+		return n
+	}, func(int) {
+		a.timedLines(scroll, lines, a.lyricPos(), cur, lag, st, nil)
+	})
 	return lyricToolsAll
+}
+
+// tickNextLine asks for the next line's tick at its begin.
+func (a *app) tickNextLine(lines []lyrics.Line, shift time.Duration) {
+	if a.lyricTick == nil || !a.pl.Playing() {
+		return
+	}
+	pos := a.lyricPos()
+	cur := lyrics.Index(lines, pos)
+	if cur < 0 || cur+1 >= len(lines) {
+		return
+	}
+	delay := lines[cur+1].At - pos + 20*time.Millisecond
+	if c := a.mainC; c != nil {
+		c.After(delay, func() {
+			a.lyricTick.Set(a.lyricTick.Peek() + 1)
+			a.tickNextLine(lines, shift)
+		})
+	}
 }
 
 // linesStyle is how timedLines sets its lines: the size, weight and

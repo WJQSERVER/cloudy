@@ -270,7 +270,7 @@ func (a *app) pageImageRows(k *settingsKit) {
 			s.PageImageShow = float64(pageImageShowDefault)
 		}
 		s.PageImageShow = max(pageImageShowMin, min(s.PageImageShow, pageImageShowMax))
-		ui.Box().Key("page-image-show").Children(func() { a.settingSlider("图片显示程度", &s.PageImageShow, on, k.ink) })
+		ui.Box().Key("page-image-show").Children(func() { a.settingSliderK(k, "图片显示程度", &s.PageImageShow, on, k.ink) })
 	})
 	k.sub("模糊图片", "", on, func() {
 		k.toggle("page-image-blur", "模糊背景图片", &s.PageImageBlur, !on, nil)

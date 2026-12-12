@@ -222,7 +222,7 @@ func (a *app) settingsNowPlayingPage(k *settingsKit) {
 	}
 	slider := func(label string, v *float64, on bool) {
 		k.sub(label, "", on, func() {
-			ui.Box().Key(label).Children(func() { a.settingSlider(label, v, true, k.ink) })
+			ui.Box().Key(label).Children(func() { a.settingSliderK(k, label, v, true, k.ink) })
 		})
 	}
 	if !k.probe && !k.searching {
@@ -271,10 +271,10 @@ func (a *app) settingsNowPlayingPage(k *settingsKit) {
 			}, "滚动", "透视")
 		})
 		k.sub("倾斜度", "0% 为直上直下", s.LyricPerspective, func() {
-			ui.Box().Key("lyric-tilt").Children(func() { a.settingSlider("倾斜度", &s.LyricTilt, s.LyricPerspective, k.ink) })
+			ui.Box().Key("lyric-tilt").Children(func() { a.settingSliderK(k, "倾斜度", &s.LyricTilt, s.LyricPerspective, k.ink) })
 		})
 		k.sub("回弹强度", "0% 为平滑滚动", s.LyricPerspective, func() {
-			ui.Box().Key("lyric-bounce").Children(func() { a.settingSlider("回弹强度", &s.LyricBounce, s.LyricPerspective, k.ink) })
+			ui.Box().Key("lyric-bounce").Children(func() { a.settingSliderK(k, "回弹强度", &s.LyricBounce, s.LyricPerspective, k.ink) })
 		})
 		k.row("模糊其余歌词", "离正在唱的一句越远越模糊", func() {
 			k.toggle("lyric-blur", "模糊其余歌词", &s.LyricBlur, false, nil)
@@ -282,7 +282,7 @@ func (a *app) settingsNowPlayingPage(k *settingsKit) {
 		// Only while some lyrics blur: the perspective ones always do.
 		blurs := s.LyricBlur || s.LyricPerspective
 		k.sub("模糊强度", "", blurs, func() {
-			ui.Box().Key("lyric-blur-level").Children(func() { a.settingSlider("模糊强度", &s.LyricBlurLevel, blurs, k.ink) })
+			ui.Box().Key("lyric-blur-level").Children(func() { a.settingSliderK(k, "模糊强度", &s.LyricBlurLevel, blurs, k.ink) })
 		})
 		k.row("歌词字号", "鼠标移到播放页也能调", func() {
 			labels, values := scaleChoices(70, 160)
@@ -638,10 +638,10 @@ func (a *app) materialParts(k *settingsKit) {
 				}
 				clear = s.GlassClearDark
 			}
-			ui.Box().Key("玻璃透明度").Children(func() { a.settingSlider("玻璃透明度", clear, true, k.ink) })
+			ui.Box().Key("玻璃透明度").Children(func() { a.settingSliderK(k, "玻璃透明度", clear, true, k.ink) })
 		})
 		k.sub("折射强度", "", refractive, func() {
-			ui.Box().Key("折射强度").Children(func() { a.settingSlider("折射强度", &s.GlassBend, true, k.ink) })
+			ui.Box().Key("折射强度").Children(func() { a.settingSliderK(k, "折射强度", &s.GlassBend, true, k.ink) })
 		})
 	}
 }

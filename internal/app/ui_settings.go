@@ -685,6 +685,75 @@ func settingAction(ink paneInk, accent style.Color, label string, icon *ui.SVG, 
 // switch showed. The pick form below runs do with the choice as it is
 // made, like toggle's then, and the bool form is kept for the callers
 // that still read it — they go through pickDo instead.
+// sigBool/sigStr/sigFloat are a settings control's value signal, kept
+// with the app by key: a signal made per build dies with the build, and
+// the rebuild a choice causes (changed bumps the revision) would reseed
+// the control from the setting it has not written yet — the switch
+// springs back, the dropdown snaps back, the slider jumps home. Kept
+// across rebuilds, the signal is the control's state. It is reseeded
+// from the page's value only as segmentedOf reseeds its choice: when
+// the page now opens with a different seed than the last build did
+// AND the signal still holds that opening value (the page moved it
+// elsewhere). A seed that differs because the caller reseeded from
+// its still-unwritten setting after a choice — the signal already
+// past the opening value — is not followed: the choice stands.
+func (k *settingsKit) sigBool(key string, seed bool) *ui.Signal[bool] {
+	if k.a.kitSigBool == nil {
+		k.a.kitSigBool = map[string]*ui.Signal[bool]{}
+		k.a.kitSeedBool = map[string]bool{}
+	}
+	sig, ok := k.a.kitSigBool[key]
+	if !ok {
+		sig = ui.NewSignal(seed)
+		k.a.kitSigBool[key] = sig
+		k.a.kitSeedBool[key] = seed
+		return sig
+	}
+	if k.a.kitSeedBool[key] != seed && sig.Peek() == k.a.kitSeedBool[key] {
+		sig.Set(seed)
+		k.a.kitSeedBool[key] = seed
+	}
+	return sig
+}
+
+func (k *settingsKit) sigStr(key, seed string) *ui.Signal[string] {
+	if k.a.kitSigStr == nil {
+		k.a.kitSigStr = map[string]*ui.Signal[string]{}
+		k.a.kitSeedStr = map[string]string{}
+	}
+	sig, ok := k.a.kitSigStr[key]
+	if !ok {
+		sig = ui.NewSignal(seed)
+		k.a.kitSigStr[key] = sig
+		k.a.kitSeedStr[key] = seed
+		return sig
+	}
+	if k.a.kitSeedStr[key] != seed && sig.Peek() == k.a.kitSeedStr[key] {
+		sig.Set(seed)
+		k.a.kitSeedStr[key] = seed
+	}
+	return sig
+}
+
+func (k *settingsKit) sigFloat(key string, seed float64) *ui.Signal[float64] {
+	if k.a.kitSigFloat == nil {
+		k.a.kitSigFloat = map[string]*ui.Signal[float64]{}
+		k.a.kitSeedFloat = map[string]float64{}
+	}
+	sig, ok := k.a.kitSigFloat[key]
+	if !ok {
+		sig = ui.NewSignal(seed)
+		k.a.kitSigFloat[key] = sig
+		k.a.kitSeedFloat[key] = seed
+		return sig
+	}
+	if k.a.kitSeedFloat[key] != seed && sig.Peek() == k.a.kitSeedFloat[key] {
+		sig.Set(seed)
+		k.a.kitSeedFloat[key] = seed
+	}
+	return sig
+}
+
 func (k *settingsKit) pick(key, label string, i *int, labels ...string) bool {
 	return k.a.segmentedControl(i, labels, true, nil)
 }
@@ -727,7 +796,7 @@ func (k *settingsKit) pickIconsDo(key string, i *int, icons []*ui.SVG, do func(i
 // menu is a value with what can be done with it, as a folder's path: its
 // ⌄ opens the actions, run with the one chosen.
 func (k *settingsKit) menu(key, label, value string, actions []string, run func(i int)) {
-	shown := ui.NewSignal(value)
+	shown := k.sigStr(key, value)
 	k.a.valueSelectDo(label, shown, actions, func(o string) {
 		for i, act := range actions {
 			if act == o {
@@ -823,7 +892,7 @@ func settingButton(ink paneInk, label string, icon *ui.SVG, disabled, danger boo
 // choose is a select of a setting among labels, calling pick with the one
 // chosen.
 func (k *settingsKit) choose(key, label, chosen string, labels []string, pick func(i int)) {
-	v := ui.NewSignal(chosen)
+	v := k.sigStr(key, chosen)
 	k.a.valueSelectDo(label, v, labels, func(o string) {
 		for i, l := range labels {
 			if l == o {
@@ -835,7 +904,7 @@ func (k *settingsKit) choose(key, label, chosen string, labels []string, pick fu
 
 // toggle is the switch of a setting, calling then as it changes.
 func (k *settingsKit) toggle(key, label string, on *bool, disabled bool, then func()) {
-	v := ui.NewSignal(*on)
+	v := k.sigBool(key, *on)
 	b := settingSwitch(v)
 	b.Key(key)
 	b.Label(label)
@@ -1652,11 +1721,26 @@ func (a *app) settingsAboutPage(k *settingsKit) {
 // said beside it. It keeps the settings as the pointer lets go, rather than
 // at each step of a drag.
 func (a *app) settingSlider(label string, v *float64, on bool, ink paneInk) {
+	a.settingSliderK(nil, label, v, on, ink)
+}
+
+// settingSliderK is settingSlider whose signal lives with the app by
+// key (a settings row's), seeded from *v: made per build, the signal
+// reseeded from the setting on the let-go rebuild and the knob jumped
+// home. A caller without a kit (the gallery's page-image slider)
+// passes no kit and keeps a per-build signal, whose slider is made
+// again with the row never rebuilding mid-drag.
+func (a *app) settingSliderK(k *settingsKit, label string, v *float64, on bool, ink paneInk) {
 	opacity := float32(1)
 	if !on {
 		opacity = 0.4
 	}
-	value := ui.NewSignal(*v)
+	var value *ui.Signal[float64]
+	if k != nil {
+		value = k.sigFloat(label, *v)
+	} else {
+		value = ui.NewSignal(*v)
+	}
 	ui.Watch(value.Get, func(x, _ float64) { *v = x })
 	pct := ui.NewMemo(func() int { return int(value.Get()*100 + 0.5) })
 	ui.Row().Style(style.Gap(10), style.Align(style.Center), style.Opacity(opacity)).Children(func() {
