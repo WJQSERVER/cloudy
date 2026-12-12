@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/audio"
+	"github.com/egoist/mygo/ui"
 
 	"netease-music-mygo/internal/player"
 )
@@ -150,15 +151,19 @@ func (a *app) outputRow(row func(string, string, func())) {
 	}
 	row("输出设备", desc, func() {
 		// TODO(mygo 1.0): valueSelect no longer takes a context: give the key to the element it makes with .Key
-		if a.valueSelect("输出设备", &chosen, labels) {
+		// The choice runs as it is picked (valueSelectDo): a bool
+		// read off a build made once could never be true on a later
+		// one, so the pick landed only on an unrelated rebuild.
+		chosenSig := ui.NewSignal(chosen)
+		a.valueSelectDo("输出设备", chosenSig, labels, func(o string) {
 			a.settings.OutputDevice = ""
-			for i, o := range outs {
-				if labels[i+1] == chosen {
-					a.settings.OutputDevice = o.ID
+			for i, out := range outs {
+				if labels[i+1] == o {
+					a.settings.OutputDevice = out.ID
 				}
 			}
 			a.applyOutput()
 			a.changed()
-		}
+		})
 	})
 }

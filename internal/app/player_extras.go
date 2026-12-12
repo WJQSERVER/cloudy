@@ -125,12 +125,14 @@ func (a *app) podcastSpeedRow(row func(string, string, func())) {
 			labels[i] = speedLabel(v)
 		}
 		// TODO(mygo 1.0): valueSelect no longer takes a context: give the key to the element it makes with .Key
-		if a.valueSelect("播客播放速度", &chosen, labels) {
+		// The choice runs as it is picked (valueSelectDo).
+		chosenSig := ui.NewSignal(chosen)
+		a.valueSelectDo("播客播放速度", chosenSig, labels, func(o string) {
 			for _, v := range podcastSpeeds {
-				if speedLabel(v) == chosen {
+				if speedLabel(v) == o {
 					a.setPodcastSpeed(v)
 				}
 			}
-		}
+		})
 	})
 }

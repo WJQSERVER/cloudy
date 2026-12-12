@@ -167,6 +167,8 @@ func (a *app) toggleSubscribe(d *podcastData) {
 	} else {
 		pod.SubCount--
 	}
+	// The optimistic flip shows at once, as the follow button's does.
+	d.moved()
 	go func() {
 		err := subscribePodcast(pod.ID, sub)
 		a.post(func() {

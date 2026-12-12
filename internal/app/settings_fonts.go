@@ -1,5 +1,7 @@
 package app
 
+import "github.com/egoist/mygo/ui"
+
 // followUIFont is the lyrics' font choice that takes the app's.
 const followUIFont = "跟随界面字体"
 
@@ -50,26 +52,28 @@ func (a *app) fontSelect(key, label string, id *string, lyric bool) {
 		return defaultFontFamily()
 	}
 	// TODO(mygo 1.0): valueSelect no longer takes a context: give the key to the element it makes with .Key
-	if !a.valueSelect(label, &chosen, labels, own) {
-		return
-	}
-	switch chosen {
-	case moreFonts:
-		a.openFontPicker(lyric)
-		return
-	case followUIFont:
-		*id = ""
-	default:
-		for _, f := range fonts {
-			if f.label == chosen {
-				*id = f.id
-				if lyric && f.id == "" {
-					// 默认 for the lyrics: the default font, not the app's.
-					*id = "default"
+	// The choice runs as it is picked (valueSelectDo), as in
+	// outputRow: a bool off one build could never be true later.
+	chosenSig := ui.NewSignal(chosen)
+	a.valueSelectDo(label, chosenSig, labels, func(o string) {
+		switch o {
+		case moreFonts:
+			a.openFontPicker(lyric)
+			return
+		case followUIFont:
+			*id = ""
+		default:
+			for _, f := range fonts {
+				if f.label == o {
+					*id = f.id
+					if lyric && f.id == "" {
+						// 默认 for the lyrics: the default font, not the app's.
+						*id = "default"
+					}
 				}
 			}
 		}
-	}
-	a.loadFont()
-	a.changed()
+		a.loadFont()
+		a.changed()
+	}, own)
 }

@@ -17,8 +17,8 @@ var deleteCloud = netease.CloudDelete
 type cloudDelete struct {
 	open   *ui.Signal[bool]
 	tracks []netease.Track
-	size   int64 // the bytes of their files
-	busy   bool  // NetEase is deleting them
+	size   int64            // the bytes of their files
+	busy   *ui.Signal[bool] // NetEase is deleting them, which the footer follows
 }
 
 // confirmCloudDelete asks before the files of tracks, those of them in the
@@ -31,7 +31,7 @@ func (a *app) confirmCloudDelete(tracks []netease.Track) {
 	} else {
 		open.Set(true)
 	}
-	d := cloudDelete{open: open}
+	d := cloudDelete{open: open, busy: ui.NewSignal(false)}
 	for _, tr := range tracks {
 		if id, size := a.cloud.drive.File(tr); id != 0 {
 			d.tracks = append(d.tracks, tr)
@@ -51,7 +51,7 @@ func (a *app) confirmCloudDelete(tracks []netease.Track) {
 // stays, its button busy, until NetEase answers.
 func (a *app) cloudDeleteConfirmed() {
 	d := &a.cloud.deletion
-	if d.busy || len(d.tracks) == 0 {
+	if d.busy.Peek() || len(d.tracks) == 0 {
 		return
 	}
 	drive := a.cloud.drive
@@ -61,7 +61,7 @@ func (a *app) cloudDeleteConfirmed() {
 			ids = append(ids, id)
 		}
 	}
-	d.busy = true
+	d.busy.Set(true)
 	gen := a.accountGen
 	go func() {
 		done, err := deleteCloud(ids)
@@ -69,7 +69,7 @@ func (a *app) cloudDeleteConfirmed() {
 			if a.accountGen != gen {
 				return
 			}
-			d.busy = false
+			d.busy.Set(false)
 			if err != nil {
 				a.toast.Set("删除失败，请稍后再试")
 				a.redraw()
@@ -106,34 +106,43 @@ func (a *app) cloudDeleteDialog() {
 		ink := a.inkOn(false)
 		panel.Style(s.Width(420)).Style(s.TextColor(ink.text))
 		a.dialogPane(panel, 26, false)
-		panel.Children(func() {
-			body := fmt.Sprintf("确定从音乐云盘删除选中的 %d 首吗？", len(d.tracks))
-			if len(d.tracks) == 1 {
-				body = fmt.Sprintf("确定从音乐云盘删除“%s”吗？", d.tracks[0].Name)
+		if d.busy == nil {
+			d.busy = ui.NewSignal(false)
+		}
+		// The footer made again as the delete goes, busy and all.
+		ui.DynamicOn(d.busy.Get, func(bool) { a.cloudDeleteBody(panel, ink) })
+	})
+}
+
+func (a *app) cloudDeleteBody(panel ui.Element, ink paneInk) {
+	d := &a.cloud.deletion
+	panel.Children(func() {
+		body := fmt.Sprintf("确定从音乐云盘删除选中的 %d 首吗？", len(d.tracks))
+		if len(d.tracks) == 1 {
+			body = fmt.Sprintf("确定从音乐云盘删除“%s”吗？", d.tracks[0].Name)
+		}
+		body += "云盘里的文件会被永久删除，无法恢复"
+		if d.size > 0 {
+			body += "，共 " + cloudBytes(d.size)
+		}
+		body += "。"
+		dialogHeader(ink, "从云盘删除", body, func() {
+			if !d.busy.Peek() {
+				d.open.Set(false)
 			}
-			body += "云盘里的文件会被永久删除，无法恢复"
-			if d.size > 0 {
-				body += "，共 " + cloudBytes(d.size)
-			}
-			body += "。"
-			dialogHeader(ink, "从云盘删除", body, func() {
-				if !d.busy {
+		})
+		dialogFooter(func() {
+			settingButton(ink, "取消", nil, d.busy.Peek(), false).OnClick(func() {
+				if !d.busy.Peek() {
 					d.open.Set(false)
 				}
 			})
-			dialogFooter(func() {
-				settingButton(ink, "取消", nil, d.busy, false).OnClick(func() {
-					if !d.busy {
-						d.open.Set(false)
-					}
-				})
-				label := "删除"
-				if d.busy {
-					label = "正在删除…"
-				}
-				dangerButton(label, iconTrash, d.busy).OnClick(func() {
-					a.cloudDeleteConfirmed()
-				})
+			label := "删除"
+			if d.busy.Peek() {
+				label = "正在删除…"
+			}
+			dangerButton(label, iconTrash, d.busy.Peek()).OnClick(func() {
+				a.cloudDeleteConfirmed()
 			})
 		})
 	})

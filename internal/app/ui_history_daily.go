@@ -51,7 +51,12 @@ func (a *app) loadHistoryDays() {
 		return
 	}
 	h := &a.hist
+	// The revision signal is kept across the reset, as commentsFor
+	// keeps it: the page subscribed to it, and a fresh state would
+	// strand it (the retry after a failed load then did nothing).
+	rev := h.rev
 	*h = historyDaily{forUser: a.profile.UserID, asked: true}
+	h.rev = rev
 	gen := a.accountGen
 	go func() {
 		days, err := historyDates()
