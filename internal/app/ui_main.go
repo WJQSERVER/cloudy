@@ -43,10 +43,16 @@ func (a *app) viewNow() {
 	a.mk.frame++
 	a.mk.cards = 0
 	// Poll quietly while the real window is open. Testers do not start
-	// background account requests just by drawing a frame.
-	if a.win != nil && a.profile != nil {
+	// background account requests just by drawing a frame. One poller
+	// only: viewNow runs again on every Now Playing open/close and
+	// theme flip, and each run used to arm another permanent chain.
+	if a.win != nil && a.profile != nil && !a.pollLive {
+		a.pollLive = true
 		var poll func()
 		poll = func() {
+			if !a.pollLive {
+				return
+			}
 			a.pollPersonal(ui.Current().Now())
 			a.redraw()
 			c.After(30*time.Second, poll)

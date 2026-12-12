@@ -201,6 +201,9 @@ type app struct {
 	landed        *ui.Signal[bool]            // a flying cover has found where it lands, which hides it there
 	trackRev      *ui.Signal[int]             // counts a new song, which what shows it follows
 	playRev       *ui.Signal[int]             // counts play/pause syncs, which what follows playing reads
+	timeTickGen   int                         // the player-time tick chain's generation: only the latest chain ticks (tickTimes)
+	timeTickLive  bool                        // whether that chain is already armed, so a rebuild adds no second one
+	pollLive      bool                        // whether the 30 s account poll is armed already (viewNow)
 	npPaneRev     *ui.Signal[int]             // counts Now Playing pane choices, which its layer follows
 	trackID       int64                       // the song the last count was of
 	trackLayout   trackRowLayout

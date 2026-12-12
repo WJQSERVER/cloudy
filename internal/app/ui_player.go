@@ -384,19 +384,31 @@ func drawSmoke(p *ui.Painter, x, y float32, now time.Time, loud float32, color s
 var playerTick = ui.NewSignal(uint64(0))
 
 // tickTimes ticks as the next second of the track begins, for the times
-// shown: the labels follow playerTick.
+// shown: the labels follow playerTick. One chain only, kept of the
+// app: every rebuild (the bar on a resize, the stage, the notch)
+// called this, and each started another self-renewing chain that
+// never died, ticking the same labels ever more times per second.
 func (a *app) tickTimes() {
-	if !a.pl.Ready() {
+	if !a.pl.Ready() || a.timeTickLive {
 		return
 	}
-	c := ui.Current()
-	pos := a.pl.Position()
-	c.After(time.Second-pos%time.Second+10*time.Millisecond, func() {
+	a.timeTickLive = true
+	a.timeTickGen++
+	gen := a.timeTickGen
+	var beat func()
+	beat = func() {
+		if gen != a.timeTickGen || !a.pl.Ready() {
+			a.timeTickLive = false
+			return
+		}
 		playerTick.Set(playerTick.Peek() + 1)
 		// Beats on while ready, playing or paused: a seek while
 		// paused is picked up at the next second.
-		a.tickTimes()
-	})
+		c := ui.Current()
+		pos := a.pl.Position()
+		c.After(time.Second-pos%time.Second+10*time.Millisecond, beat)
+	}
+	beat()
 }
 
 // volumeButton is the speaker, which opens the volume in a popover above
