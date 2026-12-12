@@ -75,7 +75,7 @@ func (a *app) fullScreenButton(shown func() bool) {
 	ui.Show(func() bool { return shown() || hint.Get() }, func() {
 		ui.Row().Key("full-reveal").Style(s.Position(s.Absolute), s.Top(0), s.Right(right), s.Height(topBar()), s.Gap(npTopGap), s.Align(s.Center)).
 			Style(appear(motionPane, false, &motion{}, nil)...).Children(func() {
-			fb := iconButton(iconFullScreen, 18, white.Alpha(0.7), "全屏")
+			fb := roundButton(18, white.Alpha(0.7), "全屏 (F11)")
 			fb.Children(func() {
 				ui.DynamicOn(a.npFullSig.Get, func(full bool) {
 					icon := iconFullScreen

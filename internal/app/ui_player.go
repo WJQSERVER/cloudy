@@ -418,7 +418,7 @@ func (a *app) tickTimes() {
 // pointer has left both; a click keeps it open until a click elsewhere.
 func (a *app) volumeButton(color style.Color, size float32) {
 	c := ui.Current()
-	b := iconButton(crisp(volumeIcon(a.volume)), size, color, "音量").Style(style.Width(size+18), style.Height(size+18))
+	b := roundButton(size, color, "音量").Style(style.Width(size+18), style.Height(size+18))
 	// The speaker follows the volume signal (muting, the wheel,
 	// the keys), where the icon built with it stood wrong after.
 	b.Children(func() {
@@ -592,8 +592,7 @@ func volumeIcon(v float64) *ui.SVG {
 // follows the volume signal, as the bar's speaker does: chosen at
 // build it stood at its first value through every mute.
 func (a *app) muteButton(color style.Color) {
-	// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
-	b := iconButton(iconVolume, 16, color, "静音")
+	b := roundButton(16, color, "静音")
 	b.Children(func() {
 		ui.DynamicOn(a.volumeSignal().Get, func(v float64) {
 			ui.Icon(crisp(volumeIcon(v))).Style(style.Width(16), style.Height(16))
