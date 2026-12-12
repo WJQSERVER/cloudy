@@ -476,15 +476,30 @@ func lumWithin(c mygostyle.Color, lo, hi float64) mygostyle.Color {
 func (a *app) deskView() {
 	c := ui.Current()
 	a.floatTheme()
-	// TODO(mygo 1.0): .Font(a.deskFamily()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Font(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	c.Root().Style(mygostyle.Font(a.deskFamily()))
+	// The font follows the setting, in a binding: built with it, a
+	// font picked in the more panel never reached the window.
+	c.Root().Style(mygostyle.Font(func() string {
+		_ = a.settingsRev.Get()
+		return a.deskFamily()
+	}))
 	a.followCover()
 	s, pl := &a.settings, a.pl
-	scale := float32(1)
-	if s.DeskScale > 0 {
-		scale = float32(s.DeskScale)
+	// Scale, look, top and align are read fresh in the tick's
+	// Dynamic below, where the tools change them: built with them
+	// once (at window build), the A+/style/color/font tools moved
+	// nothing on screen — the tick's redraw only repainted.
+	deskScale := func() float32 {
+		if s.DeskScale > 0 {
+			return float32(s.DeskScale)
+		}
+		return 1
 	}
-	look := a.deskLookOf(s.DeskStyle)
+	deskAlign := func() mygostyle.Alignment {
+		if s.DeskVertical {
+			return mygostyle.Center
+		}
+		return a.deskAlign()
+	}
 	// The lyrics follow the song: a timer at each change sets tick, which
 	// the lines read as they light. It runs while nothing plays too, at the
 	// next line or a second, so that a seek, or playing again, shows.
@@ -510,16 +525,18 @@ func (a *app) deskView() {
 	// or how large, and the line sung stays put as the one under it comes
 	// and goes.
 	// Under the tools, or with them beside or under (desk_edge.go).
-	top := a.deskBodyTop()
-	// Lying, the lines line up as the listener chose: by a screen's edge,
-	// a longer line grows away from it, not past it (#173).
-	align := mygostyle.Center
-	if !s.DeskVertical {
-		align = a.deskAlign()
-	}
-	// TODO(mygo 1.0): .Padding(top) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// top and align follow their settings in bindings, for the same
+	// reason the font does.
 	over := ui.NewSignal(false)
-	root := ui.Column().Key("desk").Style(mygostyle.Width(mygostyle.Fill), mygostyle.Height(mygostyle.Fill), mygostyle.Align(align), mygostyle.Padding(top, 24, 0, 24),
+	root := ui.Column().Key("desk").Style(mygostyle.Width(mygostyle.Fill), mygostyle.Height(mygostyle.Fill),
+		mygostyle.Align(func() mygostyle.Alignment {
+			_ = a.settingsRev.Get()
+			return deskAlign()
+		}),
+		mygostyle.Dynamic(func() mygostyle.Attr {
+			_ = a.settingsRev.Get()
+			return mygostyle.Padding(a.deskBodyTop(), 24, 0, 24)
+		}),
 		mygostyle.Cursor(func() mygostyle.CursorShape {
 			// Letting the pointer through, the window may hear of it leaving late.
 			if over.Get() && !a.desk.through && !s.DeskLock {
@@ -534,6 +551,12 @@ func (a *app) deskView() {
 	a.deskDraggable(root).Children(func() {
 		ui.Dynamic(func() {
 			tick.Get()
+			// The look and scale as they are now, not as the window
+			// was built: the tools change them, and the tick's
+			// redraw alone repainted the old ones in place.
+			scale := deskScale()
+			look := a.deskLookOf(s.DeskStyle)
+			align := deskAlign()
 			// Followed smoothly, for the line sung to light smoothly (lyricClock).
 			pos := a.lyricNowOn(&a.deskClock, c.Now(), pl)
 			main, next := a.deskLines()

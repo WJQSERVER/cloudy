@@ -340,7 +340,7 @@ func (a *app) nowPlayingBody(tr *netease.Track, art *artwork, accent style.Color
 				})
 			})
 		})
-		a.fullScreenButton(controlsNow)
+		a.fullScreenButton(controls)
 		if a.npPane == paneStage {
 			// The stage takes the whole view: the lyrics are the show, the
 			// controls a slim bar at the foot.
@@ -758,11 +758,17 @@ func (a *app) npControlsLive(tr *netease.Track, accent style.Color, calm func() 
 				a.qualityBadge()
 			}
 			ui.Spacer()
-			status := "-" + clock(pl.Duration()-pl.Position())
-			if pl.Loading() {
-				status = "正在缓冲…"
-			}
-			ui.Text(status).Style(style.FontSize(11), style.FontFeatures("tnum"), style.TextColor(white.Alpha(0.5)))
+			// The remaining time and the buffering word follow
+			// playback (playerTick), as the elapsed time beside
+			// them does: built once, they stood at the build's
+			// values for the whole song.
+			ui.Text(func() string {
+				playerTick.Get()
+				if pl.Loading() {
+					return "正在缓冲…"
+				}
+				return "-" + clock(pl.Duration()-pl.Position())
+			}).Style(style.FontSize(11), style.FontFeatures("tnum"), style.TextColor(white.Alpha(0.5)))
 		})
 	})
 	// Calm, the controls fold up, play too: what plays is all

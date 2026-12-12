@@ -235,21 +235,6 @@ func (a *app) lyricScale() float32 {
 // left as it was. set says which of them the lyrics showing have use for.
 func (a *app) lyricTools(id int64, at ui.Rect, set lyricToolSet) {
 	s := &a.settings
-	shift := s.LyricShift[id]
-	move := func(by int) {
-		if s.LyricShift == nil {
-			s.LyricShift = map[int64]int{}
-		}
-		if shift += by; shift == 0 {
-			delete(s.LyricShift, id)
-		} else {
-			s.LyricShift[id] = shift
-		}
-	}
-	size := func(by float64) {
-		s.LyricScale = math.Max(0.7, math.Min(float64(a.lyricScale())+by, 1.6))
-	}
-	scale := int(math.Round(float64(a.lyricScale()) * 100))
 	// Hidden till the pointer comes over them: most of the time no one
 	// needs them, and they are in the way of the cover's calm.
 	// TODO(mygo 1.0): .Left(at.X) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
@@ -262,18 +247,32 @@ func (a *app) lyricTools(id int64, at ui.Rect, set lyricToolSet) {
 		}
 		// Every button keeps its width, whatever it says: one that changed
 		// would move the ones beside it from under the pointer, between two
-		// clicks.
-		chip := func(key, says string, wide float32, set bool, do func(), label func() ui.Element) ui.Element {
-			fg := white.Alpha(0.55)
-			if set {
-				fg = white.Alpha(0.85)
-			}
+		// clicks. Its lit colour and its number follow the settings in
+		// bindings (settingsRev), where built with the build's values
+		// they never moved however often the chip was clicked — the
+		// lyrics moved, their numbers and highlights did not.
+		chip := func(key, says string, wide float32, lit func() bool, do func(), label func() ui.Element) ui.Element {
 			b := ui.ButtonBase().Key(key).Style(
 				style.Width(wide), style.Height(26), style.Radius(999), style.Align(style.Center), style.Justify(style.Center),
-				style.Background(style.Transparent), style.TextColor(fg),
+				style.Background(style.Transparent), style.TextColor(func() style.Color {
+					_ = a.settingsRev.Get()
+					if lit != nil && lit() {
+						return white.Alpha(0.85)
+					}
+					return white.Alpha(0.55)
+				}),
 				style.Hover(style.Background(white.Alpha(0.1)), style.TextColor(white)),
 				ui.Animate(&ui.Transition{Colors: true, Animation: ui.Animation{Duration: 120 * time.Millisecond}}),
 			).FocusRing(false).Label(says)
+			if lit != nil {
+				b.Style(style.Dynamic(func() style.Attr {
+					_ = a.settingsRev.Get()
+					if lit() {
+						return style.Background(white.Alpha(0.14))
+					}
+					return style.Background(style.Transparent)
+				}))
+			}
 			b.Children(func() { label().Style(style.FontWeight(600), style.SingleLine(true)) })
 			b.OnClick(func() {
 				a.pressedFrom(b, 13)
@@ -282,44 +281,63 @@ func (a *app) lyricTools(id int64, at ui.Rect, set lyricToolSet) {
 			})
 			return b
 		}
+		move := func(by int) {
+			if s.LyricShift == nil {
+				s.LyricShift = map[int64]int{}
+			}
+			shift := s.LyricShift[id] + by
+			if shift == 0 {
+				delete(s.LyricShift, id)
+			} else {
+				s.LyricShift[id] = shift
+			}
+		}
+		size := func(by float64) {
+			s.LyricScale = math.Max(0.7, math.Min(float64(a.lyricScale())+by, 1.6))
+		}
 		word := func(text string, size float32) func() ui.Element {
 			return func() ui.Element { return ui.Text(text).Style(style.FontSize(size)) }
 		}
-		number := func(text string) func() ui.Element {
+		number := func(now func() string) func() ui.Element {
 			return func() ui.Element {
-				return ui.Text(text).Style(style.FontSize(12), style.FontFeatures("tnum"))
+				return ui.Text(func() string {
+					_ = a.settingsRev.Get()
+					return now()
+				}).Style(style.FontSize(12), style.FontFeatures("tnum"))
 			}
 		}
 		// The size, between a small A and a large one.
 		if set >= lyricToolsPlain {
 			group("size", func() {
-				chip("smaller", "歌词字号减小", 30, false, func() { size(-0.1) }, word("A", 11))
-				value := chip("scale", "恢复歌词字号", 48, scale != 100, func() { s.LyricScale = 1 }, number(fmt.Sprintf("%d%%", scale)))
+				chip("smaller", "歌词字号减小", 30, nil, func() { size(-0.1) }, word("A", 11))
+				value := chip("scale", "恢复歌词字号", 48, func() bool { return a.lyricScale() != 1 }, func() { s.LyricScale = 1 }, number(func() string {
+					return fmt.Sprintf("%d%%", int(math.Round(float64(a.lyricScale())*100)))
+				}))
 				a.lyricWheelOn(value, "滚动滚轮微调字号，点击恢复 100%", func(n int) { size(float64(n) / 100) })
-				chip("larger", "歌词字号增大", 30, false, func() { size(0.1) }, word("A", 16))
+				chip("larger", "歌词字号增大", 30, nil, func() { size(0.1) }, word("A", 16))
 			})
 		}
 		// How early or late they run, and what shows under each line (1.4.0):
 		// of lyrics with times.
 		if set >= lyricToolsAll {
 			group("time", func() {
-				chip("earlier", "歌词提前 0.1 秒", 44, false, func() { move(100) }, word("提前", 13))
-				precision := 1
-				if shift%100 != 0 {
-					precision = 2
-				}
-				value := chip("reset", "恢复歌词时间", 52, shift != 0, func() { move(-shift) }, number(fmt.Sprintf("%+.*fs", precision, float64(shift)/1000)))
+				chip("earlier", "歌词提前 0.1 秒", 44, nil, func() { move(100) }, word("提前", 13))
+				value := chip("reset", "恢复歌词时间", 52, func() bool { return s.LyricShift[id] != 0 }, func() { move(-s.LyricShift[id]) }, number(func() string {
+					shift := s.LyricShift[id]
+					precision := 1
+					if shift%100 != 0 {
+						precision = 2
+					}
+					return fmt.Sprintf("%+.*fs", precision, float64(shift)/1000)
+				}))
 				a.lyricWheelOn(value, "滚动滚轮微调歌词时间，点击复位", func(n int) { move(n * 10) })
-				chip("later", "歌词延后 0.1 秒", 44, false, func() { move(-100) }, word("延后", 13))
+				chip("later", "歌词延后 0.1 秒", 44, nil, func() { move(-100) }, word("延后", 13))
 			})
 			// What shows under each line: the one or the other (1.4.0).
 			group("under", func() {
-				at := a.lyricUnder()
 				for i, l := range lyricUnderLabels {
-					b := chip("under-"+l, "原文下方显示"+l, 44, i == at, func() { a.setLyricUnder(i) }, word(l, 13))
-					if i == at {
-						b.Style(style.Background(white.Alpha(0.14)))
-					}
+					i := i
+					chip("under-"+l, "原文下方显示"+l, 44, func() bool { return a.lyricUnder() == i }, func() { a.setLyricUnder(i) }, word(l, 13))
 				}
 			})
 		}

@@ -22,6 +22,12 @@ func (a *app) setNpFull(v bool) {
 		return
 	}
 	a.npFull = v
+	// The button's glyph and the drag strip follow it (the F11 key
+	// reaches here too), where plain reads kept the build's.
+	if a.npFullSig == nil {
+		a.npFullSig = ui.NewSignal(false)
+	}
+	a.npFullSig.Set(v)
 	if a.win != nil {
 		a.win.SetFullScreen(v)
 	}
@@ -46,7 +52,7 @@ const fullHintFor = 5 * time.Second
 // and out of full screen, and the settings right of it, left of the
 // window's own buttons. The first time
 // Now Playing opens in a run, a bubble under it tells of F11 for a while.
-func (a *app) fullScreenButton(shown bool) {
+func (a *app) fullScreenButton(shown func() bool) {
 	c := ui.Current()
 	now := c.Now()
 	if a.fullHintAt.IsZero() {
@@ -59,16 +65,27 @@ func (a *app) fullScreenButton(shown bool) {
 	if hint.Peek() {
 		c.After(left, func() { hint.Set(false) })
 	}
-	icon, label := iconFullScreen, "全屏 (F11)"
-	if a.npFull {
-		icon, label = iconLeaveFull, "退出全屏 (Esc)"
+	// The glyph follows full screen as it changes (the F11 key
+	// included): the one built with it was the build's.
+	if a.npFullSig == nil {
+		a.npFullSig = ui.NewSignal(a.npFull)
 	}
 	bar := c.TitleBar()
 	right := func() float32 { return bar.Get().Right + 14 }
-	ui.Show(func() bool { return shown || hint.Get() }, func() {
+	ui.Show(func() bool { return shown() || hint.Get() }, func() {
 		ui.Row().Key("full-reveal").Style(s.Position(s.Absolute), s.Top(0), s.Right(right), s.Height(topBar()), s.Gap(npTopGap), s.Align(s.Center)).
 			Style(appear(motionPane, false, &motion{}, nil)...).Children(func() {
-			iconButton(icon, 18, white.Alpha(0.7), label).OnClick(func() {
+			fb := iconButton(iconFullScreen, 18, white.Alpha(0.7), "全屏")
+			fb.Children(func() {
+				ui.DynamicOn(a.npFullSig.Get, func(full bool) {
+					icon := iconFullScreen
+					if full {
+						icon = iconLeaveFull
+					}
+					ui.Icon(icon).Style(s.Width(18), s.Height(18))
+				})
+			})
+			fb.OnClick(func() {
 				a.setNpFull(!a.npFull)
 			})
 			// The settings at the corner, as on the main window: those of

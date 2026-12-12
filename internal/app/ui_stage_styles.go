@@ -28,12 +28,6 @@ var stageStyles = []struct{ id, label string }{
 // stageStyleButton names the stage's style, and opens the menu of the
 // others.
 func (a *app) stageStyleButton() {
-	label := stageStyles[0].label
-	for _, s := range stageStyles {
-		if s.id == a.settings.StageStyle {
-			label = s.label
-		}
-	}
 	b := ui.ButtonBase().Key("stage-style").Style(mygostyle.Padding(6, 10, 6, 14), mygostyle.Radius(999), mygostyle.Gap(4), mygostyle.Align(mygostyle.Center)).
 		FocusRing(false).Label("律动效果").Tooltip("律动效果")
 	fg := white.Alpha(0.55)
@@ -41,7 +35,16 @@ func (a *app) stageStyleButton() {
 	b.Style(mygostyle.Background(mygostyle.Transparent), mygostyle.Hover(mygostyle.Background(white.Alpha(0.06)), mygostyle.TextColor(white.Alpha(0.8))),
 		ui.Animate(&ui.Transition{Colors: true, Animation: motionHover}))
 	b.Children(func() {
-		ui.Text(label).Style(mygostyle.FontSize(13), mygostyle.FontWeight(600), mygostyle.TextColor(fg))
+		// The name follows the style chosen, in the menu or the
+		// settings alike, where the build's capture stood still.
+		ui.Text(func() string {
+			for _, s := range stageStyles {
+				if s.id == a.settings.StageStyle {
+					return s.label
+				}
+			}
+			return stageStyles[0].label
+		}).Style(mygostyle.FontSize(13), mygostyle.FontWeight(600), mygostyle.TextColor(fg))
 		ui.Icon(iconDown).Style(mygostyle.Width(12), mygostyle.Height(12), mygostyle.TextColor(fg))
 	})
 	b.OnClick(func() {
@@ -50,11 +53,13 @@ func (a *app) stageStyleButton() {
 			styles = append(styles, menuAction{label: s.label, checked: a.settings.StageStyle == s.id, do: func() {
 				a.settings.StageStyle = s.id
 				a.settings.save()
+				a.bumpSettingsRev()
 			}})
 		}
 		a.menuBelow(b, false, [][]menuAction{styles, {{label: "火花", checked: a.settings.StageSparks, do: func() {
 			a.settings.StageSparks = !a.settings.StageSparks
 			a.settings.save()
+			a.bumpSettingsRev()
 		}}, {label: "更多歌词设置…", do: func() { a.openSettingsAt(settingsLyrics) }}}}, nil)
 	})
 }

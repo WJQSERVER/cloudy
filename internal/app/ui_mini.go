@@ -304,7 +304,10 @@ func (a *app) miniViewNow() {
 	// TODO(mygo 1.0): .Background(a.miniSurface()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	root := ui.Box().Key("mini").Style(s.Width(s.Fill), s.Height(s.Fill), s.Radius(miniRadius(layout, h)), s.TextColor(white), s.Background(a.miniSurface()), s.BorderWidth(1), s.BorderColor(white.Alpha(0.14)))
 	locked := a.settings.MiniLocked
-	over := ui.NewSignal(false)
+	if a.more.miniOver == nil {
+		a.more.miniOver = ui.NewSignal(false)
+	}
+	over := a.more.miniOver
 	root.OnHover(over.Set)
 	// Its panel opens from anywhere on it: a narrow strip has no room for
 	// the gear. A context menu with no items asks for it, the panel being a
@@ -416,24 +419,26 @@ func (a *app) miniTitle(tr *netease.Track, size float32, percent bool) {
 		}
 		a.marqueeLine("mini-title", name, size, 700, 0)
 		// The volume shows a moment as the wheel turns it, then the artists
-		// come back: a timer sets the signal the line follows.
-		subNow, wait := sub, time.Duration(0)
-		if percent {
-			if since := c.Now().Sub(a.more.miniVolumeAt); !a.more.miniVolumeAt.IsZero() && since < volumeShown {
-				wait = volumeShown - since
-				subNow = fmt.Sprintf("音量 %d%%", int(a.volume*100+0.5))
+		// come back: each wheel turn re-reads the time, in a binding,
+		// where the signal seeded at build only ever showed the first
+		// turn (and the strip's percent never showed at all).
+		volSig := a.volumeSignal()
+		ui.Text(func() string {
+			_ = volSig.Get()
+			if percent && !a.more.miniVolumeAt.IsZero() {
+				if since := c.Now().Sub(a.more.miniVolumeAt); since < volumeShown {
+					c.After(volumeShown-since, func() { volSig.Set(volSig.Peek()) })
+					return fmt.Sprintf("音量 %d%%", int(a.volume*100+0.5))
+				}
 			}
-		}
-		subSig := ui.NewSignal(subNow)
-		if wait > 0 {
-			c.After(wait, func() { subSig.Set(sub) })
-		}
-		ui.Text(subSig).Style(s.FontSize(size*0.86), s.TextColor(white.Alpha(0.62)), s.SingleLine(true))
+			return sub
+		}).Style(s.FontSize(size*0.86), s.TextColor(white.Alpha(0.62)), s.SingleLine(true))
 	})
 }
 
 // miniBack goes back to the main window, after the lock if lock and the
-// gear of its panel if gear.
+// gear of its panel if gear. Their inks follow the hover signal in
+// bindings: built with the build's hover value, they never brightened.
 func (a *app) miniBack(over, lock, gear bool) {
 	if lock {
 		a.miniLock(over)
@@ -441,14 +446,22 @@ func (a *app) miniBack(over, lock, gear bool) {
 	if gear {
 		a.miniGear(over)
 	}
-	ink := white.Alpha(0.35)
-	if over {
-		ink = white.Alpha(0.85)
-	}
 	// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
-	iconButton(iconExpand, 14, ink, "回到主窗口").Style(s.Width(26), s.Height(26), s.NoShrink(true)).Tooltip("回到主窗口").OnClick(func() {
+	iconButton(iconExpand, 14, white.Alpha(0.35), "回到主窗口").Style(s.Width(26), s.Height(26), s.NoShrink(true),
+		s.TextColor(a.miniInk())).Tooltip("回到主窗口").OnClick(func() {
 		a.closeMini()
 	})
+}
+
+// miniInk is the mini window's quiet ink, brightened under the pointer.
+func (a *app) miniInk() func() s.Color {
+	return func() s.Color {
+		_ = a.more.miniOver.Get()
+		if a.more.miniOver.Peek() {
+			return white.Alpha(0.85)
+		}
+		return white.Alpha(0.35)
+	}
 }
 
 // miniControls are previous, play and next, then as room allows the heart
@@ -823,17 +836,21 @@ func (a *app) miniLock(over bool) {
 	})
 }
 
-// miniGear opens the mini window's panel, or closes it.
+// miniGear opens the mini window's panel, or closes it. Its ink
+// follows the hover and the panel's open state in a binding: built
+// with them, the gear never lit while its panel stood open.
 func (a *app) miniGear(over bool) {
-	ink := white.Alpha(0.35)
-	if over {
-		ink = white.Alpha(0.85)
-	}
-	if a.more.miniMore.win != nil {
-		ink = miniOnInk
-	}
 	// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
-	gear := iconButton(iconSettings, 14, ink, "迷你窗口设置").Style(s.Width(26), s.Height(26), s.NoShrink(true)).Tooltip("设置")
+	gear := iconButton(iconSettings, 14, white.Alpha(0.35), "迷你窗口设置").Style(s.Width(26), s.Height(26), s.NoShrink(true),
+		s.TextColor(func() s.Color {
+			if a.more.miniMore.win != nil {
+				return miniOnInk
+			}
+			if a.more.miniOver != nil && a.more.miniOver.Get() {
+				return white.Alpha(0.85)
+			}
+			return white.Alpha(0.35)
+		})).Tooltip("设置")
 	gear.OnClick(func() {
 		a.toggleMiniMore()
 	})

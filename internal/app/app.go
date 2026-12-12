@@ -259,6 +259,7 @@ type app struct {
 	selects     map[any]*selectState    // paneSelect popups: the open signal and value, kept across rebuilds
 	calmAnim    *ui.Animated            // how far Now Playing has calmed, as it animates
 	npFull      bool                    // Now Playing taking the whole screen
+	npFullSig   *ui.Signal[bool]        // its signal, which the full-screen button follows
 	fullHintAt  time.Time               // when the bubble telling of F11 first showed in this run
 	sysAccent   string                  // the desktop's accent as #RRGGBB, "" where it has none
 	sysOpaque   bool                    // the desktop asks for opaque surfaces: Windows's transparency effects off
@@ -766,6 +767,13 @@ func Run() error {
 			// The times shown follow the player's changes (a seek
 			// while paused included), not only its seconds.
 			playerTick.Set(playerTick.Peek() + 1)
+			// The queue as the player holds it may have changed
+			// (a playlist added, a radio appending, a reorder):
+			// its lists follow the count, where the popover open
+			// over the bar kept its opening rows.
+			if a.queueRev != nil {
+				a.queueRev.Set(a.queueRev.Peek() + 1)
+			}
 			// 暂停后的桌面歌词已停止定时刷新，恢复播放时需唤醒其他窗口。
 			a.redraw()
 		}

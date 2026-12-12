@@ -327,34 +327,39 @@ func (a *app) barCommentButton(tr *netease.Track, size float32, color s.Color, c
 		return ui.Box()
 	}
 	cs := a.commentsFor(tr)
-	n := 0
-	if cs.loaded {
-		n = cs.total
-	}
-	shown := n
-	if !counted {
-		shown = 0
-	}
 	wrap := ui.Box().Style(s.Width(countSlot(size, counted)), s.Height(size+16), s.Align(s.Start)).Label("播放栏评论")
 	wrap.Children(func() {
-		if !a.nowPlaying.Get() && a.songCommentsOut(tr.ID) {
-			color = a.pal.text
-		}
-		button := commentIcon(size, color, shown > 0)
-		if cs.loaded {
-			button.Tooltip(fmt.Sprintf("%d 条评论", n))
-		}
-		button.OnClick(func() {
-			if a.nowPlaying.Get() {
-				a.openNpComments()
-			} else {
-				a.toggleSongComments(*tr)
+		// The count and the lit state follow the comments' revision:
+		// built once, the badge kept its first total (often none)
+		// and the drawer-out highlight never came or went.
+		ui.DynamicOn(cs.at().Get, func(int) {
+			n := 0
+			if cs.loaded {
+				n = cs.total
+			}
+			shown := n
+			if !counted {
+				shown = 0
+			}
+			col := color
+			if !a.nowPlaying.Get() && a.songCommentsOut(tr.ID) {
+				col = a.pal.text
+			}
+			button := commentIcon(size, col, shown > 0)
+			if cs.loaded {
+				button.Tooltip(fmt.Sprintf("%d 条评论", n))
+			}
+			button.OnClick(func() {
+				if a.nowPlaying.Get() {
+					a.openNpComments()
+				} else {
+					a.toggleSongComments(*tr)
+				}
+			})
+			if shown > 0 {
+				notchCount(commentBadge(n), size, col)
 			}
 		})
-		if shown > 0 {
-			// TODO(mygo 1.0): notchCount no longer takes a context: give the key to the element it makes with .Key
-			notchCount(commentBadge(n), size, color)
-		}
 	})
 	return wrap
 }

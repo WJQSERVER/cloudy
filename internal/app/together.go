@@ -657,6 +657,9 @@ func (a *app) togetherPlay(f *together.Follow, known map[int64]netease.Track, fr
 				}
 			}
 			a.pl.Share(tracks, order, playerMode(f.Mode), start, from, play)
+			if a.modeUI != nil {
+				a.modeUI.Set(a.pl.Mode())
+			}
 		}
 	}
 	if f.Command {

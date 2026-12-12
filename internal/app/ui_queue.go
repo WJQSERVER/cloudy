@@ -71,10 +71,14 @@ func (a *app) queueRows(list *ui.ListElement[int, any], at *int, look queueLook,
 			// before it chose.
 			// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
 			add := iconButton(iconPlus, 14, look.text, "添加歌单到播放列表").Style(s.Width(28), s.Height(28))
-			if a.queueAdding.Get() {
-				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-				add.Style(s.Background(look.hover))
-			}
+			// Lit while its drawer stands, in a binding: built with
+			// the value, the highlight lagged the drawer it opens.
+			add.Style(s.Background(func() s.Color {
+				if a.queueAdding.Get() {
+					return look.hover
+				}
+				return s.Transparent
+			}))
 			// TODO(mygo 1.0): this handler changes a.more.queue.open.Get(), a.toast, a.queueAdding, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			add.OnClick(func() {
 				if a.profile == nil {

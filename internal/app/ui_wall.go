@@ -149,11 +149,16 @@ func (a *app) wallSong(tr *netease.Track, art *artwork, top, h float32) {
 		// the wall is what the pointer moves.
 		size := h - 48
 		cov := ui.Box().Key(coverKey{tr.ID, 0}).Style(s.Width(size), s.Height(size), s.Radius(14), s.Shadow(s.BoxShadow{X: 0, Y: 24, Blur: 50, Spread: -12, Color: s.RGBA(0, 0, 0, 0.55)}))
-		scale := float32(1)
-		if !pl.Playing() {
-			scale = 0.92
-		}
-		cov.Style(s.Scale(scale), ui.Animate(&ui.Transition{Pose: true, Animation: ui.Animation{Spring: ui.SpringOptions{Duration: 600 * time.Millisecond, Bounce: 0.25}}}))
+		// Bigger while it plays, in a binding on the syncs: built
+		// with the build's value, a pause without a track change
+		// never shrank it.
+		cov.Style(s.Scale(func() float32 {
+			_ = a.playRevSig().Get()
+			if !pl.Playing() {
+				return 0.92
+			}
+			return 1
+		}), ui.Animate(&ui.Transition{Pose: true, Animation: ui.Animation{Spring: ui.SpringOptions{Duration: 600 * time.Millisecond, Bounce: 0.25}}}))
 		if !artIn(bitmap(art)) {
 			cov.Style(s.Background(white.Alpha(0.08)))
 		}

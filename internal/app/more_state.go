@@ -40,6 +40,7 @@ type moreState struct {
 	// volume, and where its cover was laid out, for the morph to go to.
 	miniResize     miniResize
 	miniVolumeAt   time.Time
+	miniOver       *ui.Signal[bool] // the pointer is over the mini window, its icons brighten on it
 	miniCoverAt    ui.Rect
 	miniCoverRound float32   // its corners
 	miniHoverAt    time.Time // when the pointer was last over the square

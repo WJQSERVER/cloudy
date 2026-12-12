@@ -268,8 +268,15 @@ func (a *app) deskMoreSet(fit bool) {
 }
 
 // deskMoreView is the more panel: a card of the tools' stuff, its head and
-// its groups one under another, scrolling if they don't fit.
+// its groups one under another, scrolling if they don't fit. Made again
+// as a setting it shows changes (its picks read them at build): the
+// panel stayed on its opening choices while the lyrics themselves
+// changed under it.
 func (a *app) deskMoreView() {
+	ui.DynamicOn(a.settingsRev.Get, func(int) { a.deskMoreViewNow() })
+}
+
+func (a *app) deskMoreViewNow() {
 	a.floatTheme()
 	s := &a.settings
 	lamp := a.deskLookOf("glass").sung

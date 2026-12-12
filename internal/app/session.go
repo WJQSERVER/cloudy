@@ -117,6 +117,11 @@ func (a *app) restoreSession() {
 	if !a.pl.Restore(s.Session) {
 		return
 	}
+	// The mode button shows the mode as restored, not the order it
+	// was seeded with at launch.
+	if a.modeUI != nil {
+		a.modeUI.Set(a.pl.Mode())
+	}
 	a.loadResume()
 	r := &a.resume
 	r.from, r.songs, r.gen = 0, nil, a.pl.RadioGeneration()

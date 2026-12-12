@@ -348,7 +348,6 @@ func (n *notch) view() {
 	c := ui.Current()
 	a := n.a
 	pl := a.pl
-	tr := pl.Current()
 	c.Root().Style(style.Background(style.Transparent), style.Font(a.fontFamily()))
 
 	spring := ui.Animation{Spring: ui.SpringOptions{Duration: 520 * time.Millisecond, Bounce: 0.28}}
@@ -394,16 +393,22 @@ func (n *notch) view() {
 			}),
 		)
 		body.Children(func() {
-			if tr == nil {
-				n.idle(open, func() float32 { return (w.Get() - notchIdleW) / 2 })
-				return
-			}
-			if a.settings.NotchActivity || !a.settings.Notch {
-				n.compact(tr, func() float32 { return 1 - open.Get() })
-			}
-			n.helloRow(hello, open, func() float32 { return (w.Get() - notchHelloW) / 2 })
-			ui.Show(func() bool { return open.Get() > 0.02 }, func() {
-				n.expanded(tr, open, func() float32 { return (w.Get() - notchOpenW) / 2 })
+			// The song it shows, made again as it changes: built
+			// once from the track then playing, the notch kept that
+			// song (its like button liking it) through every other.
+			ui.DynamicOn(a.trackRev.Get, func(int) {
+				tr := pl.Current()
+				if tr == nil {
+					n.idle(open, func() float32 { return (w.Get() - notchIdleW) / 2 })
+					return
+				}
+				if a.settings.NotchActivity || !a.settings.Notch {
+					n.compact(tr, func() float32 { return 1 - open.Get() })
+				}
+				n.helloRow(hello, open, func() float32 { return (w.Get() - notchHelloW) / 2 })
+				ui.Show(func() bool { return open.Get() > 0.02 }, func() {
+					n.expanded(tr, open, func() float32 { return (w.Get() - notchOpenW) / 2 })
+				})
 			})
 		})
 	})

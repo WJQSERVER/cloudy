@@ -588,14 +588,18 @@ func volumeIcon(v float64) *ui.SVG {
 	}
 }
 
-// muteButton is the speaker, which mutes and unmutes.
+// muteButton is the speaker, which mutes and unmutes. Its glyph
+// follows the volume signal, as the bar's speaker does: chosen at
+// build it stood at its first value through every mute.
 func (a *app) muteButton(color style.Color) {
-	icon := iconVolume
-	if a.volume == 0 {
-		icon = iconMute
-	}
 	// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
-	iconButton(icon, 16, color, "静音").OnClick(func() {
+	b := iconButton(iconVolume, 16, color, "静音")
+	b.Children(func() {
+		ui.DynamicOn(a.volumeSignal().Get, func(v float64) {
+			ui.Icon(crisp(volumeIcon(v))).Style(style.Width(16), style.Height(16))
+		})
+	})
+	b.OnClick(func() {
 		a.toggleMute()
 	})
 }
@@ -1018,13 +1022,18 @@ func (a *app) playerBarLayout(c *ui.Context, foreground func() float32) {
 				// TODO(mygo 1.0): togetherAvatars no longer takes a context: give the key to the element it makes with .Key
 				a.togetherAvatars(toolIcon+2, p.text, p.bg)
 			}
-			desk := muted
-			if a.settings.DeskLyrics {
-				desk = p.accent
-			}
 			if !compact {
+				// Lit while the desktop lyrics show, in a binding
+				// as the translation button's: built with the
+				// colour, it kept its first through every toggle.
 				// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
-				deskBtn := iconButton(crisp(iconSubtitles), toolGlyph, desk, "桌面歌词").Style(style.Width(toolButton), style.Height(toolButton))
+				deskBtn := iconButton(crisp(iconSubtitles), toolGlyph, muted, "桌面歌词").Style(style.Width(toolButton), style.Height(toolButton), style.TextColor(func() style.Color {
+					_ = a.settingsRev.Get()
+					if a.settings.DeskLyrics {
+						return p.accent
+					}
+					return muted
+				}))
 				a.deskBtn = deskBtn.LayoutBounds()
 				deskBtn.OnClick(func() {
 					a.toggleDeskLyrics()
@@ -1057,10 +1066,10 @@ func (a *app) playerBarLayout(c *ui.Context, foreground func() float32) {
 			if tr != nil {
 				if compact {
 					// TODO(mygo 1.0): songMenuLabeled no longer takes a context: give the key to the element it makes with .Key
-					a.songMenuLabeled(tr, false, toolGlyph, muted, "歌曲详情", a.compactPlayerActions(tr)).Style(style.Width(toolButton), style.Height(toolButton))
+					a.songMenuLabeled(tr, false, toolGlyph, muted, "歌曲详情", func() []menuAction { return a.compactPlayerActions(tr) }).Style(style.Width(toolButton), style.Height(toolButton))
 				} else {
 					// TODO(mygo 1.0): songMenuLabeled no longer takes a context: give the key to the element it makes with .Key
-					a.songMenuLabeled(tr, false, toolGlyph, muted, "歌曲详情").Style(style.Width(toolButton), style.Height(toolButton))
+					a.songMenuLabeled(tr, false, toolGlyph, muted, "歌曲详情", nil).Style(style.Width(toolButton), style.Height(toolButton))
 				}
 			}
 		})

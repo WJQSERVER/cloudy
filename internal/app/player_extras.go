@@ -89,22 +89,26 @@ func (a *app) setPodcastSpeed(v float64) {
 }
 
 // speedButton is an episode's speed in Now Playing: a click goes to the
-// next of podcastSpeeds, after the last back to the first.
+// next of podcastSpeeds, after the last back to the first. Its label
+// follows the setting it shows, and the click reads it fresh: built
+// with both it worked exactly once — the second click wrote the
+// build's next back, and the word never changed.
 func (a *app) speedButton() {
-	cur := a.settings.PodcastSpeed
-	if cur <= 0 {
-		cur = 1
-	}
 	b := ui.ButtonBase().Key("np-speed").Style(style.Height(18), style.Padding(0, 7, 0, 7), style.Radius(999), style.Align(style.Center)).FocusRing(false).Label("播放速度")
 	bg := white.Alpha(0.12)
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 
 	b.Style(style.Hover(style.Background(white.Alpha(0.2))))
-	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 	b.Style(style.Background(bg)).Children(func() {
-		ui.Text(speedLabel(cur)).Style(style.FontSize(10.5), style.FontWeight(600), style.FontFeatures("tnum"), style.TextColor(white.Alpha(0.85)))
+		ui.Text(func() string {
+			_ = a.settingsRev.Get()
+			return speedLabel(a.settings.PodcastSpeed)
+		}).Style(style.FontSize(10.5), style.FontWeight(600), style.FontFeatures("tnum"), style.TextColor(white.Alpha(0.85)))
 	})
 	b.OnClick(func() {
+		cur := a.settings.PodcastSpeed
+		if cur <= 0 {
+			cur = 1
+		}
 		next := podcastSpeeds[0]
 		for i, v := range podcastSpeeds {
 			if v == cur && i+1 < len(podcastSpeeds) {

@@ -16,6 +16,10 @@ type redCountState struct {
 	known, busy bool
 	failed      bool
 	at          time.Time
+	// rev counts its answers, which the counted heart follows: a
+	// count landing after the bar was built (the usual case) shows
+	// in its notch then, not at the next rebuild.
+	rev *ui.Signal[int]
 }
 
 // Refresh a count without removing its last successful value from the UI.
@@ -69,6 +73,10 @@ func (a *app) redCountAnswered(id int64, s *redCountState, value netease.RedCoun
 	if err == nil {
 		s.value, s.known = value, true
 	}
+	if s.rev == nil {
+		s.rev = ui.NewSignal(0)
+	}
+	s.rev.Set(s.rev.Peek() + 1)
 }
 
 func (a *app) likeCountButton(tr *netease.Track, size float32, color style.Color) ui.Element {
@@ -85,33 +93,37 @@ func (a *app) countedHeart(tr *netease.Track, size float32, color style.Color, s
 	}
 	s := a.askRedCount(tr.ID)
 	red := a.heartRed()
-	shade := color
-	if a.isLiked(tr) {
-		shade = red
-	}
 	// TODO(mygo 1.0): .Width(countSlot(size, showCount)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	wrap := ui.Box().Style(style.Width(countSlot(size, showCount)), style.Height(size+16), style.Align(style.Start))
 	wrap.Children(func() {
+		if s.rev == nil {
+			s.rev = ui.NewSignal(0)
+		}
 		// Counted, the count sits in a notch of the heart's upper right,
-		// as NetEase's apps have it.
-		notched := s.known && showCount
-		outline, filled := iconHeart, iconHeartFill
-		if notched {
-			outline, filled = iconHeartNotch, iconHeartNotchFill
-		}
-		// TODO(mygo 1.0): heartButton no longer takes a context: give the key to the element it makes with .Key
-		heart := a.heartButton(tr, size, color, red, outline, filled)
-		if s.known {
-			heart.Tooltip(fmt.Sprintf("%d 人喜欢", s.value.Count))
-		}
-		if notched {
-			label := s.value.Description
-			if label == "" {
-				label = count(s.value.Count)
+		// as NetEase's apps have it — made again as the count lands
+		// (redCountAnswered), where built once it never showed.
+		ui.DynamicOn(s.rev.Get, func(int) {
+			shade := color
+			if a.isLiked(tr) {
+				shade = red
 			}
-			// TODO(mygo 1.0): notchCount no longer takes a context: give the key to the element it makes with .Key
-			notchCount(label, size, shade).Label(fmt.Sprintf("%d 人喜欢", s.value.Count))
-		}
+			notched := s.known && showCount
+			outline, filled := iconHeart, iconHeartFill
+			if notched {
+				outline, filled = iconHeartNotch, iconHeartNotchFill
+			}
+			heart := a.heartButton(tr, size, color, red, outline, filled)
+			if s.known {
+				heart.Tooltip(fmt.Sprintf("%d 人喜欢", s.value.Count))
+			}
+			if notched {
+				label := s.value.Description
+				if label == "" {
+					label = count(s.value.Count)
+				}
+				notchCount(label, size, shade).Label(fmt.Sprintf("%d 人喜欢", s.value.Count))
+			}
+		})
 	})
 	return wrap
 }

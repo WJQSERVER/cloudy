@@ -157,8 +157,14 @@ func (a *app) stage(tr *netease.Track, accent style.Color) {
 			}
 			lb.Children(func() {
 				// The line sung, and the one before it going, made again as
-				// the line changes, their words following playback.
-				ui.DynamicOn(func() stageNow { return stageNowAt(lines, pos.Get()) }, func(now stageNow) {
+				// the line changes, their words following playback — and
+				// as the stage's style changes (the style menu writes it,
+				// and the switch in stageLine reads it at build: without
+				// the revision the menu changed nothing on screen).
+				ui.DynamicOn(func() stageKey {
+					return stageKey{now: stageNowAt(lines, pos.Get()), style: a.settingsRev.Get()}
+				}, func(k stageKey) {
+					now := k.now
 					if now.prevShown {
 						fade := func() float32 {
 							gone := float32((pos.Get() - lines[now.cur].At).Seconds()) / 0.4
@@ -224,6 +230,13 @@ type stageNow struct {
 	cur, prev int
 	prevShown bool
 	mode      stageMode
+}
+
+// stageKey is stageNow with the settings it is drawn under, which the
+// stage's DynamicOn is keyed on.
+type stageKey struct {
+	now   stageNow
+	style int
 }
 
 // stageNowAt returns what the stage shows at pos.
