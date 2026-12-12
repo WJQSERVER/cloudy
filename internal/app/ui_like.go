@@ -100,6 +100,34 @@ func (a *app) setLiked(id int64, like bool) {
 	} else {
 		delete(a.liked, id)
 	}
+	a.likeSignal(likeKey{id: id}).Set(like)
+}
+
+// likeKey is one song, or one episode when program: what a heart's
+// signal is kept under.
+type likeKey struct {
+	id      int64
+	program bool
+}
+
+// likeSignal is the liked signal of k, the app's, seeded from what is
+// known of it the first time a heart asks.
+func (a *app) likeSignal(k likeKey) *ui.Signal[bool] {
+	if a.likeSigs == nil {
+		a.likeSigs = map[likeKey]*ui.Signal[bool]{}
+	}
+	if s, ok := a.likeSigs[k]; ok {
+		return s
+	}
+	var known bool
+	if k.program {
+		known = a.likedPrograms[k.id]
+	} else {
+		known = a.liked[k.id]
+	}
+	s := ui.NewSignal(known)
+	a.likeSigs[k] = s
+	return s
 }
 
 // setProgramLiked says the listener likes an episode, or doesn't, over
@@ -110,6 +138,7 @@ func (a *app) setProgramLiked(id int64, like bool) {
 	}
 	a.likedPrograms[id] = like
 	delete(a.askedPrograms, id)
+	a.likeSignal(likeKey{id: id, program: true}).Set(like)
 }
 
 // askProgramLikes asks NetEase whether the listener likes the episodes
@@ -175,7 +204,11 @@ func (a *app) heartButton(tr *netease.Track, size float32, color, likedColor s.C
 	if tr.ProgramID != 0 {
 		a.askProgramLikes([]int64{tr.ProgramID})
 	}
-	liked := ui.NewSignal(a.isLiked(tr))
+	key := likeKey{id: tr.ID}
+	if tr.ProgramID != 0 {
+		key = likeKey{id: tr.ProgramID, program: true}
+	}
+	liked := a.likeSignal(key)
 	icon := func() *ui.SVG {
 		if liked.Get() {
 			return filled
@@ -219,8 +252,10 @@ func (a *app) heartButton(tr *netease.Track, size float32, color, likedColor s.C
 				scale.Set(1)
 				burst.Set(ui.Current().Now())
 			}
+			// toggleLike sets the liked maps and the shared signal
+			// with them, so this heart and every other of the song
+			// follow at once (and roll back together if refused).
 			a.toggleLike(tr)
-			liked.Set(a.isLiked(tr))
 		})
 		ui.Show(func() bool { return !burst.Get().IsZero() }, func() {
 			wrap.DrawOver(func(p *ui.Painter, r ui.Rect) {

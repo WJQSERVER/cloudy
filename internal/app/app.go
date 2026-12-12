@@ -156,6 +156,12 @@ type app struct {
 	// The episodes the listener likes, and doesn't, as far as NetEase has
 	// answered, and those asked about: see ui_like.go.
 	likedPrograms, askedPrograms map[int64]bool
+	// likeSigs are the hearts' liked signals, one per song or episode,
+	// kept of the app: every heart of a song follows the one signal,
+	// where a signal made per heart kept each heart's own copy (an
+	// external answer, or a refused like rolled back, left the
+	// others stale).
+	likeSigs map[likeKey]*ui.Signal[bool]
 
 	daily             []netease.Track
 	dailySpin         spinState // the record on the daily card
@@ -282,6 +288,7 @@ type app struct {
 	captionTick       *ui.Signal[int] // counts the captions pane's line changes, which it follows
 	captionTickCancel func()          // cancels the captions pane's pending line timer
 	wikiRev           *ui.Signal[int] // counts the wiki's arrivals, which its pane follows
+	profileRev        *ui.Signal[int] // counts sign-in changes, which the sidebar's account row follows
 	lyricsHead        *lyrics.Line    // the shown lyrics' first line, as last counted
 	lyricsLen         int             // and their length, as last counted
 	// lyricClock follows where the music is as the line sung is lit, and

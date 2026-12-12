@@ -129,6 +129,12 @@ func (a *app) signedIn(prof *netease.Profile) {
 	a.trackLayout = trackRowLayout{}
 	a.cancelRadioStart()
 	a.profile = prof
+	// Who listens changed: the sidebar's account row follows it, as
+	// it was made again each frame before 1.0.
+	if a.profileRev == nil {
+		a.profileRev = ui.NewSignal(0)
+	}
+	a.profileRev.Set(a.profileRev.Peek() + 1)
 	a.togetherSignedIn(prof)
 	a.mineSidebar = mineSidebar{}
 	a.loadMemberships(prof)

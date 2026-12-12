@@ -780,10 +780,18 @@ func (a *app) sidebar(foreground func() float32) {
 
 		// What plays, as a card at the foot of the sidebar, over who listens.
 		// Not with the bar of glass, which says as much, and more, beside it.
-		if tr := a.pl.Current(); tr != nil && !a.settings.barFloats() {
-			a.sidebarNowPlaying(tr)
+		// Made again as the song changes, as who listens does, where
+		// the made-once sidebar kept the previous song and the
+		// signed-out row (a redraw alone rebuilds nothing).
+		ui.DynamicOn(a.trackRev.Get, func(int) {
+			if tr := a.pl.Current(); tr != nil && !a.settings.barFloats() {
+				a.sidebarNowPlaying(tr)
+			}
+		})
+		if a.profileRev == nil {
+			a.profileRev = ui.NewSignal(0)
 		}
-		a.accountRow()
+		ui.DynamicOn(a.profileRev.Get, func(int) { a.accountRow() })
 	})
 }
 
