@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 
@@ -85,8 +86,20 @@ func TestUploadQueue(t *testing.T) {
 		t.Fatalf("toast %q job %+v", a.toast.Get(), a.up.queue.running)
 	}
 	a.cancelUpload()
-	if a.up.queue.running != nil || !a.cloud.loading {
-		t.Fatalf("the drive was not read again: job %+v cloud %+v", a.up.queue.running, a.cloud)
+	if a.up.queue.running != nil {
+		t.Fatalf("job still running after cancel: %+v", a.up.queue.running)
+	}
+	// The drive is read again on a goroutine, whose answer is posted
+	// (inline here, no window): wait until it has been read and
+	// applied, rather than checking the loading flag it clears.
+	for range 200 {
+		if a.cloud.drive != nil && !a.cloud.loading {
+			break
+		}
+		time.Sleep(time.Millisecond)
+	}
+	if a.cloud.drive == nil {
+		t.Fatalf("the drive was not read again: cloud %+v", a.cloud)
 	}
 }
 
