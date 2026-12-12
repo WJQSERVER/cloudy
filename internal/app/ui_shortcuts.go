@@ -30,6 +30,11 @@ func (a *app) openShortcutEditor() {
 	s.open.Set(true)
 	s.recording.Set("")
 	s.err.Set("")
+	// Opening afresh ends any recording a previous opening left paused:
+	// the watch in shortcutEditorDialog unpauses as the recording clears
+	// (above), but a dialog closed mid-recording and reopened must not
+	// stay paused if that watch was disposed with its build.
+	a.pauseKeys(false)
 	s.scroll = ui.NewScrollState()
 	a.redraw()
 }
@@ -92,7 +97,17 @@ func (a *app) shortcutEditorDialog() {
 		s.err = ui.NewSignal("")
 		s.scroll = ui.NewScrollState()
 	}
-	a.pauseKeys(s.recording.Peek() != "")
+	// The globals are paused only while a key is being recorded, and they
+	// come back the moment the recording ends — including leaving this
+	// dialog mid-recording (its close button, Escape through the layer,
+	// a row's cancel): a pause held here is keyed to the recording, not
+	// to this build, so closing the dialog while recording would
+	// otherwise leave every global key unregistered until the next
+	// applyGlobalKeys from elsewhere. Driven as the recording changes,
+	// not once at build: the build runs once, the recording does not.
+	ui.Watch(s.recording.Get, func(rec, _ string) {
+		a.pauseKeys(rec != "")
+	})
 	ink := a.inkOn(false)
 	sz := c.Size().Get()
 	w, h := sz.Width, sz.Height

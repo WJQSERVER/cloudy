@@ -504,14 +504,70 @@ func (a *app) segmentedNamed(name string, selected *int, pick func(int), labels 
 
 func (a *app) segmentedOf(name string, selected *int, segs []segment, active bool, pick func(int)) bool {
 	// The control's own signal follows the page's, and writes back to it
-	// as the listener chooses another segment.
-	sel := ui.NewSignal(*selected)
+	// as the listener chooses another segment. The bool form's return
+	// compares the signal with the value this build opened with, and a
+	// rebuild that follows a choice opens with the chooser's value
+	// already written back to *selected — released before this build's
+	// caller reseeds *selected from the (still unwritten) setting, which
+	// would erase the choice. So the choice is read off the signal
+	// itself, kept with the app by control (segSig): a build reseeds it
+	// from its own seed only when the seed differs from what the
+	// previous build opened with, so a choice made since then is still
+	// the signal's value here, whichever value the caller seeded with.
+	segKey := name
+	for _, seg := range segs {
+		segKey += "\x00" + seg.label
+	}
+	if a.segSig == nil {
+		a.segSig = map[string]*ui.Signal[int]{}
+		a.segSeed = map[string]int{}
+	}
+	sel, ok := a.segSig[segKey]
+	seed := *selected
+	if !ok {
+		sel = ui.NewSignal(seed)
+		a.segSig[segKey] = sel
+		a.segSeed[segKey] = seed
+	} else if a.segSeed[segKey] != seed && sel.Peek() == a.segSeed[segKey] {
+		// The caller seeded a different value than this control last
+		// opened with, and the signal still holds that opening value:
+		// the caller moved it (a page remade for another song), so
+		// follow. A seed that differs because the caller reseeded from
+		// its still-unwritten setting after a choice (the signal already
+		// holds the chooser's value, past the opening one) is not
+		// followed — the choice is what this build acts on.
+		sel.Set(seed)
+		a.segSeed[segKey] = seed
+	}
+	// The watch that writes a choice back to *selected is made by the
+	// build that made the control, and goes with it — a rebuild's own
+	// watch therefore writes to this build's *selected. Registering it
+	// at the signal's birth (as before) would keep writing to the first
+	// build's variable, which later builds reseed in vain. Its first
+	// apply runs at registration with prev the zero value, not the seed,
+	// so that one is skipped: *selected already holds the seed.
+	first := true
 	ui.Watch(sel.Get, func(i, prev int) {
+		if first {
+			first = false
+			return
+		}
 		if i != prev {
 			*selected = i
 		}
 	})
-	return a.segmentedAt(name, sel, segs, active, pick)
+	moved := a.segmentedAt(name, sel, segs, active, pick)
+	if picked := sel.Peek() != seed; picked || moved {
+		// Hand the choice back in *selected, ahead of the caller's
+		// setting: the caller acts on this return and writes its
+		// setting from *selected, so the choice must be there — a
+		// caller that reseeds from the setting on its next build would
+		// otherwise erase it before it is ever read.
+		*selected = sel.Peek()
+		a.segSeed[segKey] = sel.Peek()
+		return true
+	}
+	return false
 }
 
 // segmentedAt is segmentedOf, the choice in the signal itself: the signal
@@ -528,16 +584,18 @@ func (a *app) segmentedAt(name string, sel *ui.Signal[int], segs []segment, acti
 		width = max(width, ui.ShapeText(seg.label, style.FontSize(13), 0).Width+30)
 	}
 	track, capsule, press := segmentColors(t.Dark)
-	before := sel.Peek()
+	// What chose here is told once as it is chosen (pick). Watch runs once
+	// as it registers (its first apply has prev 0, not the value it opened
+	// with), so the opening value is skipped by comparing it with what the
+	// control opened with rather than by counting firings — a chooser that
+	// settles on the same value a later rebuild opens with must still hear
+	// the choice that led there.
+	opened := sel.Peek()
 	if pick != nil {
-		// Not the value it opened with: a Watch runs once as it starts.
-		first := true
 		ui.Watch(sel.Get, func(i, _ int) {
-			if first {
-				first = false
-				return
+			if i != opened {
+				pick(i)
 			}
-			pick(i)
 		})
 	}
 	parts := ui.SegmentedBase(sel)
@@ -603,6 +661,10 @@ func (a *app) segmentedAt(name string, sel *ui.Signal[int], segs []segment, acti
 	}
 	segEls := make([]ui.Element, n)
 	segHovers := make([]*ui.Signal[bool], n)
+	// The segments this control just made, for the seek keys' guard
+	// (focusedInSegmented): a rebuild replaces them wholesale, so a
+	// control not remade since keeps asking about live elements.
+	a.segElsNow = append(a.segElsNow[:0], make([]ui.Element, 0, n)...)
 	group.Children(func() {
 		for i, seg := range segs {
 			i, seg := i, seg
@@ -619,6 +681,7 @@ func (a *app) segmentedAt(name string, sel *ui.Signal[int], segs []segment, acti
 			}
 			hover := ui.NewSignal(false)
 			segEls[i], segHovers[i] = el, hover
+			a.segElsNow = append(a.segElsNow, el)
 			ui.Watch(el.Focused, func(on, _ bool) {
 				if on {
 					if a.segFocus == nil {
@@ -698,7 +761,14 @@ func (a *app) segmentedAt(name string, sel *ui.Signal[int], segs []segment, acti
 			a.liquidLens("lens", ui.Rect{X: inset + at.Get()*width, Y: inset, W: width, H: height - 2*inset}, l, 0.1, 0.2)
 		})
 	})
-	return sel.Peek() != before
+	// Whether the choice moved since this build opened with it. With a
+	// callback it has already run; without one (the bool form's callers),
+	// it is read by the build that follows the choice — a rebuild the
+	// watch writing the page's value back does not by itself cause, and
+	// which the old immediate-mode return got for free. A build is only
+	// made again for a choice when what follows it reads the choice, as
+	// a settings page rebuilds itself on its revision.
+	return sel.Peek() != opened
 }
 
 // paged is how a list loaded a page at a time is coming along.

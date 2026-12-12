@@ -178,21 +178,22 @@ func (a *app) sleepRow(row func(string, string, func())) {
 	}
 	row("定时关闭", desc, func() {
 		labels := make([]string, len(sleepChoices))
-		chosen := sleepChoices[0].label
+		chosen := ui.NewSignal(sleepChoices[0].label)
 		for i, s := range sleepChoices {
 			labels[i] = s.label
 			if s.minutes == a.sleep.minutes {
-				chosen = s.label
+				chosen.Set(s.label)
 			}
 		}
-		// TODO(mygo 1.0): valueSelect no longer takes a context: give the key to the element it makes with .Key
-		if a.valueSelect("定时关闭", &chosen, labels) {
+		// Chosen as it is picked (valueSelectDo): a bool read off a
+		// build made once could never be true on a later one.
+		a.valueSelectDo("定时关闭", chosen, labels, func(o string) {
 			for _, s := range sleepChoices {
-				if s.label == chosen {
+				if s.label == o {
 					a.setSleep(s.minutes)
 				}
 			}
-		}
+		})
 	})
 }
 
@@ -371,15 +372,42 @@ const seekStep = 5 * time.Second
 // before the window does.
 func (a *app) seekKeys() {
 	// Registered always, and checked as they are pressed: what is open changes
-	// without the view running again.
+	// without the view running again. A text input keeps its arrows (the
+	// caret moves), and so does a segmented control with a segment focused
+	// (its group's arrows choose there): the engine asks the focused
+	// element before the window's shortcuts, and a segmented base's group
+	// handler is on an ancestor of the focused segment, so the choice is
+	// taken before this shortcut is reached — the guard here is for the
+	// cases that reach it anyway (a segment focused but its group not
+	// taking the key, as a disabled segment), where seeking would move
+	// the playhead instead of the choice.
 	seek := func(d time.Duration) {
 		if a.pl.Current() == nil || a.menu.open || a.dialogsUp > 0 || a.volumeOpen {
+			return
+		}
+		if ui.Current() != nil && ui.Current().FocusTakesText() {
+			return
+		}
+		if a.focusedInSegmented() {
 			return
 		}
 		a.seekBy(d)
 	}
 	ui.Shortcut(0, ui.KeyLeft, func() { seek(-seekStep) })
 	ui.Shortcut(0, ui.KeyRight, func() { seek(seekStep) })
+}
+
+// focusedInSegmented reports whether one of the segmented controls'
+// segments holds the focus now, as the segments themselves report it
+// (Focused). The controls keep their segment elements in segEls as they
+// are made; a rebuild replaces them, and a stale record is not asked.
+func (a *app) focusedInSegmented() bool {
+	for _, el := range a.segElsNow {
+		if el.Valid() && el.Focused() {
+			return true
+		}
+	}
+	return false
 }
 
 // seekBy moves playback by d, within the song: back before its start is

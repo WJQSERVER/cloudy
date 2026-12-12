@@ -61,20 +61,91 @@ func (a *app) paneSurface(e ui.Element, radius float32, onDark bool) ui.Element 
 // paneSurfaceAt is paneSurface in the material of a pane whose shorter
 // side is basis, if not 0, whatever its size now, glazed as the listener
 // chose for its scene: liquid glass, by default, or frosted.
+//
+// The material is bound live (MaterialFunc, following settingsRev):
+// a pane is made once, and a glass choice made while it shows — the
+// settings' own glass kind picks, a material preset, the desktop asking
+// for opaque — must re-glaze this pane at once. Read once at build, the
+// settings pane kept the look it opened with (glass ghosting over a
+// plain page, or plain over a glass page) until reopened, and every
+// other pane kept its build's too. The plain look is a nil material,
+// which paints the Background again (plainPane's), so the switch
+// between plain and glass is one binding.
 func (a *app) paneSurfaceAt(e ui.Element, radius float32, onDark bool, basis float32, scene glassScene) ui.Element {
 	e.Style(style.Radius(radius))
 	dark := onDark || a.pal.dark
-	switch {
-	case !a.settings.glassIn(scene):
-		return a.plainPane(e, onDark)
-	case !a.settings.frosted(scene):
-		return e.Material(a.paneGlass(dark, basis, scene))
-	}
-	return a.frostPane(e, onDark, basis)
+	// The plain look, for a nil material to fall back to, is a binding
+	// of its own, following the same revision: a Style set inside the
+	// material binding would re-apply on its own flush, not this paint.
+	// So the fill is a func() style.Color reading the settings, and the
+	// border follows glass.
+	e.Style(style.Background(func() style.Color {
+		if a.settingsRev != nil {
+			a.settingsRev.Get()
+		}
+		_ = a.settings.paneKey(scene)
+		if !a.settings.glassIn(scene) {
+			if onDark || a.pal.dark {
+				return style.Hex("#232327")
+			}
+			return style.Hex("#f6f6f8")
+		}
+		return style.Transparent
+	}), style.BorderWidth(func() float32 {
+		if a.settingsRev != nil {
+			a.settingsRev.Get()
+		}
+		_ = a.settings.paneKey(scene)
+		if !a.settings.glassIn(scene) {
+			return 0.5
+		}
+		if a.settings.frosted(scene) {
+			return 0.5
+		}
+		return 0
+	}), style.BorderColor(func() style.Color {
+		if a.settingsRev != nil {
+			a.settingsRev.Get()
+		}
+		_ = a.settings.paneKey(scene)
+		switch {
+		case !a.settings.glassIn(scene):
+			if onDark || a.pal.dark {
+				return white.Alpha(0.12)
+			}
+			return style.RGBA(0, 0, 0, 0.12)
+		case a.pal.dark:
+			return white.Alpha(0.14)
+		case onDark:
+			return white.Alpha(0.14)
+		}
+		return style.RGBA(0, 0, 0, 0.1)
+	}))
+	e.MaterialFunc(func() ui.Material {
+		if a.settingsRev != nil {
+			a.settingsRev.Get()
+		}
+		_ = a.settings.paneKey(scene)
+		switch {
+		case !a.settings.glassIn(scene):
+			return nil
+		case !a.settings.frosted(scene):
+			return a.paneGlass(dark, basis, scene)
+		}
+		switch {
+		case a.pal.dark:
+			return glass.Glass{Tint: style.RGBA(14, 14, 18, 0.62), Basis: basis}
+		case onDark:
+			return glass.Glass{Tint: style.RGBA(14, 14, 18, 0.86), Basis: basis}
+		}
+		return glass.Glass{Tint: style.RGBA(250, 250, 252, 0.58), Basis: basis}
+	})
+	return e
 }
 
 // frostPane glazes e in frosted glass, the glass plugin's, tinted for the
-// words on it to read over anything.
+// words on it to read over anything. Kept for callers that paint a frosted
+// pane once (paneSurfaceAt binds its own now, live).
 func (a *app) frostPane(e ui.Element, onDark bool, basis float32) ui.Element {
 	switch {
 	case a.pal.dark:
@@ -289,6 +360,21 @@ func (a *app) contextMenu(el ui.Element, onDark bool, groups func() [][]menuActi
 	if a.menu.open && a.menu.source != 0 && a.menu.source == el.ID() {
 		el.Ref(&a.menu.src) // kept, to find it where it is now
 	}
+	// OnPointer chains (two handlers run the last given first), so a row
+	// made again under a rebuild stacking another onto the element it
+	// reuses would run this one once per rebuild — and every run after
+	// the first reads "menu open" and dismisses what the first opened,
+	// so the menu would not show at all. Guarded per element: set once,
+	// and the handler reads groups and head fresh at the press, so a row
+	// remade with another song still opens for that song. The menuCtx
+	// map lives with the app's other per-element state (segFocus).
+	if a.menuCtx == nil {
+		a.menuCtx = map[uint64]bool{}
+	}
+	if a.menuCtx[el.ID()] {
+		return
+	}
+	a.menuCtx[el.ID()] = true
 	el.OnPointer(func(ev ui.PointerEvent) {
 		if ev.Kind != ui.PointerPress || ev.Button != 1 {
 			return
@@ -326,6 +412,11 @@ var menuQuery = ui.NewSignal("")
 func (a *app) closeMenu() {
 	a.menu.open = false
 	menuOpen.Set(false)
+	// The frozen size goes with the menu: while it stands, the content
+	// under the menu is laid out at the size it opened at (frozenSize),
+	// and a resize during the closing fade would otherwise never be
+	// picked up, leaving the page at the old size until the next open.
+	a.menuFrozen = nil
 	// Kept a moment, to fold back into what opened it.
 	if a.menuClosing != nil && a.motion != motionOff {
 		a.menuClosing.Set(true)
@@ -344,13 +435,15 @@ func (a *app) dismissMenu() {
 }
 
 // menuShow is what the menu open is made of: rebuilt as any of it changes,
-// while the growth's own animation moves it without a rebuild.
+// while the growth's own animation moves it without a rebuild. The search
+// text is not part of the key: it rebuilds only the list inside the pane
+// (the Dynamic there follows menuQuery), so typing in the search keeps
+// the focus and the scroll the rebuild would otherwise reset.
 type menuShow struct {
-	open  bool
-	sub   *menuAction
-	query string
-	w, h  float32
-	rev   int
+	open bool
+	sub  *menuAction
+	w, h float32
+	rev  int
 }
 
 // menuOverlay builds the menu open, if one is: over the button that opened
@@ -366,7 +459,7 @@ func (a *app) menuOverlay() {
 			// would make it anew every frame.
 			ui.DynamicOn(func() menuShow {
 				sz := size.Get()
-				return menuShow{open: menuOpen.Get(), sub: menuSub.Get(), query: menuQuery.Get(), w: sz.Width, h: sz.Height, rev: menuRev.Get()}
+				return menuShow{open: menuOpen.Get(), sub: menuSub.Get(), w: sz.Width, h: sz.Height, rev: menuRev.Get()}
 			}, func(sh menuShow) {
 				open := sh.open
 				// How far it has grown out of what opened it.
@@ -722,6 +815,44 @@ func (a *app) valueSelectDo(label string, selected *ui.Signal[string], options [
 	return a.paneSelectDo(label, selected, options, do, family...)
 }
 
+// selectState is one select popup's own state, kept across the builds
+// that remake the page under it: the popup's open signal and the value
+// it picked while its owner was remade. A signal made per build (as
+// paneSelectDo made it) dies with the build, stranding the popup open
+// under a dead owner — and a value signal reseeded per build (as
+// paneSelect made it) strands the write-back the way segmentedOf did.
+type selectState struct {
+	open  *ui.Signal[bool]
+	value *ui.Signal[string]
+	// seed is what the last build of this control opened with. A caller
+	// that reseeds from its still-unwritten value after a choice (the
+	// signal already holding the chooser's, past the seed) must not
+	// reseed the signal back — see paneSelect.
+	seed string
+	// picked is a choice made here that the build which follows it has
+	// not acted on yet — as a settings revision rebuilds this control
+	// with the chooser's value already among its options, the choice
+	// would be invisible to the comparison the bool form returns (it
+	// compares the signal, already the new value, with the new seed).
+	picked bool
+}
+
+// selectFor returns the state of the select keyed key, making it if the
+// page has none yet. The value is seeded from seed only as it is made:
+// a later build's seed is the value the page already holds, and the
+// signal follows the page instead (see paneSelect).
+func (a *app) selectFor(key any, seed string) *selectState {
+	if a.selects == nil {
+		a.selects = map[any]*selectState{}
+	}
+	if st, ok := a.selects[key]; ok {
+		return st
+	}
+	st := &selectState{open: ui.NewSignal(false), value: ui.NewSignal(seed), seed: seed}
+	a.selects[key] = st
+	return st
+}
+
 // paneSelectDo is a select of options, its list a pane. family, if given, is
 // the font each option is shown in, and do runs with the option chosen.
 func (a *app) paneSelectDo(label string, value *ui.Signal[string], options []string, do func(string), family ...func(option string) string) ui.Element {
@@ -731,7 +862,14 @@ func (a *app) paneSelectDo(label string, value *ui.Signal[string], options []str
 		}
 	}
 	ink := a.inkOn(false)
-	open := ui.NewSignal(false)
+	// The popup's open lives with the app, keyed by the control: a page
+	// remade under it (a settings change does) used to strand the popup
+	// open on a dead control's signal. The value is the caller's signal,
+	// kept by the caller across its rebuilds (paneSelect keeps its own
+	// in selectFor); this control only reads and sets it.
+	key := label + "\x00" + strings.Join(options, "\x00")
+	st := a.selectFor(key, value.Peek())
+	open := st.open
 	sel := ui.SelectBaseOpen(value, open)
 	const rowH, rowGap, pad = 34, 1, 6
 	if a.selectPlain {
@@ -834,9 +972,47 @@ func (a *app) paneSelectDo(label string, value *ui.Signal[string], options []str
 // paneSelect keeps the old shape of paneSelectDo, which reported a change as the
 // view was made: a choice runs after it, so callers act in paneSelectDo's callback.
 func (a *app) paneSelect(label string, selected *string, options []string, family ...func(option string) string) bool {
-	value := ui.NewSignal(*selected)
-	ui.Watch(value.Get, func(v, _ string) { *selected = v })
+	// The value signal lives with the app, keyed by the control, so a
+	// choice made here survives the rebuild the caller acts on — as it
+	// must, since the rebuild remakes this control with the chooser's
+	// value already seeding it. A signal made per build stranded that
+	// write-back (the first pick's effect died with its build), and the
+	// caller's plain *string kept whatever the first build seeded. The
+	// signal is reseeded from the caller's value only while it still
+	// holds what the previous build opened with (st.seed): a caller that
+	// reseeds from its still-unwritten value after a choice — the
+	// signal already past the seed — must not pull it back, or the
+	// choice is erased before the build that acts on it reads it. A
+	// choice made here is noted (picked) until that build, since the
+	// rebuild opens with the chosen value already seeded; the note is
+	// what makes the return true there, and the chosen value is handed
+	// back in *selected ahead of the caller's own.
+	key := label + "\x00" + strings.Join(options, "\x00")
+	st := a.selectFor(key, *selected)
+	value := st.value
+	seed := *selected
+	if seed != st.seed && value.Peek() == st.seed {
+		value.Set(seed)
+		st.seed = seed
+		st.picked = false
+	}
+	// The watch that writes a choice back to *selected is made by the
+	// build that made the control, and goes with it, so it is registered
+	// per build here (a stale one would write to a dead variable). Its
+	// first apply runs at registration; the seed already holds there.
+	ui.Watch(value.Get, func(v, _ string) {
+		if v != *selected {
+			st.picked = true
+		}
+		*selected = v
+	})
 	a.paneSelectDo(label, value, options, nil, family...)
+	if picked := st.picked; picked {
+		st.picked = false
+		*selected = value.Peek()
+		st.seed = value.Peek()
+		return true
+	}
 	return false
 }
 

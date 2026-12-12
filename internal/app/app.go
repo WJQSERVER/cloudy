@@ -193,6 +193,7 @@ type app struct {
 	modeUI        *ui.Signal[player.PlayMode] // the play mode, which the button shows
 	modeBtn       ui.Element                  // the play mode's button
 	settingsRev   *ui.Signal[int]             // counts settings changes, which their page follows
+	menuCtx       map[uint64]bool             // context menus: elements already carrying the OnPointer handler
 	listRev       *ui.Signal[int]             // counts changes of the song rows, which the list follows
 	queueRev      *ui.Signal[int]             // counts changes of the queue, which its rows follow
 	listMade      *ui.Signal[int]             // counts the song list made, which what floats over it follows
@@ -245,6 +246,7 @@ type app struct {
 	paneAnims   map[string]*ui.Animated // how far each pane has come, by key
 	menuClosing *ui.Signal[bool]        // the menu is going, still drawn
 	menuFrozen  *ui.Size                // the window size menu-open content is frozen at
+	selects     map[any]*selectState    // paneSelect popups: the open signal and value, kept across rebuilds
 	calmAnim    *ui.Animated            // how far Now Playing has calmed, as it animates
 	npFull      bool                    // Now Playing taking the whole screen
 	fullHintAt  time.Time               // when the bubble telling of F11 first showed in this run
@@ -332,52 +334,55 @@ type app struct {
 	dialogsUp             int             // how many dialogs this frame built so far
 	dialogFlying          bool            // the dialog being built flies out of what opened it, dialogFlyK of the way
 	dialogFlyK            float32
-	playFlies             func(ui.Element)   // what hides the play button being built as it flies
-	pageDir               int                // the way the page last changed: 1 in, -1 back, 0 across
-	pageDirSet            bool               // pageDir was preset by back/forward for this show
-	roam                  *roamer            // what deals the songs of styles
-	deskWin, miniWin      *mygo.Window       // the windows that float, once opened
-	splashed              bool               // the record has come in, as the app started
-	splashAt              time.Time          // when it started to
-	miniScrub             scrubState         // the progress of the mini window
-	morph                 floatMorph         // the player on its way to or from it
-	deskBtn               ui.Rect            // the player bar's button of the desktop lyrics, while it shows
-	deskFly               deskFlight         // the desktop lyrics on their way out of it or back
-	deskLineAt            ui.Rect            // where the desktop lyrics laid out their line last
-	deskStood             []deskStood        // where the standing lyrics laid out each character last
-	deskSlider            deskSlideState     // how far the desktop lyrics' long line has slid (desk_scroll.go)
-	pageImg               pageImageState     // the main window's own background picture, as loaded
-	pageImgOut            pageImageState     // the picture that was the background, fading out as none is chosen
-	pageGallery           pageGallery        // the pictures kept for it, in a gallery (page_gallery.go)
-	desk                  deskState          // the desktop lyrics' unlock button, and what they keep out of the way of
-	sleep                 sleepState         // the timer that pauses the music
-	keys                  shortcutState      // the global keys and the menu keys
-	spin                  discState          // how far the bar's cover has turned
-	npPointer             bool               // the pointer is over Now Playing
-	headAt                ui.Rect            // where the cover of the page's header is
-	cameFrom              cardOrigin         // the card this page was opened from
-	restoreY              float32            // how far to scroll the page coming back
-	keeps                 []pageKeep         // how the pages back and forward were left (nav_keep.go)
-	keepRow               int                // the row of trackList to show at the top, coming back, or 0
-	dlLayout              downloadLayoutView // the settings' rows of how downloads are laid out
-	selectPlain           bool               // paneSelect is a value and its ⌄, as the settings' rows have it
-	localFiles            atomic.Value       // the listener's files the player plays songs from (local_match.go)
-	plView                plView             // how the playlist open is searched and sorted
-	headGone              float32            // how far the page's header has scrolled away
-	rowsRoute             route              // the page whose list last came in
-	rowsAt                time.Time          // when it started to
-	rowsPending           bool               // waiting for trackList's first layout
-	rowsLoop              bool               // the entrance's frame loop is registered
-	segFocus              map[string]int     // segmented controls: the segment that last held focus, by control
-	rowsWaited            time.Time          // since when
-	rowsStart, rowsCount  int                // the first song and count in the entrance batch
-	sideColor             s.Color            // what the sidebar shows, as it eases
-	flight                coverFlight        // a cover on its way to the page it opens
-	heldRoute             route              // the page opened from a card
-	heldURL               string             // and the cover the card gave it
-	playSpot              ui.Rect            // where the play button last built is
-	backdropCache         backdropCache      // the backdrop of Now Playing, as last painted
-	pageGlass             pageGlass          // the cover the cover backgrounds show, as it changes
+	playFlies             func(ui.Element)           // what hides the play button being built as it flies
+	pageDir               int                        // the way the page last changed: 1 in, -1 back, 0 across
+	pageDirSet            bool                       // pageDir was preset by back/forward for this show
+	roam                  *roamer                    // what deals the songs of styles
+	deskWin, miniWin      *mygo.Window               // the windows that float, once opened
+	splashed              bool                       // the record has come in, as the app started
+	splashAt              time.Time                  // when it started to
+	miniScrub             scrubState                 // the progress of the mini window
+	morph                 floatMorph                 // the player on its way to or from it
+	deskBtn               ui.Rect                    // the player bar's button of the desktop lyrics, while it shows
+	deskFly               deskFlight                 // the desktop lyrics on their way out of it or back
+	deskLineAt            ui.Rect                    // where the desktop lyrics laid out their line last
+	deskStood             []deskStood                // where the standing lyrics laid out each character last
+	deskSlider            deskSlideState             // how far the desktop lyrics' long line has slid (desk_scroll.go)
+	pageImg               pageImageState             // the main window's own background picture, as loaded
+	pageImgOut            pageImageState             // the picture that was the background, fading out as none is chosen
+	pageGallery           pageGallery                // the pictures kept for it, in a gallery (page_gallery.go)
+	desk                  deskState                  // the desktop lyrics' unlock button, and what they keep out of the way of
+	sleep                 sleepState                 // the timer that pauses the music
+	keys                  shortcutState              // the global keys and the menu keys
+	spin                  discState                  // how far the bar's cover has turned
+	npPointer             bool                       // the pointer is over Now Playing
+	headAt                ui.Rect                    // where the cover of the page's header is
+	cameFrom              cardOrigin                 // the card this page was opened from
+	restoreY              float32                    // how far to scroll the page coming back
+	keeps                 []pageKeep                 // how the pages back and forward were left (nav_keep.go)
+	keepRow               int                        // the row of trackList to show at the top, coming back, or 0
+	dlLayout              downloadLayoutView         // the settings' rows of how downloads are laid out
+	selectPlain           bool                       // paneSelect is a value and its ⌄, as the settings' rows have it
+	localFiles            atomic.Value               // the listener's files the player plays songs from (local_match.go)
+	plView                plView                     // how the playlist open is searched and sorted
+	headGone              float32                    // how far the page's header has scrolled away
+	rowsRoute             route                      // the page whose list last came in
+	rowsAt                time.Time                  // when it started to
+	rowsPending           bool                       // waiting for trackList's first layout
+	rowsLoop              bool                       // the entrance's frame loop is registered
+	segFocus              map[string]int             // segmented controls: the segment that last held focus, by control
+	segSig                map[string]*ui.Signal[int] // segmented controls of the bool form: the choice signal, kept across rebuilds
+	segSeed               map[string]int             // segmented controls: the value each last opened with, for that signal's reseeding
+	segElsNow             []ui.Element               // segmented controls: the segments made most recently, for the seek keys' guard
+	rowsWaited            time.Time                  // since when
+	rowsStart, rowsCount  int                        // the first song and count in the entrance batch
+	sideColor             s.Color                    // what the sidebar shows, as it eases
+	flight                coverFlight                // a cover on its way to the page it opens
+	heldRoute             route                      // the page opened from a card
+	heldURL               string                     // and the cover the card gave it
+	playSpot              ui.Rect                    // where the play button last built is
+	backdropCache         backdropCache              // the backdrop of Now Playing, as last painted
+	pageGlass             pageGlass                  // the cover the cover backgrounds show, as it changes
 	windowMaterial        mygo.Vibrancy
 	npArt                 *artwork     // the cover whose colors Now Playing shows
 	npCoverState          coverState   // the cover of Now Playing, as it is tilted and flicked
