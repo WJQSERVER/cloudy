@@ -461,7 +461,7 @@ func (a *app) miniControls(tr *netease.Track, scale float32, extras bool) {
 		pl.Prev()
 	})
 	// TODO(mygo 1.0): playButton no longer takes a context: give the key to the element it makes with .Key
-	playButton(pl.Playing(), 18*scale, white).Style(s.Width(bw), s.Height(bh)).OnClick(func() {
+	a.playButton(18*scale, white).Style(s.Width(bw), s.Height(bh)).OnClick(func() {
 		pl.TogglePlay()
 	})
 	// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key

@@ -419,6 +419,13 @@ func (a *app) tickTimes() {
 func (a *app) volumeButton(color style.Color, size float32) {
 	c := ui.Current()
 	b := iconButton(crisp(volumeIcon(a.volume)), size, color, "音量").Style(style.Width(size+18), style.Height(size+18))
+	// The speaker follows the volume signal (muting, the wheel,
+	// the keys), where the icon built with it stood wrong after.
+	b.Children(func() {
+		ui.DynamicOn(func() float64 { return a.volumeSignal().Get() }, func(v float64) {
+			ui.Icon(crisp(volumeIcon(v))).Style(style.Width(size), style.Height(size))
+		})
+	})
 	h := &a.volumeHover
 	open := ui.NewSignal(a.volumeOpen)
 	ui.Watch(open.Get, func(on, _ bool) { a.volumeOpen = on })
@@ -653,7 +660,7 @@ func (a *app) transportRow(color, dim, on style.Color, size float32, noMode bool
 			pl.Prev()
 		})
 		// TODO(mygo 1.0): playButton no longer takes a context: give the key to the element it makes with .Key
-		play := playButton(pl.Playing(), size*1.25, color)
+		play := a.playButton(size*1.25, color)
 		playSize := play.Size()
 		ui.Watch(func() ui.Size { return playSize.Get() }, func(sz, _ ui.Size) {
 			if sz.Width > 0 {
@@ -712,18 +719,21 @@ const (
 // page as a capsule of glass, which what scrolls under it bends through.
 func (a *app) playerBar(foreground func() float32) {
 	c := ui.Current()
-	// The song playing, and whether it plays, change what the bar
-	// shows: made again with either (the play glyph, the
-	// loading/error subline and the mute icon are read at build,
-	// and playRev is what a sync of playing counts).
-	ui.DynamicOn(func() barKey {
-		return barKey{a.trackRev.Get(), a.playRevSig().Get()}
-	}, func(barKey) { a.playerBarNow(c, foreground) })
+	// The song playing changes what the bar shows: made again with
+	// it. Whether it plays is followed inside (the play glyph, the
+	// subline, the speaker), not by remaking the bar: the queue
+	// popover and the song menus float over it and would be
+	// rebuilt under the pointer on every sync.
+	ui.DynamicOn(a.trackRev.Get, func(int) { a.playerBarNow(c, foreground) })
 }
 
-// barKey is what the player bar is made of: the song and whether it plays.
-type barKey struct {
-	track, play int
+// subKey is what the bar's subline shows: whether playing syncs, and
+// what, if anything, it waits on or apologizes for.
+type subKey struct {
+	rev     int
+	picked  bool
+	loading bool
+	err     string
 }
 
 // playerBarNow shows the player bar, as the song is now.
@@ -926,23 +936,29 @@ func (a *app) playerBarLayout(c *ui.Context, foreground func() float32) {
 					if a.npTitleFlying() {
 						title.Style(ui.LiveOpacity(float32(0)))
 					}
-					// What it is waiting on shows in place of the artists.
-					var sub string
-					color := muted
-					switch {
-					case a.picked.id == tr.ID:
-						sub = a.picked.heard
-					case pl.Loading():
-						sub = "正在缓冲…"
-					case pl.Err() != "":
-						sub, color = pl.Err(), p.accent
-					}
-					if sub == "" {
-						a.artistLinks(tr, muted, p.text).Style(style.FontSize(12), style.SingleLine(true)).Label("播放栏歌手").Tooltip(tr.ArtistNames())
-					} else {
-						// TODO(mygo 1.0): .TextColor(color) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-						ui.Text(sub).Style(style.FontSize(12), style.TextColor(color), style.SingleLine(true))
-					}
+					// What it is waiting on shows in place of the artists,
+					// made again as playing syncs (playRev): the bar
+					// itself is not, so what floats over it (the queue
+					// popover, a menu) is not rebuilt under the pointer.
+					ui.DynamicOn(func() subKey {
+						return subKey{a.playRevSig().Get(), a.picked.id == tr.ID, pl.Loading(), pl.Err()}
+					}, func(k subKey) {
+						var sub string
+						color := muted
+						switch {
+						case k.picked:
+							sub = a.picked.heard
+						case k.loading:
+							sub = "正在缓冲…"
+						case k.err != "":
+							sub, color = k.err, p.accent
+						}
+						if sub == "" {
+							a.artistLinks(tr, muted, p.text).Style(style.FontSize(12), style.SingleLine(true)).Label("播放栏歌手").Tooltip(tr.ArtistNames())
+						} else {
+							ui.Text(sub).Style(style.FontSize(12), style.TextColor(color), style.SingleLine(true))
+						}
+					})
 				})
 			})
 			// TODO(mygo 1.0): this handler changes a.nowPlaying.Get(), which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function

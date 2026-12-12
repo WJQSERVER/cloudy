@@ -624,7 +624,7 @@ func (a *app) analysisPane(tr *netease.Track, art *artwork, accent style.Color, 
 			iconButton(iconPrev, icon*0.85, white.Alpha(0.85), "上一首").OnClick(func() {
 				pl.Prev()
 			})
-			playButton(pl.Playing(), icon*1.15, white).OnClick(func() {
+			a.playButton(icon*1.15, white).OnClick(func() {
 				pl.TogglePlay()
 			})
 			iconButton(iconNext, icon*0.85, white.Alpha(0.85), "下一首").OnClick(func() {

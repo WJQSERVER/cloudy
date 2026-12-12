@@ -106,10 +106,24 @@ func iconButton(icon *ui.SVG, size float32, color style.Color, label string) ui.
 
 // playButton is the icon button that plays and pauses, its icon turning
 // from one into the other.
-func playButton(playing bool, size float32, color style.Color) ui.Element {
+func (a *app) playButton(size float32, color style.Color) ui.Element {
 	b := roundButton(size, color, "播放/暂停")
-	b.Children(func() { playPause(b, playing, size) })
+	// The glyph follows whether it plays (playRev counts the
+	// player's syncs), where the button built with it kept the
+	// build's: the bar, the mini and the analysis each made it
+	// once and it stood wrong until the next rebuild.
+	b.Children(func() {
+		ui.DynamicOn(func() playGlyphKey { return playGlyphKey{a.playRevSig().Get(), a.pl.Playing()} }, func(k playGlyphKey) {
+			playPause(b, k.playing, size)
+		})
+	})
 	return b
+}
+
+// playGlyphKey is what a play button shows: the sync count and whether it plays.
+type playGlyphKey struct {
+	rev     int
+	playing bool
 }
 
 // playPause draws the icon of b, a button that plays and pauses: the
