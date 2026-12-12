@@ -17,24 +17,37 @@ import (
 // songs, whose styles a dialog changes.
 
 // styleState is the day's style songs, and the dialog that picks their
-// styles.
+// styles. The page follows rev (its songs landing, a save landing);
+// the dialog follows its own signals, kept here and reseeded at open,
+// where signals made in the dialog's builder were seeded from plain
+// fields openStylePicker then rewrote — the dialog kept its first
+// build's tab and picks forever, and its loading face never lifted.
 type styleState struct {
 	songs   netease.StyleSongs
 	loaded  bool
 	loading bool
 	err     string
+	rev     *ui.Signal[int] // counts the page's data changing
 
 	// The dialog: the categories of styles, the one shown, and the tags
 	// picked, all of one category.
 	open        *ui.Signal[bool]
 	cats        []netease.StyleCategory
-	catsLoading bool
-	catsErr     string
-	tab         int64
+	catsLoading *ui.Signal[bool]
+	catsErr     *ui.Signal[string]
+	tab         *ui.Signal[int64]
 	cat         int64
-	picked      []int64
-	saving      bool
-	saveErr     string
+	picked      *ui.Signal[[]int64]
+	saving      *ui.Signal[bool]
+	saveErr     *ui.Signal[string]
+}
+
+// bumpPage counts one more change of the style page's data.
+func (s *styleState) bumpPage() {
+	if s.rev == nil {
+		s.rev = ui.NewSignal(0)
+	}
+	s.rev.Set(s.rev.Peek() + 1)
 }
 
 var (
@@ -61,6 +74,7 @@ func (a *app) loadStyle() {
 				return
 			}
 			s := &a.style
+			defer s.bumpPage()
 			s.loading = false
 			if err != nil {
 				s.err = "风格推荐加载失败"
@@ -334,6 +348,13 @@ func drawStyleBackdrop(p *ui.Painter, r ui.Rect, blurred *ui.Bitmap, deep, rich,
 // changes those.
 func (a *app) stylePage() {
 	s := &a.style
+	if s.rev == nil {
+		s.rev = ui.NewSignal(0)
+	}
+	ui.DynamicOn(s.rev.Get, func(int) { a.stylePageNow(s) })
+}
+
+func (a *app) stylePageNow(s *styleState) {
 	if a.profile == nil {
 		a.centered("登录后才能使用风格推荐", nil)
 		return
@@ -390,22 +411,26 @@ func (a *app) stylePage() {
 }
 
 // openStylePicker opens the dialog on the styles picked, loading what can
-// be picked if it has not.
+// be picked if it has not. The dialog's state is reseeded into its
+// signals here, where the dialog follows them.
 func (a *app) openStylePicker() {
 	s := &a.style
+	s.ensureSigs()
 	s.open.Set(true)
-	s.saveErr = ""
+	s.saveErr.Set("")
 	s.cat = s.songs.Picked.ID
-	s.picked = s.picked[:0]
+	var picked []int64
 	for _, t := range s.songs.Picked.Tags {
-		s.picked = append(s.picked, t.ID)
+		picked = append(picked, t.ID)
 	}
-	s.tab = s.cat
-	if len(s.cats) > 0 || s.catsLoading {
+	s.picked.Set(picked)
+	s.tab.Set(s.cat)
+	if len(s.cats) > 0 || s.catsLoading.Peek() {
 		a.styleTabFallback()
 		return
 	}
-	s.catsLoading, s.catsErr = true, ""
+	s.catsLoading.Set(true)
+	s.catsErr.Set("")
 	gen := a.accountGen
 	go func() {
 		cats, err := styleCategories()
@@ -413,9 +438,9 @@ func (a *app) openStylePicker() {
 			if gen != a.accountGen {
 				return
 			}
-			s.catsLoading = false
+			s.catsLoading.Set(false)
 			if err != nil || len(cats) == 0 {
-				s.catsErr = "风格列表加载失败"
+				s.catsErr.Set("风格列表加载失败")
 				return
 			}
 			s.cats = cats
@@ -424,12 +449,34 @@ func (a *app) openStylePicker() {
 	}()
 }
 
+// ensureSigs makes the dialog's signals, as first asked for.
+func (s *styleState) ensureSigs() {
+	if s.tab == nil {
+		s.tab = ui.NewSignal(int64(0))
+	}
+	if s.picked == nil {
+		s.picked = ui.NewSignalFunc[[]int64](nil, slices.Equal)
+	}
+	if s.catsLoading == nil {
+		s.catsLoading = ui.NewSignal(false)
+	}
+	if s.catsErr == nil {
+		s.catsErr = ui.NewSignal("")
+	}
+	if s.saving == nil {
+		s.saving = ui.NewSignal(false)
+	}
+	if s.saveErr == nil {
+		s.saveErr = ui.NewSignal("")
+	}
+}
+
 // styleTabFallback shows the first category if the one picked in isn't
 // one there is.
 func (a *app) styleTabFallback() {
 	s := &a.style
-	if len(s.cats) > 0 && !slices.ContainsFunc(s.cats, func(cat netease.StyleCategory) bool { return cat.ID == s.tab }) {
-		s.tab = s.cats[0].ID
+	if len(s.cats) > 0 && !slices.ContainsFunc(s.cats, func(cat netease.StyleCategory) bool { return cat.ID == s.tab.Peek() }) {
+		s.tab.Set(s.cats[0].ID)
 	}
 }
 
@@ -437,26 +484,31 @@ func (a *app) styleTabFallback() {
 // one category: one of another starts the picking again.
 func (a *app) pickStyle(cat, tag int64) {
 	s := &a.style
+	s.ensureSigs()
 	if s.cat != cat {
-		s.cat, s.picked = cat, []int64{tag}
+		s.cat = cat
+		s.picked.Set([]int64{tag})
 		return
 	}
-	if i := slices.Index(s.picked, tag); i >= 0 {
-		s.picked = slices.Delete(s.picked, i, i+1)
+	cur := s.picked.Peek()
+	if i := slices.Index(cur, tag); i >= 0 {
+		s.picked.Set(slices.Delete(slices.Clone(cur), i, i+1))
 		return
 	}
-	s.picked = append(s.picked, tag)
+	s.picked.Set(append(slices.Clone(cur), tag))
 }
 
 // saveStyles keeps the styles picked with the account, and loads the songs
 // in them.
 func (a *app) saveStyles() {
 	s := &a.style
-	if s.saving || len(s.picked) == 0 {
+	s.ensureSigs()
+	if s.saving.Peek() || len(s.picked.Peek()) == 0 {
 		return
 	}
-	s.saving, s.saveErr = true, ""
-	cat, tags := s.cat, slices.Clone(s.picked)
+	s.saving.Set(true)
+	s.saveErr.Set("")
+	cat, tags := s.cat, slices.Clone(s.picked.Peek())
 	gen := a.accountGen
 	go func() {
 		err := saveStyleTags(cat, tags)
@@ -468,9 +520,10 @@ func (a *app) saveStyles() {
 			if gen != a.accountGen {
 				return
 			}
-			s.saving = false
+			defer s.bumpPage()
+			s.saving.Set(false)
 			if err != nil {
-				s.saveErr = "保存失败，请稍后再试"
+				s.saveErr.Set("保存失败，请稍后再试")
 				return
 			}
 			s.songs, s.loaded = songs, true
@@ -484,11 +537,12 @@ func (a *app) saveStyles() {
 func (a *app) stylePickerDialog() {
 	st := &a.style
 	p := a.pal
-	// The dialog keeps what it shows in signals, as it changes under it.
-	tab := ui.NewSignal(st.tab)
-	picked := ui.NewSignalFunc(slices.Clone(st.picked), nil)
-	ui.Watch(tab.Get, func(v int64, _ int64) { st.tab = v })
-	ui.WatchFunc(picked.Get, func(v []int64, _ []int64) { st.picked = slices.Clone(v) }, nil)
+	// The dialog keeps what it shows in signals of the app's, kept
+	// across builds and reseeded at open (openStylePicker): signals
+	// made here and seeded from plain fields kept the first build's
+	// tab and picks, and the loading face never lifted.
+	st.ensureSigs()
+	tab, picked := st.tab, st.picked
 	pick := func(cat, tag int64) {
 		if st.cat != cat {
 			st.cat = cat
@@ -511,18 +565,18 @@ func (a *app) stylePickerDialog() {
 		panel.Style(mygostyle.Width(560), mygostyle.TextColor(ink.text))
 		dialogHeader(ink, "选择风格", "同一类里可以多选，和网易云官方客户端同步", func() { st.open.Set(false) })
 		ui.Column().Style(mygostyle.Padding(0, 28), mygostyle.Gap(16), mygostyle.MinHeight(250)).Children(func() {
-			ui.Show(func() bool { return st.catsLoading }, func() {
+			ui.Show(st.catsLoading, func() {
 				ui.Text("正在加载…").Style(mygostyle.FontSize(13), mygostyle.TextColor(ink.muted))
 			})
-			ui.Show(func() bool { return !st.catsLoading && st.catsErr != "" }, func() {
+			ui.Show(func() bool { return !st.catsLoading.Get() && st.catsErr.Get() != "" }, func() {
 				ui.Row().Style(mygostyle.Gap(12), mygostyle.Align(mygostyle.Center)).Children(func() {
-					ui.Text(st.catsErr).Style(mygostyle.FontSize(13), mygostyle.TextColor(ink.muted))
+					ui.Text(func() string { return st.catsErr.Get() }).Style(mygostyle.FontSize(13), mygostyle.TextColor(ink.muted))
 					settingButton(ink, "重试", nil, false, false).OnClick(func() {
 						a.openStylePicker()
 					})
 				})
 			})
-			ui.Show(func() bool { return !st.catsLoading && st.catsErr == "" }, func() {
+			ui.Show(func() bool { return !st.catsLoading.Get() && st.catsErr.Get() == "" }, func() {
 				ui.Row().Key("tabs").Style(mygostyle.Gap(6)).Children(func() {
 					for _, cat := range st.cats {
 						cat := cat
@@ -578,8 +632,8 @@ func (a *app) stylePickerDialog() {
 						})
 					}
 				})
-				ui.Show(func() bool { return st.saveErr != "" }, func() {
-					ui.Text(st.saveErr).Style(mygostyle.FontSize(12.5), mygostyle.TextColor(dangerColor))
+				ui.Show(func() bool { return st.saveErr.Get() != "" }, func() {
+					ui.Text(func() string { return st.saveErr.Get() }).Style(mygostyle.FontSize(12.5), mygostyle.TextColor(dangerColor))
 				})
 			})
 		})
@@ -589,10 +643,10 @@ func (a *app) stylePickerDialog() {
 					st.open.Set(false)
 				})
 				label := "确认"
-				if st.saving {
+				if st.saving.Get() {
 					label = "正在保存…"
 				}
-				primaryButton(label, nil, p, len(picked.Get()) == 0 || st.saving || len(st.cats) == 0).OnClick(func() {
+				primaryButton(label, nil, p, len(picked.Get()) == 0 || st.saving.Get() || len(st.cats) == 0).OnClick(func() {
 					a.saveStyles()
 				})
 			})
@@ -602,8 +656,8 @@ func (a *app) stylePickerDialog() {
 
 // pickedIn says how many tags of category cat are picked.
 func (a *app) pickedIn(cat int64) int {
-	if a.style.cat != cat {
+	if a.style.cat != cat || a.style.picked == nil {
 		return 0
 	}
-	return len(a.style.picked)
+	return len(a.style.picked.Peek())
 }

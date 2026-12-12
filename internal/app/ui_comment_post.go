@@ -286,7 +286,7 @@ func (a *app) commentCountButton(tr *netease.Track, size float32, color s.Color)
 		icon.Style(s.TextColor(tint))
 		icon.OnClick(func() {
 			if on.Peek() {
-				a.npComments = false
+				a.setNpComments(false)
 				on.Set(false)
 			} else {
 				a.openNpComments()

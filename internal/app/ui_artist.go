@@ -189,6 +189,11 @@ func (a *app) loadLatest(id int64) {
 	go func() {
 		songs, more, total, err := artistLatestSongs(id, latestCount, offset)
 		a.post(func() {
+			// The page follows d.at(): every landing of this load
+			// moves it, as loadAlbums' and loadEvents' do — without
+			// it the skeleton never lifts and later pages never
+			// show, whatever arrives.
+			defer d.moved()
 			if first {
 				d.latestLoading = false
 				if err != nil {

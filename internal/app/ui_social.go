@@ -64,9 +64,11 @@ func (a *app) toggleSongComments(tr netease.Track) {
 	s := &a.more.social
 	if a.songCommentsOut(tr.ID) {
 		s.out = false
+		s.cs.moved()
 		return
 	}
 	s.out, s.at, s.song, s.songOn = true, a.route.Get(), tr, true
+	s.cs.moved()
 	a.loadDrawerComments()
 }
 
@@ -354,11 +356,11 @@ func (a *app) pageDrawer(foreground func() float32) {
 		key: "page-comments", k: s.k, opacity: foreground(), out: out,
 		w: pageDrawerWidth(w - a.sideWidth(w)), top: topBar() + 4, bottom: playerBarHeight + 12 + s.lift,
 		still: a.motion == motionLite,
-		cs:    &s.cs, count: s.cs.total, roll: &s.head, close: func() { s.out = false },
+		cs:    &s.cs, count: s.cs.total, roll: &s.head, close: func() { s.out = false; s.cs.moved() },
 		about: a.drawerAbout(),
 	})
 	if out && !a.nowPlaying.Get() && !a.menu.open && !a.batch.on {
-		ui.Shortcut(0, ui.KeyEscape, func() { s.out = false })
+		ui.Shortcut(0, ui.KeyEscape, func() { s.out = false; s.cs.moved() })
 	}
 }
 

@@ -12,18 +12,20 @@ import (
 func TestPickStyle(t *testing.T) {
 	a := newTestApp()
 	s := &a.style
-	s.cat, s.picked = 1000, []int64{10013}
+	s.ensureSigs()
+	s.cat = 1000
+	s.picked.Set([]int64{10013})
 	a.pickStyle(1000, 10002)
-	if s.cat != 1000 || !slices.Equal(s.picked, []int64{10013, 10002}) {
-		t.Fatalf("same category: %d %v", s.cat, s.picked)
+	if s.cat != 1000 || !slices.Equal(s.picked.Peek(), []int64{10013, 10002}) {
+		t.Fatalf("same category: %d %v", s.cat, s.picked.Peek())
 	}
 	a.pickStyle(1000, 10013)
-	if !slices.Equal(s.picked, []int64{10002}) {
-		t.Fatalf("unpicked: %v", s.picked)
+	if !slices.Equal(s.picked.Peek(), []int64{10002}) {
+		t.Fatalf("unpicked: %v", s.picked.Peek())
 	}
 	a.pickStyle(3000, 30011)
-	if s.cat != 3000 || !slices.Equal(s.picked, []int64{30011}) {
-		t.Fatalf("other category: %d %v", s.cat, s.picked)
+	if s.cat != 3000 || !slices.Equal(s.picked.Peek(), []int64{30011}) {
+		t.Fatalf("other category: %d %v", s.cat, s.picked.Peek())
 	}
 	if a.pickedIn(1000) != 0 || a.pickedIn(3000) != 1 {
 		t.Fatalf("counts %d %d", a.pickedIn(1000), a.pickedIn(3000))
@@ -38,8 +40,8 @@ func TestSaveStyles(t *testing.T) {
 	a.style.songs = netease.StyleSongs{Picked: picked}
 	a.style.cats = []netease.StyleCategory{{ID: 1000}, {ID: 3000}}
 	a.openStylePicker()
-	if !a.style.open.Get() || a.style.tab != 1000 || !slices.Equal(a.style.picked, []int64{10013, 10002}) {
-		t.Fatalf("opened on %d %v", a.style.tab, a.style.picked)
+	if !a.style.open.Get() || a.style.tab.Peek() != 1000 || !slices.Equal(a.style.picked.Peek(), []int64{10013, 10002}) {
+		t.Fatalf("opened on %d %v", a.style.tab.Peek(), a.style.picked.Peek())
 	}
 	if got := styleNames(picked); got != "R&B · 欧美流行" {
 		t.Fatalf("names %q", got)

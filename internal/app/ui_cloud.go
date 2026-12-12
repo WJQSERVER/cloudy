@@ -4,17 +4,20 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/egoist/mygo/ui"
+
 	"netease-music-mygo/internal/netease"
 )
 
 // cloudState is the listener's music cloud drive, as the 我的音乐云盘 page
 // lists it.
 type cloudState struct {
-	drive   *netease.CloudDrive
-	loading bool
-	err     string
-	gen     int  // the account the drive is loading for (accountGen)
-	stale   bool // read again once the reading under way is done
+	pageData // the revision its page follows
+	drive    *netease.CloudDrive
+	loading  bool
+	err      string
+	gen      int  // the account the drive is loading for (accountGen)
+	stale    bool // read again once the reading under way is done
 	// deletion asks before songs leave the drive (#75).
 	deletion cloudDelete
 }
@@ -40,6 +43,7 @@ func (a *app) loadCloud(again bool) {
 			if a.accountGen != gen {
 				return
 			}
+			defer s.moved()
 			s.loading = false
 			if s.stale {
 				s.stale = false
@@ -78,6 +82,10 @@ func cloudUsage(d *netease.CloudDrive) string {
 // which play whole whatever their rights: those taken down, or for VIPs.
 func (a *app) cloudPage() {
 	s := &a.cloud
+	ui.DynamicOn(s.at().Get, func(int) { a.cloudPageNow(s) })
+}
+
+func (a *app) cloudPageNow(s *cloudState) {
 	if a.profile == nil {
 		a.centered("登录后可以播放上传到网易云音乐云盘的歌曲", nil)
 		return

@@ -17,10 +17,21 @@ import (
 // page of the week, which opens it.
 
 // weekState is what the page shows: which of its tabs, and in 往期 which
-// week.
+// week. The page and the past week's charts follow rev, which every
+// switch of tab or week bumps: built once from plain fields, the
+// segmented capsule slid but the page never changed.
 type weekState struct {
 	tab  int
 	pick int64 // the week 往期 shows, by its start; 0 for last week
+	rev  *ui.Signal[int]
+}
+
+// bump counts one more switch of tab or week.
+func (w *weekState) bump() {
+	if w.rev == nil {
+		w.rev = ui.NewSignal(0)
+	}
+	w.rev.Set(w.rev.Peek() + 1)
 }
 
 const (
@@ -301,12 +312,28 @@ func weekPlayMark(hover func() bool, current, playing bool) {
 // weekPage is 听歌周报: this week, the weeks before, or all of it, each
 // over its songs.
 func (a *app) weekPage() {
+	ui.DynamicOn(func() weekKey {
+		if a.week.rev == nil {
+			a.week.rev = ui.NewSignal(0)
+		}
+		return weekKey{a.week.rev.Get(), a.week.tab, a.week.pick}
+	}, func(k weekKey) { a.weekPageNow(k) })
+}
+
+// weekKey is what the week page shows: its tab and, in 往期， its week.
+type weekKey struct {
+	rev  int
+	tab  int
+	pick int64
+}
+
+func (a *app) weekPageNow(k weekKey) {
 	if a.profile == nil {
 		a.centered("登录后才能查看听歌报告", nil)
 		return
 	}
 	now := time.Now()
-	switch a.week.tab {
+	switch k.tab {
 	case weekTabPast:
 		a.pastWeekPage(now)
 	case weekTabAll:
@@ -335,6 +362,7 @@ func (a *app) weekHead(title, sub string) {
 		tab := a.week.tab
 		if a.segmented(&tab, "本周", "往期", "全部") && tab != a.week.tab {
 			a.week.tab = tab
+			a.week.bump()
 			if tab == weekTabAll {
 				a.loadAllListening()
 			}
@@ -537,6 +565,7 @@ func (a *app) weekStrip(weeks []time.Time, pick time.Time) {
 				// TODO(mygo 1.0): this handler changes a.week.pick, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				b.OnClick(func() {
 					a.week.pick = w.Unix()
+					a.week.bump()
 				})
 			}
 		})
@@ -560,6 +589,7 @@ func (a *app) weekPicker(weeks []time.Time, pick time.Time, r *weekReport, track
 			prev.OnClick(func() {
 				if at > 0 {
 					a.week.pick = weeks[at-1].Unix()
+					a.week.bump()
 				}
 			})
 			ui.Column().Style(style.Gap(2)).Children(func() {
@@ -570,6 +600,7 @@ func (a *app) weekPicker(weeks []time.Time, pick time.Time, r *weekReport, track
 			next.OnClick(func() {
 				if at < len(weeks)-1 {
 					a.week.pick = weeks[at+1].Unix()
+					a.week.bump()
 				}
 			})
 			chip := "已结束"

@@ -22,6 +22,7 @@ var (
 // artists they follow and the podcasts they subscribe to too, which
 // NetEase shows no one else.
 type userData struct {
+	pageData  // the revision its page follows
 	user      *netease.User
 	playlists []netease.Playlist
 	loading   int // how many of the two are on their way
@@ -50,6 +51,7 @@ func (a *app) loadUser(id int64) {
 	go func() {
 		u, err := userDetail(id)
 		a.post(func() {
+			defer d.moved()
 			d.loading--
 			if err != nil {
 				d.err = "用户加载失败"
@@ -61,6 +63,7 @@ func (a *app) loadUser(id int64) {
 	go func() {
 		made, saved, err := userPlaylists(id)
 		a.post(func() {
+			defer d.moved()
 			d.loading--
 			if err == nil {
 				d.playlists = publicPlaylists(made, id)
@@ -85,6 +88,7 @@ func (a *app) loadSubscriptions(d *userData) {
 	go func() {
 		ars, err := followedArtists()
 		a.post(func() {
+			defer d.moved()
 			d.subsLoading--
 			if err == nil {
 				d.artists, d.artistsShown = ars, true
@@ -94,6 +98,7 @@ func (a *app) loadSubscriptions(d *userData) {
 	go func() {
 		pods, err := subscribedPodcasts()
 		a.post(func() {
+			defer d.moved()
 			d.subsLoading--
 			if err == nil {
 				d.podcasts, d.podcastsShown = pods, true
@@ -116,9 +121,18 @@ func publicPlaylists(lists []netease.Playlist, uid int64) []netease.Playlist {
 }
 
 func (a *app) userPage() {
-	p := a.pal
 	id := a.route.Get().id
 	d := a.users[id]
+	if d == nil {
+		d = &userData{}
+		a.users[id] = d
+	}
+	ui.DynamicOn(d.at().Get, func(int) { a.userPageNow(d) })
+}
+
+func (a *app) userPageNow(d *userData) {
+	p := a.pal
+	id := a.route.Get().id
 	if d.user == nil {
 		if d.loading == 0 {
 			a.centered(d.err, func() { a.loadUser(id) })

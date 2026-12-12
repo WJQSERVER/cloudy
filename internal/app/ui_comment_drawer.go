@@ -47,7 +47,7 @@ func (a *app) commentDrawer(tr *netease.Track, w float32) {
 		w: npDrawerWidth(w), top: topBar() + 4, bottom: 16,
 		// The count rolls as it changes, from one song's to the next, and
 		// holds the last song's while the next one's loads.
-		cs: a.commentsFor(tr), count: a.commentCount(), roll: &a.tabCount, close: func() { a.npComments = false },
+		cs: a.commentsFor(tr), count: a.commentCount(), roll: &a.tabCount, close: func() { a.setNpComments(false) },
 	})
 }
 
@@ -154,11 +154,21 @@ func (a *app) npCommentsHere() bool {
 // npCommentsOut reports whether the drawer is out.
 func (a *app) npCommentsOut() bool { return a.npComments && a.npCommentsHere() }
 
+// setNpComments brings the drawer out or puts it away, and bumps the
+// pane revision the layer follows: the made-once layer read
+// npComments at build, so a click while it was already showing
+// changed nothing on screen (the button lit, the drawer stayed).
+func (a *app) setNpComments(out bool) {
+	a.npComments = out
+	a.npPaneRevision().Set(a.npPaneRevision().Peek() + 1)
+}
+
 // openNpComments brings the drawer out, over the lyrics: from another
 // pane, the lyrics come first (an episode's words, for an episode), the
 // pane the listener keeps choosing left as it is.
 func (a *app) openNpComments() {
 	a.npComments = true
+	a.npPaneRevision().Set(a.npPaneRevision().Peek() + 1)
 	if !a.npCommentsHere() {
 		a.setNpPane(paneLyrics)
 	}
