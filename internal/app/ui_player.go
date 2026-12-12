@@ -475,7 +475,9 @@ func (a *app) volumeButton(color style.Color, size float32) {
 				h.byHover = false
 			})
 			panel.Children(func() {
-				ui.Textf("%d%%", int(a.volume*100+0.5)).Style(style.FontSize(11), style.FontWeight(500), style.FontFeatures("tnum"), style.TextColor(a.pal.muted))
+				ui.Text(func() string {
+					return fmt.Sprintf("%d%%", int(a.volumeSignal().Get()*100+0.5))
+				}).Style(style.FontSize(11), style.FontWeight(500), style.FontFeatures("tnum"), style.TextColor(a.pal.muted))
 				a.nativeVolumeSlider(pop)
 			})
 		})
@@ -510,8 +512,20 @@ func popoverColors(dark bool) popover {
 // track, filled with the accent from the foot to a round knob.
 func (a *app) nativeVolumeSlider(pop popover) {
 	const knob, track = 20, 4
-	vol := ui.NewSignal(a.volume)
+	// The app's volume signal, the one every volume control shows
+	// it by: a local copy here desynced from the wheel and from
+	// muting while the popover stood open.
+	vol := a.volumeSignal()
+	// A watch fires at registration: the first callback would write
+	// the signal's seed back over a volume set since it was made
+	// (a boot setting, the volume keys), so only later changes
+	// write through.
+	first := true
 	ui.Watch(vol.Get, func(v, _ float64) {
+		if first {
+			first = false
+			return
+		}
 		a.volume = v
 		a.pl.SetVolume(v)
 		a.keepVolume()
@@ -524,7 +538,7 @@ func (a *app) nativeVolumeSlider(pop popover) {
 	if !a.volumeHover.byHover {
 		s.AutoFocus()
 	}
-	s.OnScroll(func(ev ui.ScrollEvent) bool { return a.scrollVolume(ev.DY) })
+	s.OnScroll(func(ev ui.ScrollEvent) bool { return a.scrollVolumeSignal(vol, ev.DY) })
 	accent := a.pal.accent
 	s.Draw(func(p *ui.Painter, r ui.Rect) {
 		v := float32(vol.Peek())
@@ -552,15 +566,7 @@ func (a *app) nativeVolumeSlider(pop popover) {
 
 // scrollVolume turns the volume up as the wheel or the fingers scroll up.
 func (a *app) scrollVolume(dy float32) bool {
-	if dy == 0 {
-		return false
-	}
-	// One wheel notch is about 100 DIPs, and should be one percent; a
-	// touchpad's finer deltas stay fine.
-	a.volume = min(1, max(0, a.volume-float64(dy)/10000))
-	a.pl.SetVolume(a.volume)
-	a.keepVolume()
-	return true
+	return a.scrollVolumeSignal(a.volumeSignal(), dy)
 }
 
 // volumeIcon is the speaker for volume v: silent, or with one or two waves.
@@ -595,6 +601,8 @@ func (a *app) toggleMute() {
 	} else {
 		a.volume = 0.5
 	}
+	// In step with the signal every volume control shows it by.
+	a.volumeSignal().Set(a.volume)
 	a.pl.SetVolume(a.volume)
 	a.keepVolume()
 }

@@ -119,6 +119,7 @@ func (a *app) toggleWindow() {
 
 func (a *app) nudgeVolume(by float64) {
 	a.volume = math.Max(0, math.Min(a.volume+by, 1))
+	a.volumeSignal().Set(a.volume)
 	a.pl.SetVolume(a.volume)
 	a.keepVolume()
 }
