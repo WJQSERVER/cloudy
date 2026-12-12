@@ -456,18 +456,16 @@ func (a *app) orderChip(label string, menu [][]menuAction) {
 
 // minePage is the part of the listener's own page under who they are.
 func (a *app) minePage(d *userData) {
-	locateSaved := a.mineView.locateSaved
-	a.mineView.locateSaved = false
 	// The signals, with what keeps the plain fields in step, are the
 	// page's, not of the part made again under it.
 	a.mineView.queryText()
 	a.mineView.onlyKind()
 	// Made again as the search or the kind chosen changes.
-	ui.Dynamic(func() { a.minePageNow(d, locateSaved) })
+	ui.Dynamic(func() { a.minePageNow(d) })
 }
 
 // minePageNow is the page as the search and the kind chosen are now.
-func (a *app) minePageNow(d *userData, locateSaved bool) {
+func (a *app) minePageNow(d *userData) {
 	q := mineQuery(a.mineView.queryText().Get())
 	only := a.mineView.onlyKind().Get()
 	a.mineSearch()
@@ -505,8 +503,29 @@ func (a *app) minePageNow(d *userData, locateSaved bool) {
 				continue
 			}
 			group := ui.Column().Key(kind)
-			if locateSaved && kind == mineSaved {
-				group.ScrollIntoView(ui.ScrollIntoViewOptions{})
+			if a.mineView.locateSaved && kind == mineSaved {
+				// Scroll to the saved group once it is laid out,
+				// and only then stop locating it: this part is made
+				// again as the page's data lands (userPage's
+				// revision), and a locate consumed at build died
+				// with the tree it was laid out in. The effect runs
+				// after layout, with the group's bounds in hand:
+				// scroll the page's state to it at once, rather
+				// than asking the container to find it in a frame
+				// the next rebuild may replace.
+				gs := group.Size()
+				ui.Effect(func() {
+					_ = gs.Get()
+					// Once served: this effect reruns as the group is
+					// laid out again, and must not scroll again.
+					if !a.mineView.locateSaved {
+						return
+					}
+					if b := group.Bounds(); b.H > 0 {
+						a.pageScroll.ScrollTo(0, max(0, a.pageScroll.Y()+b.Y))
+						a.mineView.locateSaved = false
+					}
+				})
 			}
 			group.Children(func() {
 				open := a.foldHead(kind, title, len(lists), cardCols, a.playlistOrder)

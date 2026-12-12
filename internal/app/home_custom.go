@@ -159,17 +159,28 @@ func (a *app) homeSummary() string {
 // homeSettings is the sections' row in the settings, whose button opens
 // the list of them under it, as the sidebar's does.
 func (a *app) homeSettings(k *settingsKit) {
-	open := a.homeDrawer
-	label := "管理"
-	if open {
-		label = "收起"
+	// The drawer follows a signal of its own, seeded from the app's,
+	// for the row and the drawer made again as it opens (deckSettings
+	// has it so): a plain bool toggled in the click was read once at
+	// build, so the row never opened, however often it was clicked.
+	if a.homeDrawerSig == nil {
+		a.homeDrawerSig = ui.NewSignal(a.homeDrawer)
 	}
-	k.opens("home-manage", label+"首页模块", "首页模块", a.homeSummary(), open, func() { a.homeDrawer = !open })
-	if k.probe {
-		return
-	}
-	drawer("home-drawer", open, func() {
-		ui.Box().Style(style.Padding(0, 20, 16, 20)).Children(func() { a.homeManager(k.ink) })
+	open := a.homeDrawerSig
+	ui.DynamicOn(open.Get, func(showing bool) {
+		label := "管理"
+		if showing {
+			label = "收起"
+		}
+		k.opens("home-manage", label+"首页模块", "首页模块", a.homeSummary(), showing, func() {
+			a.homeDrawer = !a.homeDrawer
+			open.Set(a.homeDrawer)
+		})
+		if !k.probe {
+			drawer("home-drawer", showing, func() {
+				ui.Box().Style(style.Padding(0, 20, 16, 20)).Children(func() { a.homeManager(k.ink) })
+			})
+		}
 	})
 }
 

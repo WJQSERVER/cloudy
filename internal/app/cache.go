@@ -147,9 +147,8 @@ func (a *app) measureCache() {
 		n := cache.Size()
 		a.post(func() {
 			a.cacheUsed = n
-			if a.settingsView.open.Get() {
-				a.redraw()
-			}
+			// The meter follows it, not only a repaint of it.
+			a.bumpSettingsRev()
 		})
 	}()
 }
@@ -176,9 +175,7 @@ func (a *app) measureOtherCache() {
 		n := disk.Size()
 		a.post(func() {
 			a.otherUsed = n
-			if a.settingsView.open.Get() {
-				a.redraw()
-			}
+			a.bumpSettingsRev()
 		})
 	}()
 }
@@ -187,6 +184,7 @@ func (a *app) measureOtherCache() {
 func (a *app) clearOtherCache() {
 	if disk := a.art.disk; disk != nil {
 		a.otherUsed = 0
+		a.bumpSettingsRev()
 		go func() {
 			disk.Clear()
 			a.measureOtherCache()
@@ -197,6 +195,7 @@ func (a *app) clearOtherCache() {
 func (a *app) clearCache() {
 	if cache := a.pl.Cache; cache != nil {
 		a.cacheUsed = 0
+		a.bumpSettingsRev()
 		go func() {
 			cache.Clear()
 			a.measureCache()

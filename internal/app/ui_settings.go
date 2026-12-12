@@ -92,6 +92,16 @@ func (a *app) openSettingsAt(category settingsCategory) {
 }
 
 // changed applies the settings everywhere and keeps them.
+// bumpSettingsRev counts one more change of what the settings show,
+// for what changed them without saving a setting (a cache clear's
+// meter, a model's progress, a check's timestamp): the settings
+// page rebuilds on it, where a redraw alone repaints.
+func (a *app) bumpSettingsRev() {
+	if a.settingsRev != nil {
+		a.settingsRev.Set(a.settingsRev.Get() + 1)
+	}
+}
+
 func (a *app) changed() {
 	a.settings.save()
 	// Every window, the floating ones too, from their next frame.
@@ -1027,6 +1037,15 @@ func (a *app) settingsPage(k *settingsKit, category settingsCategory) {
 
 func (a *app) settingsAccountPage(k *settingsKit) {
 	ink := k.ink
+	// The account card follows who is signed in: signing out with
+	// the settings open used to leave the old profile standing there.
+	if a.profileRev == nil {
+		a.profileRev = ui.NewSignal(0)
+	}
+	ui.DynamicOn(a.profileRev.Get, func(int) { a.settingsAccountCard(k, ink) })
+}
+
+func (a *app) settingsAccountCard(k *settingsKit, ink paneInk) {
 	// The account and what it is told of the plays: one card.
 	k.group("网易云账号", func() {
 		defer a.scrobbleRow(k)
@@ -1157,16 +1176,23 @@ func (a *app) settingsPlaybackPage(k *settingsKit) {
 			effectsRow, desc = k.stateRow, a.presetLabel()
 		}
 		effectsRow("音效", desc, func() {
-			on := ui.NewSignal(s.Effects.On)
+			on := k.sigBool("effects-on", s.Effects.On)
 			sw := settingSwitch(on)
 			sw.Key("effects-on")
 			sw.Label("开启音效")
 			sw.OnChange(func() {
 				s.Effects.On = on.Peek()
 				a.effectsChanged()
+				// Kept: the row's value follows the switch, and the
+				// switch with it after a rebuild — a per-build
+				// signal here kept neither (changed() reseeded it
+				// from the unwritten setting, and nothing saved
+				// until the effects dialog settled).
+				a.effectsSettle()
+				a.changed()
 			})
 		})
-		k.sub("均衡器与预设", "", true, func() {
+		k.sub("均衡器与预设", "", s.Effects.On, func() {
 			b := k.button("effects-open", "调节…", nil, false, false)
 			b.OnClick(func() {
 				a.growFrom("effects", b, 14)
@@ -1578,11 +1604,17 @@ func (a *app) settingsSystemPage(k *settingsKit) {
 	k.group("启动", func() {
 		login := a.openAtLogin()
 		k.row("开机时启动", onSystem("登录", "后自动打开 Cloudy"), func() {
-			on := ui.NewSignal(login)
+			on := k.sigBool("open-at-login", login)
 			sw := settingSwitch(on)
 			sw.Key("open-at-login")
 			sw.Label("开机时启动")
-			sw.OnChange(func() { a.setOpenAtLogin(on.Peek()) })
+			sw.OnChange(func() {
+				a.setOpenAtLogin(on.Peek())
+				// The row and its 隐藏到托盘 sub-row follow the
+				// setting's real state (the OS may refuse), where
+				// a per-build signal kept its first visual state.
+				a.bumpSettingsRev()
+			})
 		})
 		k.row("托盘图标", "在通知栏或菜单栏保留图标；关掉后关闭窗口直接退出。这是行为开关，对性能影响很小", func() {
 			on := ui.NewSignal(!s.HideTray)

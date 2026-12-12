@@ -453,8 +453,10 @@ type app struct {
 	deckSort      deckSort         // a page dragged to a new place in that drawer
 	deckSwap      deckSwap         // a page on its way between its lists there
 	sideDrawer    bool             // the settings' drawer of what the sidebar shows is open
+	sideDrawerSig *ui.Signal[bool] // its signal, which the row and drawer follow
 	sideSort      sideSort         // an item dragged to a new place in it
 	homeDrawer    bool             // the settings' drawer of the home page's sections is open
+	homeDrawerSig *ui.Signal[bool] // its signal, which the row and drawer follow
 	homeSort      sideSort         // a section dragged to a new place in it
 	queueAdding   *ui.Signal[bool] // the queue's drawer of playlists to add it to is open
 	radar         radarState       // NetEase's radars on the home page

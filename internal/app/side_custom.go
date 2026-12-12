@@ -241,6 +241,9 @@ func (a *app) sideMenu(label string) [][]menuAction {
 // list open.
 func (a *app) editSidebar() {
 	a.sideDrawer = true
+	if a.sideDrawerSig != nil {
+		a.sideDrawerSig.Set(true)
+	}
 	a.openSettingsAt(settingsHome)
 }
 
@@ -262,17 +265,25 @@ func (a *app) sideSummary() string {
 // sideSettings is the sidebar's row in the settings, whose button opens
 // the list of what it shows under it, as the calendar's does.
 func (a *app) sideSettings(k *settingsKit) {
-	open := a.sideDrawer
-	label := "管理"
-	if open {
-		label = "收起"
+	// As homeSettings: plain bool toggled in the click read once.
+	if a.sideDrawerSig == nil {
+		a.sideDrawerSig = ui.NewSignal(a.sideDrawer)
 	}
-	k.opens("side-manage", label+"侧栏内容", "侧栏内容", a.sideSummary(), open, func() { a.sideDrawer = !open })
-	if k.probe {
-		return
-	}
-	drawer("side-drawer", open, func() {
-		ui.Box().Style(style.Padding(0, 20, 16, 20)).Children(func() { a.sideManager(k.ink) })
+	open := a.sideDrawerSig
+	ui.DynamicOn(open.Get, func(showing bool) {
+		label := "管理"
+		if showing {
+			label = "收起"
+		}
+		k.opens("side-manage", label+"侧栏内容", "侧栏内容", a.sideSummary(), showing, func() {
+			a.sideDrawer = !a.sideDrawer
+			open.Set(a.sideDrawer)
+		})
+		if !k.probe {
+			drawer("side-drawer", showing, func() {
+				ui.Box().Style(style.Padding(0, 20, 16, 20)).Children(func() { a.sideManager(k.ink) })
+			})
+		}
 	})
 }
 

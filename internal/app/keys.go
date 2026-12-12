@@ -187,12 +187,18 @@ func (a *app) sleepRow(row func(string, string, func())) {
 			}
 		}
 		// Chosen as it is picked (valueSelectDo): a bool read off a
-		// build made once could never be true on a later one.
+		// build made once could never be true on a later one. The
+		// row's own text follows the choice: settingsRev, which the
+		// settings page rebuilds on, where a redraw alone kept the
+		// old words standing there.
 		a.valueSelectDo("定时关闭", chosen, labels, func(o string) {
 			for _, s := range sleepChoices {
 				if s.label == o {
 					a.setSleep(s.minutes)
 				}
+			}
+			if a.settingsRev != nil {
+				a.settingsRev.Set(a.settingsRev.Get() + 1)
 			}
 		})
 	})

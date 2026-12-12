@@ -183,6 +183,8 @@ func (a *app) checkedUpdates(up *mygo.Update, err error) {
 		}
 	}
 	u.moved()
+	// The settings row's 上次检查 follows the check it just made.
+	a.bumpSettingsRev()
 	a.redraw()
 }
 

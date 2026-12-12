@@ -180,16 +180,12 @@ func (a *app) startAutomixDownload() {
 			shown = done
 			a.post(func() {
 				m.done, m.total = done, total
-				if a.settingsView.open.Get() {
-					a.redraw()
-				}
+				a.bumpSettingsRev()
 			})
 		})
 		a.post(func() {
-			if a.settingsView.open.Get() {
-				a.redraw()
-			}
 			m.downloading, m.cancel = false, nil
+			defer a.bumpSettingsRev()
 			switch {
 			case err == nil:
 				m.installed, m.checked = true, true
@@ -218,6 +214,7 @@ func (a *app) deleteAutomix() {
 		return
 	}
 	m.installed = false
+	defer a.bumpSettingsRev()
 	a.useAutomix()
 	dir, err := modelDir()
 	if err != nil {

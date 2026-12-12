@@ -168,16 +168,15 @@ func (a *app) startModelDownload() {
 			shown = done
 			a.post(func() {
 				m.done, m.total = done, total
-				if a.settingsView.open.Get() {
-					a.redraw()
-				}
+				// The settings row and the model card follow it,
+				// not only a repaint of them.
+				a.bumpSettingsRev()
+				a.captions.bump()
 			})
 		})
 		a.post(func() {
-			if a.settingsView.open.Get() {
-				a.redraw()
-			}
 			m.downloading, m.cancel = false, nil
+			defer a.bumpSettingsRev()
 			switch {
 			case err == nil:
 				m.installed, m.checked = true, true
@@ -208,6 +207,7 @@ func (a *app) deleteModel() {
 	}
 	a.stopCaptions()
 	m.installed = false
+	defer a.bumpSettingsRev()
 	dir, err := modelDir()
 	if err != nil {
 		return
