@@ -72,6 +72,7 @@ type growKeep struct {
 	kLast    float32
 	kWas     bool             // it was open in the last build, as the value goes from where it was
 	shownSig *ui.Signal[bool] // the dialog's shown, kept as it is made again
+	counted  bool             // the dialog counts in dialogsUp (dialogProgressAt)
 	wasOpen  bool             // open in the last build, to reset shown only as it reopens
 	// The height shown of a pane that eases its height (growSpec.easeH):
 	// from easeFrom to easeTo since easeAt.

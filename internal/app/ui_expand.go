@@ -454,12 +454,30 @@ func (a *app) dialogProgressAt(key string, dim float32, open bool, openSig *ui.S
 	g := a.growKeep(key)
 	wasOpen := g.wasOpen
 	g.wasOpen = open
+	if kAnim != nil {
+		// Keeping where the value got to, for the next build to start
+		// from there: bindings read it as it moves, builds do not.
+		ui.Watch(kAnim.Get, func(v, _ float32) { g.kLast = v })
+	}
 	if k <= 0 && !open || fly && k <= growGone && !open {
 		return false
 	}
-	a.dialogsUp++
+	// dialogsUp counts the dialogs whose layer stands, for the seek
+	// keys: counted as one comes up and let go as its layer goes (the
+	// watch below), not per build. A view made again resets the count
+	// in viewNow, and a dialog whose layer stands counts again here.
 	if g.shownSig == nil {
 		g.shownSig = ui.NewSignal(true)
+		a.dialogsUp++
+		g.counted = true
+	} else if g.shownSig.Peek() && !g.counted {
+		// A view made again reset the count: this dialog's layer
+		// stands, so it counts again.
+		a.dialogsUp++
+		g.counted = true
+	} else if open && !wasOpen && !g.shownSig.Peek() {
+		a.dialogsUp++
+		g.counted = true
 	}
 	if open && !wasOpen {
 		g.shownSig.Set(true)
@@ -470,9 +488,17 @@ func (a *app) dialogProgressAt(key string, dim float32, open bool, openSig *ui.S
 	// was, and the Set(true) above has not landed yet inside this
 	// build, which would read as a dismissal of a dialog just opened.
 	ui.Watch(shown.Get, func(v, was bool) {
-		if !v && was && open {
-			openSig.Set(false)
-			a.redraw()
+		if !v && was {
+			if g.counted {
+				g.counted = false
+				if a.dialogsUp > 0 {
+					a.dialogsUp--
+				}
+			}
+			if open {
+				openSig.Set(false)
+				a.redraw()
+			}
 		}
 	})
 	// Gone at the end of its exit: the layer is let go, taking the
@@ -498,7 +524,9 @@ func (a *app) dialogProgressAt(key string, dim float32, open bool, openSig *ui.S
 			return style.RGBA(0, 0, 0, dim*clamp01(kk))
 		}))
 		// The look follows the growth's animated value in its bindings:
-		// opacity, scale and the backdrop's shade.
+		// opacity, scale and the backdrop's shade. Read at the build
+		// they would stop at their first frame, the panel having no
+		// box yet then either.
 		a.dialogScaling = k < 1 && a.motion == motionFull || fly && (k < 0.999 || k > 1.001)
 		a.dialogFlying, a.dialogFlyK = fly, k
 		prevKAnim := a.dialogKAnim
@@ -507,10 +535,7 @@ func (a *app) dialogProgressAt(key string, dim float32, open bool, openSig *ui.S
 		a.dialogKAnim = prevKAnim
 		a.dialogScaling, a.dialogFlying = false, false
 		if fly {
-			if panel.LayoutBounds().W > 0 {
-				a.growKeep(key).laid = true
-			}
-			flyPanel(panel, from, fromR, k, open)
+			flyPanel(panel, from, fromR, k, kAnim, open)
 		} else {
 			a.stylePaneProgress(panel, k, kAnim)
 		}
@@ -522,37 +547,69 @@ func (a *app) dialogProgressAt(key string, dim float32, open bool, openSig *ui.S
 // flyPanel moves panel, k of the way out of from, rounded by fromR: scaled
 // from the size that covers from to its own, its middle from from's to its
 // place, its corners as round as from's at the start, its glass coming in
-// first. It goes from the layout's box the frame before, which a panel
-// opening has none of yet: then it does not show.
-func flyPanel(panel ui.Element, from ui.Rect, fromR, k float32, open bool) {
-	full := panel.LayoutBounds()
-	if full.W <= 0 || full.H <= 0 {
-		panel.Style(ui.LiveOpacity(float32(0)))
-		return
+// first. The growth and the panel's box are read as it paints: a panel
+// opening has no box at the build, and the growth moves after it.
+func flyPanel(panel ui.Element, from ui.Rect, fromR, k float32, an *ui.Animated, open bool) {
+	now := func() float32 {
+		if an != nil {
+			return an.Get()
+		}
+		return k
 	}
-	if k >= 1 && k < 1.0005 {
-		return
+	// Before its box or grown, nothing moves it; a panel opening
+	// has no box at the build, so the box is followed, not read once.
+	// The binding reads the panel's size, as growInside does.
+	sz := panel.Size()
+	at := func() (full ui.Rect, kk float32) {
+		_ = sz.Get()
+		full = panel.LayoutBounds()
+		return full, now()
 	}
-	s0 := min(max(from.W/full.W, from.H/full.H, 0.06), 1)
-	s := lerp(s0, 1, k)
-	t := 1 - k
-	dx := (from.X + from.W/2 - full.X - full.W/2) * t
-	dy := (from.Y + from.H/2 - full.Y - full.H/2) * t
-	panel.Style(style.Origin(0.5, 0.5), ui.Transforms([]style.Transform{{Scale: s}, {X: dx, Y: dy}}))
+	panel.Style(ui.LivePose(func() style.Transform {
+		full, kk := at()
+		if full.W <= 0 || full.H <= 0 || kk >= 1 {
+			return style.Transform{}
+		}
+		s0 := min(max(from.W/full.W, from.H/full.H, 0.06), 1)
+		s := lerp(s0, 1, clamp01(kk))
+		t := 1 - clamp01(kk)
+		return style.Transform{
+			Scale:   s,
+			X:       (from.X + from.W/2 - full.X - full.W/2) * t,
+			Y:       (from.Y + from.H/2 - full.Y - full.H/2) * t,
+			OriginX: style.Frac(0.5),
+			OriginY: style.Frac(0.5),
+		}
+	}))
 	// The corners as round, on screen, as from's, then the panel's own.
-	if r := lerp(fromR, 26, clamp01(k)) / s; s < 1 {
-		panel.Style(style.Radius(min(r, min(full.W, full.H)/2)))
-	}
+	panel.Style(style.Dynamic(func() style.Attr {
+		full, kk0 := at()
+		kk := clamp01(kk0)
+		if full.W <= 0 || full.H <= 0 || kk >= 1 {
+			return style.Attr{}
+		}
+		s0 := min(max(from.W/full.W, from.H/full.H, 0.06), 1)
+		s := lerp(s0, 1, kk)
+		if s >= 1 {
+			return style.Attr{}
+		}
+		r := lerp(fromR, 26, kk) / s
+		return style.Radius(min(r, min(full.W, full.H)/2))
+	}))
 	// Opening, it shows at once, a chip of glass over what opened it, for
 	// the click to be answered as the panel's first frame is drawn; going,
-	// it fades out of sight as it reaches it.
-	f := smoothstep(0, 0.2, k)
-	if open {
-		f = 0.35 + 0.65*f
-	}
-	if f < 1 {
-		panel.Style(ui.LiveOpacity(f))
-	}
+	// it fades out of sight as it reaches it. Before its box: nothing.
+	panel.Style(ui.LiveOpacity(func() float32 {
+		full, kk := at()
+		if full.W <= 0 {
+			return 0
+		}
+		f := smoothstep(0, 0.2, kk)
+		if open {
+			f = 0.35 + 0.65*f
+		}
+		return f
+	}))
 }
 
 // animAt is the animated value kept at key of the app, going to v along

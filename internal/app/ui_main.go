@@ -228,6 +228,11 @@ func (a *app) viewNow() {
 				case mainGlass || sideGlass:
 					a.glassPageBackdrop(page)
 				}
+				// The palette as it is now, not p as viewNow captured it:
+				// an accent chosen in the settings remaps a.pal in
+				// changed, and this branch rebuilds on that revision —
+				// reading the captured copy would keep the old tint.
+				p := a.pal
 				side.Style(s.Background(s.Transparent))
 				switch {
 				case image:
@@ -297,10 +302,19 @@ func (a *app) viewNow() {
 		searchFocus = false
 		a.searchBox.Focus()
 	}
-	a.dialogsUp = 0 // counted as they are built, for the keys after (seekKeys)
-	// Under the dialogs its songs' menus open.
+	// Counted as their layers stand (dialogProgressAt), reset as the
+	// view is made again, for the keys after (seekKeys): the grows'
+	// counted go with it, so a standing dialog counts again below.
+	a.dialogsUp = 0
+	for _, g := range a.mk.grows {
+		g.counted = false
+	}
+	// Under the dialogs its songs' menus open. The layers stack in the
+	// order they open, so a view made again (a theme turn, Now Playing)
+	// re-registers up-dialogs in this order: the dialogs over the
+	// settings and the private pane's, the login last of them, so it
+	// stays over both as it opened from them.
 	a.songRecognitionDialog()
-	a.loginDialog()
 	a.playlistNameDialog()
 	a.stylePickerDialog()
 	a.deletePlaylistDialog()
@@ -310,6 +324,7 @@ func (a *app) viewNow() {
 	a.settingsPanel()
 	a.privateMessagesPanel()
 	a.globalGlassDialog()
+	a.loginDialog()
 	a.automixDownloadDialog()
 	a.signOutDialog()
 	a.introDialog()
