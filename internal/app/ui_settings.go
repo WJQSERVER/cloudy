@@ -94,10 +94,6 @@ func (a *app) openSettingsAt(category settingsCategory) {
 // changed applies the settings everywhere and keeps them.
 func (a *app) changed() {
 	a.settings.save()
-	// What shows a setting is made again.
-	if a.settingsRev != nil {
-		a.settingsRev.Set(a.settingsRev.Get() + 1)
-	}
 	// Every window, the floating ones too, from their next frame.
 	// TODO(mygo 1.0): ui.SetIgnoreReduceMotion is not in 1.0: see docs/ui/migration.md
 	ui.SetIgnoreReduceMotion(a.settings.IgnoreSystemMotion)
@@ -110,22 +106,19 @@ func (a *app) changed() {
 	// DynamicOn keys, dialog scaling and the stage) follows the setting
 	// as it changes, not only at the next whole-window build: turning
 	// 界面动画 off here left the settings' own enter/leave and the dialogs
-	// still moving until reopened.
-	// The level the tree was built with (a.motion, set in viewNow from
-	// motionLevel, which folds in the system's ReduceMotion). changed
-	// runs from inside a click handler, where there may be no current
-	// context to ask: motionNow reads the kept one. A test window sets
-	// ReduceMotion, so the tree's level is off there whatever Motion
-	// says — and a pick to lite must leave it off, not lite: the level
-	// follows the window, and only the setting's own change (lite/off
-	// away from that) is what changed() keeps fresh for the rebuilds
-	// the revision bump is about to cause in this same flush.
+	// still moving until reopened. motionNow reads the kept context,
+	// which folds in the system's ReduceMotion as viewNow's level did.
 	a.motion = a.motionNow()
 	// The desktop asking for opaque surfaces (Windows transparency off)
-	// makes the app's own glass solid; the pane/bar materials read it
-	// only as they are made, so the rebuilt panes below pick it up, and
-	// the page backdrop's branch (ui_main) re-keys on opaque too.
+	// makes the app's own glass solid; the pane/bar materials and the
+	// page backdrop's branch (ui_main) read it as they rebuild.
 	a.settings.opaque = a.sysOpaque && !a.settings.IgnoreSystemTransparency
+	// What shows a setting is made again. Bumped last, after the palette,
+	// motion and opaque above are fresh, so a key recomputed in this
+	// flush reads them current rather than the previous build's.
+	if a.settingsRev != nil {
+		a.settingsRev.Set(a.settingsRev.Get() + 1)
+	}
 	if a.win != nil {
 		// The theme source reaches the app's loop, which a view built in a
 		// test has none of.
