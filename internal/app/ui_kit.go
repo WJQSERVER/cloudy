@@ -247,7 +247,10 @@ func (a *app) coverBox(key any, url string, px int, size, radius float32) ui.Ele
 		box.Key(key)
 	}
 	// Made again as pictures arrive: the placeholder built while
-	// loading is replaced by the picture then.
+	// loading is replaced by the picture then. The picture goes in
+	// a box made by the run itself, inside the group: Children-ing
+	// into box here would keep every run's picture in it (the
+	// DynamicOn only replaces what its group holds).
 	ui.DynamicOn(a.art.at().Get, func(int) {
 		bmp := a.coverBitmap(key, url, px, 0)
 		in := artIn(bmp)
@@ -256,7 +259,8 @@ func (a *app) coverBox(key any, url string, px int, size, radius float32) ui.Ele
 		} else {
 			box.Style(style.Background(style.Transparent))
 		}
-		box.Children(func() {
+		inner := ui.Box().Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0), style.Align(style.Center), style.Justify(style.Center))
+		inner.Children(func() {
 			if !in {
 				ui.Icon(iconNote).Style(style.Width(size*0.3), style.Height(size*0.3), style.TextColor(p.faint))
 			}

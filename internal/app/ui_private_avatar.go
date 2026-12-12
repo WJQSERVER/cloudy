@@ -94,7 +94,10 @@ func (a *app) privateAvatar(user netease.MessageUser, size float32, empty s.Colo
 			if !artIn(bmp) {
 				box.Style(s.Background(empty))
 			}
-			box.Children(func() { artImageFade(bmp, size/2, a.artFadeFirst(key, bmp) && a.motionLevel() != motionOff) })
+			// In a box made by the run, inside the group: Children-ing
+			// into box would keep every run's picture in it.
+			inner := ui.Box().Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0))
+			inner.Children(func() { artImageFade(bmp, size/2, a.artFadeFirst(key, bmp) && a.motionLevel() != motionOff) })
 		})
 	})
 }
