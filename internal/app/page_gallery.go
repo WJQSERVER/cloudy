@@ -264,12 +264,13 @@ func (a *app) pageImageRows(k *settingsKit) {
 	a.pageGalleryPane(o.at)
 	on := s.PageImage != ""
 	k.sub("图片显示程度", "越高图片越清楚，越低文字越好认", on, func() {
-		v := float64(s.pageImageShowOf())
-		ui.Box().Key("page-image-show").Children(func() { a.settingSlider("图片显示程度", &v, on, k.ink) })
-		v = max(pageImageShowMin, min(v, pageImageShowMax))
-		if float32(v) != s.pageImageShowOf() {
-			s.PageImageShow = v
+		// The setting itself, clamped once: a copy would lose the
+		// drag's writes, which land on the copy.
+		if s.PageImageShow == 0 {
+			s.PageImageShow = float64(pageImageShowDefault)
 		}
+		s.PageImageShow = max(pageImageShowMin, min(s.PageImageShow, pageImageShowMax))
+		ui.Box().Key("page-image-show").Children(func() { a.settingSlider("图片显示程度", &s.PageImageShow, on, k.ink) })
 	})
 	k.sub("模糊图片", "", on, func() {
 		k.toggle("page-image-blur", "模糊背景图片", &s.PageImageBlur, !on, nil)
