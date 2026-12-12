@@ -14,8 +14,28 @@ import (
 
 // captionsPane shows the episode playing's captions as lyrics show, in
 // Now Playing: written down on the device as it plays. Without the model,
-// it offers to download it.
+// it offers to download it. Made again as the transcript grows and as
+// the line sung changes: what it shows is read fresh then.
 func (a *app) captionsPane(tr *netease.Track, h float32) {
+	cs := &a.captions
+	if cs.rev == nil {
+		cs.rev = ui.NewSignal(0)
+	}
+	if a.captionTick == nil {
+		a.captionTick = ui.NewSignal(0)
+	}
+	ui.DynamicOn(func() captionKey {
+		return captionKey{cs.rev.Get(), a.captionTick.Get()}
+	}, func(captionKey) { a.captionsPaneNow(tr, h) })
+}
+
+// captionKey is what the captions pane is made of: the transcript as
+// written down, and the line changes it follows.
+type captionKey struct {
+	rev, tick int
+}
+
+func (a *app) captionsPaneNow(tr *netease.Track, h float32) {
 	c := ui.Current()
 	pl := a.pl
 	cs := &a.captions
@@ -59,8 +79,15 @@ func (a *app) captionsPane(tr *netease.Track, h float32) {
 	}
 	if pl.Playing() {
 		if i := lyrics.Index(lines, pos); i+1 < len(lines) {
-			// The next line is due then: a frame at that time lights it.
-			c.After(lines[i+1].At-pos+20*time.Millisecond, a.redraw)
+			// The next line is due then: remake the pane at that
+			// time, which lights it (a redraw alone repainted in
+			// place, and the highlight never moved).
+			if a.captionTickCancel != nil {
+				a.captionTickCancel()
+			}
+			a.captionTickCancel = c.After(lines[i+1].At-pos+20*time.Millisecond, func() {
+				a.captionTick.Set(a.captionTick.Peek() + 1)
+			})
 		}
 	}
 	if a.lyricTrack != tr.ID {

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
 
 	"netease-music-mygo/internal/lyrics"
 	"netease-music-mygo/internal/player"
@@ -60,6 +61,19 @@ type captionState struct {
 	work    *captionWork  // the transcription running, or nil
 	failed  int64         // the episode the transcription failed for
 	saved   time.Duration // how far the transcript on disk is written down
+
+	// rev counts what the captions pane shows changing (a segment
+	// written down, the transcript loading): the pane follows it,
+	// where a redraw alone repainted the prefix it was made with.
+	rev *ui.Signal[int]
+}
+
+// bump counts one more change of what the captions pane shows.
+func (cs *captionState) bump() {
+	if cs.rev == nil {
+		cs.rev = ui.NewSignal(0)
+	}
+	cs.rev.Set(cs.rev.Peek() + 1)
 }
 
 // modelState is the model's: whether it is installed, or downloading.
@@ -228,6 +242,7 @@ func (a *app) syncCaptions() {
 		a.pauseCaptions()
 		a.saveTranscript()
 		cs.program, cs.tr, cs.lines = program, nil, nil
+		cs.bump()
 		if program != 0 && a.captionsShown() {
 			a.loadTranscript(program)
 		}
@@ -343,6 +358,7 @@ func (a *app) captionSaid(w *captionWork, s speech.Segment) {
 	}
 	cs.tr.Segments = addSegment(cs.tr.Segments, s)
 	cs.lines = speech.Lines(cs.tr.Segments)
+	cs.bump()
 }
 
 // captionHeard marks the episode written down from where w started to at.
@@ -426,6 +442,7 @@ func (a *app) loadTranscript(program int64) {
 			if cs.program == program && cs.tr == nil {
 				cs.tr = tr
 				cs.lines = speech.Lines(tr.Segments)
+				cs.bump()
 				a.syncCaptions()
 			}
 		})

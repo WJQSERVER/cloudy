@@ -3,6 +3,8 @@ package app
 import (
 	"strings"
 
+	"github.com/egoist/mygo/ui"
+
 	"netease-music-mygo/internal/lyrics"
 )
 
@@ -21,6 +23,22 @@ type shownCache struct {
 // the middle as for any with none, not at the top as a line sung.
 func (a *app) shownLyrics() ([]lyrics.Line, bool) {
 	lines, loaded := a.pl.Lyrics()
+	// New lyrics for the song playing (they arrive after the pane
+	// was made, and are replaced again when word-by-word ones come):
+	// count them, which the lyrics panes follow, where a redraw
+	// alone repainted the first ones forever. Keyed as the cache
+	// below keys its lines: another slice, or another length.
+	var first *lyrics.Line
+	if len(lines) > 0 {
+		first = &lines[0]
+	}
+	if first != a.lyricsHead || len(lines) != a.lyricsLen {
+		a.lyricsHead, a.lyricsLen = first, len(lines)
+		if a.lyricsRev == nil {
+			a.lyricsRev = ui.NewSignal(0)
+		}
+		a.lyricsRev.Set(a.lyricsRev.Peek() + 1)
+	}
 	if pureMusic(lines) {
 		return nil, loaded
 	}

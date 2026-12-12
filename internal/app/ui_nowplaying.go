@@ -1069,8 +1069,23 @@ func (a *app) paneTab(i int, label string) ui.Element {
 }
 
 // lyricsPane shows the lyrics of tr, and reports which of their tools to
-// show with them.
-func (a *app) lyricsPane(tr *netease.Track, h float32) lyricToolSet {
+// show with them. Made again as the song's lyrics change (they arrive
+// after the pane was made, and the word-by-word ones replace the plain
+// ones): the tools reported are the first run's, which is what the
+// caller builds with; a later run keeps the tools of the lines it
+// shows in step by rebuilding what it made.
+func (a *app) lyricsPane(tr *netease.Track, h float32) (tools lyricToolSet) {
+	tools = lyricToolsNone
+	if a.lyricsRev == nil {
+		a.lyricsRev = ui.NewSignal(0)
+	}
+	ui.DynamicOn(a.lyricsRev.Get, func(int) {
+		tools = a.lyricsPaneNow(tr, h)
+	})
+	return tools
+}
+
+func (a *app) lyricsPaneNow(tr *netease.Track, h float32) lyricToolSet {
 	_ = ui.Current()
 	pl := a.pl
 	lines, loaded := a.shownLyrics()
@@ -1212,13 +1227,18 @@ func (a *app) lyricsPane(tr *netease.Track, h float32) lyricToolSet {
 	scroll.Children(func() {
 		ui.DynamicOn(func() int {
 			n := a.lyricTick.Get()
-			curNow := lyrics.Index(lines, a.lyricPos())
+			// The lines as they are now, not as they were at build:
+			// a song's lyrics late, or word-by-word ones replacing
+			// the plain ones, reach the page at the next tick.
+			now, _ := a.shownLyrics()
+			curNow := lyrics.Index(now, a.lyricPos())
 			if curNow != cur {
 				cur = curNow
 			}
 			return n
 		}, func(int) {
-			a.timedLines(scroll, lines, a.lyricPos(), cur, lag, st, nil)
+			now, _ := a.shownLyrics()
+			a.timedLines(scroll, now, a.lyricPos(), cur, lag, st, nil)
 		})
 	})
 	return lyricToolsAll

@@ -10,6 +10,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"netease-music-mygo/internal/discord"
+	"netease-music-mygo/internal/lyrics"
 	"netease-music-mygo/internal/netease"
 	"netease-music-mygo/internal/player"
 )
@@ -265,18 +266,24 @@ type app struct {
 	npDrawer   float32 // how far out the drawer is, eased, 0 to 1
 	// an is the analysis pane's state (ui_analysis.go), anScrub its
 	// progress bar's.
-	an               anView
-	anScrub          scrubState
-	npPaneTop        float32 // how far the cover beside the pane starts below its top
-	lyricScroll      *ui.ScrollState
-	lyricGlide       lyricGlide
-	lyricWheel       float32 // the wheel over a lyric value, short of a step
-	lyricWheelCancel func()  // the rest timer of the wheel, not yet kept
-	lyricAt          int
-	lyricTrack       int64
-	lyricTick        *ui.Signal[int] // counts line changes the plain lyrics page follows, kept with the app
-	lyricTickGen     int             // the tick chain's generation: only the latest chain ticks, older ones die out
-	lyricTickCancel  func()          // cancels the tick chain's pending timer, so a superseded chain is gone, not only ignored
+	an                anView
+	anScrub           scrubState
+	npPaneTop         float32 // how far the cover beside the pane starts below its top
+	lyricScroll       *ui.ScrollState
+	lyricGlide        lyricGlide
+	lyricWheel        float32 // the wheel over a lyric value, short of a step
+	lyricWheelCancel  func()  // the rest timer of the wheel, not yet kept
+	lyricAt           int
+	lyricTrack        int64
+	lyricTick         *ui.Signal[int] // counts line changes the plain lyrics page follows, kept with the app
+	lyricTickGen      int             // the tick chain's generation: only the latest chain ticks, older ones die out
+	lyricTickCancel   func()          // cancels the tick chain's pending timer, so a superseded chain is gone, not only ignored
+	lyricsRev         *ui.Signal[int] // counts new lyrics for the song playing, which the lyrics panes follow (shownLyrics)
+	captionTick       *ui.Signal[int] // counts the captions pane's line changes, which it follows
+	captionTickCancel func()          // cancels the captions pane's pending line timer
+	wikiRev           *ui.Signal[int] // counts the wiki's arrivals, which its pane follows
+	lyricsHead        *lyrics.Line    // the shown lyrics' first line, as last counted
+	lyricsLen         int             // and their length, as last counted
 	// lyricClock follows where the music is as the line sung is lit, and
 	// sweepLaid are the lines lit so laid out to be, the latest first:
 	// Now Playing's and the desktop lyrics' (lyric_sweep.go); deskClock

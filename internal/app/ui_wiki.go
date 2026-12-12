@@ -60,9 +60,14 @@ func (a *app) loadWiki() {
 			ws.loading = false
 			if err != nil {
 				ws.err = "百科加载失败"
-				return
+			} else {
+				ws.wiki = w
 			}
-			ws.wiki = w
+			// The pane follows it: a redraw alone kept the skeleton.
+			if a.wikiRev == nil {
+				a.wikiRev = ui.NewSignal(0)
+			}
+			a.wikiRev.Set(a.wikiRev.Peek() + 1)
 		})
 	}()
 }
@@ -94,6 +99,20 @@ func (a *app) playSimilar(s netease.WikiSong) {
 }
 
 func (a *app) wikiPane(tr *netease.Track) {
+	if !wikiShown(tr) {
+		wikiNote("本地歌曲和节目没有百科")
+		return
+	}
+	// Made again as the wiki arrives: the skeleton, the error and
+	// the content each replace what the last run made, where a
+	// redraw alone kept the first of them up forever.
+	if a.wikiRev == nil {
+		a.wikiRev = ui.NewSignal(0)
+	}
+	ui.DynamicOn(a.wikiRev.Get, func(int) { a.wikiPaneNow(tr) })
+}
+
+func (a *app) wikiPaneNow(tr *netease.Track) {
 	if !wikiShown(tr) {
 		wikiNote("本地歌曲和节目没有百科")
 		return
