@@ -1132,6 +1132,9 @@ func (a *app) centered(err string, retry func()) {
 
 func (a *app) loadHome() {
 	a.homeLoading, a.homeErr = true, ""
+	// What the pages show now (a skeleton while it loads): they
+	// follow homeRevision (ui_pages.go).
+	defer homeRevision.Set(homeRevision.Peek() + 1)
 	a.style.loaded = false
 	a.loadStyle()
 	a.radar.lists = nil
@@ -1179,6 +1182,9 @@ func (a *app) homeAnswered(gen int, at time.Time, r homeReply) {
 		return
 	}
 	a.homeLoading = false
+	// What the home, daily and charts pages show changed with this
+	// answer (or failed): they follow homeRevision (ui_pages.go).
+	defer homeRevision.Set(homeRevision.Peek() + 1)
 	if r.err != nil {
 		// Loading the new day's again, what shows stays, to try
 		// once more.

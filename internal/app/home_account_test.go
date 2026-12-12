@@ -13,7 +13,25 @@ import (
 func TestHomeOfEarlierLogin(t *testing.T) {
 	old := fetchHome
 	defer func() { fetchHome = old }()
-	fetchHome = func(bool) homeReply { return homeReply{err: errors.New("offline")} }
+	// The load's answer is held until let says so: signedIn loads
+	// again on its own, and that answer landing mid-test (it ends
+	// the load it belongs to) must not be what is asserted on.
+	held := make(chan struct{}, 8)
+	landed := make(chan struct{}, 8)
+	fetchHome = func(bool) homeReply {
+		<-held
+		landed <- struct{}{}
+		return homeReply{err: errors.New("offline")}
+	}
+	release := func() {
+		for range 4 {
+			select {
+			case held <- struct{}{}:
+			default:
+			}
+		}
+	}
+	defer release()
 
 	reply := func(id int64) homeReply {
 		return homeReply{
@@ -42,6 +60,18 @@ func TestHomeOfEarlierLogin(t *testing.T) {
 	if !a.homeLoading {
 		t.Fatal("a late reply ended the load of the next login")
 	}
+	// Let this login's own load land: it answers with the held
+	// failure, which ends the load and keeps the page empty.
+	release()
+	for deadline := time.Now().Add(2 * time.Second); ; {
+		if !a.homeLoading {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the load never landed")
+		}
+		time.Sleep(time.Millisecond)
+	}
 	a.homeAnswered(a.homeGen, time.Now(), homeReply{err: errors.New("offline")})
 	if len(a.daily) != 0 || a.homeLoading {
 		t.Fatal("a load that failed left the earlier login's songs, or goes on")
@@ -51,4 +81,18 @@ func TestHomeOfEarlierLogin(t *testing.T) {
 	if len(a.daily) != 1 || a.daily[0].ID != 200 {
 		t.Fatalf("daily %+v", a.daily)
 	}
+	// Every load this test armed has landed: fetchHome counted
+	// them on their way back, and a short settle lets the last
+	// load's post run, so nothing of this test posts into the
+	// next test's window. Armed: the first load, the second's,
+	// and signedIn's.
+	release()
+	for i := 0; i < 3; i++ {
+		select {
+		case <-landed:
+		case <-time.After(2 * time.Second):
+			t.Fatal("a load this test armed never landed")
+		}
+	}
+	time.Sleep(20 * time.Millisecond)
 }

@@ -275,7 +275,18 @@ func (a *app) setMiniBounds(b mygo.Rectangle) {
 // with how far it has played and how loud along with what controls it.
 func (a *app) miniView() {
 	// Locked or not is a setting: its change makes the window again.
-	ui.DynamicOn(a.settingsRev.Get, func(int) { a.miniViewNow() })
+	// So does the song: what plays now is read at build, and only
+	// the parts with signals of their own (the scrubber, the lyric)
+	// moved with it, leaving title, cover and controls at the song
+	// the window opened on.
+	ui.DynamicOn(func() miniKey {
+		return miniKey{a.settingsRev.Get(), a.trackRev.Get()}
+	}, func(miniKey) { a.miniViewNow() })
+}
+
+// miniKey is what the mini window is made of: the settings and the song.
+type miniKey struct {
+	settings, track int
 }
 
 // miniViewNow is the mini window as the settings are now.

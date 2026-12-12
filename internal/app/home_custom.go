@@ -109,6 +109,7 @@ func (a *app) setHomeShown(id string, on bool) {
 	if !on {
 		s.HomeHidden = append(s.HomeHidden, id)
 	}
+	homeRevision.Set(homeRevision.Peek() + 1)
 	a.changed()
 }
 
@@ -124,12 +125,14 @@ func (a *app) homeReorder(shown []string) {
 		}
 	}
 	a.settings.HomeOrder = order
+	homeRevision.Set(homeRevision.Peek() + 1)
 	a.changed()
 }
 
 // resetHome puts the sections back as they were at first.
 func (a *app) resetHome() {
 	a.settings.HomeOrder, a.settings.HomeHidden = nil, nil
+	homeRevision.Set(homeRevision.Peek() + 1)
 	a.changed()
 }
 

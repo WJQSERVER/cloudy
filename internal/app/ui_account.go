@@ -16,7 +16,8 @@ import (
 // loginState is a QR code login under way.
 type loginState struct {
 	open     *ui.Signal[bool]
-	gen      int // counts logins, to stop the polls of closed ones
+	rev      *ui.Signal[int] // counts the poll's answers, which the dialog body follows
+	gen      int             // counts logins, to stop the polls of closed ones
 	key      string
 	code     *qr.Code
 	status   int // a QR state, or 0 while the code loads
@@ -33,6 +34,15 @@ type loginState struct {
 	cookieSig  *ui.Signal[string] // the field's text, which it follows
 	cookieBusy *ui.Signal[bool]
 	cookieErr  *ui.Signal[string]
+}
+
+// bump counts one more answer of the poll, or the code arriving, which
+// the dialog body follows: the fields it reads are plain, made once.
+func (l *loginState) bump() {
+	if l.rev == nil {
+		l.rev = ui.NewSignal(0)
+	}
+	l.rev.Set(l.rev.Peek() + 1)
 }
 
 // cookieFace is whether the cookie way in shows, as the dialog follows it:
@@ -166,7 +176,11 @@ func (a *app) openLogin() {
 	} else {
 		open.Set(true)
 	}
-	a.login = loginState{open: open, gen: a.login.gen + 1}
+	rev := a.login.rev
+	if rev == nil {
+		rev = ui.NewSignal(0)
+	}
+	a.login = loginState{open: open, rev: rev, gen: a.login.gen + 1}
 	gen := a.login.gen
 	go func() {
 		key, err := netease.QRKey()
@@ -180,9 +194,11 @@ func (a *app) openLogin() {
 			}
 			if err != nil {
 				a.login.err = "无法获取二维码，请检查网络"
+				a.login.bump()
 				return
 			}
 			a.login.key, a.login.code, a.login.status = key, code, netease.QRWaiting
+			a.login.bump()
 			a.pollLogin(gen, key)
 		})
 	}()
@@ -228,6 +244,7 @@ func (a *app) pollLogin(gen int, key string) {
 						l.err = "登录失败，请稍后再试"
 					}
 				}
+				l.bump()
 				done <- l.status == netease.QRExpired || l.finished || l.err != ""
 			})
 			if <-done {
@@ -294,7 +311,6 @@ func (a *app) signOutDialog() {
 
 // loginDialog shows the QR code to scan with the NetEase app on a phone.
 func (a *app) loginDialog() {
-	p := a.pal
 	l := &a.login
 	if l.open == nil {
 		l.open = ui.NewSignal(false)
@@ -305,65 +321,89 @@ func (a *app) loginDialog() {
 		ui.Show(func() bool { return l.cookieFace().Get() && !l.finished }, func() {
 			a.cookieLogin(panel)
 		}, func() {
-			title, sub := "扫码登录", "打开网易云音乐 App，扫一扫登录"
-			switch {
-			case l.finished:
-				title, sub = "登录成功", "欢迎回来，"+a.profileName()
-			case l.err != "":
-				sub = l.err
-			case l.status == netease.QRScanned:
-				title, sub = "扫描成功", "请在手机上确认登录"
-			case l.status == netease.QRExpired:
-				sub = "二维码已失效"
+			// Made again on each answer of the poll: what follows
+			// is read fresh then, where the branch alone repainted
+			// the first answer forever (scanned never showed, an
+			// expired code never offered to refresh). The art rev
+			// is in the key for the scanner's avatar.
+			if l.rev == nil {
+				l.rev = ui.NewSignal(0)
 			}
-			ui.Text(title).Style(mygostyle.FontSize(20), mygostyle.FontWeight(700))
-			// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Text(sub).Style(mygostyle.FontSize(13), mygostyle.TextColor(p.muted), mygostyle.TextAlign(mygostyle.Center), mygostyle.Margin(0, 0, 14, 0))
-
-			// TODO(mygo 1.0): .Border(p.hairline) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderWidth(…), s.BorderColor(…), or the style s.Dynamic(func() s.Attr {…})
-			ui.Box().Style(mygostyle.Width(212), mygostyle.Height(212), mygostyle.Radius(14), mygostyle.Background(mygostyle.RGB(255, 255, 255)), mygostyle.BorderWidth(1), mygostyle.BorderColor(p.hairline)).Children(func() {
-				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-				if l.code != nil {
-					code := l.code
-					opacity := float32(1)
-					if l.status == netease.QRScanned || l.status == netease.QRExpired || l.finished || l.err != "" {
-						opacity = 0.12
-					}
-					ui.Box().Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Top(0), mygostyle.Left(0), mygostyle.Right(0), mygostyle.Bottom(0), mygostyle.Opacity(opacity)).
-						Draw(func(pt *ui.Painter, r ui.Rect) { drawQR(pt, r, code, 14) })
-				} else if l.err == "" {
-					// On white whatever the appearance, as the code is.
-					s := shimmer{base: mygostyle.RGBA(0, 0, 0, 0.08), sheen: mygostyle.RGBA(0, 0, 0, 0.03)}.in()
-					qrSkeleton(s, 14).Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Top(0), mygostyle.Left(0), mygostyle.Right(0), mygostyle.Bottom(0))
-				}
-				ui.Column().Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Top(0), mygostyle.Left(0), mygostyle.Right(0), mygostyle.Bottom(0), mygostyle.Align(mygostyle.Center), mygostyle.Justify(mygostyle.Center), mygostyle.Gap(10)).Children(func() {
-					// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-					switch {
-					case l.finished || l.status == netease.QRScanned:
-						if bmp := bitmap(a.art.get(netease.Sized(l.avatar, 160), false)); bmp != nil {
-							pic := ui.Box().Style(mygostyle.Width(72), mygostyle.Height(72), mygostyle.Radius(36), mygostyle.Shadow(mygostyle.BoxShadow{X: 0, Y: 6, Blur: 16, Spread: -4, Color: mygostyle.RGBA(0, 0, 0, 0.3)}))
-							pic.Children(func() { artImage(bmp, 36) })
-						}
-						if l.scanner != "" {
-							ui.Text(l.scanner).Style(mygostyle.FontSize(14), mygostyle.FontWeight(600), mygostyle.TextColor(mygostyle.Hex("#1d1d1f")))
-						}
-					case l.status == netease.QRExpired || l.err != "":
-						// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
-						pillButton(iconRefresh, "刷新二维码", p.accent, p.onAccent).OnClick(func() {
-							a.openLogin()
-						})
-					}
-				})
-			})
-			// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Text("登录后，每日推荐与歌单将根据你的口味生成").Style(mygostyle.FontSize(11.5), mygostyle.TextColor(p.faint), mygostyle.Margin(16, 0, 0, 0))
-			if !l.finished {
-				textLink("没有手机 App？使用 Cookie 登录", p.muted).OnClick(func() {
-					l.showCookie(true)
-				})
-			}
+			ui.DynamicOn(func() loginKey { return loginKey{l.rev.Get(), a.art.at().Get()} }, func(loginKey) { a.loginQR(panel) })
 		})
 	})
+}
+
+// loginKey is what the QR login dialog is made of: the poll's answers
+// and the pictures arrived.
+type loginKey struct {
+	rev, art int
+}
+
+// loginQR is the QR code face of the login dialog, made again on each
+// answer of the poll (loginDialog).
+func (a *app) loginQR(panel ui.Element) {
+	p := a.pal
+	l := &a.login
+	{
+		title, sub := "扫码登录", "打开网易云音乐 App，扫一扫登录"
+		switch {
+		case l.finished:
+			title, sub = "登录成功", "欢迎回来，"+a.profileName()
+		case l.err != "":
+			sub = l.err
+		case l.status == netease.QRScanned:
+			title, sub = "扫描成功", "请在手机上确认登录"
+		case l.status == netease.QRExpired:
+			sub = "二维码已失效"
+		}
+		ui.Text(title).Style(mygostyle.FontSize(20), mygostyle.FontWeight(700))
+		// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(sub).Style(mygostyle.FontSize(13), mygostyle.TextColor(p.muted), mygostyle.TextAlign(mygostyle.Center), mygostyle.Margin(0, 0, 14, 0))
+
+		// TODO(mygo 1.0): .Border(p.hairline) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderWidth(…), s.BorderColor(…), or the style s.Dynamic(func() s.Attr {…})
+		ui.Box().Style(mygostyle.Width(212), mygostyle.Height(212), mygostyle.Radius(14), mygostyle.Background(mygostyle.RGB(255, 255, 255)), mygostyle.BorderWidth(1), mygostyle.BorderColor(p.hairline)).Children(func() {
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+			if l.code != nil {
+				code := l.code
+				opacity := float32(1)
+				if l.status == netease.QRScanned || l.status == netease.QRExpired || l.finished || l.err != "" {
+					opacity = 0.12
+				}
+				ui.Box().Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Top(0), mygostyle.Left(0), mygostyle.Right(0), mygostyle.Bottom(0), mygostyle.Opacity(opacity)).
+					Draw(func(pt *ui.Painter, r ui.Rect) { drawQR(pt, r, code, 14) })
+			} else if l.err == "" {
+				// On white whatever the appearance, as the code is.
+				s := shimmer{base: mygostyle.RGBA(0, 0, 0, 0.08), sheen: mygostyle.RGBA(0, 0, 0, 0.03)}.in()
+				qrSkeleton(s, 14).Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Top(0), mygostyle.Left(0), mygostyle.Right(0), mygostyle.Bottom(0))
+			}
+			ui.Column().Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Top(0), mygostyle.Left(0), mygostyle.Right(0), mygostyle.Bottom(0), mygostyle.Align(mygostyle.Center), mygostyle.Justify(mygostyle.Center), mygostyle.Gap(10)).Children(func() {
+				// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+				switch {
+				case l.finished || l.status == netease.QRScanned:
+					if bmp := bitmap(a.art.get(netease.Sized(l.avatar, 160), false)); bmp != nil {
+						pic := ui.Box().Style(mygostyle.Width(72), mygostyle.Height(72), mygostyle.Radius(36), mygostyle.Shadow(mygostyle.BoxShadow{X: 0, Y: 6, Blur: 16, Spread: -4, Color: mygostyle.RGBA(0, 0, 0, 0.3)}))
+						pic.Children(func() { artImage(bmp, 36) })
+					}
+					if l.scanner != "" {
+						ui.Text(l.scanner).Style(mygostyle.FontSize(14), mygostyle.FontWeight(600), mygostyle.TextColor(mygostyle.Hex("#1d1d1f")))
+					}
+				case l.status == netease.QRExpired || l.err != "":
+					// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
+					pillButton(iconRefresh, "刷新二维码", p.accent, p.onAccent).OnClick(func() {
+						a.openLogin()
+					})
+				}
+			})
+		})
+		// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text("登录后，每日推荐与歌单将根据你的口味生成").Style(mygostyle.FontSize(11.5), mygostyle.TextColor(p.faint), mygostyle.Margin(16, 0, 0, 0))
+		if !l.finished {
+			textLink("没有手机 App？使用 Cookie 登录", p.muted).OnClick(func() {
+				l.showCookie(true)
+			})
+		}
+	}
 }
 
 // cookieLogin is the other face of the login dialog: a field for the

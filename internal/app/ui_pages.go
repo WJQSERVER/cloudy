@@ -40,7 +40,17 @@ func (a *app) sectionLarge(title string) ui.Element {
 	return ui.Text(title).Style(style.FontSize(24), style.FontWeight(700), style.LetterSpacing(-0.4), style.Margin(38, 0, 16, 0))
 }
 
+// homeRevision counts what loadHome brings in, and the home section
+// choices: the home, daily and charts pages follow it, as they were
+// made again each frame before 1.0 — their data arrives after they
+// are made, and a redraw alone repainted the skeleton forever.
+var homeRevision = ui.NewSignal(0)
+
 func (a *app) homePage() {
+	ui.DynamicOn(homeRevision.Get, func(int) { a.homePageNow() })
+}
+
+func (a *app) homePageNow() {
 	c := ui.Current()
 	loading := len(a.featured) == 0 && len(a.charts) == 0
 	if loading && !a.homeLoading {
@@ -97,6 +107,10 @@ func weekday(t time.Time) string {
 }
 
 func (a *app) chartsPage() {
+	ui.DynamicOn(homeRevision.Get, func(int) { a.chartsPageNow() })
+}
+
+func (a *app) chartsPageNow() {
 	loading := len(a.charts) == 0
 	if loading && !a.homeLoading {
 		a.centered(a.homeErr, a.loadHome)

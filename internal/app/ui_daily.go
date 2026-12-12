@@ -579,6 +579,10 @@ func (a *app) dailyBlurb() string {
 }
 
 func (a *app) dailyPage() {
+	ui.DynamicOn(homeRevision.Get, func(int) { a.dailyPageNow() })
+}
+
+func (a *app) dailyPageNow() {
 	c := ui.Current()
 	loading := len(a.daily) == 0
 	if loading && !a.homeLoading {

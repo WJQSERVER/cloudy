@@ -704,8 +704,18 @@ const (
 // page as a capsule of glass, which what scrolls under it bends through.
 func (a *app) playerBar(foreground func() float32) {
 	c := ui.Current()
-	// The song playing changes what the bar shows: made again with it.
-	ui.DynamicOn(a.trackRev.Get, func(int) { a.playerBarNow(c, foreground) })
+	// The song playing, and whether it plays, change what the bar
+	// shows: made again with either (the play glyph, the
+	// loading/error subline and the mute icon are read at build,
+	// and playRev is what a sync of playing counts).
+	ui.DynamicOn(func() barKey {
+		return barKey{a.trackRev.Get(), a.playRevSig().Get()}
+	}, func(barKey) { a.playerBarNow(c, foreground) })
+}
+
+// barKey is what the player bar is made of: the song and whether it plays.
+type barKey struct {
+	track, play int
 }
 
 // playerBarNow shows the player bar, as the song is now.
