@@ -316,34 +316,40 @@ func (a *app) privateChatBody() {
 }
 
 func (a *app) privateChatContent(chat *privateChat) {
-	c := ui.Current()
 	ink := a.inkOn(false)
 	historyReady := chat.historyRows != nil && chat.historyCount == len(chat.messages)
 	if historyReady && chat.loaded && a.privateReading(chat.user.UserID) && chat.history.AtEnd() {
 		if (chat.unread > 0 || chat.hasNewTail) && a.privateChatReadReady(chat) {
+			// Clears the unread counts and bumps readRev, which
+			// the head below follows (no redraw could undo the
+			// made-once head's 有新消息 link).
 			chat.clearPrivateUnread()
-			c.After(time.Millisecond, a.redraw)
 		}
 	}
-	ui.Row().Style(s.Height(46), s.Gap(10), s.Align(s.Center)).Children(func() {
-		a.privateAvatar(chat.user, 36, ink.hover, func() bool { return true })
-		ui.Text(privateDisplayName(chat.user.Nickname)).Style(s.FontSize(14), s.FontWeight(600), s.SingleLine(true), s.Grow(1), s.Shrink(1), s.MinWidth(0))
-		if chat.unread > 0 || chat.hasNewTail {
-			textLink("有新消息", a.pal.accent).OnClick(func() {
-				chat.history.ScrollToEnd()
+	if chat.readRev == nil {
+		chat.readRev = ui.NewSignal(0)
+	}
+	ui.DynamicOn(chat.readRev.Get, func(int) {
+		ui.Row().Style(s.Height(46), s.Gap(10), s.Align(s.Center)).Children(func() {
+			a.privateAvatar(chat.user, 36, ink.hover, func() bool { return true })
+			ui.Text(privateDisplayName(chat.user.Nickname)).Style(s.FontSize(14), s.FontWeight(600), s.SingleLine(true), s.Grow(1), s.Shrink(1), s.MinWidth(0))
+			if chat.unread > 0 || chat.hasNewTail {
+				textLink("有新消息", a.pal.accent).OnClick(func() {
+					chat.history.ScrollToEnd()
+				})
+			}
+			textLink("查看主页", ink.muted).OnClick(func() {
+				id := chat.user.UserID
+				a.closePrivateMessages()
+				a.open(route{page: pageUser, id: id})
 			})
-		}
-		textLink("查看主页", ink.muted).OnClick(func() {
-			id := chat.user.UserID
-			a.closePrivateMessages()
-			a.open(route{page: pageUser, id: id})
-		})
-		refresh := iconButton(iconRefresh, 15, ink.muted, "刷新消息").Disabled(chat.loading)
-		if chat.err != "" {
-			refresh.Tooltip(chat.err)
-		}
-		refresh.OnClick(func() {
-			a.loadPrivateHistory(false)
+			refresh := iconButton(iconRefresh, 15, ink.muted, "刷新消息").Disabled(chat.loading)
+			if chat.err != "" {
+				refresh.Tooltip(chat.err)
+			}
+			refresh.OnClick(func() {
+				a.loadPrivateHistory(false)
+			})
 		})
 	})
 	// The chat's list is made once for it, its rows following; the rest of
@@ -489,11 +495,10 @@ func (a *app) privateChatContent(chat *privateChat) {
 			})
 		}
 	})
-	if !historyReady && chat.loaded && a.privateReading(chat.user.UserID) {
-		// Check after the new list has committed its tail, including when
-		// reduced motion and zero local unread would otherwise leave it idle.
-		c.After(time.Millisecond, a.redraw)
-	} else {
+	// markPrivateRead self-guards while the history list is not
+	// committed yet, and the panel is made again as messages arrive
+	// (dm.at), which asks again then; no timer needs to re-ask.
+	if chat.loaded && a.privateReading(chat.user.UserID) {
 		a.markPrivateRead(chat)
 	}
 }

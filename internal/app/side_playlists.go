@@ -292,9 +292,8 @@ func (a *app) dragEdgeScroll(rows ui.Element, lists []netease.Playlist, first, s
 	case pointer.Y > bottom-edge:
 		a.navScroll.ScrollTo(0, min(hi, yScroll+min(16, (pointer.Y-(bottom-edge))/2)))
 	}
-	if a.navScroll.Y() != yScroll {
-		c.After(16*time.Millisecond, func() { a.redraw() })
-	}
+	// No redraw to schedule: the scroll offset's own change lays
+	// out again, and the drag tick runs the next frame.
 }
 
 // mineDragAt notes where the playlist dragged, listed at from, would go
@@ -558,9 +557,8 @@ func (a *app) finishMinePlaylistDrag(rows ui.Element, lists []netease.Playlist, 
 	case pointer.Y > sz.Height-edge:
 		a.navScroll.ScrollTo(0, min(hi, yScroll+min(16, (pointer.Y-(sz.Height-edge))/2)))
 	}
-	if a.navScroll.Y() != yScroll {
-		c.After(16*time.Millisecond, func() { a.redraw() })
-	}
+	// No redraw to schedule: the scroll offset's own change lays
+	// out again, and the drag tick runs the next frame.
 }
 
 // startDragTick ticks while a drag is under way: where it would go

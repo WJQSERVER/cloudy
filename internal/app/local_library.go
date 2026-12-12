@@ -99,10 +99,23 @@ func (a *app) scanLibraryLater() {
 	count := &scanCount{}
 	a.lib.scanned = count
 	art := a.libraryArt()
+	lastTick := time.Time{}
 	run := func() ([]download.Item, error) {
 		return scanLibrary(dirs, indexed, art, func(n, all int) {
 			count.all.Store(int64(all))
 			count.done.Store(int64(n))
+			// The page's progress text follows the scan, throttled
+			// to a few times a second rather than per file (the
+			// reading itself posts its progress from this
+			// goroutine; the page repaints nothing by itself).
+			if now := time.Now(); now.Sub(lastTick) > 300*time.Millisecond {
+				lastTick = now
+				a.post(func() {
+					if gen == a.lib.scanGen {
+						a.lib.moved()
+					}
+				})
+			}
 		})
 	}
 	finish := func(items []download.Item, err error) {

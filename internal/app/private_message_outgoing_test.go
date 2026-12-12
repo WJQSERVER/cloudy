@@ -192,6 +192,11 @@ func TestPrivateOutgoingInteraction(t *testing.T) {
 // Sequential same/different texts, stale callbacks and closing cannot claim another send or lose local text.
 func TestPrivateOutgoingMultipleAndClose(t *testing.T) {
 	a, backend := privateTestApp(t)
+	// Each send's answer is held, never let land: the answers this
+	// test asserts on are the ones it calls by hand below, and the
+	// goroutines' real ones landing on their own frames was a race
+	// the frame's schedule alone decided.
+	backend.hold = make(chan struct{})
 	a.openPrivateMessages(nil)
 	a.selectPrivateChat(a.dm.contacts[0].User)
 	// A window, so what a goroutine posts lands on its next frame rather

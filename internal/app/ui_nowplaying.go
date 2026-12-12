@@ -1079,10 +1079,23 @@ func (a *app) lyricsPane(tr *netease.Track, h float32) (tools lyricToolSet) {
 	if a.lyricsRev == nil {
 		a.lyricsRev = ui.NewSignal(0)
 	}
-	ui.DynamicOn(a.lyricsRev.Get, func(int) {
+	// Made again as the lyrics change — and each second of
+	// playback (playerTick), which is what a seek is picked up by:
+	// the tick advances only at a line's begin, and this pane's
+	// rebuild is what re-reads the position then (before 1.0 the
+	// whole view was rebuilt every frame, so a seek was followed
+	// at once; once made, the pane followed nothing).
+	ui.DynamicOn(func() paneKey2 {
+		return paneKey2{a.lyricsRev.Get(), int(playerTick.Get())}
+	}, func(paneKey2) {
 		tools = a.lyricsPaneNow(tr, h)
 	})
 	return tools
+}
+
+// paneKey2 is what the lyrics pane is made of: the lyrics, and the playing time.
+type paneKey2 struct {
+	lyrics, tick int
 }
 
 func (a *app) lyricsPaneNow(tr *netease.Track, h float32) lyricToolSet {
@@ -1237,6 +1250,12 @@ func (a *app) lyricsPaneNow(tr *netease.Track, h float32) lyricToolSet {
 			}
 			return n
 		}, func(int) {
+			// Step the glide first: a target set by the previous
+			// run's effect is applied here, where this pane is
+			// made again (the pane itself is not: only the tick
+			// runs it, once per line), so without it the scroll
+			// would stay where the previous line left it.
+			_ = a.lyricGlide.step(a.lyricScroll)
 			now, _ := a.shownLyrics()
 			a.timedLines(scroll, now, a.lyricPos(), cur, lag, st, nil)
 		})
@@ -1258,15 +1277,17 @@ func (a *app) tickNextLine(lines []lyrics.Line, shift time.Duration) {
 		a.lyricTickCancel = nil
 	}
 	a.lyricTickGen++
-	if !a.pl.Playing() {
-		return
-	}
 	gen := a.lyricTickGen
 	a.tickAt(lines, gen)
 }
 
 func (a *app) tickAt(lines []lyrics.Line, gen int) {
-	if gen != a.lyricTickGen || !a.pl.Playing() {
+	// No Playing() gate: a seek while paused (or a fixture that
+	// never plays) is still a change of where the song is, which
+	// the pane must follow — the chain wakes at most once a
+	// second, re-reads the position, and counts no tick when the
+	// line sung has not changed.
+	if gen != a.lyricTickGen {
 		return
 	}
 	pos := a.lyricPos()
@@ -1278,12 +1299,21 @@ func (a *app) tickAt(lines []lyrics.Line, gen int) {
 	if delay < 0 {
 		delay = 0
 	}
+	// Wait at most a second, not merely to the next line's begin:
+	// a seek skips past the boundary the chain was waiting on, and
+	// the position is re-read then, where waiting for the line
+	// after the seek's would leave the pane on the old line for
+	// the rest of the song's line (a listener scrubbing the
+	// progress bar). No tick is counted when the line sung has not
+	// changed, so the wait costs a re-read, not a rebuild.
 	if c := a.mainC; c != nil {
-		a.lyricTickCancel = c.After(delay, func() {
+		a.lyricTickCancel = c.After(min(delay, time.Second), func() {
 			if gen != a.lyricTickGen {
 				return
 			}
-			a.lyricTick.Set(a.lyricTick.Peek() + 1)
+			if lyrics.Index(lines, a.lyricPos()) != cur {
+				a.lyricTick.Set(a.lyricTick.Peek() + 1)
+			}
 			a.tickAt(lines, gen)
 		})
 	}
@@ -1504,6 +1534,14 @@ func (a *app) timedLines(scroll ui.Element, lines []lyrics.Line, pos time.Durati
 		lineSize = active.Size()
 	}
 	ui.Effect(func() {
+		// A glide still on its way keeps its frame loop alive: this
+		// effect's recompute disposed the loop the last run's to()
+		// started (its cleanup runs with the effect's), and the
+		// guard below may return before any new to() starts one —
+		// the lag then stands still forever, holding the lines off.
+		if a.lyricGlide.on && !a.lyricGlide.following {
+			a.lyricGlide.follow()
+		}
 		if scrollSize.Get().Height <= 0 {
 			return
 		}

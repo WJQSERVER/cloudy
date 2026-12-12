@@ -40,6 +40,12 @@ func (chat *privateChat) clearPrivateUnread() {
 	if len(chat.messages) > 0 {
 		chat.readAt = max(chat.readAt, chat.messages[len(chat.messages)-1].Time)
 	}
+	// The head follows it (the 新消息 link, the badge counts): a
+	// redraw alone kept them up.
+	if chat.readRev == nil {
+		chat.readRev = ui.NewSignal(0)
+	}
+	chat.readRev.Set(chat.readRev.Peek() + 1)
 }
 
 // Local badges clear on reading. A successful single-peer business ACK records

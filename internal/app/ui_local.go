@@ -42,14 +42,11 @@ func (a *app) localPageNow() {
 	a.toolRows(&tracks, true, a.localHeader)
 }
 
-// libraryScanText says how far the reading of the folders has come.
+// libraryScanText says how far the reading of the folders has come,
+// as the scan's progress counts it (local_library.go): the page is
+// made again as it moves.
 func (a *app) libraryScanText() string {
-	c := ui.Current()
 	_, done, all := a.scanningLibrary()
-	// The reading posts its progress from another goroutine; keep the page
-	// painting while it runs (the text itself follows once the scan's state
-	// is signals).
-	c.After(300*time.Millisecond, a.redraw)
 	if all == 0 {
 		return "正在读取文件夹…"
 	}

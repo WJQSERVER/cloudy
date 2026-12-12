@@ -1198,25 +1198,36 @@ func (a *app) anGram(p *ui.Painter, now time.Time, accent style.Color) {
 
 // anLyrics shows, under the cards, at scale s, the line sung and under it
 // what 原文下方 asks for or the next line, as the mini window does: the new
-// line rises into place as the one before rises away.
+// line rises into place as the one before rises away. The line sung and
+// the one after follow the song in signals (a timer sets them, as the
+// mini window's lyric does): built once with their texts, a redraw at
+// the next line only repainted them in place.
 func (a *app) anLyrics(s float32) {
-	c := ui.Current()
-	lines, loaded := a.shownLyrics()
-	main, next := "", ""
-	switch {
-	case len(lines) == 0:
-		if loaded {
-			main = "纯音乐，请欣赏"
+	main, next := ui.NewSignal(""), ui.NewSignal("")
+	var stop func()
+	var tick func()
+	tick = func() {
+		m, n := "", ""
+		lines, loaded := a.shownLyrics()
+		switch {
+		case len(lines) == 0:
+			if loaded {
+				m = "纯音乐，请欣赏"
+			}
+		case !lyrics.IsPlain(lines):
+			m, n, _ = a.lyricPair(lines)
 		}
-	case !lyrics.IsPlain(lines):
-		var cur int
-		main, next, cur = a.lyricPair(lines)
-		if cur+1 < len(lines) && a.pl.Playing() {
-			// Built again when the next line comes.
-			c.After(lines[cur+1].At-a.lyricPos(), a.redraw)
-		}
+		main.Set(m)
+		next.Set(n)
+		stop = ui.Current().After(200*time.Millisecond, tick)
 	}
-	a.lyricLines("an-lyric", main, next, 36*s, 4*s, 8*s, true)
+	stop = ui.Current().After(0, tick)
+	ui.OnCleanup(func() {
+		if stop != nil {
+			stop()
+		}
+	})
+	a.lyricLinesFollowing("an-lyric", main, next, 36*s, 4*s, 8*s, true)
 }
 
 // anLevels name NetEase's levels as its app does.

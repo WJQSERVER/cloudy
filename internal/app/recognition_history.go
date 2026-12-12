@@ -146,8 +146,8 @@ func (a *app) recognizedList(ink paneInk) {
 	}
 	// What was kept may have become playable since, or not.
 	a.knownPrivileges(tracks)
-	// TODO(mygo 1.0): .MaxHeight(max(a.winHeight()-300, 150)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.MaxHeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	ui.ScrollView().Key("records").Style(s.MaxHeight(max(a.winHeight()-300, 150)), s.Padding(4, 28, 4, 28), s.Gap(8)).Children(func() {
+	// The height follows the window as it resizes while open.
+	ui.ScrollView().Key("records").Style(s.MaxHeight(func() float32 { return max(a.winHeight()-300, 150) }), s.Padding(4, 28, 4, 28), s.Gap(8)).Children(func() {
 		for i := range tracks {
 			when := commentTime(time.UnixMilli(songs[i].At), c.Now())
 			a.recognizedRow(i, recognition.Result{Track: tracks[i]}, when, ink)

@@ -238,7 +238,7 @@ func (a *app) coverFillBox(key any, url string, px, fallbackPx int, radius float
 		// In a box made by the run, inside the group: Children-ing
 		// into box would keep every run's picture in it. The picture
 		// fills the box, and the box fills this one.
-		inner := ui.Box().Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0))
+		inner := ui.Box().Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0), style.ZIndex(-1)).PassThrough(true)
 		inner.Children(func() { artImageFade(bmp, radius, a.artFadeFirst(key, bmp) && a.motionLevel() != motionOff) })
 	})
 }

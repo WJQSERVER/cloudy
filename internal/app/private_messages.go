@@ -36,6 +36,7 @@ type privateChat struct {
 	gen                            int
 	history                        ui.ListElement[privateHistoryEntry, privateHistoryKey]
 	historyScroll                  *ui.ScrollState // where its list shows, kept as the list is made again
+	readRev                        *ui.Signal[int] // counts unread clears, which the chat's head follows
 	historyMade                    bool            // the view has made the list, which reads where it shows
 	historyRows                    []privateHistoryEntry
 	rowsSig                        *ui.Signal[[]privateHistoryEntry] // the same, which the list follows

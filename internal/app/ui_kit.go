@@ -259,7 +259,13 @@ func (a *app) coverBox(key any, url string, px int, size, radius float32) ui.Ele
 		} else {
 			box.Style(style.Background(style.Transparent))
 		}
-		inner := ui.Box().Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0), style.Align(style.Center), style.Justify(style.Center))
+		// PassThrough: the picture is decoration on the box; the
+		// box's own hover and clicks (a cover's play overlay, a
+		// row's press) must still see the pointer. ZIndex below the
+		// box's other children: a run made again moves its picture
+		// to the end of the box's children, where an overlay the
+		// caller put on the cover after it would be under it.
+		inner := ui.Box().Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0), style.Align(style.Center), style.Justify(style.Center), style.ZIndex(-1)).PassThrough(true)
 		inner.Children(func() {
 			if !in {
 				ui.Icon(iconNote).Style(style.Width(size*0.3), style.Height(size*0.3), style.TextColor(p.faint))
