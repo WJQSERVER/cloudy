@@ -1084,18 +1084,22 @@ func (a *app) lyricsPane(tr *netease.Track, h float32) (tools lyricToolSet) {
 	// the tick advances only at a line's begin, and this pane's
 	// rebuild is what re-reads the position then (before 1.0 the
 	// whole view was rebuilt every frame, so a seek was followed
-	// at once; once made, the pane followed nothing).
+	// at once; once made, the pane followed nothing). And as the
+	// settings change that it reads: what shows under each line,
+	// whole lines, hidden credits — a setting changed in the
+	// settings pane (or the bar's translation button) left the
+	// made-once lines as they were built.
 	ui.DynamicOn(func() paneKey2 {
-		return paneKey2{a.lyricsRev.Get(), int(playerTick.Get())}
+		return paneKey2{a.lyricsRev.Get(), int(playerTick.Get()), a.settingsRev.Get()}
 	}, func(paneKey2) {
 		tools = a.lyricsPaneNow(tr, h)
 	})
 	return tools
 }
 
-// paneKey2 is what the lyrics pane is made of: the lyrics, and the playing time.
+// paneKey2 is what the lyrics pane is made of: the lyrics, the playing time, and the settings.
 type paneKey2 struct {
-	lyrics, tick int
+	lyrics, tick, settings int
 }
 
 func (a *app) lyricsPaneNow(tr *netease.Track, h float32) lyricToolSet {

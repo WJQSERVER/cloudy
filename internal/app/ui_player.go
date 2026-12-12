@@ -1032,12 +1032,17 @@ func (a *app) playerBarLayout(c *ui.Context, foreground func() float32) {
 			}
 			// The song's translation under each line of its lyrics, lit
 			// while it shows: Now Playing's and the desktop lyrics'.
-			trans := muted
-			if a.settings.LyricTrans {
-				trans = p.accent
-			}
+			// The lit colour follows the setting in a binding, where
+			// the button built with it from the build's value kept
+			// its first colour through every later change.
 			// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
-			iconButton(crisp(iconTranslate), toolGlyph, trans, "歌词翻译").Style(style.Width(toolButton), style.Height(toolButton)).OnClick(func() {
+			iconButton(crisp(iconTranslate), toolGlyph, muted, "歌词翻译").Style(style.Width(toolButton), style.Height(toolButton), style.TextColor(func() style.Color {
+				_ = a.settingsRev.Get()
+				if a.settings.LyricTrans {
+					return p.accent
+				}
+				return muted
+			})).OnClick(func() {
 				a.toggleLyricTrans()
 			})
 			if !compact && tr != nil && tr.ProgramID == 0 && tr.ID > 0 {

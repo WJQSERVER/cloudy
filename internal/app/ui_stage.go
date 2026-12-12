@@ -179,7 +179,14 @@ func (a *app) stage(tr *netease.Track, accent style.Color) {
 
 			// The translation, and the line coming next, along the foot.
 			ui.Column().Style(style.Position(style.Absolute), style.Left(0), style.Right(0), style.Bottom(24), style.Align(style.Center), style.Gap(8)).PassThrough(true).Children(func() {
-				ui.DynamicOn(func() int { return lyrics.Index(lines, pos.Get()) }, func(cur int) {
+				// The line sung, and the settings it is read under:
+				// switching what shows under a line in the settings
+				// (or the bar's translation button) shows at once,
+				// not at the next line.
+				ui.DynamicOn(func() i2key {
+					return i2key{lyrics.Index(lines, pos.Get()), a.settingsRev.Get()}
+				}, func(k i2key) {
+					cur := k.a
 					// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 					if cur >= 0 && lines[cur].Translation != "" && a.settings.LyricTrans {
 						ui.Text(lines[cur].Translation).Key("translation").Style(style.FontSize(18), style.FontWeight(600), style.TextColor(white.Alpha(0.72)), style.TextAlign(style.Center))
@@ -194,6 +201,11 @@ func (a *app) stage(tr *netease.Track, accent style.Color) {
 			})
 		})
 	})
+}
+
+// i2key is a line index with the settings revision (ui_stage.go).
+type i2key struct {
+	a, b int
 }
 
 // stageMode is what the stage shows of a moment: a line, the dots of a
