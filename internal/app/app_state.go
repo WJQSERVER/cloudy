@@ -39,7 +39,10 @@ type downloadState struct {
 	// rev counts the changes to items; tracks are they as the player
 	// queues them, made once for tracksRev, not each frame.
 	rev, tracksRev int
-	tracks         []netease.Track
+	// revSig counts the same, which the downloads page follows: the
+	// list landing a downloaded song, a delete, a rescan.
+	revSig *ui.Signal[int]
+	tracks []netease.Track
 }
 
 // scanCount is how many of how many songs a scan has read, as it reads.

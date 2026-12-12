@@ -341,10 +341,11 @@ func (a *app) sortShown(tracks []netease.Track) {
 // listKey is what the song list follows: the search, the order and the
 // album chosen.
 type listKey struct {
-	query string
-	sort  int
-	album string
-	rows  int // counts changes of the rows themselves, as a like
+	query    string
+	sort     int
+	album    string
+	rows     int // counts changes of the rows themselves, as a like
+	settings int // settingsRev: the album grid/list switch lives there
 }
 
 // toolRows lists tracks as trackRows does, with listTools under the header,
@@ -356,7 +357,7 @@ func (a *app) toolRows(tracks *[]netease.Track, covers bool, header func(), foot
 		a.albumMoved(c.Now())
 	}
 	ui.DynamicOn(func() listKey {
-		return listKey{a.plView.query.Get(), a.plView.sort.Get(), a.plView.album.Get(), a.listRev.Get()}
+		return listKey{a.plView.query.Get(), a.plView.sort.Get(), a.plView.album.Get(), a.listRev.Get(), a.settingsRev.Get()}
 	}, func(listKey) {
 		a.toolRowsNow(*tracks, covers, header, footer...)
 	})

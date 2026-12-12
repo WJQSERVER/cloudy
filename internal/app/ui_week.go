@@ -616,12 +616,8 @@ func (a *app) weekPicker(weeks []time.Time, pick time.Time, r *weekReport, track
 			pillButton(iconPlay, "播放这一周", p.accent, p.onAccent).OnClick(func() {
 				a.playList(tracks, false)
 			})
-			// TODO(mygo 1.0): this handler changes a.naming.name, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			pillButton(iconListPlus, "存为歌单", p.hover.Over(p.bg), p.text).OnClick(func() {
-				a.newPlaylistOf(tracks)
-				if a.naming.open.Get() {
-					a.naming.name = "听歌周报 " + weekRange(pick)
-				}
+				a.newPlaylistOf(tracks, "听歌周报 "+weekRange(pick))
 			})
 		})
 	})

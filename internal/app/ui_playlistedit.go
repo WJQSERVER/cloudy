@@ -27,12 +27,17 @@ var (
 
 // nameDialog asks for a playlist's name: a new one's, or one's new name.
 type nameDialog struct {
-	open   *ui.Signal[bool]
-	name   string
-	rename int64           // the playlist renamed, or 0 to make one
-	add    *netease.Track  // the song to add to the playlist made, if any
-	addAll []netease.Track // or the songs, as the queue's 全部加入歌单
-	busy   bool            // NetEase is making the playlist
+	open *ui.Signal[bool]
+	name string
+	// nameSig is the field's text as a signal, kept with the dialog:
+	// a signal made per build seeded from name raced openNaming's
+	// flush (the caller writes name after opening), so the field
+	// showed the last name renamed or nothing at all.
+	nameSig *ui.Signal[string]
+	rename  int64           // the playlist renamed, or 0 to make one
+	add     *netease.Track  // the song to add to the playlist made, if any
+	addAll  []netease.Track // or the songs, as the queue's 全部加入歌单
+	busy    bool            // NetEase is making the playlist
 }
 
 // deleteDialog asks whether to delete one of the listener's playlists.
@@ -131,6 +136,13 @@ func (a *app) setSaved(pl netease.Playlist, save bool, at int) int {
 		saved = slices.Insert(saved, min(at, len(saved)), pl)
 	}
 	a.saved = saved
+	// The sidebar's lists and the playlist page follow it: the
+	// optimistic mark and its refusal both show at once there,
+	// where a redraw alone kept the old button and count.
+	if a.listRev != nil {
+		a.listRev.Set(a.listRev.Get() + 1)
+	}
+	a.playlistRev().Set(a.playlistRev().Peek() + 1)
 	return was
 }
 
@@ -171,8 +183,11 @@ func (a *app) newPlaylist(tr *netease.Track) {
 }
 
 // newPlaylistOf is newPlaylist for many songs: they are added to the
-// playlist made.
-func (a *app) newPlaylistOf(tracks []netease.Track) {
+// playlist made. name, if any, is the field's starting text, seeded
+// before the dialog opens (a signal made per build raced the flush
+// and showed the last name instead).
+func (a *app) newPlaylistOf(tracks []netease.Track, name string) {
+	a.naming.name = name
 	a.newPlaylist(nil)
 	if a.naming.open.Get() {
 		a.naming.addAll = tracks
@@ -181,8 +196,8 @@ func (a *app) newPlaylistOf(tracks []netease.Track) {
 
 // startRename asks for a new name for the listener's playlist pl.
 func (a *app) startRename(pl *netease.Playlist) {
-	a.openNaming()
 	a.naming.name, a.naming.rename = pl.Name, pl.ID
+	a.openNaming()
 }
 
 // submitName makes the playlist named, or renames one: at once in the app,
@@ -260,10 +275,17 @@ func (a *app) playlistCreated(gen int, pl *netease.Playlist, err error, add *net
 // openNaming shows the dialog that asks a playlist's name, keeping its open
 // signal: the view follows the one it first made.
 func (a *app) openNaming() {
-	if a.naming.open == nil {
-		a.naming.open = ui.NewSignal(false)
+	d := &a.naming
+	if d.open == nil {
+		d.open = ui.NewSignal(false)
 	}
-	a.naming.open.Set(true)
+	if d.nameSig == nil {
+		d.nameSig = ui.NewSignal(d.name)
+	}
+	// Whatever the caller seeded into name (a rename, a week's
+	// report): the field shows it, not the last name typed.
+	d.nameSig.Set(d.name)
+	d.open.Set(true)
 }
 
 // openDeleting shows the dialog that asks to delete a playlist.
@@ -399,7 +421,7 @@ func (a *app) addAllMenu(b ui.Element, onDark bool, tracks []netease.Track) {
 			to = append(to, menuAction{label: pl.Name, icon: iconNote, pictured: true, cover: pl.Cover(), key: menuPlaylist(id), do: func() { a.addAllTo(id, tracks) }})
 		}
 	}
-	groups := [][]menuAction{{{label: "新建歌单…", icon: iconPlus, do: func() { a.newPlaylistOf(tracks) }}}}
+	groups := [][]menuAction{{{label: "新建歌单…", icon: iconPlus, do: func() { a.newPlaylistOf(tracks, "") }}}}
 	if len(to) > 0 {
 		groups = append(groups, to)
 	}
@@ -483,11 +505,13 @@ func (a *app) playlistNameDialog() {
 		ink := a.inkOn(false)
 		dialogHeader(ink, title, "", func() { d.open.Set(false) })
 		ui.Column().Style(style.Padding(0, 28)).Children(func() {
-			name := ui.NewSignal(d.name)
-			in := ui.TextInput(name)
-			in.OnChange(func() { d.name = name.Get() })
+			if d.nameSig == nil {
+				d.nameSig = ui.NewSignal(d.name)
+			}
+			in := ui.TextInput(d.nameSig)
+			in.OnChange(func() { d.name = d.nameSig.Get() })
 			in.OnSubmit(func() {
-				d.name = name.Get()
+				d.name = d.nameSig.Get()
 				a.submitName()
 			})
 			in.Placeholder("歌单名称").Key("name").Label("歌单名称").Style(style.FontSize(14))

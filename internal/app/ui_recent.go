@@ -12,8 +12,18 @@ import (
 type recentState struct {
 	played []playedSong
 	loaded bool // whether history.json was read
-	// sure is the 清空 button asked again, its next click clearing.
-	sure bool
+	// sureSig is the 清空 button asked again, its next click clearing,
+	// kept of the state: a signal made per build here was reseeded
+	// from a plain field nothing ever set, so a rebuild between the
+	// two clicks silently disarmed it.
+	sureSig *ui.Signal[bool]
+}
+
+func (r *recentState) sureSignal() *ui.Signal[bool] {
+	if r.sureSig == nil {
+		r.sureSig = ui.NewSignal(false)
+	}
+	return r.sureSig
 }
 
 // recentRevision counts what changes the songs 最近播放 shows: one cleared.
@@ -55,7 +65,7 @@ func (a *app) recentPageNow() {
 				// The 清空 button asks again once, its second click
 				// clearing: a signal says which, and the button follows
 				// it, its words and color made again as it changes.
-				sure := ui.NewSignal(r.sure)
+				sure := r.sureSignal()
 				ui.Dynamic(func() {
 					label, color := "清空记录", p.text
 					if sure.Get() {

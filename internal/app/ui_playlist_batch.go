@@ -535,6 +535,10 @@ func (a *app) songsBar(tracks []netease.Track, liked bool, foreground func() flo
 		take := func() []netease.Track {
 			chosen := a.chosenOf(tracks)
 			a.batch = batchSelection{}
+			// The bar and the rows' checks follow the batch
+			// revision: cleared here, they stood until the next
+			// rebuild, as if the action had not finished.
+			a.batchMoved()
 			return chosen
 		}
 		download.OnClick(func() {

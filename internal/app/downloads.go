@@ -12,8 +12,10 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
 
 	"netease-music-mygo/internal/download"
 	"netease-music-mygo/internal/local"
@@ -137,7 +139,7 @@ func (a *app) setDownloadFolder(dir string) {
 	a.settings.DownloadFolder = dir
 	a.dl.pathDraft = a.downloadFolder()
 	a.dl.loaded, a.dl.items, a.dl.err = false, nil, ""
-	a.dl.rev++
+	a.dl.bumpRev()
 	a.loadDownloads(true)
 	a.redraw()
 }
@@ -193,10 +195,21 @@ func (a *app) scanDownloadsLater(dir string, indexed []download.Item) {
 	count := &scanCount{}
 	a.dl.scanned = count
 	artDir := a.dl.artDir
+	lastTick := time.Time{}
 	run := func() ([]download.Item, error) {
 		return scanDownloadFolder(dir, indexed, artDir, func(n, all int) {
 			count.all.Store(int64(all))
 			count.done.Store(int64(n))
+			// The page's progress text follows the scan,
+			// throttled (as the local library's does).
+			if now := time.Now(); now.Sub(lastTick) > 300*time.Millisecond {
+				lastTick = now
+				a.post(func() {
+					if gen == a.dl.scanGen {
+						a.dl.bumpRev()
+					}
+				})
+			}
 		})
 	}
 	finish := func(items []download.Item, err error) {
@@ -452,11 +465,20 @@ func (a *app) downloadBytes() int64 {
 	return total
 }
 
+// bumpRev counts one more change of the downloads, which its page follows.
+func (d *downloadState) bumpRev() {
+	d.rev++
+	if d.revSig == nil {
+		d.revSig = ui.NewSignal(0)
+	}
+	d.revSig.Set(d.revSig.Peek() + 1)
+}
+
 // noteDownloads tells the player where the downloaded songs are, after
 // a.dl.items changed: a song downloaded plays from its file wherever it is
 // started from.
 func (a *app) noteDownloads() {
-	a.dl.rev++
+	a.dl.bumpRev()
 	a.applyOwnCovers(a.dl.items)
 	files := make(map[int64]string, len(a.dl.items))
 	for _, it := range a.dl.items {

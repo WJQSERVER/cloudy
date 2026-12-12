@@ -460,8 +460,12 @@ func (a *app) minePage(d *userData) {
 	// page's, not of the part made again under it.
 	a.mineView.queryText()
 	a.mineView.onlyKind()
-	// Made again as the search or the kind chosen changes.
-	ui.Dynamic(func() { a.minePageNow(d) })
+	// Made again as the search, the kind chosen, or a setting it
+	// reads changes (its sort order from the order chip's menu).
+	ui.Dynamic(func() {
+		_ = a.settingsRev.Get()
+		a.minePageNow(d)
+	})
 }
 
 // minePageNow is the page as the search and the kind chosen are now.

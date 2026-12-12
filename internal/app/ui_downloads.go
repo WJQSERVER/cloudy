@@ -9,7 +9,16 @@ import (
 )
 
 // downloadsPage lists the songs saved to disk, and what is on its way.
+// Made again as the downloads change (a song landing, a delete, a
+// rescan): the made-once page kept its first list through all of them.
 func (a *app) downloadsPage() {
+	if a.dl.revSig == nil {
+		a.dl.revSig = ui.NewSignal(0)
+	}
+	ui.DynamicOn(a.dl.revSig.Get, func(int) { a.downloadsPageNow() })
+}
+
+func (a *app) downloadsPageNow() {
 	if !a.dl.loaded {
 		a.loadDownloads(false)
 	}

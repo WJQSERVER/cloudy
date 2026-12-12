@@ -97,6 +97,7 @@ func (a *app) orderBar(pl *netease.Playlist, foreground func() float32) {
 			cancel := pillButton(nil, "取消选择", pal.hover.Over(pal.bg), pal.text)
 			cancel.OnClick(func() {
 				a.batch.selected = map[int64]bool{}
+				a.batchMoved()
 			})
 		}
 		// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key

@@ -133,6 +133,7 @@ func (a *app) setAlbumSaved(al netease.AlbumProfile, saved bool) {
 	}
 	if d := a.albums[al.ID]; d != nil {
 		d.savedCounted(saved)
+		defer d.moved()
 	}
 	a.redraw()
 }

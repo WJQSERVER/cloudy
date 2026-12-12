@@ -472,6 +472,7 @@ func (a *app) loadAlbumCounts(id int64) {
 // countsCame takes n, the numbers asked for at rev: not those from before
 // the listener saved the album, or unsaved it.
 func (d *albumData) countsCame(n netease.Counts, rev int, err error) {
+	defer d.moved()
 	d.counting = false
 	if err == nil && rev == d.countsRev {
 		d.counts = n
@@ -502,6 +503,7 @@ func (a *app) refreshPodcastCounts(d *podcastData, id int64) {
 	go func() {
 		pod, err := podcastDetail(id)
 		a.post(func() {
+			defer d.moved()
 			d.counting, d.countedAt = false, time.Now()
 			if err != nil || d.podcast == nil || d.subscribing || pod.Subed != d.podcast.Subed {
 				return
