@@ -1071,7 +1071,7 @@ func (a *app) paneTab(i int, label string) ui.Element {
 // lyricsPane shows the lyrics of tr, and reports which of their tools to
 // show with them.
 func (a *app) lyricsPane(tr *netease.Track, h float32) lyricToolSet {
-	c := ui.Current()
+	_ = ui.Current()
 	pl := a.pl
 	lines, loaded := a.shownLyrics()
 	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
@@ -1103,16 +1103,12 @@ func (a *app) lyricsPane(tr *netease.Track, h float32) lyricToolSet {
 	cur := lyrics.Index(lines, pos)
 	// Advance as the next line begins: the tick is what the lines
 	// are made again from, a redraw alone repainting them in place.
+	// One chain only (tickNextLine): a second timer here would tick
+	// twice per line and multiply with every rebuild.
 	if a.lyricTick == nil {
 		a.lyricTick = ui.NewSignal(0)
 	}
-	if pl.Playing() && cur+1 < len(lines) {
-		delay := lines[cur+1].At - pos + 20*time.Millisecond
-		c.After(delay, func() {
-			a.lyricTick.Set(a.lyricTick.Peek() + 1)
-			a.tickNextLine(lines, shift)
-		})
-	}
+	a.tickNextLine(lines, shift)
 	if a.lyricTrack != tr.ID {
 		a.lyricTrack, a.lyricAt = tr.ID, -2
 		a.lyricScroll, a.lyricGlide = ui.NewScrollState(), lyricGlide{}
@@ -1223,9 +1219,21 @@ func (a *app) lyricsPane(tr *netease.Track, h float32) lyricToolSet {
 	return lyricToolsAll
 }
 
-// tickNextLine asks for the next line's tick at its begin.
+// tickNextLine asks for the next line's tick at its begin. It owns
+// the only tick chain: each call starts a new generation, and a
+// callback of an older generation does nothing, so the timers a
+// rebuild left behind die out instead of ticking twice per line.
 func (a *app) tickNextLine(lines []lyrics.Line, shift time.Duration) {
 	if a.lyricTick == nil || !a.pl.Playing() {
+		return
+	}
+	a.lyricTickGen++
+	gen := a.lyricTickGen
+	a.tickAt(lines, gen)
+}
+
+func (a *app) tickAt(lines []lyrics.Line, gen int) {
+	if gen != a.lyricTickGen || !a.pl.Playing() {
 		return
 	}
 	pos := a.lyricPos()
@@ -1234,10 +1242,16 @@ func (a *app) tickNextLine(lines []lyrics.Line, shift time.Duration) {
 		return
 	}
 	delay := lines[cur+1].At - pos + 20*time.Millisecond
+	if delay < 0 {
+		delay = 0
+	}
 	if c := a.mainC; c != nil {
 		c.After(delay, func() {
+			if gen != a.lyricTickGen {
+				return
+			}
 			a.lyricTick.Set(a.lyricTick.Peek() + 1)
-			a.tickNextLine(lines, shift)
+			a.tickAt(lines, gen)
 		})
 	}
 }

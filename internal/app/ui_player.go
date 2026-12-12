@@ -61,12 +61,37 @@ func (a *app) scrubber(st *scrubState, track, fill style.Color, height float32, 
 		st.v = ui.NewSignal(pl.Position().Seconds())
 	}
 	v := st.v
+	// The value follows the playhead while the bar is not being
+	// dragged: made once, the slider's own value (its range, its
+	// keyboard and access value, where a release seeks) stayed at
+	// the build's song and position, and only the custom drawing
+	// read the player, so the bar looked alive while the control
+	// itself was stale after a track change.
+	ui.Effect(func() {
+		_ = a.playRevSig().Get()
+		if a.trackRev != nil {
+			_ = a.trackRev.Get()
+		}
+		if !st.active && !st.held {
+			v.Set(pl.Position().Seconds())
+		}
+	})
 	hover, pressed := ui.NewSignal(false), ui.NewSignal(false)
 	pointerX := ui.NewSignal(float32(0))
 	var size ui.Reader[ui.Size]
 	// It takes hold scrubTouch over and under what it takes up, for a
 	// finger on a touch screen: the thin bar was hard to catch.
-	s := ui.SliderBase(v, 0, max(dur, 1)).OnChange(func() {
+	// The range follows the song: bound, it updates as the track
+	// changes, where the build's constant kept the old length and
+	// clamped the new song's playhead.
+	hiDur := ui.NewSignal(max(dur, 1))
+	ui.Effect(func() {
+		if a.trackRev != nil {
+			_ = a.trackRev.Get()
+		}
+		hiDur.Set(max(pl.Duration().Seconds(), 1))
+	})
+	s := ui.SliderBase(v, 0, hiDur).OnChange(func() {
 		st.active = true
 	}).OnPress(func(down bool) {
 		pressed.Set(down)

@@ -28,6 +28,7 @@ var (
 // it found, and the download of it.
 type updateState struct {
 	open        *ui.Signal[bool]
+	rev         *ui.Signal[int] // counts state changes, which the pane follows
 	checking    bool
 	auto        bool // the check is the app's own, not the listener's
 	checked     bool // a check finished
@@ -36,6 +37,23 @@ type updateState struct {
 	downloading bool
 	got, total  int64
 	ready       bool // installed, waiting for the restart
+}
+
+// moved counts a state change the pane shows: checking, found,
+// failed, downloading, installed. Read once at build, the pane
+// would keep showing the state it opened with through all of them.
+func (u *updateState) moved() {
+	if u.rev == nil {
+		u.rev = ui.NewSignal(0)
+	}
+	u.rev.Set(u.rev.Peek() + 1)
+}
+
+func (u *updateState) revSig() *ui.Signal[int] {
+	if u.rev == nil {
+		u.rev = ui.NewSignal(0)
+	}
+	return u.rev
 }
 
 // useUpdater makes the app one that checks for its updates itself, and
@@ -105,6 +123,8 @@ func (a *app) startCheck(auto bool) {
 		return
 	}
 	u.checking, u.auto, u.err, u.ready = true, auto, "", false
+	u.up = nil
+	u.moved()
 	if !auto {
 		u.open.Set(true)
 		a.redraw()
@@ -162,6 +182,7 @@ func (a *app) checkedUpdates(up *mygo.Update, err error) {
 			u.open.Set(false)
 		}
 	}
+	u.moved()
 	a.redraw()
 }
 
@@ -172,10 +193,12 @@ func (a *app) installUpdate() {
 		return
 	}
 	u.downloading, u.err, u.got, u.total = true, "", 0, 0
+	u.moved()
 	up := u.up
 	if up.Older {
 		if err := a.backupSettings(appVersion()); err != nil {
 			u.downloading, u.err = false, "没能备份设置，所以没有安装："+err.Error()
+			u.moved()
 			a.redraw()
 			return
 		}
@@ -185,6 +208,7 @@ func (a *app) installUpdate() {
 		err := installUpdate(up, func(got, total int64) {
 			a.post(func() {
 				a.update.got, a.update.total = got, total
+				a.update.moved()
 				a.redraw()
 			})
 		})
@@ -202,6 +226,7 @@ func (a *app) installUpdate() {
 					a.toast.Set("新版本已装好，下次打开软件时生效")
 				}
 			}
+			u.moved()
 			a.redraw()
 		})
 	}()

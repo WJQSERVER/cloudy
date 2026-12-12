@@ -18,6 +18,18 @@ func (a *app) updateDialog() {
 	a.dialog("update", 0.35, u.open, func(panel ui.Element) {
 		a.dialogPane(panel, 26, false)
 		panel.Style(s.Width(440)).Style(s.TextColor(ink.text))
+		// The state the pane shows — checking, found, downloading,
+		// ready, failed — follows rev: read once at build, every
+		// later state kept the look it opened with.
+		ui.DynamicOn(u.revSig().Get, func(int) {
+			a.updatePaneBody(panel, ink, p)
+		})
+	})
+}
+
+func (a *app) updatePaneBody(panel ui.Element, ink paneInk, p palette) {
+	u := &a.update
+	{
 		current := ""
 		if v := mygo.App.Version(); v != "" {
 			current = "当前版本 " + v
@@ -104,7 +116,7 @@ func (a *app) updateDialog() {
 				later("close", "关闭")
 			}
 		})
-	})
+	}
 }
 
 // installLabel is what the button that installs up says.

@@ -272,6 +272,7 @@ type app struct {
 	lyricAt          int
 	lyricTrack       int64
 	lyricTick        *ui.Signal[int] // counts line changes the plain lyrics page follows, kept with the app
+	lyricTickGen     int             // the tick chain's generation: only the latest chain ticks, older ones die out
 	// lyricClock follows where the music is as the line sung is lit, and
 	// sweepLaid are the lines lit so laid out to be, the latest first:
 	// Now Playing's and the desktop lyrics' (lyric_sweep.go); deskClock

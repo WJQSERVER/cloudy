@@ -899,6 +899,10 @@ func (a *app) paneSelectDo(label string, value *ui.Signal[string], options []str
 		})
 	}
 	sel.Popup(func(panel ui.Element) {
+		// The pane's material, as the menus have it: without it the
+		// popup is clear glass over whatever shows through, its rows
+		// floating with no ground.
+		a.pane(panel, 20, false)
 		panel.Style(
 			style.Width(190), style.Margin(6, 0, 0, 0), style.TextColor(ink.text), style.Padding(pad), style.Gap(rowGap),
 			style.Enter(style.Opacity(0), style.Y(-8)),
