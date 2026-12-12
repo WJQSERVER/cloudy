@@ -56,7 +56,8 @@ func (a *app) songRecognitionButton(field ui.Element) {
 // openSongRecognition opens the dialog to listen, whatever it last showed:
 // Escape closes it from its records too.
 func (a *app) openSongRecognition() {
-	a.recognized.open, a.recognized.sure = false, false
+	a.recognized.openSignal().Set(false)
+	a.recognized.sureSignal().Set(false)
 	a.songRecognition.open.Set(true)
 }
 
@@ -454,54 +455,58 @@ func (a *app) songRecognitionDialog() {
 		width, _ := sz.Width, sz.Height
 		a.dialogPane(panel.Style(style.Width(min(460, width-32)), style.Overflow(style.Clip), style.TextColor(ink.text)).Label("听歌识曲"), 26, false)
 		panel.Children(func() {
-			if a.recognized.open {
+			// The records page follows its signal: the footer click
+			// that asks for it lands long after this build.
+			ui.Show(a.recognized.openSignal(), func() {
+				a.recognized.open = true
 				dialogHeader(ink, "识曲记录", "只保存在这台电脑上，最多 50 首。", a.closeSongRecognition)
 				a.easedHeight("recognition-body", func() { a.recognizedList(ink) })
 				dialogFooter(func() { a.recognizedFooter(ink) })
-				return
-			}
-			dialogHeader(ink, "听歌识曲", "边听边认，最多 15 秒。只发送音频指纹给网易云。", a.closeSongRecognition)
-			a.easedHeight("recognition-body", func() {
-				ui.Row().Key("source").Style(style.Padding(0, 28, 12, 28)).Children(func() {
-					at := 0
-					if a.settings.RecognizeMic {
-						at = 1
-					}
-					// TODO(mygo 1.0): segmentedControl no longer takes a context: give the key to the element it makes with .Key
-					a.segmentedControl(&at, []string{"系统声音", "麦克风"}, true, func(i int) { a.setRecognitionSource(i == 1) })
+			}, func() {
+				a.recognized.open = false
+				dialogHeader(ink, "听歌识曲", "边听边认，最多 15 秒。只发送音频指纹给网易云。", a.closeSongRecognition)
+				a.easedHeight("recognition-body", func() {
+					ui.Row().Key("source").Style(style.Padding(0, 28, 12, 28)).Children(func() {
+						at := 0
+						if a.settings.RecognizeMic {
+							at = 1
+						}
+						// TODO(mygo 1.0): segmentedControl no longer takes a context: give the key to the element it makes with .Key
+						a.segmentedControl(&at, []string{"系统声音", "麦克风"}, true, func(i int) { a.setRecognitionSource(i == 1) })
+					})
+					ui.Column().Key("results").Style(style.Padding(4, 28, 4, 28), style.Gap(8), style.MinHeight(72), style.Justify(style.Center)).Children(func() {
+						if s.cancel != nil {
+							a.recognitionMeter()
+						}
+						// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+						if status := a.recognitionWords(); status != "" {
+							// TODO(mygo 1.0): .TextColor(ink.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+							ui.Text(status).Key("status").Style(style.FontSize(13), style.TextColor(ink.muted), style.LineHeight(1.5))
+						}
+						for i, result := range s.results {
+							a.recognizedRow(i, result, "", ink)
+						}
+					})
 				})
-				ui.Column().Key("results").Style(style.Padding(4, 28, 4, 28), style.Gap(8), style.MinHeight(72), style.Justify(style.Center)).Children(func() {
+				dialogFooter(func() {
+					// TODO(mygo 1.0): footText no longer takes a context: give the key to the element it makes with .Key
+					a.footText("识曲记录", ink.muted, ink).OnClick(func() {
+						a.cancelSongRecognition()
+						a.recognized.openSignal().Set(true)
+					})
+					ui.Spacer()
 					if s.cancel != nil {
-						a.recognitionMeter()
-					}
-					// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-					if status := a.recognitionWords(); status != "" {
-						// TODO(mygo 1.0): .TextColor(ink.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-						ui.Text(status).Key("status").Style(style.FontSize(13), style.TextColor(ink.muted), style.LineHeight(1.5))
-					}
-					for i, result := range s.results {
-						a.recognizedRow(i, result, "", ink)
+						// TODO(mygo 1.0): fillButton no longer takes a context: give the key to the element it makes with .Key
+						fillButton("取消识别", nil, ink.hover, ink.text, !s.open.Get()).OnClick(a.cancelSongRecognition)
+					} else {
+						label := "开始识曲"
+						if s.status != "" || len(s.results) != 0 {
+							label = "再识别一次"
+						}
+						// TODO(mygo 1.0): primaryButton no longer takes a context: give the key to the element it makes with .Key
+						primaryButton(label, iconRecognition, a.pal, !s.open.Get()).OnClick(a.startSongRecognition)
 					}
 				})
-			})
-			dialogFooter(func() {
-				// TODO(mygo 1.0): footText no longer takes a context: give the key to the element it makes with .Key
-				a.footText("识曲记录", ink.muted, ink).OnClick(func() {
-					a.cancelSongRecognition()
-					a.recognized.open = true
-				})
-				ui.Spacer()
-				if s.cancel != nil {
-					// TODO(mygo 1.0): fillButton no longer takes a context: give the key to the element it makes with .Key
-					fillButton("取消识别", nil, ink.hover, ink.text, !s.open.Get()).OnClick(a.cancelSongRecognition)
-				} else {
-					label := "开始识曲"
-					if s.status != "" || len(s.results) != 0 {
-						label = "再识别一次"
-					}
-					// TODO(mygo 1.0): primaryButton no longer takes a context: give the key to the element it makes with .Key
-					primaryButton(label, iconRecognition, a.pal, !s.open.Get()).OnClick(a.startSongRecognition)
-				}
 			})
 		})
 	})

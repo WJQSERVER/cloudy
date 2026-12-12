@@ -237,7 +237,7 @@ func TestRecognitionOpensToListen(t *testing.T) {
 	started := hearNothing(t)
 	a := newTestApp()
 	a.songRecognition.open.Set(true)
-	a.recognized.open = true
+	a.recognized.openSignal().Set(true)
 	tt := ui.NewTester(a.view, 900, 600)
 	tt.SetScale(0.25)
 	settle(tt)
@@ -247,8 +247,8 @@ func TestRecognitionOpensToListen(t *testing.T) {
 		t.Fatal(err)
 	}
 	<-started
-	if !a.songRecognition.open.Get() || a.recognized.open {
-		t.Fatalf("open=%v, records=%v", a.songRecognition.open.Get(), a.recognized.open)
+	if !a.songRecognition.open.Get() || a.recognized.openSignal().Get() {
+		t.Fatalf("open=%v, records=%v", a.songRecognition.open.Get(), a.recognized.openSignal().Get())
 	}
 	a.closeSongRecognition()
 }

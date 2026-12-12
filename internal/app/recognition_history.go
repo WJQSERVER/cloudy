@@ -26,9 +26,27 @@ const recognizedLimit = 50
 type recognizedSongs struct {
 	loaded bool
 	songs  []playedSong
-	open   bool // shown in the dialog, in place of listening
-	// sure is the 清空记录 button asked again, its next click clearing.
-	sure bool
+	// openUI is whether the records show in the dialog, in place of
+	// listening; open is kept in step for code reading it as a value.
+	openUI *ui.Signal[bool]
+	open   bool
+	// sureUI is the 清空记录 button asked again, its next click clearing.
+	sureUI *ui.Signal[bool]
+	sure   bool
+}
+
+func (r *recognizedSongs) openSignal() *ui.Signal[bool] {
+	if r.openUI == nil {
+		r.openUI = ui.NewSignal(r.open)
+	}
+	return r.openUI
+}
+
+func (r *recognizedSongs) sureSignal() *ui.Signal[bool] {
+	if r.sureUI == nil {
+		r.sureUI = ui.NewSignal(r.sure)
+	}
+	return r.sureUI
 }
 
 // recognizedPath is where the songs recognized are kept; tests replace it.
@@ -143,7 +161,8 @@ func (a *app) recognizedFooter(ink paneInk) {
 	if len(r.songs) > 0 {
 		// The 清空 button asks again once, its second click clearing:
 		// a signal says which, and the button follows it.
-		sure := ui.NewSignal(r.sure)
+		sure := r.sureSignal()
+		ui.Effect(func() { r.sure = sure.Get() })
 		ui.Dynamic(func() {
 			label, color := "清空记录", ink.muted
 			if sure.Get() {
@@ -166,7 +185,10 @@ func (a *app) recognizedFooter(ink paneInk) {
 	}
 	ui.Spacer()
 	// TODO(mygo 1.0): fillButton no longer takes a context: give the key to the element it makes with .Key
-	fillButton("返回", nil, ink.hover, ink.text, !a.songRecognition.open.Get()).OnClick(func() { r.open, r.sure = false, false })
+	fillButton("返回", nil, ink.hover, ink.text, !a.songRecognition.open.Get()).OnClick(func() {
+		r.openSignal().Set(false)
+		r.sureSignal().Set(false)
+	})
 }
 
 // footText is a word in a dialog's foot that is pressed, with no capsule.
