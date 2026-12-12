@@ -1,6 +1,7 @@
 package app
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -41,6 +42,57 @@ func TestLyricsPageFollowsLines(t *testing.T) {
 	settle(tt)
 	if a.lyricAt != 1 {
 		t.Fatalf("after the tick: lyricAt=%d, want 1", a.lyricAt)
+	}
+}
+
+// Each tick remakes the lines in the DynamicOn's group, in the
+// scroll: the lines of a tick are one copy, not one more copy stacked
+// under the ones laid out before it. Appending them to the one
+// ScrollView on every tick kept every column ever made alive in it
+// (a whole column per line change, ever growing, 1.4.7b5).
+func TestLyricsTickDoesNotAccumulateColumns(t *testing.T) {
+	a := newTestApp()
+	a.settings = defaultSettings()
+	tr := netease.Track{ID: 1, Name: "曲", Duration: 180000}
+	a.pl.Cue([]netease.Track{tr})
+	var lines []lyrics.Line
+	for i := 0; i < 6; i++ {
+		at := time.Duration(i+1) * time.Second
+		lines = append(lines, lyrics.Line{
+			At: at, End: at + time.Second, Text: "第一行内容", Timed: true,
+			Words: []lyrics.Word{{Text: "第", Start: at, End: at + time.Second}},
+		})
+	}
+	a.pl.SetLyrics(lines)
+	a.pl.Hold(1500 * time.Millisecond)
+	tt := ui.NewTester(func() { a.lyricsPane(&tr, 600) }, 600, 600)
+	copies := func() int {
+		n := 0
+		for _, s := range tt.Texts() {
+			if strings.Contains(s, "第一行内容") {
+				n++
+			}
+		}
+		return n
+	}
+	tt.Frame()
+	if got := copies(); got != len(lines) {
+		t.Fatalf("at build: %d copies of the lines, want %d", got, len(lines))
+	}
+	for i := 0; i < 5; i++ {
+		a.pl.Hold(time.Duration(2500+i*1000) * time.Millisecond)
+		if a.lyricTick == nil {
+			a.lyricTick = ui.NewSignal(0)
+		}
+		a.lyricTick.Set(a.lyricTick.Peek() + 1)
+		tt.Frame()
+		settle(tt)
+		if got := copies(); got != len(lines) {
+			t.Fatalf("after tick %d: %d copies of the lines, want %d (columns accumulating)", i+1, got, len(lines))
+		}
+		if a.lyricAt != i+1 {
+			t.Fatalf("after tick %d: lyricAt=%d, want %d", i+1, a.lyricAt, i+1)
+		}
 	}
 }
 

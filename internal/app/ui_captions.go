@@ -69,12 +69,14 @@ func (a *app) captionsPane(tr *netease.Track, h float32) {
 	}
 	lag := a.lyricGlide.step(a.lyricScroll)
 	scroll := ui.ScrollView().Key("captions").Style(style.Grow(1), style.Padding(0, 8, h*0.5, 0)).TrackScroll(a.lyricScroll)
-	a.timedLines(scroll, lines, pos, cur, lag, linesStyle{size: 24, weight: 700, lineHeight: 1.4}, func() {
-		// The transcription's state is not a signal yet (captions.go):
-		// this reads it as the view is made.
-		if cs.work != nil {
-			ui.Text("正在识别…").Style(style.FontSize(14), style.FontWeight(600), style.TextColor(white.Alpha(0.35)), style.Padding(16, 12))
-		}
+	scroll.Children(func() {
+		a.timedLines(scroll, lines, pos, cur, lag, linesStyle{size: 24, weight: 700, lineHeight: 1.4}, func() {
+			// The transcription's state is not a signal yet (captions.go):
+			// this reads it as the view is made.
+			if cs.work != nil {
+				ui.Text("正在识别…").Style(style.FontSize(14), style.FontWeight(600), style.TextColor(white.Alpha(0.35)), style.Padding(16, 12))
+			}
+		})
 	})
 }
 

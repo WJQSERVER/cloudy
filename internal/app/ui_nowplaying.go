@@ -1205,29 +1205,42 @@ func (a *app) lyricsPane(tr *netease.Track, h float32) lyricToolSet {
 	// Made again as the tick advances (each line change while
 	// playing): the line sung, its glow and the scroll target are
 	// read fresh then, where a redraw alone repainted them in place
-	// and the scroll stopped at the first line sung.
-	ui.DynamicOn(func() int {
-		n := a.lyricTick.Get()
-		curNow := lyrics.Index(lines, a.lyricPos())
-		if curNow != cur {
-			cur = curNow
-		}
-		return n
-	}, func(int) {
-		a.timedLines(scroll, lines, a.lyricPos(), cur, lag, st, nil)
+	// and the scroll stopped at the first line sung. The DynamicOn
+	// sits in the scroll's one Children: what a run makes goes into
+	// its group, in the scroll, and leaves with the next run; making
+	// them under the scroll each run would keep every column.
+	scroll.Children(func() {
+		ui.DynamicOn(func() int {
+			n := a.lyricTick.Get()
+			curNow := lyrics.Index(lines, a.lyricPos())
+			if curNow != cur {
+				cur = curNow
+			}
+			return n
+		}, func(int) {
+			a.timedLines(scroll, lines, a.lyricPos(), cur, lag, st, nil)
+		})
 	})
 	return lyricToolsAll
 }
 
 // tickNextLine asks for the next line's tick at its begin. It owns
-// the only tick chain: each call starts a new generation, and a
-// callback of an older generation does nothing, so the timers a
-// rebuild left behind die out instead of ticking twice per line.
+// the only tick chain: each call starts a new generation and cancels
+// the timer the last one was waiting on, so a rebuild leaves no
+// pending callback behind to tick twice per line (the generation
+// check is the second line of defence, for a callback already due).
 func (a *app) tickNextLine(lines []lyrics.Line, shift time.Duration) {
-	if a.lyricTick == nil || !a.pl.Playing() {
+	if a.lyricTick == nil {
 		return
 	}
+	if a.lyricTickCancel != nil {
+		a.lyricTickCancel()
+		a.lyricTickCancel = nil
+	}
 	a.lyricTickGen++
+	if !a.pl.Playing() {
+		return
+	}
 	gen := a.lyricTickGen
 	a.tickAt(lines, gen)
 }
@@ -1246,7 +1259,7 @@ func (a *app) tickAt(lines []lyrics.Line, gen int) {
 		delay = 0
 	}
 	if c := a.mainC; c != nil {
-		c.After(delay, func() {
+		a.lyricTickCancel = c.After(delay, func() {
 			if gen != a.lyricTickGen {
 				return
 			}
@@ -1294,16 +1307,24 @@ func lineEdge(b, view ui.Rect, scrolled, lag float32) float32 {
 	return min(easeRange(mid, 0, npLyricEdge), easeRange(view.H-mid, 0, npLyricEdge))
 }
 
-// timedLines fills scroll with lines that follow the track playing at
+// timedLines makes the lines that follow the track playing at
 // pos: the line at cur lit, and brought to a third of the way down once
 // it changes, but none with cur -1 before the first; a click on one seeks
 // to it. The lines are held back by lag, how far the glide to the line
 // lit has still to go (lyricGlide). foot, if set, follows the lines.
+//
+// It makes them in the view it is called from, never by Children-ing
+// into scroll: called from a DynamicOn that runs again on every tick,
+// adding a column to the one ScrollView each time would keep every
+// column ever made alive in it, laid out under the others (the plain
+// lyrics tick: a whole column per line change). The caller puts it
+// in a Children of its own, once, or in its DynamicOn, where what it
+// made goes when the next run goes in.
 func (a *app) timedLines(scroll ui.Element, lines []lyrics.Line, pos time.Duration, cur int, lag float32, st linesStyle, foot func()) {
 	pl := a.pl
 	var active, col ui.Element
 	view := scroll.LayoutBounds()
-	scroll.Children(func() {
+	{
 		col = ui.Column().Style(style.Gap(6), style.Y(func() float32 { return -a.lyricGlide.lagNow() }))
 		col.Children(func() {
 			for i, l := range lines {
@@ -1454,7 +1475,7 @@ func (a *app) timedLines(scroll ui.Element, lines []lyrics.Line, pos time.Durati
 		if foot != nil {
 			foot()
 		}
-	})
+	}
 	// The line sung is followed once it is laid out: the effect reads the
 	// layout as it changes, where the body could only read it once.
 	scrollSize := scroll.Size()
