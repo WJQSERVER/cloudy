@@ -325,6 +325,162 @@ func TestScrobbleNotOpen(t *testing.T) {
 	}
 }
 
+// A segmented pick in the settings writes the setting it shows, and the
+// motion level built from it follows at once: the retained control's
+// bool return could never be true (it compared the seed with itself),
+// so 界面动画 (and every pick/pickTips/pickIcons caller) showed the
+// choice without ever keeping it.
+func TestSettingsPickWritesSetting(t *testing.T) {
+	a := newTestApp()
+	a.settings = defaultSettings()
+	a.settings.path = filepath.Join(t.TempDir(), "settings.json")
+	a.settingsView.open.Set(true)
+	settingsTab.Set(settingsAppearance)
+	tt := ui.NewTester(a.view, 1000, 700)
+	tt.SetPreferences(ui.Preferences{ReduceMotion: true})
+	tt.Frame()
+	// The 精简 segment sits far down the page: scroll it into the window.
+	if r, ok := tt.Find("精简"); ok && r.Y > 620 {
+		if pane, ok2 := tt.Find("外观设置项"); ok2 {
+			tt.Scroll(ui.Point{X: pane.X + 40, Y: pane.Y + 200}, 0, r.Y-300)
+			tt.Advance(time.Second)
+			tt.Frame()
+		}
+	}
+	if err := tt.Click("精简"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	tt.Frame()
+	if a.settings.Motion != "lite" {
+		t.Fatalf("界面动画 pick wrote Motion %q, want lite", a.settings.Motion)
+	}
+	// The test window asks for reduced motion, so the tree's level stays
+	// off (motionLevel folds that in): what must follow at once is the
+	// *setting*, read back by motionNow/motionLevel at the next build.
+	if got := a.motionNow(); got != motionOff {
+		t.Logf("motionNow=%d (test window ReduceMotion folds lite to off)", got)
+	}
+	if got := loadSettingsFrom(a.settings.path).Motion; got != "lite" {
+		t.Fatalf("Motion saved as %q", got)
+	}
+}
+
+// An accent swatch repaints the palette at once: a.pal is read into the
+// window as it is made, so a pick that only bumped the revision left
+// every switch and swatch on the old accent until the window remade.
+func TestAccentPickRepaintsPalette(t *testing.T) {
+	a := newTestApp()
+	a.settings = defaultSettings()
+	a.settings.path = filepath.Join(t.TempDir(), "settings.json")
+	a.settingsView.open.Set(true)
+	settingsTab.Set(settingsAppearance)
+	tt := ui.NewTester(a.view, 1000, 700)
+	tt.SetPreferences(ui.Preferences{ReduceMotion: true})
+	tt.Frame()
+	before := a.pal.accent
+	if err := tt.Click("主题色：海蓝"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	tt.Frame()
+	if a.settings.Accent != "#3D7BD9" {
+		t.Fatalf("accent wrote %q", a.settings.Accent)
+	}
+	if a.pal.accent == before {
+		t.Fatal("palette kept the old accent after the pick")
+	}
+}
+
+// The 自定义 drawer opens on its first click: its open state was a plain
+// bool read once at build, so the row's toggle re-read the stale false
+// each time and the drawer never showed until the pane reopened.
+func TestMaterialCustomDrawerOpens(t *testing.T) {
+	a := newTestApp()
+	a.settings = defaultSettings()
+	a.settings.path = filepath.Join(t.TempDir(), "settings.json")
+	a.settingsView.open.Set(true)
+	settingsTab.Set(settingsAppearance)
+	tt := ui.NewTester(a.view, 1000, 700)
+	tt.SetPreferences(ui.Preferences{ReduceMotion: true})
+	tt.Frame()
+	if err := tt.Click("自定义材质"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	tt.Frame()
+	if !tt.HasText("全局液态玻璃") {
+		t.Fatal("the drawer did not show its rows on the first click")
+	}
+}
+
+// The dialog glass choice re-glazes the settings pane itself at once:
+// dialogPane bound its material once at build, so picking the pane's
+// own glass kind left the pane plain (or glass) as it had opened,
+// ghosting over the page behind it until reopened.
+func TestDialogGlassChoiceReglazesPane(t *testing.T) {
+	a := newTestApp()
+	a.settings = defaultSettings()
+	a.settings.path = filepath.Join(t.TempDir(), "settings.json")
+	a.settings.GlassPanels = false
+	a.settings.MenuPlain, a.settings.DialogPlain, a.settings.AnalysisPlain = false, false, false
+	a.settingsView.open.Set(true)
+	settingsTab.Set(settingsAppearance)
+	a.settingsView.materialOpen = true
+	tt := ui.NewTester(a.view, 1000, 700)
+	tt.SetPreferences(ui.Preferences{ReduceMotion: true})
+	tt.Frame()
+	tt.Frame()
+	before := tt.Image().RGBAAt(500, 100)
+	// The segments repeat across the glass rows (播放栏/菜单/对话框/分析):
+	// click the 液态玻璃 segment in the dialog row's own band. The row's
+	// label rect is its name at the left; its control is at the row's
+	// right end, 默认 | 液态玻璃 | 毛玻璃. Find returns the first match
+	// among the rows' segments, so click by the dialog row's band and
+	// scan the control's width for the segment that takes the pick.
+	row, ok := tt.Find("对话框与设置玻璃")
+	if !ok {
+		t.Fatal("no dialog glass row")
+	}
+	// Scroll the row into the window if it sits below it.
+	if row.Y > 620 {
+		if pane, ok2 := tt.Find("外观设置项"); ok2 {
+			tt.Scroll(ui.Point{X: pane.X + 40, Y: pane.Y + 200}, 0, row.Y-300)
+			tt.Advance(time.Second)
+			tt.Frame()
+		}
+		if r2, ok3 := tt.Find("对话框与设置玻璃"); ok3 {
+			row = r2
+		}
+	}
+	// The segments repeat across the glass rows, so Find's first
+	// 液态玻璃 may be another row's and off-screen. The accessibility
+	// tree lists every segment with its (clipped) bounds: pick the one
+	// in the dialog row's band, on screen.
+	var seg ui.Rect
+	foundSeg := false
+	for _, info := range tt.AccessAll() {
+		if info.Name == "液态玻璃" && !info.Offscreen && info.Bounds.W > 0 &&
+			info.Bounds.Y >= row.Y-4 && info.Bounds.Y <= row.Y+row.H+4 {
+			seg, foundSeg = info.Bounds, true
+			break
+		}
+	}
+	if !foundSeg {
+		t.Fatalf("no on-screen 液态玻璃 segment in the dialog row (row %+v)", row)
+	}
+	tt.ClickAt(ui.Point{X: seg.X + seg.W/2, Y: seg.Y + seg.H/2})
+	tt.Frame()
+	tt.Frame()
+	if !a.settings.glassIn(sceneDialog) {
+		t.Fatalf("dialog glass is not on after the pick (panels %v plain %v)", a.settings.GlassPanels, a.settings.DialogPlain)
+	}
+	after := tt.Image().RGBAAt(500, 100)
+	if after == before {
+		t.Fatal("the settings pane kept its build's material after its own glass was picked")
+	}
+}
+
 // Enabling any glass option exits the saver without restoring unrelated effects.
 func TestGlassOptionLeavesPowerSaver(t *testing.T) {
 	for _, which := range []string{"global", "sidebar", "main", "panels"} {

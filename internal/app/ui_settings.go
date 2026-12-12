@@ -101,6 +101,31 @@ func (a *app) changed() {
 	// Every window, the floating ones too, from their next frame.
 	// TODO(mygo 1.0): ui.SetIgnoreReduceMotion is not in 1.0: see docs/ui/migration.md
 	ui.SetIgnoreReduceMotion(a.settings.IgnoreSystemMotion)
+	// The palette is read into a.pal as the window is made (viewNow), so a
+	// change made here — an accent, an appearance — must remap it now, or
+	// everything built from it (switches, swatches, the page backdrop)
+	// keeps the old theme's colors until the whole window is remade.
+	a.refreshPalette()
+	// The motion the retained tree took at build (a.motion, read by
+	// DynamicOn keys, dialog scaling and the stage) follows the setting
+	// as it changes, not only at the next whole-window build: turning
+	// 界面动画 off here left the settings' own enter/leave and the dialogs
+	// still moving until reopened.
+	// The level the tree was built with (a.motion, set in viewNow from
+	// motionLevel, which folds in the system's ReduceMotion). changed
+	// runs from inside a click handler, where there may be no current
+	// context to ask: motionNow reads the kept one. A test window sets
+	// ReduceMotion, so the tree's level is off there whatever Motion
+	// says — and a pick to lite must leave it off, not lite: the level
+	// follows the window, and only the setting's own change (lite/off
+	// away from that) is what changed() keeps fresh for the rebuilds
+	// the revision bump is about to cause in this same flush.
+	a.motion = a.motionNow()
+	// The desktop asking for opaque surfaces (Windows transparency off)
+	// makes the app's own glass solid; the pane/bar materials read it
+	// only as they are made, so the rebuilt panes below pick it up, and
+	// the page backdrop's branch (ui_main) re-keys on opaque too.
+	a.settings.opaque = a.sysOpaque && !a.settings.IgnoreSystemTransparency
 	if a.win != nil {
 		// The theme source reaches the app's loop, which a view built in a
 		// test has none of.
@@ -116,6 +141,41 @@ func (a *app) changed() {
 	a.redraw()
 }
 
+// refreshPalette remaps a.pal from the window's theme and the accent
+// chosen, as viewNow does at build: settings changes made from inside a
+// retained tree (an accent swatch, an appearance pick) call it through
+// changed, so what is already built — the dialog pane's switches and
+// swatches, the page backdrop's tint — takes the new colors at once
+// rather than at the next remaking of the window. The base accent is
+// the accent before any cover colour, which the settings' theme
+// binding falls back to; it is remapped with the palette.
+func (a *app) refreshPalette() {
+	c := a.mainC
+	if c == nil {
+		return
+	}
+	t := *c.Theme()
+	a.pal = paletteFor(&t)
+	if accent := a.chosenAccent(); accent != "" {
+		a.pal = themeAccent(a.pal, accent)
+	}
+	t.Accent, t.AccentText = a.pal.accent, a.pal.onAccent
+	if accent, ok := a.coverAccent(); ok && a.settings.AccentCover {
+		a.pal.accent = accent
+		t.Accent = accent
+	}
+	a.baseAccent, a.baseAccentSet = a.pal.accent, true
+	// While the settings show, their switches take the cover's color a
+	// little quieter, as in viewNow: the theme binding follows, so the
+	// pane does not need remaking for the quieter accent to land.
+	if accent, ok := a.coverAccent(); ok && a.settingsView.open != nil && a.settingsView.open.Peek() {
+		t.Accent = accent.Mix(style.RGB(128, 128, 128), 0.22)
+		a.pal.accent = t.Accent
+	}
+	t.Selection = a.pal.accent.Alpha(0.3)
+	c.SetTheme(&t)
+}
+
 // settingsPanel is the settings, a pane over the window while they are open.
 func (a *app) settingsPanel() {
 	c := ui.Current()
@@ -127,6 +187,10 @@ func (a *app) settingsPanel() {
 			style.Height(func() float32 { return max(c.Size().Get().Height-72, 320) }),
 			style.TextColor(ink.text),
 		).Label("设置")
+		// The pane's material follows the glass settings live: dialogPane
+		// binds it to settingsRev (MaterialFunc), so a glass kind picked
+		// inside re-glazes this pane at once, over the page backdrop it
+		// now sits on, rather than at reopening.
 		a.dialogPane(panel, 26, false)
 		panel.Children(func() {
 			a.scalingBody(func() {
@@ -620,8 +684,21 @@ func settingAction(ink paneInk, accent style.Color, label string, icon *ui.SVG, 
 // pick is a segmented control, for a choice of two or three short words
 // (four characters at most, no membership tag): the rest are a value and
 // its ⌄ (choose). It reports a change.
+//
+// The control keeps its choice in a signal of its own, seeded from *i as
+// the row is made, and writes back to *i only as that signal moves: the
+// bool the old form returned can never be true (it compares the seed with
+// itself), so callers that waited on it never wrote the setting the
+// switch showed. The pick form below runs do with the choice as it is
+// made, like toggle's then, and the bool form is kept for the callers
+// that still read it — they go through pickDo instead.
 func (k *settingsKit) pick(key, label string, i *int, labels ...string) bool {
 	return k.a.segmentedControl(i, labels, true, nil)
+}
+
+// pickDo is pick whose choice runs do as it is made.
+func (k *settingsKit) pickDo(key, label string, i *int, do func(int), labels ...string) {
+	k.a.segmentedNamed(key, i, do, labels...)
 }
 
 // pickTips is pick with each of labels explained, as the pointer rests on
@@ -630,10 +707,28 @@ func (k *settingsKit) pickTips(key string, i *int, tips []string, labels ...stri
 	return k.a.segmentedTips(i, labels, tips)
 }
 
+// pickTipsDo is pickTips whose choice runs do as it is made.
+func (k *settingsKit) pickTipsDo(key string, i *int, tips []string, do func(int), labels ...string) {
+	segs := make([]segment, len(labels))
+	for n, l := range labels {
+		segs[n] = segment{label: l, tip: tips[n]}
+	}
+	k.a.segmentedOf(key, i, segs, true, do)
+}
+
 // pickIcons is pick of icons, named by labels, as 外观's sun, moon and
 // screen.
 func (k *settingsKit) pickIcons(key string, i *int, icons []*ui.SVG, labels ...string) bool {
 	return k.a.segmentedIcons(i, icons, labels, nil)
+}
+
+// pickIconsDo is pickIcons whose choice runs do as it is made.
+func (k *settingsKit) pickIconsDo(key string, i *int, icons []*ui.SVG, do func(int), labels ...string) {
+	segs := make([]segment, len(labels))
+	for n, l := range labels {
+		segs[n] = segment{label: l, icon: icons[n]}
+	}
+	k.a.segmentedOf(key, i, segs, true, do)
 }
 
 // menu is a value with what can be done with it, as a folder's path: its
@@ -771,6 +866,11 @@ func (a *app) settingsBody() {
 	// Keep settings text on the final target. An edge Effect resamples the
 	// entire viewport, softening even the text well outside its fade band.
 	viewport.Children(func() {
+		// The pane's own background (dialogPane, settingsPanel) is built
+		// once, as the settings open: a glass choice made inside it — a
+		// glass kind pick, a material preset — takes effect live through
+		// a live material binding there, following settingsRev, rather
+		// than waiting for the pane to reopen.
 		ui.Dynamic(func() {
 			a.settingsView.query = settingsQuery.Get()
 			a.settingsView.tab = settingsTab.Get()
@@ -956,15 +1056,15 @@ func (a *app) settingsPlaybackPage(k *settingsKit) {
 		}
 		transitionRow("歌曲过渡", desc, func() {
 			i := s.transition()
-			if k.pickTips("transition", &i, []string{
+			k.pickTipsDo("transition", &i, []string{
 				"一首放完再放下一首",
 				"每首歌快结束时渐渐变轻，下一首渐渐响起",
 				"像 DJ 一样接歌：先听两首歌的节奏和结尾，再自动决定是在鼓点上直接切过去，还是慢慢叠过去；两首速度接近时会对齐鼓点。不会盖住最后一句歌词，专辑里连着的歌照原样播放",
-			}, "关闭", "淡入淡出", "智能混音") {
-				s.setTransition(i)
+			}, func(picked int) {
+				s.setTransition(picked)
 				a.changed()
 				a.useAutomix()
-			}
+			}, "关闭", "淡入淡出", "智能混音")
 		})
 		a.automixRow(k, s.transition() == transitionSmart)
 		k.sub("使用完全体", "打开后，换歌前后约两分钟，后台会额外占用 400 MB～1 GB 内存", s.transition() == transitionSmart && a.automixReady(), func() {
@@ -1017,10 +1117,10 @@ func (a *app) settingsPlaybackPage(k *settingsKit) {
 	k.group("播放方式", func() {
 		k.row("单击歌曲时", "替换列表：播放这首歌所在的整个列表；插播：这首歌插到正在播放的歌后面马上播放，原来的列表不变。搜索结果里的歌总是插播，页头的「播放全部」总是替换列表", func() {
 			i := int(b2f(s.ClickAdds))
-			if k.pick("click-adds", "单击歌曲时", &i, "替换列表", "插播") {
-				s.ClickAdds = i == 1
+			k.pickDo("click-adds", "单击歌曲时", &i, func(picked int) {
+				s.ClickAdds = picked == 1
 				a.changed()
-			}
+			}, "替换列表", "插播")
 		})
 		// How long is left is the row's value; set none, what it does is
 		// its description.
@@ -1068,13 +1168,13 @@ func (a *app) settingsThemeGroup(k *settingsKit) {
 					i = k
 				}
 			}
-			if k.pickIcons("appearance", &i, []*ui.SVG{iconSun, iconMoon, iconMonitor}, "浅色", "深色", "跟随系统") {
+			k.pickIconsDo("appearance", &i, []*ui.SVG{iconSun, iconMoon, iconMonitor}, func(picked int) {
 				// The new theme grows out of the segment chosen: the choice
 				// is the setting's at once, the theme the window's once the
 				// window as it was is kept (applyAppearance, in changed).
-				s.Appearance = modes[i]
+				s.Appearance = modes[picked]
 				a.revealTheme(a.mk.segAt, a.changed)
-			}
+			}, "浅色", "深色", "跟随系统")
 		})
 		// One row for where the accent comes from: a color of ours, the
 		// desktop's, the cover's or one of the listener's own, a swatch
@@ -1440,10 +1540,10 @@ func (a *app) settingsSystemPage(k *settingsKit) {
 	k.group("窗口", func() {
 		k.row("点击关闭按钮时", "隐藏到托盘时音乐继续播放，从托盘图标打开", func() {
 			i := int(b2f(s.CloseQuits))
-			if k.pick("close-action", "点击关闭按钮时", &i, "隐藏到托盘", "退出") {
-				s.CloseQuits = i == 1
+			k.pickDo("close-action", "点击关闭按钮时", &i, func(picked int) {
+				s.CloseQuits = picked == 1
 				a.changed()
-			}
+			}, "隐藏到托盘", "退出")
 		})
 		k.row("迷你窗口", "用一个置顶的小窗口代替主窗口；托盘菜单里也能打开", func() {
 			// TODO(mygo 1.0): this handler changes a.settingsView.open.Get(), which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
@@ -1586,6 +1686,14 @@ func (a *app) settingSlider(label string, v *float64, on bool, ink paneInk) {
 			if a.settingsView.dirty {
 				a.settingsView.dirty = false
 				a.settings.save()
+				// What shows the setting is made again, at the let-go —
+				// never mid-drag, which would remake the slider under
+				// the pointer. A nil revision (no view made one) has
+				// nothing to remake.
+				if a.settingsRev != nil {
+					a.settingsRev.Set(a.settingsRev.Get() + 1)
+				}
+				a.redraw()
 			}
 		})
 		const thick = float32(4)

@@ -201,6 +201,20 @@ func (a *app) viewNow() {
 				if !c.Vibrancy().Get() {
 					bits |= 32
 				}
+				// The desktop asking for opaque surfaces (or the listener
+				// ignoring it) turns the app's own glass solid: the
+				// prefetcher reads it at build (changed), but a live
+				// Windows transparency toggle arrives here only, so the
+				// branch re-keys on it.
+				if a.settings.opaque {
+					bits |= 64
+				}
+				// The accent's value, not only whether there is one: the
+				// sidebar takes a breath of it, and the glass backdrop
+				// tints from it, so a change from one chosen color to
+				// another (red to blue) took the same branch and kept
+				// the old tint until the window was remade.
+				bits |= hashAccent(a.chosenAccent()) << 7
 				return bits
 			}, func(int) {
 				sideGlass, mainGlass := a.settings.sidebarGlass(), a.settings.mainGlass()
@@ -349,6 +363,17 @@ func (a *app) viewNow() {
 	a.syncWindows()
 }
 
+// hashAccent is a small hash of an accent hex, for a DynamicOn key: the
+// key carries whether an accent is chosen, and this carries which one, so
+// a change from one chosen color to another rebuilds what tints from it.
+func hashAccent(hex string) int {
+	h := 0
+	for i := 0; i < len(hex); i++ {
+		h = h*31 + int(hex[i])
+	}
+	return h & 0x3ff
+}
+
 // glassPageBackdrop shares the cached, blurred cover across both panes.
 // Only the image and a tint are painted; no full-window refraction runs.
 func (a *app) glassPageBackdrop(page ui.Element) {
@@ -378,17 +403,24 @@ func (a *app) glassPageBackdrop(page ui.Element) {
 			}
 		}
 	})
-	tint := a.pal.bg
-	if g.shown != nil {
-		tint = g.shown.tint
-	} else if a.chosenAccent() != "" {
-		tint = a.pal.accent
-	}
+	// The tint is read as it paints, not here: the cover (and so the
+	// tint) arrives after this build, and an accent chosen in the
+	// settings tints the page at once. Read once, the backdrop kept the
+	// build's tint — the page color, or the accent of then — forever.
 	light := !a.pal.dark
-	if light {
-		tint = liftTint(tint)
+	liveTint := func() s.Color {
+		t := a.pal.bg
+		if g.shown != nil {
+			t = g.shown.tint
+		} else if a.chosenAccent() != "" {
+			t = a.pal.accent
+		}
+		if light {
+			t = liftTint(t)
+		}
+		return t
 	}
-	tintAnim := ui.NewAnimatedColor(tint, ui.Animation{Duration: backdropFade})
+	tintAnim := ui.NewAnimatedColor(liveTint(), ui.Animation{Duration: backdropFade})
 	at, still := g.at, a.motion == motionOff
 	if still || ui.Current().Now().Sub(at) >= backdropFade {
 		g.before = nil
@@ -401,6 +433,9 @@ func (a *app) glassPageBackdrop(page ui.Element) {
 			if k = min(float32(time.Since(at))/float32(backdropFade), 1); k < 1 {
 				k = 1 - (1-k)*(1-k)*(1-k) // eased out, as Now Playing's backdrop fades
 			}
+		}
+		if want := liveTint(); tintAnim.Peek() != want {
+			tintAnim.Set(want)
 		}
 		tint := tintAnim.Peek()
 		p.FillGradient(r, ui.LinearGradient{Angle: 180, From: tint.Alpha(0.28), To: tint.Alpha(0.04)}, 0)

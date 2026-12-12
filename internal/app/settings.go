@@ -503,6 +503,23 @@ const (
 	sceneAnalysis                   // the analysis pane's cards
 )
 
+// paneKey is everything a pane's or a bar's material is made from, for
+// the live bindings in ui_pane.go and ui_barglass.go: whether the scene
+// is glass, liquid or frosted, the desktop asking for opaque, the power
+// saver, and the glass's own clear/bend. A change to any of them is
+// read with the revision there, so a glass choice takes effect on the
+// pane or bar already built — not only on the next one made.
+func (s settings) paneKey(scene glassScene) string {
+	b := func(v bool) string {
+		if v {
+			return "1"
+		}
+		return "0"
+	}
+	return b(s.glassIn(scene)) + b(!s.frosted(scene)) + b(s.opaque) + b(s.PowerSaver) +
+		b(s.playerGlass()) + b(s.GlobalGlass) + b(s.mainGlass())
+}
+
 // frosted reports whether the scene is glazed in frosted glass rather than
 // liquid.
 func (s settings) frosted(scene glassScene) bool {

@@ -585,7 +585,7 @@ func (a *app) floatBar() ui.Element {
 	// TODO(mygo 1.0): .Radius is an attribute now: put s.Radius(…) in the element's Style, given a signal or a function of the state
 	// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
 	return bar.Style(s.Padding(0, 20, 0, glassBarInset+6)).Style(s.Radius(h / 2)).Style(s.Shadow(s.BoxShadow{X: 0, Y: 6, Blur: 24, Spread: -6, Color: s.RGBA(0, 0, 0, 0.3)})).
-		Material(a.barMaterial(p.dark))
+		MaterialFunc(a.barMaterialFunc(p.dark))
 }
 
 // downloadBatchBar is the row over the player bar while downloaded songs

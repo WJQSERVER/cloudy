@@ -53,6 +53,26 @@ type barGlass struct {
 	frost float32
 }
 
+// barMaterialFunc is barMaterial bound live: the bar is made once, so a
+// glass choice (LiquidGlass off, BarFrost on, the desktop asking for
+// opaque) must re-material it in place rather than at its next making.
+// MaterialFunc compares materials with ==, and barGlass carries its
+// clear/bend, so a slider change repaints it too. The key is read
+// through the revision, so the binding reruns on a settings change —
+// and, for the bar, on the clear/bend sliders' release as well.
+func (a *app) barMaterialFunc(dark bool) func() ui.Material {
+	return func() ui.Material {
+		if a.settingsRev != nil {
+			a.settingsRev.Get()
+		}
+		_ = a.settings.paneKey(sceneBar)
+		if !a.settings.playerGlass() {
+			return nil
+		}
+		return a.barMaterial(dark)
+	}
+}
+
 // paneGlass is the liquid glass of a pane of the scene, menus' or
 // dialogs', whose shorter side is basis if not 0. A dialog's words are
 // more and longer than a menu's: it is denser over what is busy, and blurs

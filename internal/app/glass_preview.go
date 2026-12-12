@@ -83,7 +83,16 @@ func (a *app) glassPreview() {
 	pv := &sv.glassPv
 	dark := a.pal.dark
 	still := c.Preferences().ReduceMotion || s.PowerSaver
-	bg := glassBackdropOf(glassBackdropIndex(s.GlassPreviewBg), a.thumbTint(), dark)
+	// The backdrop picture and the card's glass are read as they paint,
+	// not here: a backdrop chosen at the corner (GlassPreviewBg) and the
+	// two sliders under the preview (GlassClear, GlassBend) change after
+	// this build, and a read once left the preview on the picture and
+	// the glass it opened with until reopened. The card's material is
+	// bound the same way, so the sliders move it as they move.
+	liveBg := func() glassBackdrop {
+		return glassBackdropOf(glassBackdropIndex(s.GlassPreviewBg), a.thumbTint(), dark)
+	}
+	bg := liveBg()
 	shown := previewBackdrop{style: bg.label, tint: bg.mid, fog: dark, moving: !still}
 	box := ui.Box().Key("glass-preview").Style(mygostyle.Height(196), mygostyle.Radius(20), mygostyle.Margin(12, 20, 8, 20), mygostyle.Background(white.Alpha(0.06))).Label("玻璃预览")
 	box.Draw(func(p *ui.Painter, r ui.Rect) {
@@ -103,6 +112,9 @@ func (a *app) glassPreview() {
 		if still {
 			drift = 4
 		}
+		// The picture is the one chosen now, not the one at build.
+		bg = liveBg()
+		shown = previewBackdrop{style: bg.label, tint: bg.mid, fog: dark, moving: !still}
 		if pv.at.IsZero() || shown != pv.shown || shown.moving && now.Sub(pv.at) >= backdropFrame-2*time.Millisecond {
 			pv.at, pv.shown = now, shown
 			pv.canvas.Draw(p, func(cp *ui.Painter) {
@@ -130,9 +142,17 @@ func (a *app) glassPreview() {
 			ui.Image(pv.canvas.Bitmap()).Fit(ui.Cover).Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Top(0), mygostyle.Left(0), mygostyle.Right(0), mygostyle.Bottom(0), mygostyle.Radius(20))
 		}
 		ui.Box().Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Top(0), mygostyle.Left(0), mygostyle.Right(0), mygostyle.Bottom(0), mygostyle.Align(mygostyle.Center), mygostyle.Justify(mygostyle.Center)).Children(func() {
-			card := ui.Column().Key("glass-preview-card").Style(mygostyle.Width(292), mygostyle.Padding(16, 18), mygostyle.Gap(10), mygostyle.Radius(26), mygostyle.Shadow(mygostyle.BoxShadow{X: 0, Y: 14, Blur: 34, Spread: -10, Color: mygostyle.RGBA(0, 0, 0, 0.32)})).
-				Material(barGlass{dark: dark, clear: s.glassClear(dark), bend: float32(s.GlassBend), surface: true,
-					veil: [2]float32{0.01, 0.01}, basis: 152})
+			card := ui.Column().Key("glass-preview-card").Style(mygostyle.Width(292), mygostyle.Padding(16, 18), mygostyle.Gap(10), mygostyle.Radius(26), mygostyle.Shadow(mygostyle.BoxShadow{X: 0, Y: 14, Blur: 34, Spread: -10, Color: mygostyle.RGBA(0, 0, 0, 0.32)}))
+			// The sliders' glass, bound live: they change the settings
+			// (and, on release, the revision), and the card follows them
+			// rather than the values it was built with.
+			card.MaterialFunc(func() ui.Material {
+				if a.settingsRev != nil {
+					a.settingsRev.Get()
+				}
+				return barGlass{dark: dark, clear: s.glassClear(dark), bend: float32(s.GlassBend), surface: true,
+					veil: [2]float32{0.01, 0.01}, basis: 152}
+			})
 			card.Children(func() {
 				ui.Row().Style(mygostyle.Gap(12), mygostyle.Align(mygostyle.Center)).Children(func() {
 					// TODO(mygo 1.0): .Background(bg.low.Mix(bg.mid, 0.45)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
@@ -169,19 +189,23 @@ func (a *app) glassPreview() {
 				})
 			})
 		})
-		// The pictures to choose from, at the corner.
+		// The pictures to choose from, at the corner. The ring follows
+		// the picture chosen: a read once left it on the build's, and
+		// the whole preview was remade on a revision bump for it to move.
 		ui.Row().Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Right(14), mygostyle.Bottom(12), mygostyle.Gap(8)).Children(func() {
-			// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			for i := range glassBackdrops {
+				i := i
 				b := glassBackdropOf(i, a.thumbTint(), false)
-				ring := white.Alpha(0.4)
-				if i == glassBackdropIndex(s.GlassPreviewBg) {
-					ring = white.Alpha(0.95)
-				}
-				// TODO(mygo 1.0): .Background(b.mid) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				dot := ui.ButtonBase().Key("glass-bg-"+b.label).Style(mygostyle.Width(18), mygostyle.Height(18), mygostyle.Radius(999), mygostyle.Background(b.mid), mygostyle.BorderWidth(2), mygostyle.BorderColor(ring)).FocusRing(false).
+				dot := ui.ButtonBase().Key("glass-bg-"+b.label).Style(mygostyle.Width(18), mygostyle.Height(18), mygostyle.Radius(999), mygostyle.Background(b.mid), mygostyle.BorderWidth(2), mygostyle.BorderColor(func() mygostyle.Color {
+					if a.settingsRev != nil {
+						a.settingsRev.Get()
+					}
+					if i == glassBackdropIndex(s.GlassPreviewBg) {
+						return white.Alpha(0.95)
+					}
+					return white.Alpha(0.4)
+				})).FocusRing(false).
 					Label("预览背景：" + b.label).Tooltip(b.label)
-				// TODO(mygo 1.0): this handler changes s.GlassPreviewBg, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				dot.OnClick(func() {
 					s.GlassPreviewBg = b.label
 					if i == 0 {

@@ -787,11 +787,14 @@ func (a *app) playerBarLayout(c *ui.Context, foreground func() float32) {
 		// TODO(mygo 1.0): .Right is an attribute now: put s.Right(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Left is an attribute now: put s.Left(…) in the element's Style, given a signal or a function of the state
 		bar.Style(style.Left(glassBarSide), style.Right(glassBarSide), style.Bottom(glassBarFoot), style.Height(glassH), style.Padding(0, 20, 0, glassBarInset), style.Radius(glassH/2), style.Shadow(style.BoxShadow{X: 0, Y: 6, Blur: 24, Spread: -6, Color: style.RGBA(0, 0, 0, 0.3)}))
-		if liquid {
-			bar.Material(a.barMaterial(p.dark))
-		} else {
-			a.plainPane(bar, false)
-		}
+		// The bar's material is bound live: a glass choice made in the
+		// settings (LiquidGlass, BarFrost, GlobalGlass, opaque) must
+		// re-material this bar, made once, at once. The plain fill
+		// plainPane sets is the nil material's Background, and
+		// barMaterialFunc yields nil with playerGlass off, so it shows
+		// then; with glass on, the material paints over it.
+		a.plainPane(bar, false)
+		bar.MaterialFunc(a.barMaterialFunc(p.dark))
 	} else {
 		// TODO(mygo 1.0): .PaddingX is an attribute now: put s.PaddingX(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
