@@ -60,6 +60,12 @@ func newTestApp() *app {
 	albumCounts = func(int64) (netease.Counts, error) { return netease.Counts{}, os.ErrNotExist }
 	// No chorus is asked of NetEase.
 	songChoruses = func([]int64) (map[int64]netease.Chorus, error) { return nil, os.ErrNotExist }
+	// loadHome (signedIn/loadHome in some tests) answers at once, so
+	// no goroutine of a finished test is left to post into the next
+	// one's Tester: the stack that cross-test panic came from.
+	fetchHome = func(bool) homeReply { return homeReply{err: os.ErrNotExist} }
+	dailyStyleSongs = func() (netease.StyleSongs, error) { return netease.StyleSongs{}, os.ErrNotExist }
+	playlistSummary = func(int64) (*netease.Playlist, error) { return nil, os.ErrNotExist }
 	a.pl = player.New(func(func()) {})
 	a.pl.SetVolume(0.5)
 	tagDownload = func(download.Item) bool { return true }

@@ -1,6 +1,7 @@
 package app
 
 import (
+	"os"
 	"slices"
 	"testing"
 
@@ -51,7 +52,11 @@ func TestSaveStyles(t *testing.T) {
 	var savedTags []int64
 	dailyStyleSongs = func() (netease.StyleSongs, error) { return netease.StyleSongs{}, nil }
 	defer func() {
-		saveStyleTags, dailyStyleSongs = netease.SaveStyleTags, netease.DailyStyleSongs
+		// Back to the stub newTestApp installed: restoring the real
+		// fetcher here left real network goroutines for later tests
+		// to inherit (their posts land in the next test's Tester).
+		saveStyleTags = netease.SaveStyleTags
+		dailyStyleSongs = func() (netease.StyleSongs, error) { return netease.StyleSongs{}, os.ErrNotExist }
 	}()
 	a.pickStyle(3000, 30011)
 	done := make(chan struct{})

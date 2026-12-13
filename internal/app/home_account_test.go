@@ -11,11 +11,15 @@ import (
 // What the home page showed one listener does not come back for the next:
 // not from a load still on its way, nor where the next load fails (#143).
 func TestHomeOfEarlierLogin(t *testing.T) {
+	a := newTestApp()
 	old := fetchHome
 	defer func() { fetchHome = old }()
 	// The load's answer is held until let says so: signedIn loads
 	// again on its own, and that answer landing mid-test (it ends
 	// the load it belongs to) must not be what is asserted on.
+	// Installed after newTestApp, which stubs fetchHome to answer
+	// at once (helpers_test.go): installed before, the stub would
+	// land this login's load before the assertions below.
 	held := make(chan struct{}, 8)
 	landed := make(chan struct{}, 8)
 	fetchHome = func(bool) homeReply {
@@ -40,7 +44,6 @@ func TestHomeOfEarlierLogin(t *testing.T) {
 			daily:  []netease.Track{{ID: id}},
 		}
 	}
-	a := newTestApp()
 	a.loadHome()
 	a.homeAnswered(a.homeGen, time.Now(), reply(100))
 	if len(a.daily) != 1 || a.homeLoading {
@@ -81,23 +84,13 @@ func TestHomeOfEarlierLogin(t *testing.T) {
 	if len(a.daily) != 1 || a.daily[0].ID != 200 {
 		t.Fatalf("daily %+v", a.daily)
 	}
-	// Every load this test armed has landed: fetchHome counted
-	// them on their way back, and a short settle lets the last
-	// load's post run, so nothing of this test posts into the
-	// next test's window. Armed: the first load, the second's,
-	// and signedIn's.
-	release()
-	for i := 0; i < 3; i++ {
-		select {
-		case <-landed:
-		case <-time.After(2 * time.Second):
-			t.Fatal("a load this test armed never landed")
-		}
-	}
-	// And nothing of this test is still on its way to a post: the
-	// loads this test armed also started style/radar/listening
-	// reads, whose answers post when they come. Wait until the
-	// fetchHome count is quiet for a little, or the next test's
+	// Every load this test armed has landed by now (the release
+	// above let them through, counted on landed): drain what is
+	// left of them, and wait for quiet, so nothing of this test
+	// posts into the next test's window. The loads it armed also
+	// started style/radar/listening reads, whose answers post when
+	// they come; wait until the fetch count is quiet for a little,
+	// or the next test's
 	// mount runs on a context stack a straggler of this one broke.
 	for {
 		select {
