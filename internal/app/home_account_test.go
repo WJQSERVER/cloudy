@@ -94,5 +94,17 @@ func TestHomeOfEarlierLogin(t *testing.T) {
 			t.Fatal("a load this test armed never landed")
 		}
 	}
-	time.Sleep(20 * time.Millisecond)
+	// And nothing of this test is still on its way to a post: the
+	// loads this test armed also started style/radar/listening
+	// reads, whose answers post when they come. Wait until the
+	// fetchHome count is quiet for a little, or the next test's
+	// mount runs on a context stack a straggler of this one broke.
+	for {
+		select {
+		case <-landed:
+			continue
+		case <-time.After(100 * time.Millisecond):
+			return
+		}
+	}
 }
