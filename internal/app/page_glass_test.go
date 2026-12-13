@@ -34,6 +34,9 @@ func TestPageGlassKeepsCoverTillNextIsReady(t *testing.T) {
 		t.Fatal("the cover of the song playing is not shown")
 	}
 	a.pl.Next()
+	// As app.redraw does (Changed -> trackChanged): the backdrop
+	// effect follows the track and its cover's key, nothing global.
+	a.trackChanged()
 	tt.Frame()
 	if a.pageGlass.shown != first {
 		t.Fatal("the cover before left before the next was ready")
