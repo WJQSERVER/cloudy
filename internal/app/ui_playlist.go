@@ -571,7 +571,9 @@ func (a *app) pageAura(page ui.Element, url string) {
 	page.Draw(func(p *ui.Painter, r ui.Rect) {
 		gone := clamp01(a.headGone / 420)
 		area := ui.Rect{X: r.X, Y: r.Y, W: r.W, H: min(r.H, 620)}
-		p.ImageRegion(bmp, ui.Rect{}, area, ui.ImageOptions{Tint: white.Alpha(strength * (1 - 0.6*gone))})
+		// Cover-cropped like the other backdrops: the empty source
+		// rect stretched the 48px blur to the area's aspect.
+		p.ImageRegion(bmp, ui.Rect{W: 48, H: 48}, coverRect(area, 48, 48), ui.ImageOptions{Tint: white.Alpha(strength * (1 - 0.6*gone))})
 		p.FillGradient(area, ui.LinearGradient{Angle: 180, Oklab: true, From: bg.Alpha(0.08), To: bg}, 0)
 	})
 }

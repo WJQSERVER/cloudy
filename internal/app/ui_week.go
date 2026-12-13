@@ -264,7 +264,7 @@ func weekBars(days [7]int, today int) {
 // weekMosaic is the week's first four covers, two by two, where the page
 // is narrow.
 func (a *app) weekMosaic(tracks []netease.Track, hovered bool, size float32) {
-	box := ui.Box().Key("mosaic").Style(style.Width(size), style.Height(size), style.NoShrink(true), style.Radius(14), style.Overflow(style.ClipY), style.Shadow(style.BoxShadow{X: 0, Y: 10, Blur: 24, Spread: -6, Color: style.RGBA(0, 0, 0, 0.45)}), style.Margin(0, 12, 0, 0))
+	box := ui.Box().Key("mosaic").Style(style.Width(size), style.Height(size), style.NoShrink(true), style.Radius(14), style.Overflow(style.Clip), style.Shadow(style.BoxShadow{X: 0, Y: 10, Blur: 24, Spread: -6, Color: style.RGBA(0, 0, 0, 0.45)}), style.Margin(0, 12, 0, 0))
 	pose := style.Transform{}
 	if hovered {
 		pose = style.Transform{Y: -3, Scale: 1.03}
@@ -832,9 +832,9 @@ func (a *app) weekRanks(r *weekReport, tracks []netease.Track) {
 					al := r.albums[i]
 					b := ui.ButtonBase().Key(i).Style(style.Direction(style.Vertical), style.Gap(6), style.MinWidth(0)).Label(al.Name)
 					b.Children(func() {
-						ui.Box().Style(style.Width(style.Fill), style.AspectRatio(1), style.Radius(14), style.Overflow(style.ClipY), style.Shadow(style.BoxShadow{X: 0, Y: 6, Blur: 14, Spread: -6, Color: p.cardShade}),
+						ui.Box().Style(style.Width(style.Fill), style.AspectRatio(1), style.Radius(14), style.Shadow(style.BoxShadow{X: 0, Y: 6, Blur: 14, Spread: -6, Color: p.cardShade}),
 							style.Hover(style.Translate(0, -2)), ui.Animate(&ui.Transition{Pose: true, Animation: ui.Snappy})).Children(func() {
-							a.coverFill(al.Cover, 200, 12)
+							a.coverFill(al.Cover, 200, 14)
 						})
 						ui.Text(al.Name).Style(style.FontSize(12.5), style.FontWeight(600), style.SingleLine(true))
 						ui.Textf("%d 次 · %d 首", al.Plays, al.Songs).Style(style.FontSize(11.5), style.TextColor(p.muted), style.SingleLine(true))

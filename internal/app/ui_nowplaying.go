@@ -234,7 +234,7 @@ func (a *app) nowPlayingView() {
 	tr := pl.Current()
 	sz := c.Size().Get()
 	w, h := sz.Width, sz.Height
-	art := a.art.get(netease.Sized(tr.Album.PicURL, 600), true)
+	art := a.art.get(netease.Sized(tr.Album.PicURL, 800), true)
 	shown := a.npArt
 	tint := style.RGB(120, 120, 130)
 	if shown != nil && !shown.failed {

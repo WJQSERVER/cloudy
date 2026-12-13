@@ -460,11 +460,13 @@ func (a *app) glassPageBackdrop(page ui.Element) {
 		}
 		tint := tintAnim.Peek()
 		p.FillGradient(r, ui.LinearGradient{Angle: 180, From: tint.Alpha(0.28), To: tint.Alpha(0.04)}, 0)
+		// Cover-cropped, as drawBackdrop does: the empty source
+		// stretched the 48px blur to the page's aspect.
 		if before != nil {
-			p.ImageRegion(before, ui.Rect{}, r, ui.ImageOptions{Tint: white.Alpha(0.32 * (1 - k))})
+			p.ImageRegion(before, ui.Rect{W: 48, H: 48}, coverRect(r, 48, 48), ui.ImageOptions{Tint: white.Alpha(0.32 * (1 - k))})
 		}
 		if shown != nil {
-			p.ImageRegion(shown, ui.Rect{}, r, ui.ImageOptions{Tint: white.Alpha(0.32 * k)})
+			p.ImageRegion(shown, ui.Rect{W: 48, H: 48}, coverRect(r, 48, 48), ui.ImageOptions{Tint: white.Alpha(0.32 * k)})
 		}
 		if light {
 			// A dark cover would darken the light page as a whole: as
