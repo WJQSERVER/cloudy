@@ -260,12 +260,14 @@ func (a *app) coverBox(key any, url string, px int, size, radius float32) ui.Ele
 	if key != nil {
 		box.Key(key)
 	}
-	// Made again as pictures arrive: the placeholder built while
-	// loading is replaced by the picture then. The picture goes in
-	// a box made by the run itself, inside the group: Children-ing
-	// into box here would keep every run's picture in it (the
-	// DynamicOn only replaces what its group holds).
-	ui.DynamicOn(a.art.at().Get, func(int) {
+	// Made again as its picture arrives: the placeholder built while
+	// loading is replaced by the picture then, and no other cover's
+	// arrival remakes it (its own key's signal, artwork.go). The
+	// picture goes in a box made by the run itself, inside the
+	// group: Children-ing into box here would keep every run's
+	// picture in it (the DynamicOn only replaces what its group holds).
+	coverKey := netease.Sized(url, px)
+	ui.DynamicOn(a.art.keyAt(coverKey).Get, func(int) {
 		bmp := a.coverBitmap(key, url, px, 0)
 		in := artIn(bmp)
 		if !in {

@@ -46,7 +46,12 @@ type artwork struct {
 // the main thread; post runs a function there.
 type artCache struct {
 	pageData // the revision its views follow, as pictures arrive
-	art      map[string]*artwork
+	// keys counts arrivals per cover key: a cover box follows only
+	// its own picture's key, where the page revision above remade
+	// every showing cover on any arrival anywhere (a long list
+	// loading repainted all of them per picture).
+	keys map[string]*ui.Signal[int]
+	art  map[string]*artwork
 	// gone are the covers dropped, for as long as something else holds
 	// them: Now Playing keeps the cover it shows, which comes back as it
 	// was rather than loading again.
@@ -75,11 +80,36 @@ func newArtCache(post func(func())) *artCache {
 	return &artCache{art: map[string]*artwork{}, gone: map[string]weak.Pointer[artwork]{}, busy: map[string]bool{}, sem: make(chan struct{}, 8), post: post, now: time.Now, limit: artLimit}
 }
 
+// keyAt is the arrival signal of one cover key, made as first asked
+// for: a cover box follows only its own picture.
+func (c *artCache) keyAt(key string) *ui.Signal[int] {
+	if c.keys == nil {
+		c.keys = map[string]*ui.Signal[int]{}
+	}
+	if s, ok := c.keys[key]; ok {
+		return s
+	}
+	s := ui.NewSignal(0)
+	c.keys[key] = s
+	return s
+}
+
+// bumpKey counts one more arrival at key, its showing covers made again.
+func (c *artCache) bumpKey(key string) {
+	if c.keys == nil {
+		return
+	}
+	if s, ok := c.keys[key]; ok {
+		s.Set(s.Peek() + 1)
+	}
+}
+
 // add keeps a cover, and drops those asked for least recently once the
 // covers take more than the limit, down to three quarters of it, so that
 // it sorts them seldom. Those showing were asked for last, and stay.
 func (c *artCache) add(key string, a *artwork) {
 	defer c.moved()
+	defer c.bumpKey(key)
 	// The covers let go of are swept now and then, not only once the cache
 	// is over its limit: browsing for hours leaves thousands of them.
 	if c.adds++; c.adds%32 == 0 {

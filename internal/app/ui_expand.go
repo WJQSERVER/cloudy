@@ -996,6 +996,12 @@ func (a *app) followCover() {
 			a.npArt = nil
 			return
 		}
+		// Its own key, so the cover arriving (600px, with backdrop)
+		// runs this once, not every picture anywhere.
+		if tr.Album.PicURL != "" {
+			_ = a.art.keyAt(netease.Sized(tr.Album.PicURL, 600)).Get()
+			_ = a.art.keyAt(netease.Sized(tr.Album.PicURL, 600) + "#backdrop").Get()
+		}
 		if art := a.art.get(netease.Sized(tr.Album.PicURL, 600), true); art != nil || tr.Album.PicURL == "" {
 			a.npArt = art
 		}

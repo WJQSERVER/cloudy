@@ -97,7 +97,11 @@ func (a *app) viewNow() {
 	ui.Effect(func() {
 		open := a.settingsView.open.Get()
 		_ = a.trackRev.Get()
-		_ = a.art.at().Get()
+		// Only the playing cover's arrival matters here (its tint
+		// is the accent), not every picture anywhere.
+		if tr := a.pl.Current(); tr != nil && tr.Album.PicURL != "" {
+			_ = a.art.keyAt(netease.Sized(tr.Album.PicURL, 600)).Get()
+		}
 		// While the pane shows or is still going out, its switches
 		// keep the cover's color (its growth is the showing).
 		showing := open
@@ -409,7 +413,11 @@ func (a *app) glassPageBackdrop(page ui.Element) {
 		if a.trackRev != nil {
 			a.trackRev.Get()
 		}
-		a.art.at().Get()
+		// Only this cover's arrival (and its backdrop's), not any.
+		if url != "" {
+			_ = a.art.keyAt(netease.Sized(url, 600)).Get()
+			_ = a.art.keyAt(netease.Sized(url, 600) + "#backdrop").Get()
+		}
 		// The cover of the next song shows once it is ready, faded over the
 		// one before, which stays till then: a cover on its way has neither
 		// colors nor a backdrop, and would show the plain page between them.

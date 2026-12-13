@@ -330,12 +330,19 @@ func (a *app) loginDialog() {
 			// Made again on each answer of the poll: what follows
 			// is read fresh then, where the branch alone repainted
 			// the first answer forever (scanned never showed, an
-			// expired code never offered to refresh). The art rev
-			// is in the key for the scanner's avatar.
+			// expired code never offered to refresh). The scanner's
+			// avatar key is in the key, so only its arrival remakes
+			// the face, not every picture anywhere.
 			if l.rev == nil {
 				l.rev = ui.NewSignal(0)
 			}
-			ui.DynamicOn(func() loginKey { return loginKey{l.rev.Get(), a.art.at().Get()} }, func(loginKey) { a.loginQR(panel) })
+			ui.DynamicOn(func() loginKey {
+				art := 0
+				if l.avatar != "" {
+					art = a.art.keyAt(netease.Sized(l.avatar, 160)).Get()
+				}
+				return loginKey{l.rev.Get(), art}
+			}, func(loginKey) { a.loginQR(panel) })
 		})
 	})
 }

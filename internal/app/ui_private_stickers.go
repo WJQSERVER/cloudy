@@ -340,10 +340,10 @@ func (a *app) privateStickerTabs(ink paneInk) {
 		small := tabButton("local-small-emoji", privateSmallEmojiTitle, privateSmallEmojiTitle)
 		tabContent(small, p.smallEmoji.Get(), func() {
 			marker := privateSmallEmojiMarkers[0]
-			// Made again as pictures arrive: opening asks for the
+			// Made again as its picture arrives: opening asks for the
 			// cover, and its arrival is what the tab then shows.
 			ui.DynamicOn(func() *ui.Bitmap {
-				_ = a.art.at().Get()
+				_ = a.art.keyAt(privateSmallEmojiURLs[marker]).Get()
 				if p.openSignal().Get() {
 					return a.privateSmallEmojiBitmap(marker)
 				}
@@ -364,7 +364,7 @@ func (a *app) privateStickerTabs(ink paneInk) {
 			marker := privateClassicEmojiMarkers[0]
 			// Only a picture already loaded: the tab alone never asks for one.
 			ui.DynamicOn(func() *ui.Bitmap {
-				_ = a.art.at().Get()
+				_ = a.art.keyAt(privateSmallEmojiURLs[marker]).Get()
 				return bitmap(a.art.peek(privateSmallEmojiURLs[marker]))
 			}, func(bmp *ui.Bitmap) {
 				if bmp != nil {
@@ -436,9 +436,23 @@ func (a *app) privateStickerGet(src string, animate bool) *artwork {
 // Return the same official image URL the picker is showing.
 func (a *app) privateStickerImage(sticker netease.PrivateSticker, size float32, animate bool) string {
 	src := sticker.URL
-	// Made again as artwork arrives: the placeholder built while
-	// loading is replaced by the picture (or its animation) then.
-	ui.DynamicOn(a.art.at().Get, func(int) {
+	// Made again as its artwork arrives (either address of it: a
+	// failed main one falls back to the alternate): the placeholder
+	// built while loading is replaced by the picture then.
+	at := func() int {
+		n := a.art.keyAt(src).Get()
+		if sticker.AlternateURL != "" {
+			n += a.art.keyAt(sticker.AlternateURL).Get()
+		}
+		if animate {
+			n += a.art.keyAt(src + "#sticker").Get()
+			if sticker.AlternateURL != "" {
+				n += a.art.keyAt(sticker.AlternateURL + "#sticker").Get()
+			}
+		}
+		return n
+	}
+	ui.DynamicOn(at, func(int) {
 		art, s2 := a.privateStickerArtwork(sticker, animate)
 		src = s2
 		bmp := bitmap(art)

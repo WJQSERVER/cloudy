@@ -228,7 +228,22 @@ func (a *app) coverFillBox(key any, url string, px, fallbackPx int, radius float
 	if key != nil {
 		box.Key(key)
 	}
-	ui.DynamicOn(a.art.at().Get, func(int) {
+	// Its own picture's arrival only (artwork.go): a fallback copy
+	// arriving counts too, it is what shows meanwhile.
+	coverKey, fbKey := netease.Sized(url, px), ""
+	if fallbackPx > 0 {
+		fbKey = netease.Sized(url, fallbackPx)
+	}
+	ui.DynamicOn(func() i2key2 {
+		n := 0
+		if coverKey != "" {
+			n += a.art.keyAt(coverKey).Get()
+		}
+		if fbKey != "" {
+			n += a.art.keyAt(fbKey).Get()
+		}
+		return i2key2{n, 0}
+	}, func(i2key2) {
 		bmp := a.coverBitmap(key, url, px, fallbackPx)
 		if !artIn(bmp) {
 			box.Style(style.Background(a.pal.hover))

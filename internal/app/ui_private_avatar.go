@@ -62,9 +62,9 @@ func (a *app) privateAvatar(user netease.MessageUser, size float32, empty s.Colo
 		}
 		return empty
 	}))
-	// Made again as pictures arrive.
+	// Made again as its picture arrives.
 	ui.DynamicOn(func() privateAvatarKey2 {
-		return privateAvatarKey2{shown.Get(), a.art.at().Get()}
+		return privateAvatarKey2{shown.Get(), a.art.keyAt(url).Get()}
 	}, func(privateAvatarKey2) {
 		ui.Show(shown, func() {
 			// The chat header shares the 38px contact row's artwork.
