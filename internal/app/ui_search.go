@@ -124,14 +124,20 @@ func (a *app) clearSearchHistory() {
 	a.settings.save()
 }
 
+// i2key2 is a page revision with the current track (ui_search.go).
+type i2key2 struct {
+	rev, track int
+}
+
 func (a *app) searchPage() {
 	r := a.route.Get()
 	d := a.searches[r]
 	if d == nil {
 		return
 	}
-	// Made again as the search's pages land, and as it is searched again.
-	ui.DynamicOn(d.at().Get, func(int) {
+	// Made again as the search's pages land, as it is searched again,
+	// and as the song playing changes (which row is lit).
+	ui.DynamicOn(func() i2key2 { return i2key2{d.at().Get(), a.trackRev.Get()} }, func(i2key2) {
 		if d := a.searches[r]; d != nil {
 			a.searchPageNow(r, d)
 		}

@@ -351,7 +351,9 @@ func (a *app) stylePage() {
 	if s.rev == nil {
 		s.rev = ui.NewSignal(0)
 	}
-	ui.DynamicOn(s.rev.Get, func(int) { a.stylePageNow(s) })
+	ui.DynamicOn(func() i2key2 { return i2key2{s.rev.Get(), a.trackRev.Get()} }, func(i2key2) {
+		a.stylePageNow(s)
+	})
 }
 
 func (a *app) stylePageNow(s *styleState) {

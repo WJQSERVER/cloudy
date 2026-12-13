@@ -141,8 +141,11 @@ func (a *app) playHistory(songs []netease.Track, shuffled bool) {
 // historyPage shows the days NetEase keeps of the past daily
 // recommendations, and the songs of the one picked.
 func (a *app) historyPage() {
-	// Made again as the day picked or what it brings changes.
-	ui.DynamicOn(a.hist.at().Get, func(int) { a.historyPageNow() })
+	// Made again as the day picked, what it brings, or the song
+	// playing changes (which row is lit).
+	ui.DynamicOn(func() i2key2 { return i2key2{a.hist.at().Get(), a.trackRev.Get()} }, func(i2key2) {
+		a.historyPageNow()
+	})
 }
 
 // historyPageNow shows the daily history, as it is now.

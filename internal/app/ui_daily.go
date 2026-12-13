@@ -579,7 +579,9 @@ func (a *app) dailyBlurb() string {
 }
 
 func (a *app) dailyPage() {
-	ui.DynamicOn(homeRevision.Get, func(int) { a.dailyPageNow() })
+	ui.DynamicOn(func() i2key2 {
+		return i2key2{homeRevision.Get(), a.trackRev.Get()}
+	}, func(i2key2) { a.dailyPageNow() })
 }
 
 func (a *app) dailyPageNow() {

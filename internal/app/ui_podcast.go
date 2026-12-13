@@ -202,8 +202,10 @@ func (a *app) podcastPage() {
 	if d == nil {
 		return // loadPodcast makes it as the page opens
 	}
-	// Made again as what it loads lands.
-	ui.DynamicOn(d.at().Get, func(int) { a.podcastPageNow(id, d) })
+	// Made again as what it loads lands, and as the episode playing changes.
+	ui.DynamicOn(func() i2key2 { return i2key2{d.at().Get(), a.trackRev.Get()} }, func(i2key2) {
+		a.podcastPageNow(id, d)
+	})
 }
 
 // podcastPageNow shows a podcast, as its data is now.
@@ -464,8 +466,10 @@ func (t *podcastTab) unsubscribed(id int64) {
 
 func (a *app) podcastsPage() {
 	t := a.podcastTab
-	// Made again as what it loads lands.
-	ui.DynamicOn(t.at().Get, func(int) { a.podcastsPageNow(t) })
+	// Made again as what it loads lands, and as the episode playing changes.
+	ui.DynamicOn(func() i2key2 { return i2key2{t.at().Get(), a.trackRev.Get()} }, func(i2key2) {
+		a.podcastsPageNow(t)
+	})
 }
 
 // podcastsPageNow shows the podcasts tab, as its data is now.

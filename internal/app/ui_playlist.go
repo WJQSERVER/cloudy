@@ -346,6 +346,7 @@ type listKey struct {
 	album    string
 	rows     int // counts changes of the rows themselves, as a like
 	settings int // settingsRev: the album grid/list switch lives there
+	track    int // trackRev: which row is the current one
 }
 
 // toolRows lists tracks as trackRows does, with listTools under the header,
@@ -357,7 +358,7 @@ func (a *app) toolRows(tracks *[]netease.Track, covers bool, header func(), foot
 		a.albumMoved(c.Now())
 	}
 	ui.DynamicOn(func() listKey {
-		return listKey{a.plView.query.Get(), a.plView.sort.Get(), a.plView.album.Get(), a.listRev.Get(), a.settingsRev.Get()}
+		return listKey{a.plView.query.Get(), a.plView.sort.Get(), a.plView.album.Get(), a.listRev.Get(), a.settingsRev.Get(), a.trackRev.Get()}
 	}, func(listKey) {
 		a.toolRowsNow(*tracks, covers, header, footer...)
 	})
