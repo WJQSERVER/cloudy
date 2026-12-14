@@ -144,6 +144,50 @@ func TestBarDiscShowsLatePicture(t *testing.T) {
 	}
 }
 
+// A sidebar playlist row's chosen look follows the route: made
+// once, it kept the build's route, so clicking another of my
+// playlists left the tint on the one left behind.
+func TestSidebarPlaylistSelectionFollowsRoute(t *testing.T) {
+	a := newTestApp()
+	a.settings = defaultSettings()
+	a.settings.Motion = "full"
+	a.motion = motionFull
+	a.route.Set(route{page: pagePlaylist, id: 1})
+	lists := []netease.Playlist{{ID: 1, Name: "第一首歌单"}, {ID: 2, Name: "第二首歌单"}}
+	tt := ui.NewTester(func() {
+		ui.Column().Style(style.Width(240)).Children(func() { a.playlistRows(lists, true) })
+	}, 300, 200)
+	tt.Frame()
+	settle(tt)
+
+	// The pill is laid only under the chosen row (navRowContent):
+	// finding it under a row's rect is the chosen look itself,
+	// where a colour would depend on the theme's wash.
+	pillAt := func(name string) bool {
+		pr, pok := tt.Find("选中")
+		rr, rok := tt.Find(name)
+		if !rok {
+			t.Fatalf("%s row not found", name)
+		}
+		return pok && pr.Y >= rr.Y && pr.Y < rr.Y+rr.H && pr.X >= rr.X && pr.X < rr.X+rr.W
+	}
+	if !pillAt("第一首歌单") || pillAt("第二首歌单") {
+		t.Fatalf("at route 1: pill under first %v, second %v", pillAt("第一首歌单"), pillAt("第二首歌单"))
+	}
+	a.route.Set(route{page: pagePlaylist, id: 2})
+	tt.Frame()
+	settle(tt)
+	if pillAt("第一首歌单") || !pillAt("第二首歌单") {
+		t.Fatalf("at route 2: pill under first %v, second %v (selection did not follow)", pillAt("第一首歌单"), pillAt("第二首歌单"))
+	}
+	a.nowPlaying.Set(true)
+	tt.Frame()
+	settle(tt)
+	if pillAt("第一首歌单") || pillAt("第二首歌单") {
+		t.Fatalf("under Now Playing a pill is still shown")
+	}
+}
+
 // A cover box is made again as its own picture arrives, and not when
 // another picture anywhere arrives: its DynamicOn follows its cover
 // key's signal (artwork.go), where the cache's global revision

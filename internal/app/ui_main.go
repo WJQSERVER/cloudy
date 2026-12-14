@@ -807,16 +807,17 @@ func (a *app) sidebar(foreground func() float32) {
 
 func (a *app) navItem(icon *ui.SVG, label string, r route) {
 	p := a.pal
-	selected := a.route.Get().page == r.page && !a.nowPlaying.Get()
+	selected := func() bool { return a.route.Get().page == r.page && !a.nowPlaying.Get() }
 	d := a.side()
 	b := ui.ButtonBase().Key(label).Style(s.Height(d.row), s.Radius(8), s.Hover(s.Background(p.hover)),
 		ui.Animate(&ui.Transition{Colors: true, Animation: motionHover})).FocusRing(false)
-	color := p.text
-	if selected {
-		color = p.accent
-	}
 	a.navRowContent(b, selected, 10, func() {
-		ui.Icon(icon).Style(s.Width(d.icon), s.Height(d.icon), s.TextColor(color),
+		ui.Icon(icon).Style(s.Width(d.icon), s.Height(d.icon), s.TextColor(func() s.Color {
+			if selected() {
+				return p.accent
+			}
+			return p.text
+		}),
 			ui.Animate(&ui.Transition{Colors: true, Animation: navMotion(a.motion)}))
 		ui.Text(label).Style(s.FontSize(d.navText), s.FontWeight(500), s.TextColor(p.text))
 	})

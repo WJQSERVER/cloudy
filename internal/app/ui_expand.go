@@ -961,11 +961,12 @@ func (a *app) pageCover(url string) {
 type navPillMatch struct{}
 
 // navRowContent keeps row content above the flat selection tint.
-func (a *app) navRowContent(button ui.Element, selected bool, padding float32, content func()) {
+// selected is asked as the row shows, not once as it is made: the
+// route it was made with is not the route it is opened with, and
+// a tint keyed to the build stayed on the page left behind.
+func (a *app) navRowContent(button ui.Element, selected func() bool, padding float32, content func()) {
 	button.Style(style.AlignSelf(style.Stretch)).Children(func() {
-		if selected {
-			a.navPill()
-		}
+		ui.Show(selected, func() { a.navPill() })
 		ui.Row().Key("nav-content").Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0), style.Padding(0, padding, 0, padding), style.Gap(10), style.Align(style.Center)).PassThrough(true).Children(content)
 	})
 }
@@ -985,7 +986,7 @@ func (a *app) navPill() {
 	if a.pal.dark {
 		alpha = 0.16
 	}
-	pill := ui.Box().Key("nav-pill").Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0), style.Radius(8), style.Background(a.pal.accent.Alpha(alpha))).PassThrough(true)
+	pill := ui.Box().Key("nav-pill").Label("选中").Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0), style.Radius(8), style.Background(a.pal.accent.Alpha(alpha))).PassThrough(true)
 	if a.motion == motionFull {
 		anim := navMotion(a.motion)
 		pill.Style(ui.Animate(&ui.Transition{Animation: anim, Match: navPillMatch{}}))

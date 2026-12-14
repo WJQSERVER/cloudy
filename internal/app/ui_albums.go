@@ -223,16 +223,20 @@ func (a *app) albumRows(albums []netease.AlbumProfile) {
 	}
 	for i := range albums {
 		al := &albums[i]
-		selected := a.route.Get().page == pageAlbum && a.route.Get().id == al.ID && !a.nowPlaying.Get()
+		selected := func() bool {
+			return a.route.Get().page == pageAlbum && a.route.Get().id == al.ID && !a.nowPlaying.Get()
+		}
 		d := a.side()
-		b := ui.ButtonBase().Key(al.ID).Style(style.Height(d.row), style.Radius(8), style.Background(style.Transparent), style.When(!selected, style.Hover(style.Background(p.hover)))).FocusRing(false).Label(al.Name)
+		b := ui.ButtonBase().Key(al.ID).Style(style.Height(d.row), style.Radius(8), style.Background(style.Transparent), style.When(func() bool { return !selected() }, style.Hover(style.Background(p.hover)))).FocusRing(false).Label(al.Name)
 		b.Style(ui.Animate(&ui.Transition{Colors: true, Animation: motionHover}))
 		a.navRowContent(b, selected, 8, func() {
 			a.cover(al.PicURL, 96, d.cover, d.coverRadius)
-			label := ui.Text(al.Name).Style(style.FontSize(d.text), style.TextColor(p.text), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
-			if selected {
-				label.Style(style.FontWeight(600))
-			}
+			ui.Text(al.Name).Style(style.FontSize(d.text), style.TextColor(p.text), style.SingleLine(true), style.Shrink(1), style.MinWidth(0), style.FontWeight(func() style.Weight {
+				if selected() {
+					return 600
+				}
+				return 500
+			}))
 		})
 		a.contextMenu(b, false, func() [][]menuAction {
 			return [][]menuAction{{

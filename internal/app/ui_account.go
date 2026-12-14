@@ -738,23 +738,24 @@ func (a *app) playlistRow(pl *netease.Playlist, mine, sortable bool) {
 // for the grip of one that can be dragged (sortable).
 func (a *app) playlistButton(pl *netease.Playlist, mine, sortable bool) ui.Element {
 	p := a.pal
-	selected := a.route.Get().page == pagePlaylist && a.route.Get().id == pl.ID && !a.nowPlaying.Get()
+	selected := func() bool {
+		return a.route.Get().page == pagePlaylist && a.route.Get().id == pl.ID && !a.nowPlaying.Get()
+	}
 	d := a.side()
 	// TODO(mygo 1.0): .Height(d.row) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	b := ui.ButtonBase().Key(pl.ID).Style(mygostyle.Height(d.row), mygostyle.Radius(8)).FocusRing(false).Label(pl.Name)
-	if !selected {
-		b.Style(mygostyle.Hover(mygostyle.Background(p.hover)))
-	}
+	b.Style(mygostyle.When(func() bool { return !selected() }, mygostyle.Hover(mygostyle.Background(p.hover))))
 	b.Style(ui.Animate(&ui.Transition{Colors: true, Animation: motionHover}))
 	a.navRowContent(b, selected, 8, func() {
 		a.cover(pl.Cover(), 96, d.cover, d.coverRadius)
 		// TODO(mygo 1.0): .FontSize(d.text) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		// TODO(mygo 1.0): .TextColor(p.text) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		label := ui.Text(pl.Name).Style(mygostyle.FontSize(d.text), mygostyle.TextColor(p.text), mygostyle.SingleLine(true), mygostyle.Shrink(1), mygostyle.MinWidth(0))
-		if selected {
-			// TODO(mygo 1.0): .FontWeight is an attribute now: put s.FontWeight(…) in the element's Style, given a signal or a function of the state
-			label.Style(mygostyle.FontWeight(600))
-		}
+		label := ui.Text(pl.Name).Style(mygostyle.FontSize(d.text), mygostyle.TextColor(p.text), mygostyle.SingleLine(true), mygostyle.Shrink(1), mygostyle.MinWidth(0), mygostyle.FontWeight(func() mygostyle.Weight {
+			if selected() {
+				return 600
+			}
+			return 500
+		}))
 		if sortable {
 			// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 			label.Style(mygostyle.Margin(0, 12, 0, 0))
