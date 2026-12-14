@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	style "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"netease-music-mygo/internal/netease"
@@ -99,6 +100,47 @@ func TestTrackRowCoverStaysInItsBox(t *testing.T) {
 			tt.Frame()
 			settle(tt)
 		}
+	}
+}
+
+// A disc built before its picture arrives shows it when the picture
+// comes, without being rebuilt: barDisc captures its bitmap at
+// build (ui_expand.go), so a late arrival left it grey until the
+// bar happened to be remade -- opening the song's page and back.
+func TestBarDiscShowsLatePicture(t *testing.T) {
+	a := newTestApp()
+	a.settings = defaultSettings()
+	a.settings.Motion = "full"
+	a.motion = motionFull
+	tr := &netease.Track{ID: 1, Name: "曲", Duration: 180000, Album: netease.Album{PicURL: "disc-late"}}
+	a.pl.Cue([]netease.Track{*tr})
+	tt := ui.NewTester(func() {
+		ui.Box().Key("holder").Style(style.Width(48), style.Height(48)).Children(func() { a.barDisc(tr, 48, discFrame) })
+	}, 200, 200)
+	tt.Frame()
+	redPx := func(img *image.RGBA) int {
+		n := 0
+		b := img.Bounds()
+		for y := b.Min.Y; y < b.Max.Y; y++ {
+			for x := b.Min.X; x < b.Max.X; x++ {
+				p := img.RGBAAt(x, y)
+				if p.R > 180 && p.G < 120 && p.B < 120 {
+					n++
+				}
+			}
+		}
+		return n
+	}
+	if n := redPx(tt.Image()); n > 0 {
+		t.Fatalf("disc already shows the cover before it arrives (%d red pixels)", n)
+	}
+	// The picture arrives after the disc was built.
+	a.art.add(netease.Sized("disc-late", 120), &artwork{bmp: ui.NewBitmap(solidCover(color.RGBA{R: 220, G: 40, B: 40, A: 255})), used: time.Now(), size: 1})
+	tt.Frame()
+	tt.Advance(discFrame)
+	tt.Frame()
+	if n := redPx(tt.Image()); n < 100 {
+		t.Fatalf("disc still grey after its picture arrived (%d red pixels, want a 48px disc)", n)
 	}
 }
 

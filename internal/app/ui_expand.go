@@ -885,18 +885,35 @@ func (a *app) spins() bool { return a.settings.BarSpin && a.motion == motionFull
 
 // barDisc is the cover in the bar as a record, which turns as music plays and
 // coasts to a stop as it pauses. It is drawn alone, a few times a second, for
-// nothing else to be painted for it.
+// nothing else to be painted for it. Its picture is taken at build:
+// while it is still loading the disc is grey, and its arrival --
+// the key's signal (artwork.go), which the covers that follow take
+// as the others do -- takes the picture then and paints again, so
+// it no longer waits to be remade with the bar (TestBarDiscShowsLatePicture).
 func (a *app) barDisc(tr *netease.Track, size float32, frame time.Duration) ui.Element {
 	c := ui.Current()
 	s, now, playing := &a.spin, c.Now(), a.pl.Playing()
 	if playing != s.on {
 		s.angle, s.since, s.on = s.at(now), now, playing
 	}
-	bmp := bitmap(a.art.get(netease.Sized(tr.Album.PicURL, 120), false))
+	key := netease.Sized(tr.Album.PicURL, 120)
+	bmp := bitmap(a.art.get(key, false))
 	box := ui.Box().Key(tr.ID).Style(style.Width(size), style.Height(size), style.Radius(999))
 	in := artIn(bmp)
 	if !in {
 		box.Style(style.Background(a.pal.hover))
+		// Its picture is on its way: the arrival takes it and
+		// asks for a frame, as coverBox's group does, rather
+		// than leaving the disc grey until it is remade.
+		ui.Watch(a.art.keyAt(key).Get, func(_, _ int) {
+			if bmp == nil {
+				if got := bitmap(a.art.peek(key)); got != nil {
+					bmp, in = got, true
+					box.Style(style.Background(style.Transparent))
+				}
+			}
+			box.Repaint()
+		})
 	}
 	box.Draw(func(p *ui.Painter, r ui.Rect) {
 		now := p.Now()
@@ -904,7 +921,15 @@ func (a *app) barDisc(tr *netease.Track, size float32, frame time.Duration) ui.E
 			p.RepaintAfter(frame)
 		}
 		if bmp == nil {
-			return
+			// Still loading, or arrived since this disc was made:
+			// take it now, rather than waiting for the bar to be
+			// remade (the Watch above asks for the same frame).
+			if got := bitmap(a.art.peek(key)); got != nil {
+				bmp, in = got, true
+				box.Style(style.Background(style.Transparent))
+			} else {
+				return
+			}
 		}
 		p.Clip(r, r.W/2, func() {
 			p.Transform(ui.Rotation(s.at(now)).Around(r.X+r.W/2, r.Y+r.H/2), func() {
