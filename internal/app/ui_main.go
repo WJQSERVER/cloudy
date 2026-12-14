@@ -183,6 +183,9 @@ func (a *app) viewNow() {
 			// The sidebar's width follows the window: narrowed in a narrow
 			// one, to leave the page its room (sideWidth).
 			side := ui.Column().Style(s.Width(func() float32 {
+				// A width the listener dragged follows the setting
+				// as it is saved, not only the next resize.
+				a.settingsRevision().Get()
 				return a.sideWidth(c.Size().Get().Width)
 			}))
 			// Keyed, so that a popover of the sidebar opening or closing

@@ -38,7 +38,7 @@ func (a *app) sidebarResizer() {
 	edge.OnPointer(func(ev ui.PointerEvent) {
 		if ev.Kind == ui.PointerPress && ev.Clicks == 2 {
 			a.settings.SidebarWidth = 0
-			a.settings.save()
+			a.changed()
 		}
 	})
 	// The drag follows the pointer across the window, from wherever it
@@ -52,7 +52,7 @@ func (a *app) sidebarResizer() {
 		OnDragEnd: func(ui.Point) {
 			// The window as it is now, not as it was when the edge was made.
 			a.settings.SidebarWidth = int(a.sideWidth(c.Size().Peek().Width) + drag.Peek().X)
-			a.settings.save()
+			a.changed()
 			drag.Set(ui.Point{})
 		},
 	})

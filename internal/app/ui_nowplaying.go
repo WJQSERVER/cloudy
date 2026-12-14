@@ -1085,27 +1085,25 @@ func (a *app) lyricsPane(tr *netease.Track, h float32) (tools lyricToolSet) {
 	if a.lyricsRev == nil {
 		a.lyricsRev = ui.NewSignal(0)
 	}
-	// Made again as the lyrics change — and each second of
-	// playback (playerTick), which is what a seek is picked up by:
-	// the tick advances only at a line's begin, and this pane's
-	// rebuild is what re-reads the position then (before 1.0 the
-	// whole view was rebuilt every frame, so a seek was followed
-	// at once; once made, the pane followed nothing). And as the
-	// settings change that it reads: what shows under each line,
-	// whole lines, hidden credits — a setting changed in the
-	// settings pane (or the bar's translation button) left the
-	// made-once lines as they were built.
+	// Made again as the lyrics change, and as the settings it
+	// reads change: what shows under each line, whole lines,
+	// hidden credits — a setting changed in the settings pane
+	// (or the bar's translation button) left the made-once lines
+	// as they were built. Playback position is not part of the
+	// key: the lines inside already follow it on lyricTick (a
+	// line change, and a seek within a second), so keying on
+	// playerTick rebuilt the whole column every second.
 	ui.DynamicOn(func() paneKey2 {
-		return paneKey2{a.lyricsRev.Get(), int(playerTick.Get()), a.settingsRev.Get()}
+		return paneKey2{a.lyricsRev.Get(), a.settingsRev.Get()}
 	}, func(paneKey2) {
 		tools = a.lyricsPaneNow(tr, h)
 	})
 	return tools
 }
 
-// paneKey2 is what the lyrics pane is made of: the lyrics, the playing time, and the settings.
+// paneKey2 is what the lyrics pane is made of: the lyrics, and the settings.
 type paneKey2 struct {
-	lyrics, tick, settings int
+	lyrics, settings int
 }
 
 func (a *app) lyricsPaneNow(tr *netease.Track, h float32) lyricToolSet {
