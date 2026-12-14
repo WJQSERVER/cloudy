@@ -246,16 +246,20 @@ func (a *app) suggestList(q *ui.Signal[string], items *ui.Signal[[]suggestion], 
 	return func(body ui.Element) {
 		body.Children(func() {
 			ui.Show(func() bool { return q.Get() == "" }, func() {
-				ui.Row().Style(style.Padding(2, 4, 2, 10), style.Align(style.Center)).Children(func() {
-					ui.Text("搜索历史").Style(style.FontSize(12), style.TextColor(p.muted), style.Grow(1))
-					clear()
-				})
-				for _, h := range a.settings.SearchHistory {
-					row("history:"+h, h, h).Children(func() {
-						ui.Icon(iconSearch).Style(style.Width(13), style.Height(13), style.TextColor(p.muted))
-						ui.Text(h).Style(style.FontSize(13), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
+				// Made again as they are remembered or cleared: the
+				// list is read as plain values.
+				ui.DynamicOn(searchHistoryRev.Get, func(int) {
+					ui.Row().Style(style.Padding(2, 4, 2, 10), style.Align(style.Center)).Children(func() {
+						ui.Text("搜索历史").Style(style.FontSize(12), style.TextColor(p.muted), style.Grow(1))
+						clear()
 					})
-				}
+					for _, h := range a.settings.SearchHistory {
+						row("history:"+h, h, h).Children(func() {
+							ui.Icon(iconSearch).Style(style.Width(13), style.Height(13), style.TextColor(p.muted))
+							ui.Text(h).Style(style.FontSize(13), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
+						})
+					}
+				})
 			})
 			ui.Show(func() bool { return q.Get() != "" }, func() {
 				// The query first, which Enter searches as typed. It is no

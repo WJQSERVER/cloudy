@@ -154,6 +154,8 @@ func (a *app) loadDownloads(scan bool) {
 	dir, err := a.ensureDownloadFolder()
 	if err != nil {
 		a.dl.loaded, a.dl.err = true, "无法打开下载文件夹"
+		// The page follows the revision, not a repaint.
+		a.dl.bumpRev()
 		return
 	}
 	if a.dl.artDir == "" {
@@ -236,6 +238,7 @@ func (a *app) scanDownloadsLater(dir string, indexed []download.Item) {
 		a.fixDownloads()
 		if err := a.saveDownloads(); err != nil {
 			a.dl.err = "无法保存下载记录"
+			a.dl.bumpRev()
 		}
 	}
 	a.dl.scanning = gen

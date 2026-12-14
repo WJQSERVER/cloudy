@@ -102,6 +102,12 @@ func (a *app) quietShown(el ui.Element, tr *netease.Track, lines []lyrics.Line, 
 	pos := ui.NewSignal(a.pl.Position())
 	ui.Effect(func() {
 		pos.Get()
+		// Paused, nothing moves the comment: the poll waits for a
+		// frame that changes something, as a play or a seek does,
+		// rather than waking five times a second for nothing.
+		if !a.pl.Playing() {
+			return
+		}
 		c.After(200*time.Millisecond, func() { pos.Set(a.pl.Position()) })
 	})
 	cm := ui.NewMemo(func() *netease.Comment {

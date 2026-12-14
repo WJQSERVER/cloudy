@@ -25,14 +25,22 @@ func (a *app) captionsPane(tr *netease.Track, h float32) {
 		a.captionTick = ui.NewSignal(0)
 	}
 	ui.DynamicOn(func() captionKey {
-		return captionKey{cs.rev.Get(), a.captionTick.Get()}
+		k := captionKey{rev: cs.rev.Get(), tick: a.captionTick.Get()}
+		// Paused, a seek moves the highlight no timer would follow:
+		// every player sync counts then. Playing, the tick to the
+		// next line does, so the pane is not remade each second.
+		if !a.pl.Playing() {
+			k.pause = a.playRevSig().Get()
+		}
+		return k
 	}, func(captionKey) { a.captionsPaneNow(tr, h) })
 }
 
 // captionKey is what the captions pane is made of: the transcript as
-// written down, and the line changes it follows.
+// written down, the line changes it follows, and, paused, the player
+// syncs a seek comes with.
 type captionKey struct {
-	rev, tick int
+	rev, tick, pause int
 }
 
 func (a *app) captionsPaneNow(tr *netease.Track, h float32) {

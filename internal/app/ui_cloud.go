@@ -128,14 +128,18 @@ func (a *app) cloudHeader() {
 			a.wordPill(iconUpload, "上传音乐", words).OnClick(func() {
 				a.pickUploads()
 			})
-			// How far the song going up has come stays in the words.
-			label := "上传列表"
-			if q := &a.up.queue; q.running != nil && q.size > 0 && q.done > 0 {
-				label = fmt.Sprintf("上传中 %d%%", q.done*100/q.size)
-			}
-			// TODO(mygo 1.0): countPill no longer takes a context: give the key to the element it makes with .Key
-			a.countPill(iconQueue, label, a.uploadQueueCount(), words).OnClick(func() {
-				a.openUploadQueue()
+			// How far the song going up has come stays in the words,
+			// following the queue's own revision: the page is not
+			// made again per progress step for it.
+			ui.DynamicOn(a.up.queue.revision().Get, func(int) {
+				label := "上传列表"
+				if q := &a.up.queue; q.running != nil && q.size > 0 && q.done > 0 {
+					label = fmt.Sprintf("上传中 %d%%", q.done*100/q.size)
+				}
+				// TODO(mygo 1.0): countPill no longer takes a context: give the key to the element it makes with .Key
+				a.countPill(iconQueue, label, a.uploadQueueCount(), words).OnClick(func() {
+					a.openUploadQueue()
+				})
 			})
 		},
 		more: func() [][]menuAction {

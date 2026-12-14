@@ -114,17 +114,14 @@ func (a *app) playButton(size float32, color style.Color) ui.Element {
 	// build's: the bar, the mini and the analysis each made it
 	// once and it stood wrong until the next rebuild.
 	b.Children(func() {
-		ui.DynamicOn(func() playGlyphKey { return playGlyphKey{a.playRevSig().Get(), a.pl.Playing()} }, func(k playGlyphKey) {
-			playPause(b, k.playing, size)
+		// Whether it plays alone: playRev counts every sync, and keyed
+		// on it the glyph was made again on each, for a look that did
+		// not change.
+		ui.DynamicOn(a.pl.Playing, func(playing bool) {
+			playPause(b, playing, size)
 		})
 	})
 	return b
-}
-
-// playGlyphKey is what a play button shows: the sync count and whether it plays.
-type playGlyphKey struct {
-	rev     int
-	playing bool
 }
 
 // playPause draws the icon of b, a button that plays and pauses: the

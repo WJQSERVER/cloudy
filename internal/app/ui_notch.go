@@ -396,7 +396,10 @@ func (n *notch) view() {
 			// The song it shows, made again as it changes: built
 			// once from the track then playing, the notch kept that
 			// song (its like button liking it) through every other.
-			ui.DynamicOn(a.trackRev.Get, func(int) {
+			// Made again as the song changes, and as the player syncs:
+			// buffering to ready of the same song is a sync, not a new
+			// track, and the loading line was built once from it.
+			ui.DynamicOn(func() i2key2 { return i2key2{rev: a.trackRev.Get(), track: a.playRevSig().Get()} }, func(i2key2) {
 				tr := pl.Current()
 				if tr == nil {
 					n.idle(open, func() float32 { return (w.Get() - notchIdleW) / 2 })

@@ -178,7 +178,11 @@ func (a *app) miniMoreView() {
 					rule()
 					a.miniToggle("spin", "唱片转动", &s.MiniStill, true, lamp)
 				})
-				a.miniQueue(lamp)
+				// The queue changes from the main window too: made again
+				// as it does, where it kept the rows it opened with.
+				ui.DynamicOn(func() i2key2 { return i2key2{rev: a.queueRev.Get(), track: a.trackRev.Get()} }, func(i2key2) {
+					a.miniQueue(lamp)
+				})
 			})
 		})
 	})

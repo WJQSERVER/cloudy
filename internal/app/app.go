@@ -2,6 +2,7 @@ package app
 
 import (
 	"runtime"
+	"slices"
 	"sync/atomic"
 	"time"
 
@@ -203,6 +204,7 @@ type app struct {
 	menuCtx       map[uint64]bool             // context menus: elements already carrying the OnPointer handler
 	listRev       *ui.Signal[int]             // counts changes of the song rows, which the list follows
 	queueRev      *ui.Signal[int]             // counts changes of the queue, which its rows follow
+	queueSig      queueSignature              // the queue as queueRev last counted it
 	listMade      *ui.Signal[int]             // counts the song list made, which what floats over it follows
 	flightRev     *ui.Signal[int]             // counts cover flights, which their view follows
 	landed        *ui.Signal[bool]            // a flying cover has found where it lands, which hides it there
@@ -585,6 +587,27 @@ func (a *app) initSignals() {
 	}
 }
 
+// queueSignature is the queue a view shows: the order of the songs and
+// where it is.
+type queueSignature struct {
+	order []int
+	at    int
+}
+
+// noteQueueChanged bumps queueRev only as the queue's order or place
+// changed: a pause or a seek syncs the player too, and remade every
+// queue row for nothing.
+func (a *app) noteQueueChanged() {
+	order, at := a.pl.PlayOrder()
+	if a.queueSig.at == at && slices.Equal(a.queueSig.order, order) {
+		return
+	}
+	a.queueSig = queueSignature{order: slices.Clone(order), at: at}
+	if a.queueRev != nil {
+		a.queueRev.Set(a.queueRev.Peek() + 1)
+	}
+}
+
 func (a *app) redraw() {
 	a.trackChanged()
 	if a.trayPopup != nil {
@@ -770,10 +793,10 @@ func Run() error {
 			// The queue as the player holds it may have changed
 			// (a playlist added, a radio appending, a reorder):
 			// its lists follow the count, where the popover open
-			// over the bar kept its opening rows.
-			if a.queueRev != nil {
-				a.queueRev.Set(a.queueRev.Peek() + 1)
-			}
+			// over the bar kept its opening rows. Every sync
+			// bumped it before, remaking every queue row for a
+			// pause or a seek that changed none of them.
+			a.noteQueueChanged()
 			// 暂停后的桌面歌词已停止定时刷新，恢复播放时需唤醒其他窗口。
 			a.redraw()
 		}

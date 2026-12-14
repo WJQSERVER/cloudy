@@ -97,6 +97,9 @@ func (a *app) remember(t netease.Track, played time.Duration, ended bool) {
 	a.loadHistory()
 	a.recent.played = addPlayed(a.recent.played, t, time.Now())
 	a.saveHistory()
+	// The 最近播放 page lists them as they come, not only as it is
+	// cleared.
+	recentRevision.Set(recentRevision.Get() + 1)
 	a.redraw()
 }
 

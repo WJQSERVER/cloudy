@@ -386,15 +386,19 @@ func (a *app) fmCard() {
 					return
 				}
 				ui.Text(tr.Name).Style(style.FontSize(30), style.FontWeight(800), style.LetterSpacing(-0.6), style.MaxLines(2), style.LineHeight(1.2))
-				// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-				switch {
-				case pl.Loading():
-					ui.Text("正在缓冲…").Style(style.FontSize(14), style.TextColor(white.Alpha(0.7)), style.SingleLine(true))
-				case pl.Err() != "":
-					ui.Text(pl.Err()).Style(style.FontSize(14), style.TextColor(white), style.SingleLine(true))
-				default:
-					a.artistLinks(tr, white.Alpha(0.7), white, true).Style(style.FontSize(14), style.SingleLine(true))
-				}
+				// The line under the title follows what the player does
+				// (buffering, an error) in a binding: built once, it kept
+				// the first state.
+				ui.DynamicOn(func() int { return a.playRevSig().Get() }, func(int) {
+					switch {
+					case pl.Loading():
+						ui.Text("正在缓冲…").Style(style.FontSize(14), style.TextColor(white.Alpha(0.7)), style.SingleLine(true))
+					case pl.Err() != "":
+						ui.Text(pl.Err()).Style(style.FontSize(14), style.TextColor(white), style.SingleLine(true))
+					default:
+						a.artistLinks(tr, white.Alpha(0.7), white, true).Style(style.FontSize(14), style.SingleLine(true))
+					}
+				})
 				ui.Row().Style(style.Gap(14), style.Align(style.Center), style.Margin(20, 0, 0, -8)).Children(func() {
 					if a.profile != nil {
 						iconButton(iconTrash, 20, white.Alpha(0.8), "不喜欢").OnClick(func() {
@@ -404,7 +408,9 @@ func (a *app) fmCard() {
 					a.likeButton(tr, 20, white.Alpha(0.8))
 					play := ui.ButtonBase().Key("play").Style(style.Width(56), style.Height(56), style.Align(style.Center), style.Justify(style.Center), style.Radius(999), style.Background(white), style.TextColor(style.Hex("#1d1d1f")),
 						style.Hover(style.Scale(1.05)), style.Pressed(style.Scale(0.92)), ui.Animate(&ui.Transition{Pose: true, Animation: ui.Snappy})).Label("播放/暂停")
-					play.Children(func() { playPause(play, pl.Playing(), 22) })
+					play.Children(func() {
+						ui.DynamicOn(a.pl.Playing, func(playing bool) { playPause(play, playing, 22) })
+					})
 					play.OnClick(func() {
 						pl.TogglePlay()
 					})
