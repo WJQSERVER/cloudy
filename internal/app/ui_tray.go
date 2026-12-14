@@ -359,7 +359,6 @@ func (a *app) trayPopupView() {
 // close it as they act.
 func (a *app) trayNowPlaying() {
 	p := a.pal
-	tr := a.pl.Current()
 	stay := func(fn func()) {
 		fn()
 		// What the row shows (playing or paused, liked, the song
@@ -368,7 +367,11 @@ func (a *app) trayNowPlaying() {
 		a.redraw()
 	}
 	ui.Column().Key("tray-now").Style(style.Padding(4, 8, 2, 8), style.Gap(4)).Children(func() {
-		ui.DynamicOn(a.trayPopupRev().Get, func(int) {
+		// Made again as the popup opens, and as the song or what it does
+		// changes from elsewhere too (a media key, the main window): the
+		// popup's own revision alone kept the song it opened with.
+		ui.DynamicOn(func() i2key2 { return i2key2{rev: a.trayPopupRev().Get(), track: a.trackRev.Get()} }, func(i2key2) {
+			tr := a.pl.Current()
 			ui.Row().Key("tray-song").Style(style.Height(40), style.Gap(10), style.Align(style.Center)).Children(func() {
 				name, artists := "未在播放", ""
 				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
@@ -404,12 +407,15 @@ func (a *app) trayNowPlaying() {
 					stay(a.pl.Prev)
 				})
 				play := roundButton(18, p.text, "播放/暂停").Style(style.Width(40), style.Height(40), style.Background(p.hover), style.Hover(style.Background(p.press)), style.FocusVisible(style.Background(p.press)), ui.Animate(&ui.Transition{Colors: true, Animation: motionHover})).Role(ui.RoleMenuItem).Disabled(none)
-				play.Children(func() { playPause(play, a.pl.Playing(), 18) })
-				label := "播放"
-				if a.pl.Playing() {
-					label = "暂停"
-				}
-				play.Label(label)
+				play.Children(func() {
+					ui.DynamicOn(a.pl.Playing, func(playing bool) { playPause(play, playing, 18) })
+				})
+				play.Label(func() string {
+					if a.pl.Playing() {
+						return "暂停"
+					}
+					return "播放"
+				})
 				play.OnClick(func() {
 					stay(a.pl.TogglePlay)
 				})
