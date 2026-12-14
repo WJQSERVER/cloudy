@@ -12,7 +12,7 @@ require (
 	github.com/jfreymuth/oggvorbis v1.0.6
 	github.com/mewkiz/flac v1.0.14
 	golang.org/x/image v0.46.0
-	golang.org/x/sys v0.48.0
+	golang.org/x/sys v0.50.0
 	golang.org/x/text v0.43.0
 	rsc.io/qr v0.2.0
 )
@@ -36,4 +36,4 @@ require (
 	golang.org/x/net v0.59.0 // indirect
 )
 
-replace github.com/egoist/mygo => github.com/WJQSERVER/mygo v1.0.0-beta.4-u5
+replace github.com/egoist/mygo => github.com/WJQSERVER/mygo v1.0.0-beta.13-u2

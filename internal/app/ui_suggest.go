@@ -136,7 +136,7 @@ func (a *app) searchField() {
 	field := ui.Row().Style(style.Height(34), style.Padding(0, 12, 0, 7), style.Gap(7), style.Radius(17), style.Align(style.Center), style.Margin(0, 0, 14, 0))
 	field.Children(func() {
 		submit := searchButton(p.muted, on)
-		cb := ui.ComboboxBase(q)
+		cb := ui.ComboboxBase(q).HighlightFirst(false)
 		in := cb.Input
 		in.Key("search")
 		in.Placeholder("搜索歌曲、歌手、播客").Label("搜索")
