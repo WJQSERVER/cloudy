@@ -229,32 +229,38 @@ func (a *app) coverFillBox(key any, url string, px, fallbackPx int, radius float
 		box.Key(key)
 	}
 	// Its own picture's arrival only (artwork.go): a fallback copy
-	// arriving counts too, it is what shows meanwhile.
+	// arriving counts too, it is what shows meanwhile. The group is
+	// the box's child, as coverBox: the picture is absolute, placed
+	// from its parent's edges, so made beside the box it filled the
+	// row instead (TestTrackRowCoverStaysInItsBox).
 	coverKey, fbKey := netease.Sized(url, px), ""
 	if fallbackPx > 0 {
 		fbKey = netease.Sized(url, fallbackPx)
 	}
-	ui.DynamicOn(func() i2key2 {
-		n := 0
-		if coverKey != "" {
-			n += a.art.keyAt(coverKey).Get()
-		}
-		if fbKey != "" {
-			n += a.art.keyAt(fbKey).Get()
-		}
-		return i2key2{n, 0}
-	}, func(i2key2) {
-		bmp := a.coverBitmap(key, url, px, fallbackPx)
-		if !artIn(bmp) {
-			box.Style(style.Background(a.pal.hover))
-		} else {
-			box.Style(style.Background(style.Transparent))
-		}
-		// In a box made by the run, inside the group: Children-ing
-		// into box would keep every run's picture in it. The picture
-		// fills the box, and the box fills this one.
-		inner := ui.Box().Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0), style.ZIndex(-1)).PassThrough(true)
-		inner.Children(func() { artImageFade(bmp, radius, a.artFadeFirst(key, bmp) && a.motionLevel() != motionOff) })
+	box.Children(func() {
+		ui.DynamicOn(func() i2key2 {
+			n := 0
+			if coverKey != "" {
+				n += a.art.keyAt(coverKey).Get()
+			}
+			if fbKey != "" {
+				n += a.art.keyAt(fbKey).Get()
+			}
+			return i2key2{n, 0}
+		}, func(i2key2) {
+			bmp := a.coverBitmap(key, url, px, fallbackPx)
+			if !artIn(bmp) {
+				box.Style(style.Background(a.pal.hover))
+			} else {
+				box.Style(style.Background(style.Transparent))
+			}
+			// In a box made by the run, inside the group:
+			// Children-ing into box would keep every run's picture
+			// in it. The picture fills the box, and the box fills
+			// this one.
+			inner := ui.Box().Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0), style.ZIndex(-1)).PassThrough(true)
+			inner.Children(func() { artImageFade(bmp, radius, a.artFadeFirst(key, bmp) && a.motionLevel() != motionOff) })
+		})
 	})
 }
 

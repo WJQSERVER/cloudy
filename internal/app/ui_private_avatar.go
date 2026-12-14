@@ -62,42 +62,49 @@ func (a *app) privateAvatar(user netease.MessageUser, size float32, empty s.Colo
 		}
 		return empty
 	}))
-	// Made again as its picture arrives.
-	ui.DynamicOn(func() privateAvatarKey2 {
-		return privateAvatarKey2{shown.Get(), a.art.keyAt(url).Get()}
-	}, func(privateAvatarKey2) {
-		ui.Show(shown, func() {
-			// The chat header shares the 38px contact row's artwork.
-			// What there is is taken without marking it used (shown
-			// again and again, it would keep itself from eviction):
-			// a copy the cache let go of but this element still
-			// holds shows from the held image, and only a picture
-			// not there at all is asked for.
-			held := a.heldArt[key]
-			art := a.art.lookup(url)
-			if art == nil {
-				art = a.art.get(url, false)
-			}
-			bmp := bitmap(art)
-			if bmp != nil {
-				held = art
-				a.heldArtURL[key] = url
-			} else {
-				bmp = bitmap(held)
-			}
-			if held == nil {
-				delete(a.heldArt, key)
-				delete(a.heldArtURL, key)
-			} else {
-				a.heldArt[key] = held
-			}
-			if !artIn(bmp) {
-				box.Style(s.Background(empty))
-			}
-			// In a box made by the run, inside the group: Children-ing
-			// into box would keep every run's picture in it.
-			inner := ui.Box().Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0)).PassThrough(true)
-			inner.Children(func() { artImageFade(bmp, size/2, a.artFadeFirst(key, bmp) && a.motionLevel() != motionOff) })
+	// Made again as its picture arrives. The group is the box's
+	// child, as coverBox: the picture is absolute, placed from its
+	// parent's edges, so made beside the box it filled the row
+	// instead (TestTrackRowCoverStaysInItsBox).
+	box.Children(func() {
+		ui.DynamicOn(func() privateAvatarKey2 {
+			return privateAvatarKey2{shown.Get(), a.art.keyAt(url).Get()}
+		}, func(privateAvatarKey2) {
+			ui.Show(shown, func() {
+				// The chat header shares the 38px contact row's
+				// artwork. What there is is taken without marking
+				// it used (shown again and again, it would keep
+				// itself from eviction): a copy the cache let go
+				// of but this element still holds shows from the
+				// held image, and only a picture not there at all
+				// is asked for.
+				held := a.heldArt[key]
+				art := a.art.lookup(url)
+				if art == nil {
+					art = a.art.get(url, false)
+				}
+				bmp := bitmap(art)
+				if bmp != nil {
+					held = art
+					a.heldArtURL[key] = url
+				} else {
+					bmp = bitmap(held)
+				}
+				if held == nil {
+					delete(a.heldArt, key)
+					delete(a.heldArtURL, key)
+				} else {
+					a.heldArt[key] = held
+				}
+				if !artIn(bmp) {
+					box.Style(s.Background(empty))
+				}
+				// In a box made by the run, inside the group:
+				// Children-ing into box would keep every run's
+				// picture in it.
+				inner := ui.Box().Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0), s.Width(size), s.Height(size)).PassThrough(true)
+				inner.Children(func() { artImageFade(bmp, size/2, a.artFadeFirst(key, bmp) && a.motionLevel() != motionOff, size) })
+			})
 		})
 	})
 }

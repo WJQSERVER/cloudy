@@ -263,30 +263,36 @@ func (a *app) coverBox(key any, url string, px int, size, radius float32) ui.Ele
 	// Made again as its picture arrives: the placeholder built while
 	// loading is replaced by the picture then, and no other cover's
 	// arrival remakes it (its own key's signal, artwork.go). The
-	// picture goes in a box made by the run itself, inside the
-	// group: Children-ing into box here would keep every run's
-	// picture in it (the DynamicOn only replaces what its group holds).
+	// group is the box's child: the picture is absolute, placed from
+	// its parent's edges, so made beside the box it filled the row
+	// instead (TestTrackRowCoverStaysInItsBox). The picture goes in
+	// a box made by the run itself, inside the group: Children-ing
+	// into box here would keep every run's picture in it (the
+	// DynamicOn only replaces what its group holds).
 	coverKey := netease.Sized(url, px)
-	ui.DynamicOn(a.art.keyAt(coverKey).Get, func(int) {
-		bmp := a.coverBitmap(key, url, px, 0)
-		in := artIn(bmp)
-		if !in {
-			box.Style(style.Background(p.hover))
-		} else {
-			box.Style(style.Background(style.Transparent))
-		}
-		// PassThrough: the picture is decoration on the box; the
-		// box's own hover and clicks (a cover's play overlay, a
-		// row's press) must still see the pointer. ZIndex below the
-		// box's other children: a run made again moves its picture
-		// to the end of the box's children, where an overlay the
-		// caller put on the cover after it would be under it.
-		inner := ui.Box().Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0), style.Align(style.Center), style.Justify(style.Center), style.ZIndex(-1)).PassThrough(true)
-		inner.Children(func() {
+	box.Children(func() {
+		ui.DynamicOn(a.art.keyAt(coverKey).Get, func(int) {
+			bmp := a.coverBitmap(key, url, px, 0)
+			in := artIn(bmp)
 			if !in {
-				ui.Icon(iconNote).Style(style.Width(size*0.3), style.Height(size*0.3), style.TextColor(p.faint))
+				box.Style(style.Background(p.hover))
+			} else {
+				box.Style(style.Background(style.Transparent))
 			}
-			artImageFade(bmp, radius, a.artFadeFirst(key, bmp) && a.motionLevel() != motionOff)
+			// PassThrough: the picture is decoration on the box; the
+			// box's own hover and clicks (a cover's play overlay, a
+			// row's press) must still see the pointer. ZIndex below
+			// the box's other children: a run made again moves its
+			// picture to the end of the box's children, where an
+			// overlay the caller put on the cover after it would be
+			// under it.
+			inner := ui.Box().Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0), style.Align(style.Center), style.Justify(style.Center), style.ZIndex(-1), style.Width(size), style.Height(size)).PassThrough(true)
+			inner.Children(func() {
+				if !in {
+					ui.Icon(iconNote).Style(style.Width(size*0.3), style.Height(size*0.3), style.TextColor(p.faint))
+				}
+				artImageFade(bmp, radius, a.artFadeFirst(key, bmp) && a.motionLevel() != motionOff, size)
+			})
 		})
 	})
 	return box
@@ -340,14 +346,23 @@ func (a *app) artFadeFirst(key any, bmp *ui.Bitmap) bool {
 
 // artImageFade is artImage with the fade-in only on a first showing:
 // a picture replaced by a later one swaps at once, as it did when
-// the element outlived its pictures.
-func artImageFade(bmp *ui.Bitmap, radius float32, fade bool) {
+// the element outlived its pictures. A size over 0 gives the picture
+// that box outright: an absolute fill that sizes from its insets
+// alone can take the row's width instead of its cover box's when
+// the picture is replaced before the box has settled -- the box
+// and its inner are given the size outright so no parent width
+// remains to misread (TestTrackRowCoverStaysInItsBox).
+func artImageFade(bmp *ui.Bitmap, radius float32, fade bool, size ...float32) {
 	if bmp == nil {
 		return
 	}
-	img := ui.Image(bmp).Fit(ui.Cover).Style(
+	attrs := []style.Attr{
 		style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0), style.Radius(radius),
-	)
+	}
+	if len(size) > 0 && size[0] > 0 {
+		attrs = append(attrs, style.Width(size[0]), style.Height(size[0]))
+	}
+	img := ui.Image(bmp).Fit(ui.Cover).Style(attrs...)
 	if fade {
 		img.Style(
 			style.Enter(style.Opacity(0)),

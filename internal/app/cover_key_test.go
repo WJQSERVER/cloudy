@@ -1,6 +1,8 @@
 package app
 
 import (
+	"image"
+	"image/color"
 	"testing"
 	"time"
 
@@ -8,6 +10,97 @@ import (
 
 	"netease-music-mygo/internal/netease"
 )
+
+// solidCoverHalf is half magenta, half cyan: a picture stretched
+// or spilled past its box shows as unequal halves, or halves
+// outside the box (in the probe it filled the whole track row).
+func solidCoverHalfCover() *image.RGBA {
+	im := image.NewRGBA(image.Rect(0, 0, 96, 96))
+	for y := range 96 {
+		for x := range 96 {
+			if x < 48 {
+				im.SetRGBA(x, y, color.RGBA{R: 220, G: 40, B: 200, A: 255})
+			} else {
+				im.SetRGBA(x, y, color.RGBA{R: 40, G: 200, B: 220, A: 255})
+			}
+		}
+	}
+	return im
+}
+
+// A song row's cover stays in its own box: the picture is made
+// inside the cover box (coverBox's group is its child), so the
+// picture's absolute fill is placed from the box's edges. Made
+// beside the box, the group belonged to the row, and the picture
+// filled the row — every later cover in it looked stretched over
+// the row, and a replacement run made it again.
+func TestTrackRowCoverStaysInItsBox(t *testing.T) {
+	a := newTestApp()
+	a.settings = defaultSettings()
+	a.settings.Motion = "full"
+	a.motion = motionFull
+	tr := netease.Track{ID: 1, Name: "曲", Duration: 180000, Album: netease.Album{PicURL: "cover-half"}}
+	a.pl.Cue([]netease.Track{tr})
+	a.art.add(netease.Sized("cover-half", 96), &artwork{bmp: ui.NewBitmap(solidCoverHalfCover()), used: time.Now(), size: 1})
+	tt := ui.NewTester(func() { a.trackRows([]netease.Track{tr}, true, func() {}) }, 800, 200)
+	tt.Frame()
+	settle(tt)
+
+	// The cover is the box at the row's start, 38x38: both halves
+	// show inside it, and neither half anywhere else.
+	for round := range 2 {
+		r, ok := tt.Find("曲")
+		if !ok {
+			t.Fatal("row not found")
+		}
+		img := tt.Image()
+		var mag, cyn image.Rectangle
+		seenM, seenC := false, false
+		b := img.Bounds()
+		for y := b.Min.Y; y < b.Max.Y; y++ {
+			for x := b.Min.X; x < b.Max.X; x++ {
+				p := img.RGBAAt(x, y)
+				switch {
+				case p.R > 180 && p.G < 100 && p.B > 150:
+					if !seenM {
+						mag = image.Rect(x, y, x+1, y+1)
+						seenM = true
+					} else {
+						mag = mag.Union(image.Rect(x, y, x+1, y+1))
+					}
+				case p.G > 150 && p.R < 100 && p.B > 150:
+					if !seenC {
+						cyn = image.Rect(x, y, x+1, y+1)
+						seenC = true
+					} else {
+						cyn = cyn.Union(image.Rect(x, y, x+1, y+1))
+					}
+				}
+			}
+		}
+		if !seenM || !seenC {
+			t.Fatalf("round %d: cover halves missing (magenta %v, cyan %v)", round, seenM, seenC)
+		}
+		// Both halves together are one square no wider than the
+		// 38px cover box (with its hover scale left at rest), tall
+		// as wide, inside the row: spilling past the box showed
+		// the picture stretched over the whole 744px row.
+		box := mag.Union(cyn)
+		if box.Dx() > 40 || box.Dy() > 40 || box.Dx() > box.Dy()+2 || box.Dy() > box.Dx()+2 {
+			t.Fatalf("round %d: picture is %dx%d at %v, not one 38px square in the row %v", round, box.Dx(), box.Dy(), box, r)
+		}
+		if mag.Dx() == 0 || cyn.Dx() == 0 || mag.Max.X != cyn.Min.X || mag.Min.Y != cyn.Min.Y || mag.Dx() > cyn.Dx()*3/2 || cyn.Dx() > mag.Dx()*3/2 {
+			t.Fatalf("round %d: halves are not two halves of one picture: magenta %v cyan %v", round, mag, cyn)
+		}
+		if round == 0 {
+			// Its picture arriving again remakes it, wherever it
+			// was made: still inside the box the second time.
+			a.art.add(netease.Sized("cover-half", 96), &artwork{bmp: ui.NewBitmap(solidCoverHalfCover()), used: time.Now(), size: 1})
+			tt.Frame()
+			settle(tt)
+		}
+	}
+}
 
 // A cover box is made again as its own picture arrives, and not when
 // another picture anywhere arrives: its DynamicOn follows its cover
