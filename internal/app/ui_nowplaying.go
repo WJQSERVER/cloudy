@@ -1683,8 +1683,14 @@ const (
 )
 
 // holding reports whether the lines stay where the listener scrolled
-// them, rather than following the song.
+// them, rather than following the song. A menu open over the lyrics
+// holds them too: its list scrolls under the same wheel, and a
+// follow that kept moving the lines would take the wheel's place
+// from the list it opened over.
 func (a *app) holding() bool {
+	if menuOpen.Peek() {
+		return true
+	}
 	g := &a.lyricGlide
 	c := ui.Current()
 	if g.took.IsZero() {

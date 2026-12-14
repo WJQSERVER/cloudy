@@ -96,6 +96,51 @@ func TestLyricsTickDoesNotAccumulateColumns(t *testing.T) {
 	}
 }
 
+// While a menu is open over the lyrics, the lines hold where
+// they are: the menu's list takes the wheel, and a follow that
+// kept moving the lines would scroll under the menu it opened
+// over. Closing the menu lets the song take them again.
+func TestLyricsHoldWhileMenuOpen(t *testing.T) {
+	a := newTestApp()
+	a.settings = defaultSettings()
+	tr := netease.Track{ID: 1, Name: "曲", Duration: 180000}
+	a.pl.Cue([]netease.Track{tr})
+	lines := []lyrics.Line{
+		{At: time.Second, End: 2 * time.Second, Text: "第一行", Timed: true, Words: []lyrics.Word{{Text: "第", Start: time.Second, End: 2 * time.Second}}},
+		{At: 2 * time.Second, End: 3 * time.Second, Text: "第二行", Timed: true, Words: []lyrics.Word{{Text: "第", Start: 2 * time.Second, End: 3 * time.Second}}},
+		{At: 3 * time.Second, End: 4 * time.Second, Text: "第三行", Timed: true, Words: []lyrics.Word{{Text: "第", Start: 3 * time.Second, End: 4 * time.Second}}},
+	}
+	a.pl.SetLyrics(lines)
+	a.pl.Hold(1500 * time.Millisecond)
+	tt := ui.NewTester(func() { a.lyricsPaneNow(&tr, 600) }, 600, 600)
+	tt.Frame()
+	if a.lyricAt != 0 {
+		t.Fatalf("first line: lyricAt=%d, want 0", a.lyricAt)
+	}
+	// The menu opens over the lyrics: advancing to the next line
+	// no longer moves them.
+	menuOpen.Set(true)
+	a.pl.Hold(2500 * time.Millisecond)
+	if a.lyricTick == nil {
+		a.lyricTick = ui.NewSignal(0)
+	}
+	a.lyricTick.Set(a.lyricTick.Peek() + 1)
+	tt.Frame()
+	settle(tt)
+	if a.lyricAt != 0 {
+		t.Fatalf("with menu open: lyricAt=%d, want held at 0", a.lyricAt)
+	}
+	// The menu closes: the next line takes them again.
+	menuOpen.Set(false)
+	a.pl.Hold(3500 * time.Millisecond)
+	a.lyricTick.Set(a.lyricTick.Peek() + 1)
+	tt.Frame()
+	settle(tt)
+	if a.lyricAt != 2 {
+		t.Fatalf("after menu closed: lyricAt=%d, want 2", a.lyricAt)
+	}
+}
+
 // A settings switch writes the setting it shows, and stays showing
 // it after the rebuild its own change causes: its signal is the
 // app's, kept across rebuilds, not made per build.
