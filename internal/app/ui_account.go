@@ -160,6 +160,10 @@ func (a *app) signedIn(prof *netease.Profile) {
 	a.playlists = map[int64]*netease.Playlist{}
 	a.loadingPl = map[int64]bool{}
 	a.plErr = map[int64]string{}
+	// Held covers and their bookkeeping were keyed by the account
+	// before: left, they would only ever be orphaned entries
+	// pinning their artworks past the cache's eviction.
+	a.heldArt, a.heldArtURL, a.shownOnce, a.artFadeOnce = nil, nil, nil, nil
 	a.artists, a.albums, a.users, a.podcasts = map[int64]*artistData{}, map[int64]*albumData{}, map[int64]*userData{}, map[int64]*podcastData{}
 	a.podcastTab = &podcastTab{}
 	a.searches = map[route]*searchData{}

@@ -3,6 +3,7 @@ package app
 import (
 	"fmt"
 	"time"
+	"weak"
 
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -326,16 +327,26 @@ func artImage(bmp *ui.Bitmap, radius float32) { artImageFade(bmp, radius, true) 
 
 // artFadeFirst reports whether bmp's first showing for key fades in,
 // marking it shown: a cover replaced by a later picture swaps at
-// once, as it did when the element outlived its pictures.
+// once, as it did when the element outlived its pictures. Keyless
+// covers track their bitmap weakly: a strong key there pinned
+// every bitmap ever shown for the life of the process.
 func (a *app) artFadeFirst(key any, bmp *ui.Bitmap) bool {
 	if bmp == nil {
 		return false
 	}
-	if key == nil {
-		key = bmp
+	weakKey := key == nil
+	if weakKey {
+		key = weak.Make(bmp)
 	}
 	if a.artFadeOnce == nil {
 		a.artFadeOnce = map[any]bool{}
+	}
+	// Dead weak keys (collected bitmaps) are swept as they are
+	// met: left alone they would grow as the signals once did.
+	for k := range a.artFadeOnce {
+		if wp, ok := k.(weak.Pointer[ui.Bitmap]); ok && wp.Value() == nil {
+			delete(a.artFadeOnce, k)
+		}
 	}
 	if a.artFadeOnce[key] {
 		return false

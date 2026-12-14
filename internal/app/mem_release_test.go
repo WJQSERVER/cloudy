@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/ui"
+
 	"netease-music-mygo/internal/netease"
 )
 
@@ -215,6 +217,46 @@ func TestReleaseHiddenTrimsArt(t *testing.T) {
 	}
 	if a.art.size <= hiddenArtLimit || a.art.size > artLimit {
 		t.Fatalf("shown: covers %d MB", a.art.size>>20)
+	}
+}
+
+// The per-key arrival signals go with the covers nothing holds:
+// left, every key ever asked for kept its signal for the life of
+// the process.
+func TestArtCacheSweepsKeys(t *testing.T) {
+	now := time.Unix(1000, 0)
+	c := newArtCache(func(func()) {})
+	c.now = func() time.Time { return now }
+	c.limit = 0 // every cover put in pushes the last one out
+	for i := range 64 {
+		key := fmt.Sprint(i)
+		c.keyAt(key) // as a cover box asks
+		c.add(key, &artwork{size: 1, used: now})
+	}
+	runtime.GC()
+	runtime.GC()
+	c.sweepGone()
+	if n := len(c.keys); n > 1 {
+		t.Fatalf("%d arrival signals kept after the sweep, want only the live one", n)
+	}
+}
+
+// A keyless cover's fade record holds its bitmap weakly: shown
+// once, it is not faded again while it lives, and the record
+// never pins it past the cache's own keeping.
+func TestArtFadeOnceWeakKey(t *testing.T) {
+	a := newTestApp()
+	a.settings = defaultSettings()
+	bmp := ui.NewBitmap(coverTestImage())
+	if !a.artFadeFirst(nil, bmp) {
+		t.Fatal("first showing did not fade in")
+	}
+	if a.artFadeFirst(nil, bmp) {
+		t.Fatal("second showing of the same bitmap faded in again")
+	}
+	other := ui.NewBitmap(coverTestImage())
+	if !a.artFadeFirst(nil, other) {
+		t.Fatal("a different bitmap did not fade in")
 	}
 }
 

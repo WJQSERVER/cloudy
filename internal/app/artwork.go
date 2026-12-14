@@ -146,11 +146,14 @@ func (c *artCache) trim(target int) {
 	}
 }
 
-// sweepGone drops the covers let go of that nothing holds any more.
+// sweepGone drops the covers let go of that nothing holds any more,
+// and with them their arrival signals: a signal no cover backs
+// would otherwise be kept for every key ever asked for.
 func (c *artCache) sweepGone() {
 	for key, p := range c.gone {
 		if p.Value() == nil {
 			delete(c.gone, key)
+			delete(c.keys, key)
 		}
 	}
 }
