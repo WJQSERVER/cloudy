@@ -74,9 +74,14 @@ func (a *app) libraryAnswered(gen, revision int, r libraryReply) {
 			a.liked[id] = true
 		}
 		a.heartsGone(a.liked, time.Now())
+		// Hearts already made follow it: their signals were seeded
+		// from the map before it was replaced.
+		a.syncLikeSignals()
 	}
 	if r.listsErr == nil {
 		a.mine, a.saved = r.made, r.saved
+		// The sidebar's playlist rows show them.
+		a.mineSidebar.bump()
 	}
 }
 

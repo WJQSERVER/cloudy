@@ -143,9 +143,10 @@ func (a *app) weekSheet(back bool) {
 		label = "上周听歌 · " + weekRange(r.start)
 	}
 	a.deckSheet(deckWeek, back, r.songs[0].Track.Album.PicURL, func() {
-		a.week = weekState{tab: weekTabNow}
+		// Its revision is kept: the page follows it.
+		a.week = weekState{tab: weekTabNow, rev: a.week.rev}
 		if !current {
-			a.week = weekState{tab: weekTabPast, pick: r.start.Unix()}
+			a.week = weekState{tab: weekTabPast, pick: r.start.Unix(), rev: a.week.rev}
 		}
 		a.open(route{page: pageWeek})
 	}, func() {

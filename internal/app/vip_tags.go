@@ -103,6 +103,11 @@ func (a *app) loadMemberships(prof *netease.Profile) {
 			if gen == a.accountGen {
 				a.vip = ms
 				a.vipKnown = true
+				// The account row and the settings card read it as they
+				// rebuild on profileRev, not as they repaint.
+				if a.profileRev != nil {
+					a.profileRev.Set(a.profileRev.Peek() + 1)
+				}
 				a.redraw()
 			}
 		})

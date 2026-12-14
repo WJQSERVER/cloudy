@@ -136,7 +136,10 @@ func (a *app) signedIn(prof *netease.Profile) {
 	}
 	a.profileRev.Set(a.profileRev.Peek() + 1)
 	a.togetherSignedIn(prof)
-	a.mineSidebar = mineSidebar{}
+	// The state structs reset below keep their revision signals: views
+	// subscribed to the ones a reset replaced followed nothing, as
+	// radar's open is kept for this reason.
+	a.mineSidebar = mineSidebar{rev: a.mineSidebar.rev}
 	a.loadMemberships(prof)
 	// Playback picks up where it was left, once the session that lets
 	// the listener play their songs is back.
@@ -150,11 +153,15 @@ func (a *app) signedIn(prof *netease.Profile) {
 	a.listRev.Set(a.listRev.Get() + 1)
 	a.likeBatches = 0
 	a.librarySync = librarySync{}
-	a.style = styleState{}
+	a.style = styleState{rev: a.style.rev}
 	a.radar = radarState{open: a.radar.open}
 	a.myAlbums, a.myAlbumsErr, a.myAlbumsBusy = nil, "", false
-	a.cloud = cloudState{}
+	a.cloud = cloudState{pageData: pageData{rev: a.cloud.rev}}
 	a.likedPrograms, a.askedPrograms = nil, nil
+	a.privAsked = nil
+	// The hearts show the account's state from now, not the one before
+	// it seeded them with.
+	a.syncLikeSignals()
 	// What the listener may play, and follows, changed: load the pages
 	// again.
 	a.playlists = map[int64]*netease.Playlist{}
@@ -165,7 +172,7 @@ func (a *app) signedIn(prof *netease.Profile) {
 	// pinning their artworks past the cache's eviction.
 	a.heldArt, a.heldArtURL, a.shownOnce, a.artFadeOnce = nil, nil, nil, nil
 	a.artists, a.albums, a.users, a.podcasts = map[int64]*artistData{}, map[int64]*albumData{}, map[int64]*userData{}, map[int64]*podcastData{}
-	a.podcastTab = &podcastTab{}
+	a.podcastTab = &podcastTab{pageData: pageData{rev: a.podcastTab.rev}}
 	a.searches = map[route]*searchData{}
 	a.load(a.route.Get())
 	a.loadHome()

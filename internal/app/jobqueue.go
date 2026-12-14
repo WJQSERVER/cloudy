@@ -186,8 +186,16 @@ func (q *jobQueue[T, K]) fail(it T, reason string) {
 		}
 	}
 	q.failed = append(q.failed, failedJob[T]{it, reason})
+	// Kept across launches, the failures are capped: the latest are
+	// what is tried again, and the file stays small.
+	if n := len(q.failed); n > maxFailedJobs {
+		q.failed = append(q.failed[:0], q.failed[n-maxFailedJobs:]...)
+	}
 	q.touch()
 }
+
+// maxFailedJobs is how many failed jobs a queue keeps to try again.
+const maxFailedJobs = 100
 
 // dropFailed forgets that the songs of keys failed, or all for none.
 func (q *jobQueue[T, K]) dropFailed(keys ...string) {

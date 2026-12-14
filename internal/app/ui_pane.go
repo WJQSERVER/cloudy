@@ -375,6 +375,10 @@ func (a *app) contextMenu(el ui.Element, onDark bool, groups func() [][]menuActi
 		return
 	}
 	a.menuCtx[el.ID()] = true
+	// The element goes with its row or page: its guard goes with it,
+	// or the map kept one entry per element ever made.
+	id := el.ID()
+	ui.OnCleanup(func() { delete(a.menuCtx, id) })
 	el.OnPointer(func(ev ui.PointerEvent) {
 		if ev.Kind != ui.PointerPress || ev.Button != 1 {
 			return

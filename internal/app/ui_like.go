@@ -130,6 +130,19 @@ func (a *app) likeSignal(k likeKey) *ui.Signal[bool] {
 	return s
 }
 
+// syncLikeSignals puts the known likes into the heart signals already
+// made: a quiet refresh, or another account signed in, replaces the like
+// maps wholesale, and each heart kept the value it was first seeded with.
+func (a *app) syncLikeSignals() {
+	for k, s := range a.likeSigs {
+		on := a.liked[k.id]
+		if k.program {
+			on = a.likedPrograms[k.id]
+		}
+		s.Set(on)
+	}
+}
+
 // setProgramLiked says the listener likes an episode, or doesn't, over
 // what NetEase may still answer of it.
 func (a *app) setProgramLiked(id int64, like bool) {

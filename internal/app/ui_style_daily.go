@@ -59,7 +59,9 @@ var (
 // loadStyle loads the day's style songs for whoever is signed in.
 func (a *app) loadStyle() {
 	if a.profile == nil {
-		a.style = styleState{}
+		// Its revision is kept: the page's view follows it, and a
+		// fresh signal would leave it following the old one.
+		a.style = styleState{rev: a.style.rev}
 		return
 	}
 	if a.style.loading {
