@@ -455,7 +455,7 @@ func (a *app) pageCard(it pageImageItem, ink paneInk, shift func() (float32, flo
 		card.OnHover(func(in bool) { hot.Set(in && !leaving) })
 		// Under the pointer the card rises, its shadow with it.
 		lift := ui.NewAnimated(0, motionFast)
-		ui.Watch(hot.Get, func(_, on bool) {
+		ui.Watch(hot.Get, func(on, _ bool) {
 			if on {
 				lift.Set(1)
 			} else {

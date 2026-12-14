@@ -654,7 +654,7 @@ func (a *app) segmentedAt(name string, sel *ui.Signal[int], segs []segment, acti
 		slide = lensSlide
 	}
 	at := ui.NewAnimated(float32(sel.Peek()), slide)
-	ui.Watch(func() float32 { return float32(sel.Get()) }, func(_, cur float32) { at.Set(cur) })
+	ui.Watch(func() float32 { return float32(sel.Get()) }, func(cur, _ float32) { at.Set(cur) })
 	n := len(segs)
 	hasSelection := func() bool { return active && sel.Get() >= 0 && sel.Get() < n }
 	hasSelectionNow := func() bool { return active && sel.Peek() >= 0 && sel.Peek() < n }
@@ -664,7 +664,7 @@ func (a *app) segmentedAt(name string, sel *ui.Signal[int], segs []segment, acti
 	// lands.
 	held := ui.NewSignal(false)
 	lift := ui.NewAnimated(0, lensLiftDown)
-	ui.Watch(func() bool { return held.Get() || abs32(at.Get()-float32(sel.Get())) > 0.02 }, func(_, up bool) {
+	ui.Watch(func() bool { return held.Get() || abs32(at.Get()-float32(sel.Get())) > 0.02 }, func(up, _ bool) {
 		if up {
 			lift.Animate(1, lensLiftUp)
 		} else {

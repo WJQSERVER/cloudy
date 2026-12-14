@@ -397,13 +397,13 @@ func (a *app) sideManager(ink paneInk) {
 				offset.Set(ui.Point{})
 			},
 		})
-		ui.Watch(held.Get, func(_, on bool) {
+		ui.Watch(held.Get, func(on, _ bool) {
 			if on {
 				d.id = id
 			}
 			dragging.Set(on)
 		})
-		ui.Watch(offset.Get, func(_, pt ui.Point) {
+		ui.Watch(offset.Get, func(pt, _ ui.Point) {
 			if held.Peek() {
 				dy.Set(pt.Y)
 			}

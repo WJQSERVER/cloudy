@@ -188,7 +188,7 @@ func (a *app) deskPill(body ui.Element, fill style.Color, align style.Alignment)
 	// The capsule follows the line's laid-out size, easing to it, and
 	// paints again while it moves.
 	size := body.Size()
-	ui.Watch(size.Get, func(_, sz ui.Size) {
+	ui.Watch(size.Get, func(sz, _ ui.Size) {
 		w.Animate(sz.Width, anim)
 		h.Animate(sz.Height, anim)
 	})

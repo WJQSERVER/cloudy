@@ -81,7 +81,7 @@ func (a *app) togetherStartView(ink paneInk) {
 			field := ui.Row().Key("link-row").Style(s.Height(36), s.Margin(4, 0, 0, 0), s.Padding(0, 4, 0, 14), s.Gap(6), s.Radius(999), s.Align(s.Center), s.Background(ink.hover))
 			field.Children(func() {
 				link := ui.NewSignal(t.link)
-				ui.Watch(link.Get, func(_, v string) { t.link = v })
+				ui.Watch(link.Get, func(v, _ string) { t.link = v })
 				ready := func() bool { return strings.Contains(link.Get(), "http") && t.busy == "" }
 				join := func() {
 					if ready() {

@@ -39,3 +39,44 @@ func TestWheelFollowSetting(t *testing.T) {
 		t.Fatalf("unset stored as %v, want the default WheelGlide150", got)
 	}
 }
+
+// A settings switch stays where it was clicked after its own
+// rebuild: the knob's animated place follows the signal itself,
+// not the value a Watch's first apply hands back (the one last
+// run through with), or every switch springs back to where the
+// page opened -- the setting reads true while the knob sits on
+// the wrong side, with nothing on screen to trust.
+func TestSettingsSwitchKnobStays(t *testing.T) {
+	a := newTestApp()
+	a.settings = defaultSettings()
+	a.settings.Normalize = false
+	a.openSettingsAt(settingsPlayback)
+	tt := ui.NewTester(func() { a.settingsPanel() }, 1200, 900)
+	tt.Frame()
+	settle(tt)
+	tt.Advance(500 * time.Millisecond)
+	tt.Frame()
+	tt.Click("音量均衡")
+	for i := 0; i < 10; i++ {
+		tt.Frame()
+	}
+	settle(tt)
+	if !a.settings.Normalize {
+		t.Fatalf("switch did not stay on after click (setting=%v)", a.settings.Normalize)
+	}
+	if sig := a.kitSigBool["normalize"]; sig == nil || !sig.Peek() {
+		t.Fatalf("normalize signal did not stay on after click")
+	}
+	// And back off again, staying off.
+	tt.Click("音量均衡")
+	for i := 0; i < 10; i++ {
+		tt.Frame()
+	}
+	settle(tt)
+	if a.settings.Normalize {
+		t.Fatalf("switch did not stay off after second click")
+	}
+	if sig := a.kitSigBool["normalize"]; sig == nil || sig.Peek() {
+		t.Fatalf("normalize signal did not stay off after second click")
+	}
+}

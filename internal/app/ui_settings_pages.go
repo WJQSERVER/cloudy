@@ -75,19 +75,23 @@ func (a *app) choiceCards(key, what string, labels []string, chosen, perRow int,
 
 // settingSwitch is the switch of the settings: larger than the theme's,
 // its knob springing across.
+
 func settingSwitch(on *ui.Signal[bool]) ui.Element {
 	t := ui.Current().Theme()
 	sw := ui.SwitchBase(on).Style(mygostyle.Width(44), mygostyle.Height(26), mygostyle.Radius(13), mygostyle.NoShrink(true)).FocusRing(false)
 	// The knob's place and the stretch of a held one move as animated
 	// values, which the drawing reads and repaints with.
-	pos := ui.NewAnimated(b2f(on.Peek()), ui.Snappy)
-	ui.Watch(func() float32 { return b2f(on.Get()) }, func(_, cur float32) { pos.Set(cur) })
+	// AnimateTo follows the signal itself: its Watch applies
+	// (new, previous), so the new value is the first argument --
+	// reading the second here springs a rebuild's new knob back
+	// to where the page opened while the setting already changed.
+	pos := ui.AnimateTo(func() float32 { return b2f(on.Get()) }, ui.Snappy)
 	held := ui.NewSignal(false)
 	sw.OnPress(func(down bool) { held.Set(down) })
 	// Held, the knob stretches toward the side it would go to, as iOS's.
 	stretch := ui.NewAnimated(0, motionPress)
-	ui.Watch(held.Get, func(_, down bool) {
-		if down {
+	ui.Watch(held.Get, func(_, _ bool) {
+		if held.Peek() {
 			stretch.Set(switchStretch)
 		} else {
 			stretch.Set(0)

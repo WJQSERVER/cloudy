@@ -58,8 +58,8 @@ func (a *app) albumIndexButton(v *plView) {
 	// page's keeps what they change.
 	open := ui.NewSignal(v.indexOpen)
 	query := ui.NewSignal(v.indexQuery)
-	ui.Watch(open.Get, func(_, cur bool) { v.indexOpen = cur })
-	ui.Watch(query.Get, func(_, cur string) { v.indexQuery = cur })
+	ui.Watch(open.Get, func(cur, _ bool) { v.indexOpen = cur })
+	ui.Watch(query.Get, func(cur, _ string) { v.indexQuery = cur })
 	b := ui.ButtonBase().Key("album-index").Style(
 		s.Height(32), s.Padding(0, 12, 0, 12), s.Gap(6), s.Radius(999), s.Align(s.Center), s.MaxWidth(240),
 		s.Background(p.hover),

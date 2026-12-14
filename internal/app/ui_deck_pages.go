@@ -206,7 +206,7 @@ func (a *app) deckSheet(pg deckPage, back bool, cover string, open func(), words
 	deep, rich, glow := dailyColors(art)
 	card.Style(mygostyle.Background(deep))
 	lift := ui.NewAnimated(0, ui.Snappy)
-	ui.Watch(hovered.Get, func(_, on bool) {
+	ui.Watch(hovered.Get, func(on, _ bool) {
 		if on {
 			lift.Set(1)
 		} else {
@@ -221,7 +221,7 @@ func (a *app) deckSheet(pg deckPage, back bool, cover string, open func(), words
 	}
 	// Under the pointer, a band of light sweeps over the page once.
 	sweep := ui.NewAnimated(0, ui.Animation{Duration: 1100 * time.Millisecond, Ease: ui.EaseInOut})
-	ui.Watch(hovered.Get, func(_, on bool) {
+	ui.Watch(hovered.Get, func(on, _ bool) {
 		if on && !still {
 			sweep.Jump(0)
 			sweep.Set(1)
@@ -729,13 +729,13 @@ func (a *app) deckManager(ink paneInk) {
 				offset.Set(ui.Point{})
 			},
 		})
-		ui.Watch(held.Get, func(_, on bool) {
+		ui.Watch(held.Get, func(on, _ bool) {
 			if on {
 				s.pg = pg
 			}
 			dragging.Set(on)
 		})
-		ui.Watch(offset.Get, func(_, pt ui.Point) {
+		ui.Watch(offset.Get, func(pt, _ ui.Point) {
 			if held.Peek() {
 				dy.Set(pt.Y)
 			}
