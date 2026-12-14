@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
 
 	"netease-music-mygo/internal/player"
 )
@@ -115,6 +116,9 @@ type settings struct {
 	GlassPreviewBg string `json:"glassPreviewBg,omitempty"`
 	// Motion is how much the app moves: full, lite or off.
 	Motion string `json:"motion,omitempty"`
+	// Wheel is how far a wheel notch travels: linear (at once),
+	// glide60, or the default glide150 easing out.
+	Wheel string `json:"wheel,omitempty"`
 	// NoSplash skips the start animation while Motion stays full: it costs
 	// about two and a half seconds of every launch, nothing after.
 	NoSplash bool `json:"noSplash,omitempty"`
@@ -692,6 +696,26 @@ func (s settings) save() error {
 		return err
 	}
 	return nil
+}
+
+// wheelModes are the wheel choices, in the order the setting
+// names them: at once, the short glide, and the default glide.
+var wheelModes = []struct{ id, label string }{
+	{"linear", "线性跟随"},
+	{"glide60", "60ms"},
+	{"glide150", "150ms"},
+}
+
+// wheelModeOf is the framework's mode for the setting's wheel.
+func (s settings) wheelModeOf() ui.WheelMode {
+	switch s.Wheel {
+	case "linear":
+		return ui.WheelLinear
+	case "glide60":
+		return ui.WheelGlide60
+	default:
+		return ui.WheelGlide150
+	}
 }
 
 // applyAppearance makes the windows light, dark, or follow the system.

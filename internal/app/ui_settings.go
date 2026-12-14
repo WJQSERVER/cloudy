@@ -107,6 +107,9 @@ func (a *app) changed() {
 	// Every window, the floating ones too, from their next frame.
 	// TODO(mygo 1.0): ui.SetIgnoreReduceMotion is not in 1.0: see docs/ui/migration.md
 	ui.SetIgnoreReduceMotion(a.settings.IgnoreSystemMotion)
+	if a.mainC != nil {
+		a.mainC.SetWheelMode(a.settings.wheelModeOf())
+	}
 	// The palette is read into a.pal as the window is made (viewNow), so a
 	// change made here — an accent, an appearance — must remap it now, or
 	// everything built from it (switches, swatches, the page backdrop)
@@ -1632,6 +1635,22 @@ func (a *app) settingsSystemPage(k *settingsKit) {
 		})
 	})
 	k.group("窗口", func() {
+		k.row("滚轮跟随", "鼠标滚轮每格滚动的距离如何到达：线性是立刻到位，60ms 与 150ms 是补间；快速连滚时 60ms 更跟手", func() {
+			i := 2
+			for n, m := range wheelModes {
+				if m.id == s.Wheel {
+					i = n
+				}
+			}
+			k.pickTipsDo("wheel-follow", &i, []string{
+				"每格立刻到位，像触控板",
+				"每格用约 60ms 补间到达",
+				"每格用约 150ms 补间到达，浏览器式",
+			}, func(picked int) {
+				s.Wheel = wheelModes[picked].id
+				a.changed()
+			}, wheelModes[0].label, wheelModes[1].label, wheelModes[2].label)
+		})
 		k.row("点击关闭按钮时", "隐藏到托盘时音乐继续播放，从托盘图标打开", func() {
 			i := int(b2f(s.CloseQuits))
 			k.pickDo("close-action", "点击关闭按钮时", &i, func(picked int) {
