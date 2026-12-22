@@ -1143,7 +1143,9 @@ func (a *app) deskToolsBar(look deskLook, side deskSide, on bool, k float32, sty
 		bar = ui.Row().Key("tools").Style(mygostyle.Height(deskToolsThick))
 	}
 	bar.Style(mygostyle.Padding(2), mygostyle.Gap(1), mygostyle.Radius(999), mygostyle.Align(mygostyle.Center),
-		mygostyle.Background(a.miniSurface().Alpha(0.94)), mygostyle.BorderWidth(1), mygostyle.BorderColor(white.Alpha(0.14)),
+		// Bound: the cover's color arrives after the window is made.
+		mygostyle.Background(func() mygostyle.Color { _ = a.npArtSig().Get(); return a.miniSurface().Alpha(0.94) }),
+		mygostyle.BorderWidth(1), mygostyle.BorderColor(white.Alpha(0.14)),
 		mygostyle.Shadow(mygostyle.BoxShadow{X: 0, Y: 6, Blur: 16, Spread: -6, Color: mygostyle.RGBA(0, 0, 0, 0.5)}))
 	if on {
 		bar.Draw(func(_ *ui.Painter, r ui.Rect) { a.desk.toolsAt = r })
