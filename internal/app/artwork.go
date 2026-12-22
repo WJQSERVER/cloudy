@@ -114,6 +114,7 @@ func (c *artCache) add(key string, a *artwork) {
 	// is over its limit: browsing for hours leaves thousands of them.
 	if c.adds++; c.adds%32 == 0 {
 		c.sweepGone()
+		c.trimFailed()
 	}
 	if old, ok := c.art[key]; ok {
 		c.size -= old.size
@@ -142,6 +143,37 @@ func (c *artCache) trim(target int) {
 		a := c.art[key]
 		delete(c.art, key)
 		c.size -= a.size
+		c.gone[key] = weak.Make(a)
+	}
+}
+
+// maxFailedArt is how many failed covers the cache keeps to say why, and
+// to wait out artRetry: they take no bytes, so the size trim never drops
+// them, and browsing offline left one per URL forever.
+const maxFailedArt = 64
+
+// trimFailed drops the oldest failed covers past maxFailedArt, into gone
+// so a cover still asked for keeps its retry wait without keeping bytes.
+func (c *artCache) trimFailed() {
+	n := 0
+	for _, a := range c.art {
+		if a.failed {
+			n++
+		}
+	}
+	if n <= maxFailedArt {
+		return
+	}
+	keys := make([]string, 0, n)
+	for key, a := range c.art {
+		if a.failed {
+			keys = append(keys, key)
+		}
+	}
+	slices.SortFunc(keys, func(x, y string) int { return c.art[x].used.Compare(c.art[y].used) })
+	for _, key := range keys[:n-maxFailedArt] {
+		a := c.art[key]
+		delete(c.art, key)
 		c.gone[key] = weak.Make(a)
 	}
 }

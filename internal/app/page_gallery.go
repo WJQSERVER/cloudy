@@ -310,6 +310,10 @@ func (a *app) pageGalleryPaneNow(from ui.Rect) {
 	}
 	k := a.growK("page-gallery", g.open, growOpen)
 	if !g.open && k <= growGone {
+		// Gone: its previews, a pair of half a megabyte bitmaps for
+		// every picture ever shown, go with it, read again in a
+		// moment if it opens.
+		g.thumbs = nil
 		return
 	}
 	if g.leave != nil {

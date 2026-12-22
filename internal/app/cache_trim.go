@@ -20,6 +20,9 @@ const (
 	maxCachedSearches  = 16
 	maxNavHistory      = 64
 	maxAutoTagCache    = 256
+	// maxCachedPlaylistTracks bounds the songs of the playlists kept: a
+	// count alone let a few 10,000-song playlists hold tens of megabytes.
+	maxCachedPlaylistTracks = 20000
 )
 
 // pageKey is the page a cached entry is shown on, for pageSeen.
@@ -71,9 +74,37 @@ func (a *app) trimPageCaches() {
 	}
 	showing := func(page pageKind, id int64) bool { return a.route.Get().page == page && a.route.Get().id == id }
 	before := len(a.playlists)
-	trimMap(a.playlists, maxCachedPlaylists, seen(pagePlaylist), func(id int64, _ *netease.Playlist) bool {
+	keepPlaylist := func(id int64, _ *netease.Playlist) bool {
 		return showing(pagePlaylist, id) || a.isLikedPlaylist(id) || a.loadingPl[id] || a.batch.on && a.batch.playlist == id
-	})
+	}
+	trimMap(a.playlists, maxCachedPlaylists, seen(pagePlaylist), keepPlaylist)
+	// Then by their songs: a few huge playlists go down to the budget.
+	held := 0
+	for _, pl := range a.playlists {
+		held += len(pl.Tracks)
+	}
+	if held > maxCachedPlaylistTracks {
+		type entry struct {
+			id int64
+			t  time.Time
+		}
+		var drop []entry
+		for id, pl := range a.playlists {
+			if !keepPlaylist(id, pl) {
+				drop = append(drop, entry{id, a.pageSeen[pageKey(pagePlaylist, id)]})
+			}
+		}
+		slices.SortFunc(drop, func(x, y entry) int { return x.t.Compare(y.t) })
+		for _, e := range drop {
+			if held <= maxCachedPlaylistTracks {
+				break
+			}
+			if pl := a.playlists[e.id]; pl != nil {
+				held -= len(pl.Tracks)
+				delete(a.playlists, e.id)
+			}
+		}
+	}
 	if len(a.playlists) != before {
 		for id := range a.playlistAt {
 			if a.playlists[id] == nil {

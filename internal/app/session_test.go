@@ -106,8 +106,8 @@ func TestSessionClearInvalidatesSavedSession(t *testing.T) {
 	if _, err := os.Stat(path); !os.IsNotExist(err) {
 		t.Fatalf("session file still exists after Clear: err=%v", err)
 	}
-	if b.savedSession != "" {
-		t.Fatalf("savedSession not cleared after remove: %q", b.savedSession)
+	if b.savedSessionSet {
+		t.Fatalf("savedSession not cleared after remove: %d", b.savedSession)
 	}
 	if len(due) != dueBefore {
 		t.Fatalf("Clear scheduled %d extra timer(s)", len(due)-dueBefore)
@@ -181,15 +181,15 @@ func TestSessionClearGuardsAndFailureRetry(t *testing.T) {
 	}
 
 	booting.restoreSession()
-	if booting.pl.Current() == nil || booting.pl.Current().ID != tr.ID || booting.savedSession == "" {
-		t.Fatalf("restoreSession failed after early save: cur=%v saved=%q", booting.pl.Current(), booting.savedSession)
+	if booting.pl.Current() == nil || booting.pl.Current().ID != tr.ID || !booting.savedSessionSet {
+		t.Fatalf("restoreSession failed after early save: cur=%v saved=%d", booting.pl.Current(), booting.savedSession)
 	}
 
 	// Path lookup failure during Clear must not clear savedSession or delete the file.
 	booting.pl.Changed = booting.keepSession
 	sessionPath = func() (string, error) { return "", errors.New("user data unavailable") }
 	booting.pl.Clear()
-	if booting.savedSession == "" {
+	if !booting.savedSessionSet {
 		t.Fatal("savedSession cleared despite sessionPath error")
 	}
 	if _, err := os.Stat(path); err != nil {
@@ -205,7 +205,7 @@ func TestSessionClearGuardsAndFailureRetry(t *testing.T) {
 		t.Fatalf("create blocking dir: %v", err)
 	}
 	booting.saveSession()
-	if booting.savedSession == "" {
+	if !booting.savedSessionSet {
 		t.Fatal("savedSession cleared despite os.Remove failure")
 	}
 
@@ -220,14 +220,14 @@ func TestSessionClearGuardsAndFailureRetry(t *testing.T) {
 	if _, err := os.Stat(path); !os.IsNotExist(err) {
 		t.Fatalf("retry did not remove session file: err=%v", err)
 	}
-	if booting.savedSession != "" {
-		t.Fatalf("savedSession still set after successful retry: %q", booting.savedSession)
+	if booting.savedSessionSet {
+		t.Fatalf("savedSession still set after successful retry: %d", booting.savedSession)
 	}
 
 	// An already-missing file (os.IsNotExist) also clears savedSession.
-	booting.savedSession = "already-gone"
+	booting.savedSession, booting.savedSessionSet = 12345, true
 	booting.saveSession()
-	if booting.savedSession != "" {
-		t.Fatalf("savedSession not cleared for missing file: %q", booting.savedSession)
+	if booting.savedSessionSet {
+		t.Fatalf("savedSession not cleared for missing file: %d", booting.savedSession)
 	}
 }

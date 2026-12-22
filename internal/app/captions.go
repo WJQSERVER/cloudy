@@ -66,6 +66,9 @@ type captionState struct {
 	// written down, the transcript loading): the pane follows it,
 	// where a redraw alone repainted the prefix it was made with.
 	rev *ui.Signal[int]
+	// idle lets the model go with nothing to transcribe for a while,
+	// stopped as one starts: about a gigabyte held otherwise.
+	idle *time.Timer
 }
 
 // bump counts one more change of what the captions pane shows.
@@ -275,14 +278,37 @@ func (a *app) syncCaptions() {
 // go once it has.
 func (a *app) stopCaptions() {
 	a.pauseCaptions()
+	a.captionIdleStop()
 	releaseRecognizer()
 }
 
-// pauseCaptions stops the transcription, if one runs, keeping the model.
+// pauseCaptions stops the transcription, if one runs, keeping the model
+// for a while: captionIdle lets it go if nothing comes.
 func (a *app) pauseCaptions() {
 	if w := a.captions.work; w != nil {
 		w.cancel()
 		a.captions.work = nil
+	}
+	a.captionIdle()
+}
+
+// captionIdleAfter is how long the model is kept with nothing to
+// transcribe: some gigabyte, given back if nothing plays again by then.
+const captionIdleAfter = 5 * time.Minute
+
+// captionIdle lets the model go if nothing is transcribed for a while:
+// a podcast paused and left open keeps it no longer than that.
+func (a *app) captionIdle() {
+	cs := &a.captions
+	a.captionIdleStop()
+	cs.idle = time.AfterFunc(captionIdleAfter, releaseRecognizer)
+}
+
+// captionIdleStop stops the wait of captionIdle: something transcribes.
+func (a *app) captionIdleStop() {
+	if cs := &a.captions; cs.idle != nil {
+		cs.idle.Stop()
+		cs.idle = nil
 	}
 }
 
@@ -301,6 +327,7 @@ func releaseRecognizer() {
 // transcribe writes down the episode playing from from up to until, on a
 // goroutine.
 func (a *app) transcribe(program int64, from, until time.Duration) {
+	a.captionIdleStop()
 	dir, err := modelDir()
 	if err != nil {
 		return

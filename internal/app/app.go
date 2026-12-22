@@ -194,7 +194,9 @@ type app struct {
 	trackList     *ui.ListElement[int, any]
 	heldArt       map[any]*artwork // the last cover shown for each row key, kept alive
 	heldArtURL    map[any]string   // the source that held image came from
-	baseAccent    s.Color          // the accent before the cover's is taken into the theme
+	heldArtAt     map[any]uint64   // when each held cover was last asked for, to let the oldest go
+	heldArtSeq    uint64
+	baseAccent    s.Color // the accent before the cover's is taken into the theme
 	baseAccentSet bool
 	shownOnce     map[any]bool                // avatars already marked used on first showing
 	artFadeOnce   map[any]bool                // covers already faded in, by their key
@@ -443,10 +445,11 @@ type app struct {
 	ownCovers ownCovers
 	opened    *openedFiles // the songs opened with Cloudy, coming in
 
-	restored     bool        // playback picked up where it was left
-	savedSession string      // the session as last kept
-	sessionDue   bool        // a save of the session is due
-	resume       resumeState // where playlists were left (#145)
+	restored        bool   // playback picked up where it was left
+	savedSession    uint64 // the session as last kept, hashed
+	savedSessionSet bool
+	sessionDue      bool        // a save of the session is due
+	resume          resumeState // where playlists were left (#145)
 
 	style         styleState       // the day's songs in the styles picked
 	deck          deckState        // the home page's calendar of the daily and style cards

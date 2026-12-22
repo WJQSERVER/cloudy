@@ -260,6 +260,49 @@ func TestArtFadeOnceWeakKey(t *testing.T) {
 	}
 }
 
+// Held covers are bounded: each song shown used to keep its cover for the
+// whole run, outside the art cache's budget.
+func TestHeldArtBounded(t *testing.T) {
+	a := newTestApp()
+	for i := range heldArtLimit + 50 {
+		a.holdArt(i, &artwork{})
+	}
+	if n := len(a.heldArt); n > heldArtLimit {
+		t.Fatalf("%d covers held, want at most %d", n, heldArtLimit)
+	}
+	if a.heldArt[heldArtLimit+49] == nil {
+		t.Fatal("the newest held cover was dropped")
+	}
+	if a.heldArt[0] != nil {
+		t.Fatal("the oldest held cover stayed")
+	}
+}
+
+// The playlists kept are bounded by their songs too, not only by their
+// number: a few 10,000-song playlists held tens of megabytes.
+func TestTrimPageCachesCapsTracks(t *testing.T) {
+	a := newTestApp()
+	a.settings = defaultSettings()
+	songs := make([]netease.Track, 5000)
+	a.pageSeen = map[route]time.Time{}
+	for i := range 20 {
+		a.playlists[int64(i)] = &netease.Playlist{ID: int64(i), Tracks: songs}
+		a.pageSeen[pageKey(pagePlaylist, int64(i))] = time.Unix(int64(i), 0)
+	}
+	a.trimPageCaches()
+	total := 0
+	for _, pl := range a.playlists {
+		total += len(pl.Tracks)
+	}
+	if total > maxCachedPlaylistTracks {
+		t.Fatalf("%d tracks kept, want at most %d", total, maxCachedPlaylistTracks)
+	}
+	// The newest shown stays.
+	if a.playlists[19] == nil {
+		t.Fatal("the most recently shown playlist was dropped")
+	}
+}
+
 // Covers let go of used to stay in gone until the cache went over its
 // limit again, which browsing for hours never did.
 func TestArtCacheSweepsGone(t *testing.T) {

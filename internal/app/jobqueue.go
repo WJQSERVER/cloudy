@@ -114,6 +114,10 @@ func (q *jobQueue[T, K]) next() (T, bool) {
 		return zero, false
 	}
 	it := q.waiting[0]
+	// Cleared before the reslice: the backing array stays reachable,
+	// and a drained batch kept every job's data through it.
+	var zero T
+	q.waiting[0] = zero
 	q.waiting = q.waiting[1:]
 	return it, true
 }

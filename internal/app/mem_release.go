@@ -103,7 +103,13 @@ func (a *app) releaseDue() {
 // finds quietWorth of it quietGap after it last went back.
 func (a *app) quietCheck() {
 	m := &a.mem
-	if m.pending || a.npMoving() || time.Since(m.last) < quietGap || reclaimable() < quietWorth {
+	if m.pending || a.npMoving() || time.Since(m.last) < quietGap {
+		return
+	}
+	// Pages loaded in a burst may hold more than the caps allow until the
+	// next navigation: trimmed here, quietly.
+	a.trimPageCaches()
+	if reclaimable() < quietWorth {
 		return
 	}
 	a.freeOSMemory()

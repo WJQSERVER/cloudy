@@ -220,9 +220,6 @@ func (a *app) coverBitmap(key any, url string, px, fallbackPx int) *ui.Bitmap {
 	// The last image shown for the row key, kept alive through cache
 	// eviction and while a replacement for the same song loads: state of
 	// the app's, as it outlives the row it shows in (ui.Local before 1.0).
-	if a.heldArt == nil {
-		a.heldArt = map[any]*artwork{}
-	}
 	held := a.heldArt[key]
 	switch {
 	case url == "":
@@ -238,11 +235,50 @@ func (a *app) coverBitmap(key any, url string, px, fallbackPx int) *ui.Bitmap {
 		}
 	}
 	if held == nil {
-		delete(a.heldArt, key)
+		a.unholdArt(key)
 	} else {
-		a.heldArt[key] = held
+		a.holdArt(key, held)
 	}
 	return bmp
+}
+
+// heldArtLimit is how many covers are held: those on screen, and a few
+// pages back, the cache loading again what is let go.
+const heldArtLimit = 128
+
+// holdArt keeps art as the last cover of key, counting it as asked for
+// now, and lets the least recently asked go past the limit: held covers
+// live outside the art cache's budget, so an unbounded hold outgrew it.
+func (a *app) holdArt(key any, art *artwork) {
+	if a.heldArt == nil {
+		a.heldArt = map[any]*artwork{}
+	}
+	if a.heldArtAt == nil {
+		a.heldArtAt = map[any]uint64{}
+	}
+	a.heldArtSeq++
+	a.heldArt[key] = art
+	a.heldArtAt[key] = a.heldArtSeq
+	for len(a.heldArt) > heldArtLimit {
+		var oldest any
+		var at uint64
+		for k, v := range a.heldArtAt {
+			if oldest == nil || v < at {
+				oldest, at = k, v
+			}
+		}
+		if oldest == nil {
+			break
+		}
+		a.unholdArt(oldest)
+	}
+}
+
+// unholdArt lets the cover held for key go: the cache can load it again.
+func (a *app) unholdArt(key any) {
+	delete(a.heldArt, key)
+	delete(a.heldArtAt, key)
+	delete(a.heldArtURL, key)
 }
 
 // cover shows an artwork, or a placeholder of the same size while it loads.

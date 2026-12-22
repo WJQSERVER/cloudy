@@ -91,10 +91,9 @@ func (a *app) privateAvatar(user netease.MessageUser, size float32, empty s.Colo
 					bmp = bitmap(held)
 				}
 				if held == nil {
-					delete(a.heldArt, key)
-					delete(a.heldArtURL, key)
+					a.unholdArt(key)
 				} else {
-					a.heldArt[key] = held
+					a.holdArt(key, held)
 				}
 				if !artIn(bmp) {
 					box.Style(s.Background(empty))

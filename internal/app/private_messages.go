@@ -137,7 +137,7 @@ func (a *app) privateClosed() {
 		d.focusComposer = true
 	}
 	// Nothing of it shows to keep its images alive.
-	a.heldArt, a.heldArtURL, a.shownOnce = nil, nil, nil
+	a.heldArt, a.heldArtURL, a.heldArtAt, a.shownOnce = nil, nil, nil, nil
 	d.presentation = privatePresentation{}
 	a.stopPrivateInbox()
 	// Keep fetched sticker pages until resetPrivateMessages clears the account.

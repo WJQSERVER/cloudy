@@ -2,6 +2,7 @@ package app
 
 import (
 	"encoding/json"
+	"hash/fnv"
 	"os"
 	"path/filepath"
 	"time"
@@ -29,6 +30,14 @@ type playbackSession struct {
 	Playlist *resumeSource `json:"playlist,omitempty"`
 }
 
+// sessionSum hashes a session's JSON: what was kept is remembered by its
+// sum, not by the whole queue-sized blob kept beside it.
+func sessionSum(b []byte) uint64 {
+	h := fnv.New64a()
+	h.Write(b)
+	return h.Sum64()
+}
+
 // saveSession keeps where playback is, if it moved on since last kept,
 // and drops the kept file once the queue is emptied.
 func (a *app) saveSession() {
@@ -36,13 +45,13 @@ func (a *app) saveSession() {
 	a.saveResume()
 	s, ok := a.pl.Session()
 	if !ok {
-		if len(a.pl.Queue()) == 0 && a.savedSession != "" {
+		if len(a.pl.Queue()) == 0 && a.savedSessionSet {
 			path, err := sessionPath()
 			if err != nil {
 				return
 			}
 			if err := os.Remove(path); err == nil || os.IsNotExist(err) {
-				a.savedSession = ""
+				a.savedSession, a.savedSessionSet = 0, false
 			}
 		}
 		return
@@ -52,7 +61,7 @@ func (a *app) saveSession() {
 		snapshot.Playlist = &resumeSource{ID: r.from, Songs: r.songs}
 	}
 	b, err := json.Marshal(snapshot)
-	if err != nil || string(b) == a.savedSession {
+	if sum := sessionSum(b); err != nil || a.savedSessionSet && sum == a.savedSession {
 		return
 	}
 	path, err := sessionPath()
@@ -60,7 +69,7 @@ func (a *app) saveSession() {
 		return
 	}
 	if writeFileAtomic(path, b, 0o600) == nil {
-		a.savedSession = string(b)
+		a.savedSession, a.savedSessionSet = sessionSum(b), true
 	}
 }
 
@@ -113,7 +122,7 @@ func (a *app) restoreSession() {
 	if json.Unmarshal(b, &s) != nil {
 		return
 	}
-	a.savedSession = string(b)
+	a.savedSession, a.savedSessionSet = sessionSum(b), true
 	if !a.pl.Restore(s.Session) {
 		return
 	}
