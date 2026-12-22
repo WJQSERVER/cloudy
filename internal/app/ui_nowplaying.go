@@ -1095,6 +1095,14 @@ func (a *app) lyricsPane(tr *netease.Track, h float32) (tools lyricToolSet) {
 	if a.lyricsRev == nil {
 		a.lyricsRev = ui.NewSignal(0)
 	}
+	// A first load of lyrics tells no one (showLyrics calls Changed only
+	// as they load again): followed on the player's tick, which reads
+	// them here, and counts a changed set in lyricsRev -- so only a
+	// changed set makes the pane again, not every second.
+	ui.Effect(func() {
+		_ = playerTick.Get()
+		a.shownLyrics()
+	})
 	// Made again as the lyrics change, and as the settings it
 	// reads change: what shows under each line, whole lines,
 	// hidden credits — a setting changed in the settings pane

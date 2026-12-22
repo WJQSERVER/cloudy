@@ -216,7 +216,7 @@ func TestNowPlayingCoverShowsLatePicture(t *testing.T) {
 	if n := redPx(); n > 0 {
 		t.Fatalf("the cover shows before its picture arrives (%d red pixels)", n)
 	}
-	a.art.add(netease.Sized("np-late", 800), &artwork{bmp: ui.NewBitmap(solidCover(color.RGBA{R: 220, G: 40, B: 40, A: 255})), used: time.Now(), size: 1})
+	a.art.add(netease.Sized("np-late", 800)+"#backdrop", &artwork{bmp: ui.NewBitmap(solidCover(color.RGBA{R: 220, G: 40, B: 40, A: 255})), used: time.Now(), size: 1})
 	tt.Frame()
 	settle(tt)
 	if n := redPx(); n < 500 {

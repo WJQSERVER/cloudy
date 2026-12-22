@@ -354,10 +354,17 @@ func (a *app) npCover(tr *netease.Track, art *artwork, size float32) {
 		// the view was made with.
 		coverKey := netease.Sized(tr.Album.PicURL, 800)
 		box.Children(func() {
-			ui.DynamicOn(a.art.keyAt(coverKey).Get, func(int) {
+			// The view asks it with a backdrop, so it arrives under the
+			// backdrop key: both are followed, as either may hold it.
+			ui.DynamicOn(func() int {
+				return a.art.keyAt(coverKey).Get() + a.art.keyAt(coverKey+"#backdrop").Get()
+			}, func(int) {
 				big := bitmap(art)
 				if big == nil {
 					big = bitmap(a.art.peek(coverKey))
+				}
+				if big == nil {
+					big = bitmap(a.art.peek(coverKey + "#backdrop"))
 				}
 				in := artIn(big)
 				// The bar's holds its place, for the flight to land on, until the

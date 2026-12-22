@@ -96,6 +96,33 @@ func TestLyricsTickDoesNotAccumulateColumns(t *testing.T) {
 	}
 }
 
+// Lyrics arriving after the pane was made show: a first load tells no
+// one through the player's change (showLyrics calls it only as they load
+// again), so the pane follows them on the player's tick.
+func TestLateLyricsShow(t *testing.T) {
+	a := newTestApp()
+	a.settings = defaultSettings()
+	tr := netease.Track{ID: 1, Name: "曲", Duration: 180000}
+	a.pl.Cue([]netease.Track{tr})
+	a.pl.Hold(1500 * time.Millisecond)
+	tt := ui.NewTester(func() { a.lyricsPane(&tr, 600) }, 600, 600)
+	tt.Frame()
+	if tt.HasText("第一行") {
+		t.Fatal("lyrics showed before they were set")
+	}
+	a.pl.SetLyrics([]lyrics.Line{
+		{At: time.Second, End: 2 * time.Second, Text: "第一行", Timed: true, Words: []lyrics.Word{{Text: "第", Start: time.Second, End: 2 * time.Second}}},
+		{At: 2 * time.Second, End: 3 * time.Second, Text: "第二行", Timed: true, Words: []lyrics.Word{{Text: "第", Start: 2 * time.Second, End: 3 * time.Second}}},
+	})
+	// The player's tick, as a sync moves it.
+	playerTick.Set(playerTick.Peek() + 1)
+	tt.Frame()
+	settle(tt)
+	if !tt.HasText("第一行") {
+		t.Fatal("late lyrics did not show")
+	}
+}
+
 // While a menu is open over the lyrics, the lines hold where
 // they are: the menu's list takes the wheel, and a follow that
 // kept moving the lines would scroll under the menu it opened
