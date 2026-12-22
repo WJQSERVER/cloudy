@@ -32,8 +32,11 @@ func (a *app) shownLyrics() ([]lyrics.Line, bool) {
 	if len(lines) > 0 {
 		first = &lines[0]
 	}
-	if first != a.lyricsHead || len(lines) != a.lyricsLen {
-		a.lyricsHead, a.lyricsLen = first, len(lines)
+	// Loaded counts too: a song with no lyrics keeps the empty set it had
+	// while loading, and only this tells the pane it may leave its
+	// skeleton for 纯音乐.
+	if first != a.lyricsHead || len(lines) != a.lyricsLen || loaded != a.lyricsLoaded {
+		a.lyricsHead, a.lyricsLen, a.lyricsLoaded = first, len(lines), loaded
 		if a.lyricsRev == nil {
 			a.lyricsRev = ui.NewSignal(0)
 		}

@@ -123,6 +123,30 @@ func TestLateLyricsShow(t *testing.T) {
 	}
 }
 
+// A song with no lyrics leaves the loading skeleton once they have
+// loaded: the empty set is the same before and after, so the loaded flag
+// is what the pane has to follow.
+func TestNoLyricsLeavesSkeleton(t *testing.T) {
+	a := newTestApp()
+	a.settings = defaultSettings()
+	tr := netease.Track{ID: 1, Name: "曲", Duration: 180000}
+	a.pl.Cue([]netease.Track{tr})
+	a.pl.Hold(1500 * time.Millisecond)
+	tt := ui.NewTester(func() { a.lyricsPane(&tr, 600) }, 600, 600)
+	tt.Frame()
+	if tt.HasText("纯音乐，请欣赏") {
+		t.Fatal("said before the lyrics loaded")
+	}
+	// Loaded, with nothing: the song has no lyrics.
+	a.pl.SetLyrics(nil)
+	playerTick.Set(playerTick.Peek() + 1)
+	tt.Frame()
+	settle(tt)
+	if !tt.HasText("纯音乐，请欣赏") {
+		t.Fatal("no lyrics loaded, and the pane stayed on its skeleton")
+	}
+}
+
 // While a menu is open over the lyrics, the lines hold where
 // they are: the menu's list takes the wheel, and a follow that
 // kept moving the lines would scroll under the menu it opened

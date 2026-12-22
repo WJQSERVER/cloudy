@@ -296,6 +296,7 @@ type app struct {
 	profileRev        *ui.Signal[int] // counts sign-in changes, which the sidebar's account row follows
 	lyricsHead        *lyrics.Line    // the shown lyrics' first line, as last counted
 	lyricsLen         int             // and their length, as last counted
+	lyricsLoaded      bool            // and whether they had loaded, as last counted
 	// lyricClock follows where the music is as the line sung is lit, and
 	// sweepLaid are the lines lit so laid out to be, the latest first:
 	// Now Playing's and the desktop lyrics' (lyric_sweep.go); deskClock
