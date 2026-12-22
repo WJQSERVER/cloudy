@@ -408,9 +408,13 @@ func (a *app) trayNowPlaying() {
 				})
 				play := roundButton(18, p.text, "播放/暂停").Style(style.Width(40), style.Height(40), style.Background(p.hover), style.Hover(style.Background(p.press)), style.FocusVisible(style.Background(p.press)), ui.Animate(&ui.Transition{Colors: true, Animation: motionHover})).Role(ui.RoleMenuItem).Disabled(none)
 				play.Children(func() {
-					ui.DynamicOn(a.pl.Playing, func(playing bool) { playPause(play, playing, 18) })
+					ui.DynamicOn(func() bool {
+						_ = a.playRevSig().Get()
+						return a.pl.Playing()
+					}, func(playing bool) { playPause(play, playing, 18) })
 				})
 				play.Label(func() string {
+					_ = a.playRevSig().Get()
 					if a.pl.Playing() {
 						return "暂停"
 					}

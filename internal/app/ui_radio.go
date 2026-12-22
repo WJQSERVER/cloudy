@@ -409,7 +409,10 @@ func (a *app) fmCard() {
 					play := ui.ButtonBase().Key("play").Style(style.Width(56), style.Height(56), style.Align(style.Center), style.Justify(style.Center), style.Radius(999), style.Background(white), style.TextColor(style.Hex("#1d1d1f")),
 						style.Hover(style.Scale(1.05)), style.Pressed(style.Scale(0.92)), ui.Animate(&ui.Transition{Pose: true, Animation: ui.Snappy})).Label("播放/暂停")
 					play.Children(func() {
-						ui.DynamicOn(a.pl.Playing, func(playing bool) { playPause(play, playing, 22) })
+						ui.DynamicOn(func() bool {
+							_ = a.playRevSig().Get()
+							return a.pl.Playing()
+						}, func(playing bool) { playPause(play, playing, 22) })
 					})
 					play.OnClick(func() {
 						pl.TogglePlay()

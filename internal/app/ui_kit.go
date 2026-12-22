@@ -114,10 +114,14 @@ func (a *app) playButton(size float32, color style.Color) ui.Element {
 	// build's: the bar, the mini and the analysis each made it
 	// once and it stood wrong until the next rebuild.
 	b.Children(func() {
-		// Whether it plays alone: playRev counts every sync, and keyed
-		// on it the glyph was made again on each, for a look that did
-		// not change.
-		ui.DynamicOn(a.pl.Playing, func(playing bool) {
+		// playRev is read first, as the signal of the player's syncs:
+		// Playing alone is a plain field, which a key never follows.
+		// The key it returns is compared, so the glyph is rebuilt only
+		// as it changed, not on every sync.
+		ui.DynamicOn(func() bool {
+			_ = a.playRevSig().Get()
+			return a.pl.Playing()
+		}, func(playing bool) {
 			playPause(b, playing, size)
 		})
 	})
