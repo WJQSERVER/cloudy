@@ -84,11 +84,21 @@ func (a *app) npProgress(root ui.Element, open bool) float32 {
 // bar's shape opens up to the window, showing the view through it, the view
 // staying put where it is at full size, so that nothing in it stretches.
 func (a *app) nowPlayingLayer(open, settled bool) {
-	// The song, and the pane chosen in it, change what it shows: made
-	// again as either does.
-	ui.DynamicOn(a.trackRev.Get, func(int) {
+	// The song, its cover's colors, and the pane chosen in it, change
+	// what it shows: made again as any of them does. The cover arrives
+	// after the song does, so the colors follow its own count, not only
+	// the track's.
+	ui.DynamicOn(func() npLayerKey {
+		return npLayerKey{track: a.trackRev.Get(), art: a.npArtSig().Get()}
+	}, func(npLayerKey) {
 		ui.DynamicOn(a.npPaneRevision().Get, func(int) { a.nowPlayingLayerNow(open, settled) })
 	})
+}
+
+// npLayerKey is what the Now Playing layer is made of: the song, and how
+// many times its cover's colors changed.
+type npLayerKey struct {
+	track, art int
 }
 
 // nowPlayingLayerNow shows Now Playing, as the song is now.

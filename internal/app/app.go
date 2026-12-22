@@ -413,12 +413,13 @@ type app struct {
 	backdropCache         backdropCache                  // the backdrop of Now Playing, as last painted
 	pageGlass             pageGlass                      // the cover the cover backgrounds show, as it changes
 	windowMaterial        mygo.Vibrancy
-	npArt                 *artwork     // the cover whose colors Now Playing shows
-	npCoverState          coverState   // the cover of Now Playing, as it is tilted and flicked
-	wallState             wallState    // the wall of the queue's covers, as it is dragged
-	quiet                 quietState   // the quiet parts of the song playing, for its hot comments
-	captions              captionState // the episode playing's captions, and the model that writes them
-	automix               automixState // the models of smart transitions, and the helper running them
+	npArt                 *artwork        // the cover whose colors Now Playing shows
+	npArtRev              *ui.Signal[int] // counts npArt changing, which what shows its colors follows
+	npCoverState          coverState      // the cover of Now Playing, as it is tilted and flicked
+	wallState             wallState       // the wall of the queue's covers, as it is dragged
+	quiet                 quietState      // the quiet parts of the song playing, for its hot comments
+	captions              captionState    // the episode playing's captions, and the model that writes them
+	automix               automixState    // the models of smart transitions, and the helper running them
 	sig                   playerSig
 	quitting              bool
 

@@ -1019,7 +1019,7 @@ func (a *app) followCover() {
 		}
 		tr := a.pl.Current()
 		if tr == nil {
-			a.npArt = nil
+			a.setNpArt(nil)
 			return
 		}
 		// Its own key, so the cover arriving (600px, with backdrop)
@@ -1029,9 +1029,27 @@ func (a *app) followCover() {
 			_ = a.art.keyAt(netease.Sized(tr.Album.PicURL, 600) + "#backdrop").Get()
 		}
 		if art := a.art.get(netease.Sized(tr.Album.PicURL, 600), true); art != nil || tr.Album.PicURL == "" {
-			a.npArt = art
+			a.setNpArt(art)
 		}
 	})
+}
+
+// setNpArt is npArt set, counting the change: the colors read from it are
+// in views made once, which follow the count rather than the field.
+func (a *app) setNpArt(art *artwork) {
+	if a.npArt == art {
+		return
+	}
+	a.npArt = art
+	a.npArtSig().Set(a.npArtSig().Peek() + 1)
+}
+
+// npArtSig counts the cover playing changing, made as first asked for.
+func (a *app) npArtSig() *ui.Signal[int] {
+	if a.npArtRev == nil {
+		a.npArtRev = ui.NewSignal(0)
+	}
+	return a.npArtRev
 }
 
 // sidebarColor is the color of the sidebar: the theme's own. It used to take

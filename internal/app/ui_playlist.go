@@ -559,9 +559,14 @@ func randomPlayable(tracks []netease.Track) int {
 // into the page: it stays as the header scrolls away, fainter, for the songs
 // to read over. It is drawn on the page, under all of it.
 func (a *app) pageAura(page ui.Element, url string) {
-	bmp := backdrop(a.art.get(netease.Sized(url, 600), true))
-	if !artIn(bmp) {
-		return
+	key := netease.Sized(url, 600)
+	// The blurred cover arrives after the page does: the drawing reads
+	// what has come, and the effect below has it painted again as the
+	// rest arrives, where the page kept the build's picture (none) until
+	// it was made again.
+	var shown *ui.Bitmap
+	if b := backdrop(a.art.peek(key)); artIn(b) {
+		shown = b
 	}
 	bg := a.pal.bg
 	strength := float32(0.42)
@@ -569,12 +574,24 @@ func (a *app) pageAura(page ui.Element, url string) {
 		strength = 0.6
 	}
 	page.Draw(func(p *ui.Painter, r ui.Rect) {
+		if shown == nil {
+			return
+		}
 		gone := clamp01(a.headGone / 420)
 		area := ui.Rect{X: r.X, Y: r.Y, W: r.W, H: min(r.H, 620)}
 		// Cover-cropped like the other backdrops: the empty source
 		// rect stretched the 48px blur to the area's aspect.
-		p.ImageRegion(bmp, ui.Rect{W: 48, H: 48}, coverRect(area, 48, 48), ui.ImageOptions{Tint: white.Alpha(strength * (1 - 0.6*gone))})
+		p.ImageRegion(shown, ui.Rect{W: 48, H: 48}, coverRect(area, 48, 48), ui.ImageOptions{Tint: white.Alpha(strength * (1 - 0.6*gone))})
 		p.FillGradient(area, ui.LinearGradient{Angle: 180, Oklab: true, From: bg.Alpha(0.08), To: bg}, 0)
+	})
+	ui.Effect(func() {
+		// Its own keys only: another cover's arrival paints no page.
+		_ = a.art.keyAt(key).Get()
+		_ = a.art.keyAt(key + "#backdrop").Get()
+		if b := backdrop(a.art.get(key, true)); b != shown {
+			shown = b
+			page.Repaint()
+		}
 	})
 }
 

@@ -349,24 +349,36 @@ func (a *app) npCover(tr *netease.Track, art *artwork, size float32) {
 				return s.Transform{Scale: near, RotateX: rx, RotateY: ry, Perspective: 900}
 			}),
 		)
-		in := artIn(bitmap(art))
-		// The bar's holds its place, for the flight to land on, until the
-		// larger one comes in over it.
-		small := bitmap(a.art.peek(netease.Sized(tr.Album.PicURL, 120)))
-		if !in && small == nil {
-			box.Style(s.Background(white.Alpha(0.08)))
-		}
+		// The picture arrives after the view does: made again as its own
+		// key comes, as a cover box is, rather than keeping the picture
+		// the view was made with.
+		coverKey := netease.Sized(tr.Album.PicURL, 800)
 		box.Children(func() {
-			if !in {
-				artImage(small, 14)
-			}
-			artImage(bitmap(art), 14)
-			drawCoverGlare(
-				func() float32 { return cs.gx.Get() },
-				func() float32 { return cs.gy.Get() },
-				14,
-				func() float32 { return cs.shine.Get() },
-			)
+			ui.DynamicOn(a.art.keyAt(coverKey).Get, func(int) {
+				big := bitmap(art)
+				if big == nil {
+					big = bitmap(a.art.peek(coverKey))
+				}
+				in := artIn(big)
+				// The bar's holds its place, for the flight to land on, until the
+				// larger one comes in over it.
+				small := bitmap(a.art.peek(netease.Sized(tr.Album.PicURL, 120)))
+				if !in && small == nil {
+					box.Style(s.Background(white.Alpha(0.08)))
+				} else {
+					box.Style(s.Background(s.Transparent))
+				}
+				if !in {
+					artImage(small, 14)
+				}
+				artImage(big, 14)
+				drawCoverGlare(
+					func() float32 { return cs.gx.Get() },
+					func() float32 { return cs.gy.Get() },
+					14,
+					func() float32 { return cs.shine.Get() },
+				)
+			})
 		})
 	})
 }

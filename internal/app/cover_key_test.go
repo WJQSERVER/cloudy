@@ -188,6 +188,96 @@ func TestSidebarPlaylistSelectionFollowsRoute(t *testing.T) {
 	}
 }
 
+// The Now Playing cover shows its picture when it arrives, without the
+// view being made again: it was taken at build, and a late 800 stayed
+// gray until something else rebuilt the layer.
+func TestNowPlayingCoverShowsLatePicture(t *testing.T) {
+	a := newTestApp()
+	a.settings = defaultSettings()
+	tr := &netease.Track{ID: 1, Name: "曲", Duration: 180000, Album: netease.Album{PicURL: "np-late"}}
+	tt := ui.NewTester(func() {
+		ui.Box().Style(style.Width(180), style.Height(180)).Children(func() { a.npCover(tr, nil, 180) })
+	}, 200, 200)
+	tt.Frame()
+	redPx := func() int {
+		img := tt.Image()
+		n := 0
+		b := img.Bounds()
+		for y := b.Min.Y; y < b.Max.Y; y++ {
+			for x := b.Min.X; x < b.Max.X; x++ {
+				p := img.RGBAAt(x, y)
+				if p.R > 180 && p.G < 120 && p.B < 120 {
+					n++
+				}
+			}
+		}
+		return n
+	}
+	if n := redPx(); n > 0 {
+		t.Fatalf("the cover shows before its picture arrives (%d red pixels)", n)
+	}
+	a.art.add(netease.Sized("np-late", 800), &artwork{bmp: ui.NewBitmap(solidCover(color.RGBA{R: 220, G: 40, B: 40, A: 255})), used: time.Now(), size: 1})
+	tt.Frame()
+	settle(tt)
+	if n := redPx(); n < 500 {
+		t.Fatalf("the cover stayed gray after its picture arrived (%d red pixels)", n)
+	}
+}
+
+// The colors Now Playing takes from the cover follow it as it arrives:
+// npArt is a plain field, and the views reading it are made once.
+func TestNpArtSignalFollowsCover(t *testing.T) {
+	a := newTestApp()
+	a.settings = defaultSettings()
+	tr := netease.Track{ID: 1, Name: "曲", Duration: 180000, Album: netease.Album{PicURL: "np-colors"}}
+	a.pl.Cue([]netease.Track{tr})
+	tt := ui.NewTester(func() {
+		a.followCover()
+		ui.Box()
+	}, 200, 200)
+	tt.Frame()
+	before := a.npArtSig().Peek()
+	// Another cover's arrival is nothing to it.
+	a.art.add(netease.Sized("elsewhere", 600), &artwork{bmp: ui.NewBitmap(coverTestImage()), used: time.Now(), size: 1})
+	tt.Frame()
+	if got := a.npArtSig().Peek(); got != before {
+		t.Fatalf("an unrelated cover counted %d times", got-before)
+	}
+	a.art.add(netease.Sized("np-colors", 600)+"#backdrop", &artwork{bmp: ui.NewBitmap(coverTestImage()), used: time.Now(), size: 1})
+	tt.Frame()
+	if a.npArt == nil || a.npArtSig().Peek() <= before {
+		t.Fatalf("the playing cover arriving did not count (npArt %v)", a.npArt)
+	}
+}
+
+// A page's aura shows as its blurred cover arrives, not only if it was
+// there as the page was made: it was read once, and a cover on its way
+// left the page without one until the next page.
+func TestPageAuraShowsLateBackdrop(t *testing.T) {
+	a := newTestApp()
+	a.settings = defaultSettings()
+	var page ui.Element
+	tt := ui.NewTester(func() {
+		page = ui.Box().Style(style.Width(400), style.Height(300))
+		a.pageAura(page, "aura-late")
+	}, 400, 300)
+	tt.Frame()
+	sample := func() color.RGBA {
+		return tt.Image().RGBAAt(200, 100)
+	}
+	if p := sample(); int(p.R) > int(p.G)+20 {
+		t.Fatalf("the aura shows before its cover arrives: %v", p)
+	}
+	a.art.add(netease.Sized("aura-late", 600)+"#backdrop", &artwork{backdrop: ui.NewBitmap(solidCover(color.RGBA{R: 200, G: 30, B: 30, A: 255})), used: time.Now(), size: 1})
+	// The effect runs on the arrival's flush, and asks for the paint
+	// after it: the next frame draws it.
+	tt.Frame()
+	tt.Frame()
+	if p := sample(); int(p.R) <= int(p.G)+20 {
+		t.Fatalf("the aura stayed away after its cover arrived: %v", p)
+	}
+}
+
 // A cover box is made again as its own picture arrives, and not when
 // another picture anywhere arrives: its DynamicOn follows its cover
 // key's signal (artwork.go), where the cache's global revision
